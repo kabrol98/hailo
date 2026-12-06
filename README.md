@@ -1,6 +1,6 @@
 # Verdant Hold
 
-An original first-person wave-defense shooter built in Godot 4. You hold a jungle
+An original first-person wave-defense shooter built in Godot 4.7. You hold a jungle
 outpost against escalating waves of **the Thorn**, biomechanical creatures that
 come out of the jungle trails. The level, effects and sounds are generated in
 code. Optional free CC0 packs provide the vegetation, robot enemies and guns
@@ -62,7 +62,7 @@ verified". Right-click the app and choose **Open**, or run
 
 ## Run it from source on a Mac
 
-1. Download **Godot 4.3 or newer** (the standard build, not .NET) from
+1. Download **Godot 4.7 or newer** (the standard build, not .NET) from
    https://godotengine.org/download/macos/ and drag it into Applications.
    If macOS blocks it the first time, right-click the app and choose **Open**.
 2. Launch Godot. In the Project Manager click **Import**, pick this folder's
@@ -126,7 +126,8 @@ Trackpad: two-finger click is aim. Tap-to-click works for firing if it's enabled
 
 ## Third-party assets (not committed)
 
-Four free packs by Quaternius, all CC0 (public domain):
+Four free model packs by Quaternius and one texture set from Poly Haven, all
+CC0 (public domain):
 
 | Pack | Used for |
 |---|---|
@@ -134,6 +135,7 @@ Four free packs by Quaternius, all CC0 (public domain):
 | Sci-Fi Essentials Kit | Stalker (QuadShell spider bot), Lancer (EyeDrone, hovers), the Carbine, Sidearm, Marksman and Arc Caster models, ammo / grenade / health pickups |
 | Animated Mech Pack | Troopers (three mech variants, picked at random) and the Bulwark |
 | Ultimate Gun Pack | The KR-4 Breacher shotgun (only that one model is extracted) |
+| Poly Haven textures | Ten photoscanned 2K PBR materials (albedo, normal, AO/roughness/metal): jungle-floor grass, trail dirt, forest mud, mossy rock, bunker concrete, mossy temple stone, weathered planks, painted rusty metal, steel plate and rock face. Used on the terrain, buildings, crashed craft and the nature pack's rocks |
 
 All the robots use one shared "Thorn" material: the model's own textures plus
 glowing veins that pulse across the metal (colour per enemy type), a rim
@@ -149,8 +151,12 @@ Assets are **not stored in git**. Instead:
   packs, verifies the checksum, and extracts them into
   `assets/third_party/` (git-ignored).
 - If a pack is missing, the game falls back to procedural visuals. You can
-  also switch between the two under **Settings → World** (*Vegetation style*
-  and *Enemy & weapon models*).
+  also switch between the two under **Settings → World** (*Vegetation style*,
+  *Enemy & weapon models* and *Surface materials*).
+- A pack can be one zip or, like the Poly Haven textures, a list of single
+  files, each pinned by its own SHA-256. Loose textures get a Godot `.import`
+  file written next to them (GPU compression, mipmaps, normal-map flag), so a
+  headless CI import treats them as 3D textures.
 
 Why not Git LFS? It would work, but every clone and CI run would count
 against GitHub's LFS storage and bandwidth quotas. These packs are
@@ -168,16 +174,26 @@ Every option saves to `user://settings.cfg`.
 
 | Preset | Main differences | Aimed at |
 |---|---|---|
-| Low | Low shadows, no SSAO/volumetric fog, 35% grass, 67% render scale + FSR 1 | Base M1 / Air |
-| Medium | Medium shadows, SSAO, 70% grass, 80% scale + FSR 1 | Base M2/M3 |
-| High | High soft shadows, SSAO, volumetric fog, 100% grass, 85% scale + FSR 1 | M1 Pro laptop |
-| Ultra | Ultra shadows, SSAO + SSIL, SDFGI global illumination, high-res volumetric fog, 160% grass, native res, MSAA 4x | M4 Pro Mac mini |
+| Low | Low shadows, no SSAO/volumetric fog, 35% grass, 67% render scale + FSR 1, FXAA | Base M1 / Air |
+| Medium | Medium shadows, SSAO, 70% grass, 80% scale + FSR 1, SMAA | Base M2/M3 |
+| High | High soft shadows, SSAO, screen-space reflections, volumetric fog, 100% grass, 85% scale + FSR 1, SMAA | M1 Pro laptop |
+| Ultra | Ultra shadows, SSAO + SSIL, reflections, SDFGI global illumination, high-res volumetric fog, 160% grass, native res, TAA | M4 Pro Mac mini |
 
-Each option can also be set by hand: shadows, SSAO, SSIL, SDFGI, volumetric
-fog, glow, grass density, wind animation, decals, render scale, upscaler
-(bilinear / FSR 1 / FSR 2), anti-aliasing, FPS cap, V-Sync, fullscreen and an
-FPS counter. **Render scale** is the main performance setting on Retina
-displays. Turn on *Show FPS counter* to compare.
+Each option can also be set by hand: shadows, SSAO, SSIL, screen-space
+reflections, SDFGI, volumetric fog, glow, grass density, wind animation,
+decals, render scale, upscaler (bilinear / FSR 1 / FSR 2 / MetalFX Spatial /
+MetalFX Temporal), anti-aliasing (FXAA / SMAA / MSAA / TAA), FPS cap, V-Sync,
+fullscreen and an FPS counter. **Render scale** is the main performance
+setting on Retina displays. Turn on *Show FPS counter* to compare.
+
+**MetalFX** is Apple's own upscaler, and Godot 4.7 renders through Metal on
+Macs. MetalFX Temporal also anti-aliases, like FSR 2. On a machine without
+Metal the MetalFX choices fall back to the matching FSR. SMAA is the default
+anti-aliasing on Medium and High because it smooths the alpha-cut edges of
+leaves and grass, which MSAA leaves jagged.
+
+All presets use the AgX tonemapper. It keeps the sun, muzzle flashes and the
+Thorn's glow from clipping into flat colour.
 
 **Time of day** (World tab): Day, Dusk or Night. At night the floodlights and
 lamps come on, fireflies come out, the Thorn's glowing veins stand out, and
@@ -188,17 +204,23 @@ To add a new option, add a default to `DEFAULTS` and a row to `OPTIONS` in
 
 ## What's procedural
 
-There are no image or model files. Everything is generated at startup:
+No image or model files are committed. Without the optional packs,
+everything is generated at startup:
 
 - **Sky shader:** gradient, sun/moon disk, drifting clouds and twinkling stars.
 - **Terrain:** rolling heightmap with flat building pads, a creek bed, and
   worn dirt trails from each jungle entrance. It blends grass, dirt and mud
-  textures with detail normals.
+  textures with detail normals. With the Poly Haven pack it blends four
+  photoscanned layers instead (grass, trail dirt, mud, and mossy rock on
+  slopes), using each layer's AO as a height map so dirt shows between the
+  grass rather than cross-fading.
 - **Foliage:** canopies built from alpha-cut leaf cards (leaf textures painted
   procedurally) with soft spherical normals and backlit translucency. Palm
   fronds, ferns, reeds and grass sway in the wind.
 - **Structures:** concrete, stone, wood and metal use one triplanar shader
-  that adds moss creeping up from the ground and grime toward the base.
+  that adds moss creeping up from the ground and grime toward the base. With
+  the Poly Haven pack the same shader maps photoscanned albedo, normal and
+  AO/roughness/metal textures in world space, so there are no UV seams.
 - **Effects:** an animated water shader, bullet-hole and scorch-mark decals,
   and muzzle flashes.
 - **Thorn skin shader:** pulsing bioluminescent veins, chitin banding, rim glow
@@ -333,7 +355,11 @@ scripts/ammo_cache.gd     human + alien ammo caches with limited refills
 scripts/difficulty.gd     Easy / Normal / Hard multipliers
 tests/weapontest.gd  weapon-system test (godot --headless -- --weapontest)
 tests/padtest.gd     simulated-controller test (godot --headless -- --padtest)
+tests/views.gd       fixed-camera stills for comparing visuals (godot -- --autotest --godmode --views --shots=<dir>)
 ```
+
+Physics runs on Jolt, which is built into Godot 4.6+ and set in
+`project.godot`.
 
 Tuning lives near the top of each script: weapon stats in `player.gd`
 (`weapons = [...]`), enemy stats in `enemy.gd` (`setup()`), and wave sizes in
@@ -346,7 +372,7 @@ release is **published**:
 
 1. Create a tag and release, e.g. `gh release create v0.2.0 --generate-notes`,
    or use **Releases → Draft a new release** on GitHub.
-2. The workflow runs on Ubuntu. It installs Godot 4.3 and its macOS export
+2. The workflow runs on Ubuntu. It installs Godot 4.7.2 and its macOS export
    template (cached after the first run) and downloads the asset packs from the
    manifest. It stamps the tag into the app version, then exports.
 3. It checks that the executable is a thin arm64 Mach-O with a code signature,
@@ -368,7 +394,7 @@ about 73 MB instead of 153 MB. To export locally the same way:
 mkdir -p build/templates && touch build/.gdignore
 ```
 ```bash
-python3 tools/make_arm64_template.py ~/Library/Application\ Support/Godot/export_templates/4.3.stable/macos.zip build/templates/macos_arm64.zip
+python3 tools/make_arm64_template.py ~/Library/Application\ Support/Godot/export_templates/4.7.2.stable/macos.zip build/templates/macos_arm64.zip
 ```
 ```bash
 godot --headless --export-release macOS build/VerdantHold-macos-arm64.zip
@@ -391,6 +417,13 @@ N), `--shot-times=a,b,c` (when to take screenshots) and `--debug` (prints
 straggler enemy state). `--gallery` lines up one of each enemy in front of a
 frozen player and steps through hip fire and aiming on both guns. Add
 `--live` and the enemies attack, then the bot fights back.
+
+Visual comparison: `godot -- --autotest --godmode --views --shots=<dir>`
+renders fixed camera views (first person, overview, bunker, trail, ruins,
+creek, crashed craft) to `view_<name>.png` and quits. Combine it with
+`--tod`, `--preset`, `--materials=hd|procedural` and `--only=bunker,trail`.
+It needs a real renderer. On a machine without a GPU, Mesa's software Vulkan
+driver (lavapipe) under `xvfb-run` works, at a few seconds per frame.
 
 Weapon test: `godot --headless -- --weapontest` checks:
 - armory pick-up and swapping, plus ammo scavenging

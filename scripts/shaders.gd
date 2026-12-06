@@ -187,8 +187,11 @@ void fragment() {
 
 const STRUCTURE := """
 shader_type spatial;
-uniform sampler2D base_tex : source_color, filter_linear_mipmap, repeat_enable;
-uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap, repeat_enable;
+// PBR is defined for the photoscanned (Poly Haven) variant: base_tex is an
+// albedo map, normal_tex an OpenGL normal map and orm_tex AO/rough/metal.
+uniform sampler2D base_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D orm_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D moss_noise : filter_linear_mipmap, repeat_enable;
 uniform vec3 tint : source_color = vec3(1.0);
 uniform vec3 moss_color : source_color = vec3(0.13, 0.21, 0.07);
@@ -197,33 +200,163 @@ uniform float grime = 0.35;
 uniform float tex_scale = 0.3;
 uniform float rough = 0.85;
 uniform float metal = 0.0;
+uniform float normal_strength = 1.0;
 varying vec3 wpos;
 varying vec3 wn;
-vec4 tri(sampler2D t, vec3 p, vec3 n) {
+vec3 tri_w(vec3 n) {
 	vec3 b = pow(abs(n), vec3(4.0));
-	b /= dot(b, vec3(1.0));
-	return texture(t, p.zy) * b.x + texture(t, p.xz) * b.y + texture(t, p.xy) * b.z;
+	return b / dot(b, vec3(1.0));
+}
+// triplanar sample (a macro: samplers with different hints can't share a function)
+#define TRI(t, p, b) (texture(t, vec2((p).z, -(p).y)) * (b).x + texture(t, vec2((p).x, -(p).z)) * (b).y + texture(t, vec2((p).x, -(p).y)) * (b).z)
+// Triplanar normal mapping with a whiteout blend, in world space.
+vec3 tri_normal(sampler2D t, vec3 p, vec3 n, vec3 b, float k) {
+	vec3 tx = texture(t, vec2(p.z, -p.y)).xyz * 2.0 - 1.0;
+	vec3 ty = texture(t, vec2(p.x, -p.z)).xyz * 2.0 - 1.0;
+	vec3 tz = texture(t, vec2(p.x, -p.y)).xyz * 2.0 - 1.0;
+	tx.xy *= k; ty.xy *= k; tz.xy *= k;
+	tx = vec3(tx.xy + n.zy, abs(tx.z) * n.x);
+	ty = vec3(ty.xy + n.xz, abs(ty.z) * n.y);
+	tz = vec3(tz.xy + n.xy, abs(tz.z) * n.z);
+	return normalize(tx.zyx * b.x + ty.xzy * b.y + tz.xyz * b.z);
 }
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 void fragment() {
+	vec3 n = normalize(wn);
+	vec3 bw = tri_w(n);
 	vec3 p = wpos * tex_scale;
-	vec3 col = tri(base_tex, p, wn).rgb * tint;
-	float mn = tri(moss_noise, wpos * 0.17, wn).r;
-	float up = smoothstep(0.35, 0.95, wn.y);
+	vec3 col = TRI(base_tex, p, bw).rgb * tint;
+	float mn = TRI(moss_noise, wpos * 0.17, bw).r;
+	float up = smoothstep(0.35, 0.95, n.y);
 	float low = 1.0 - smoothstep(0.0, 1.4, wpos.y);
 	float moss = (up * 0.9 + low * 0.75) * moss_amount + (mn - 0.5) * 0.9;
 	moss = smoothstep(0.3, 0.75, moss);
 	// rain streaks / grime darken toward the ground
-	float streak = tri(moss_noise, vec3(wpos.x * 2.0, wpos.y * 0.15, wpos.z * 2.0), wn).r;
+	float streak = TRI(moss_noise, vec3(wpos.x * 2.0, wpos.y * 0.15, wpos.z * 2.0), bw).r;
 	col *= 1.0 - grime * (low * 0.6 + streak * 0.4);
+#ifdef PBR
+	vec3 orm = TRI(orm_tex, p, bw).rgb;
+	// moss keeps some of the surface detail underneath
+	float lum = dot(col, vec3(0.3, 0.55, 0.15));
+	vec3 moss_col = moss_color * (0.55 + mn * 0.35 + lum * 1.1);
+	ALBEDO = mix(col, moss_col, moss);
+	ROUGHNESS = mix(orm.g * rough, 0.95, moss);
+	METALLIC = orm.b * metal * (1.0 - moss);
+	AO = orm.r;
+	AO_LIGHT_AFFECT = 0.3;
+	vec3 nw = tri_normal(normal_tex, p, n, bw, normal_strength * (1.0 - moss * 0.6));
+	NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
+#else
 	ALBEDO = mix(col, moss_color * (0.8 + mn * 0.4), moss);
 	ROUGHNESS = mix(rough, 0.95, moss);
 	METALLIC = metal * (1.0 - moss);
-	NORMAL_MAP = tri(normal_tex, p, wn).rgb;
+	NORMAL_MAP = TRI(normal_tex, p, bw).rgb;
 	NORMAL_MAP_DEPTH = 1.0;
+#endif
+}
+"""
+
+## Photoscanned terrain: four PBR layers (grass, trail dirt, mud, rock on
+## slopes) blended by the vertex colours the arena paints (r = trail,
+## g = mud) using each layer's AO as a height map, so the dirt shows between
+## the grass instead of cross-fading. A second, larger grass sample and a
+## low-frequency tint break up visible tiling.
+const TERRAIN_PBR := """
+shader_type spatial;
+uniform sampler2D grass_alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D grass_nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D grass_orm : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D dirt_alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D dirt_nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D dirt_orm : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D mud_alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D mud_nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D mud_orm : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rock_alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rock_nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rock_orm : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D mask_tex : filter_linear, repeat_enable;
+uniform float grass_tile = 0.36;
+uniform float dirt_tile = 0.42;
+uniform float mud_tile = 0.33;
+uniform float rock_tile = 0.25;
+uniform vec3 grass_tint : source_color = vec3(0.78, 1.0, 0.5);
+uniform float grass_saturation = 1.35;
+varying vec3 wpos;
+varying vec3 wnorm;
+
+vec3 unpack_n(vec3 t) { return t * 2.0 - 1.0; }
+// Blend weight t (0 = a, 1 = b) nudged by the layers' heights.
+float hblend(float ha, float hb, float t) {
+	float k = clamp(t + (hb - ha) * t * (1.0 - t) * 4.0, 0.0, 1.0);
+	return smoothstep(0.15, 0.85, k);
+}
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wnorm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+}
+void fragment() {
+	vec3 n = normalize(wnorm);
+	vec2 p = vec2(wpos.x, -wpos.z);
+	float macro = texture(mask_tex, wpos.xz * 0.011).r;
+	float macro2 = texture(mask_tex, wpos.xz * 0.043 + 0.37).r;
+	// grass: two scales to hide repetition
+	vec2 gu = p * grass_tile;
+	vec3 ga = texture(grass_alb, gu).rgb;
+	vec3 ga2 = texture(grass_alb, gu * 0.23 + 0.5).rgb;
+	ga = mix(ga, ga2, 0.35);
+	// lusher than the scan: push the green and vary it in large patches
+	ga = mix(vec3(dot(ga, vec3(0.3, 0.55, 0.15))), ga, grass_saturation) * grass_tint * mix(0.75, 1.05, macro2);
+	vec3 gn = unpack_n(texture(grass_nrm, gu).xyz);
+	vec3 go = texture(grass_orm, gu).rgb;
+	vec2 du = p * dirt_tile;
+	vec3 da = texture(dirt_alb, du).rgb;
+	vec3 dn = unpack_n(texture(dirt_nrm, du).xyz);
+	vec3 dor = texture(dirt_orm, du).rgb;
+	vec2 mu = p * mud_tile;
+	vec3 ma = texture(mud_alb, mu).rgb;
+	vec3 mnr = unpack_n(texture(mud_nrm, mu).xyz);
+	vec3 mo = texture(mud_orm, mu).rgb;
+	// layer weights, as painted by the arena
+	float dirt = smoothstep(0.6, 0.75, macro) * 0.45;
+	dirt = max(dirt, COLOR.r);
+	float mud = COLOR.g;
+	float tdirt = hblend(go.r, dor.r, clamp(dirt, 0.0, 1.0));
+	vec3 col = mix(ga, da, tdirt);
+	vec3 tn = mix(gn, dn, tdirt);
+	vec3 orm = mix(go, dor, tdirt);
+	float tmud = hblend(orm.r, mo.r, mud);
+	col = mix(col, ma * 0.85, tmud);
+	tn = mix(tn, mnr, tmud);
+	orm = mix(orm, mo, tmud);
+	float wet = tmud;
+	// steep ground turns to mossy rock (triplanar on the two side planes)
+	float slope = smoothstep(0.12, 0.32, 1.0 - n.y);
+	if (slope > 0.001) {
+		vec3 b = pow(abs(n), vec3(4.0));
+		b /= dot(b, vec3(1.0));
+		vec2 ux = vec2(wpos.z, -wpos.y) * rock_tile;
+		vec2 uy = p * rock_tile;
+		vec2 uz = vec2(wpos.x, -wpos.y) * rock_tile;
+		vec3 ra = texture(rock_alb, ux).rgb * b.x + texture(rock_alb, uy).rgb * b.y + texture(rock_alb, uz).rgb * b.z;
+		vec3 ro = texture(rock_orm, ux).rgb * b.x + texture(rock_orm, uy).rgb * b.y + texture(rock_orm, uz).rgb * b.z;
+		float tr = hblend(orm.r, ro.r, slope);
+		col = mix(col, ra, tr);
+		orm = mix(orm, ro, tr);
+		tn = mix(tn, unpack_n(texture(rock_nrm, uy).xyz), tr);
+		wet *= 1.0 - tr;
+	}
+	ALBEDO = col * mix(1.0, 0.75, wet * 0.6);
+	ROUGHNESS = mix(orm.g, orm.g * 0.45, wet);
+	SPECULAR = mix(0.4, 0.6, wet);
+	AO = orm.r;
+	AO_LIGHT_AFFECT = 0.25;
+	// tangent-space (top-down) normal to world, then view space
+	vec3 nw = normalize(vec3(tn.x + n.x, abs(tn.z) * n.y, tn.y + n.z));
+	NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
 }
 """
 
@@ -373,14 +506,64 @@ static func foliage_material(tex: Texture2D, tint: Color, sway := 1.0, transluce
 	return m
 
 
+## Photoscanned (Poly Haven, CC0) textures, fetched by tools/fetch_assets.py.
+const HD_DIR := "res://assets/third_party/polyhaven/"
+## Set by main.gd from the "materials" setting before the level is built.
+static var use_hd := false
+
+
+static func hd_available() -> bool:
+	return ResourceLoader.exists(HD_DIR + "leafy_grass/leafy_grass_diff.jpg")
+
+
+## [albedo, normal, orm] for one Poly Haven material.
+static func hd_maps(name: String) -> Array:
+	var base := HD_DIR + name + "/" + name
+	return [load(base + "_diff.jpg"), load(base + "_nor_gl.jpg"), load(base + "_arm.jpg")]
+
+
 static func terrain_material() -> ShaderMaterial:
 	var m := ShaderMaterial.new()
+	if use_hd:
+		m.shader = _shader("terrain_pbr", TERRAIN_PBR)
+		for layer in [["grass", "leafy_grass"], ["dirt", "forest_ground_04"], ["mud", "mud_forest"], ["rock", "mossy_rock"]]:
+			var maps := hd_maps(layer[1])
+			m.set_shader_parameter(layer[0] + "_alb", maps[0])
+			m.set_shader_parameter(layer[0] + "_nrm", maps[1])
+			m.set_shader_parameter(layer[0] + "_orm", maps[2])
+		m.set_shader_parameter("mask_tex", noise_tex(Color.BLACK, Color.WHITE, 0.03, 256, 3, true))
+		return m
 	m.shader = _shader("terrain", TERRAIN)
 	m.set_shader_parameter("grass_tex", noise_tex(Color(0.12, 0.2, 0.06), Color(0.3, 0.36, 0.12), 0.05, 512, 3, true))
 	m.set_shader_parameter("dirt_tex", noise_tex(Color(0.2, 0.15, 0.09), Color(0.38, 0.3, 0.19), 0.08, 256, 4, true))
 	m.set_shader_parameter("mud_tex", noise_tex(Color(0.08, 0.07, 0.05), Color(0.2, 0.17, 0.11), 0.06, 256, 4, true))
 	m.set_shader_parameter("mask_tex", noise_tex(Color.BLACK, Color.WHITE, 0.03, 256, 3, true))
 	m.set_shader_parameter("normal_tex", normal_tex(0.09, 512, 6.0))
+	return m
+
+
+## Structure material from a photoscanned texture set. scale_f is texture
+## repeats per metre; tint multiplies the albedo; rough / metal scale the
+## texture's own roughness and metalness.
+static func hd_structure_material(name: String, scale_f := 0.5, tint := Color(1, 1, 1), moss := 0.5, rough := 1.0, metal := 1.0, grime := 0.35, normal_k := 1.0) -> ShaderMaterial:
+	var key := "hdm|%s|%s|%s|%s|%s|%s|%s|%s" % [name, scale_f, tint, moss, rough, metal, grime, normal_k]
+	if _cache.has(key):
+		return _cache[key]
+	var m := ShaderMaterial.new()
+	m.shader = _shader("structure_pbr", STRUCTURE.replace("shader_type spatial;", "shader_type spatial;\n#define PBR"))
+	var maps := hd_maps(name)
+	m.set_shader_parameter("base_tex", maps[0])
+	m.set_shader_parameter("normal_tex", maps[1])
+	m.set_shader_parameter("orm_tex", maps[2])
+	m.set_shader_parameter("moss_noise", noise_tex(Color.BLACK, Color.WHITE, 0.035, 256, 4, true))
+	m.set_shader_parameter("tint", tint)
+	m.set_shader_parameter("moss_amount", moss)
+	m.set_shader_parameter("tex_scale", scale_f)
+	m.set_shader_parameter("rough", rough)
+	m.set_shader_parameter("metal", metal)
+	m.set_shader_parameter("grime", grime)
+	m.set_shader_parameter("normal_strength", normal_k)
+	_cache[key] = m
 	return m
 
 

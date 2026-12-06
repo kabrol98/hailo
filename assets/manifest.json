@@ -70,6 +70,210 @@
         "FBX/Shotgun_ShortStock.fbx"
       ],
       "used_for": "KR-4 Breacher shotgun"
+    },
+    {
+      "id": "polyhaven_textures",
+      "title": "Poly Haven PBR textures (2K: albedo, OpenGL normal, AO/rough/metal)",
+      "author": "Poly Haven",
+      "license": "CC0-1.0",
+      "source": "https://polyhaven.com/textures",
+      "homepage": "https://polyhaven.com/license",
+      "dest": "assets/third_party/polyhaven",
+      "materials": {
+        "leafy_grass": "terrain grass",
+        "forest_ground_04": "terrain trails",
+        "mud_forest": "terrain mud / creek bed",
+        "mossy_rock": "terrain slopes, boulders",
+        "concrete_wall_004": "bunker concrete",
+        "mossy_stone_wall": "temple ruins",
+        "weathered_planks": "watchtowers, wood",
+        "green_metal_rust": "olive-drab metal, crates",
+        "metal_plate": "dark metal, floors",
+        "rock_face": "rocks"
+      },
+      "files": [
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/leafy_grass/leafy_grass_diff_2k.jpg",
+          "sha256": "8e1c6d21365d4b89bc5a35ab664da98a78dbc3ab9ba6100474881c8619a5b113",
+          "size_bytes": 4766204,
+          "path": "leafy_grass/leafy_grass_diff.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/leafy_grass/leafy_grass_nor_gl_2k.jpg",
+          "sha256": "df0cf0ce96e653f033e5b934d5b12995464bda027aa53bd12e329be889aa9f45",
+          "size_bytes": 6047262,
+          "path": "leafy_grass/leafy_grass_nor_gl.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/leafy_grass/leafy_grass_arm_2k.jpg",
+          "sha256": "70d61c669fe9d186a84f5bb50e8a337083014d7e46534306a89d47d48fd5eb0e",
+          "size_bytes": 4116600,
+          "path": "leafy_grass/leafy_grass_arm.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/forest_ground_04/forest_ground_04_diff_2k.jpg",
+          "sha256": "24b8aaf4c8547305d80b0e029ec365219ab1b90748d4ca5651bdc9e75bfde5e6",
+          "size_bytes": 4529321,
+          "path": "forest_ground_04/forest_ground_04_diff.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/forest_ground_04/forest_ground_04_nor_gl_2k.jpg",
+          "sha256": "b37ac799ed410976541e0011c246fca254e74eaa3f096ae7a7d74178db5a6d9b",
+          "size_bytes": 5288849,
+          "path": "forest_ground_04/forest_ground_04_nor_gl.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/forest_ground_04/forest_ground_04_arm_2k.jpg",
+          "sha256": "a6086cb5611fabcc3dd4c9ac74bcf6cf8ed5d07e136ebe51255a5a3bea9e42c6",
+          "size_bytes": 3418726,
+          "path": "forest_ground_04/forest_ground_04_arm.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/mud_forest/mud_forest_diff_2k.jpg",
+          "sha256": "6726cf9ad9b1be9bf284c629dd95d732527b18fc92be06ae9093a96a68f77628",
+          "size_bytes": 3683329,
+          "path": "mud_forest/mud_forest_diff.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/mud_forest/mud_forest_nor_gl_2k.jpg",
+          "sha256": "8d0ad08c4d0df9aabd2fc42ef34e0d34010d9a63eb472eed214be6fad5bc2d4e",
+          "size_bytes": 5909919,
+          "path": "mud_forest/mud_forest_nor_gl.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/mud_forest/mud_forest_arm_2k.jpg",
+          "sha256": "909f709f75601721689f019afe2e1127d7a2fadb90711bba70fd365037003f94",
+          "size_bytes": 3326167,
+          "path": "mud_forest/mud_forest_arm.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/mossy_rock/mossy_rock_diff_2k.jpg",
+          "sha256": "98ecbd1d19953433f5909b79958992b1da2b45addbee772d1d4c27287f368499",
+          "size_bytes": 4535360,
+          "path": "mossy_rock/mossy_rock_diff.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/mossy_rock/mossy_rock_nor_gl_2k.jpg",
+          "sha256": "78c05b52eb78617fcce4fde7a9ac4872a9725fb2d13aff33248cbdb9c6330563",
+          "size_bytes": 4033031,
+          "path": "mossy_rock/mossy_rock_nor_gl.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/mossy_rock/mossy_rock_arm_2k.jpg",
+          "sha256": "fa508677559b4848a514a91428917a1545ef16d303fba2931e0c0abbbb32309d",
+          "size_bytes": 3799947,
+          "path": "mossy_rock/mossy_rock_arm.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_wall_004/concrete_wall_004_diff_2k.jpg",
+          "sha256": "f0d2060e3ef503a6458ed94c92d059d794be38b56b3a3965e113922a5947ee39",
+          "size_bytes": 2014170,
+          "path": "concrete_wall_004/concrete_wall_004_diff.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_wall_004/concrete_wall_004_nor_gl_2k.jpg",
+          "sha256": "c8df927b4923dabd7ea243f0bd497713ceefd43b8820ee0c2da05b8951e4ca80",
+          "size_bytes": 4317287,
+          "path": "concrete_wall_004/concrete_wall_004_nor_gl.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_wall_004/concrete_wall_004_arm_2k.jpg",
+          "sha256": "4e6c5b8e7420543309203881aa7361fe9ede93483887e7a30978279644ffb6ec",
+          "size_bytes": 3639198,
+          "path": "concrete_wall_004/concrete_wall_004_arm.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/mossy_stone_wall/mossy_stone_wall_diff_2k.jpg",
+          "sha256": "4c41e62e3c6b0af73b89bd3c9c46c55f3723a36789475d3ff76fe112d89d45e2",
+          "size_bytes": 3808852,
+          "path": "mossy_stone_wall/mossy_stone_wall_diff.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/mossy_stone_wall/mossy_stone_wall_nor_gl_2k.jpg",
+          "sha256": "5b0bc44304093ebb2307d91fe6f7f7b0c4af1ccbd84025a8c36c97da981be5cb",
+          "size_bytes": 5143278,
+          "path": "mossy_stone_wall/mossy_stone_wall_nor_gl.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/mossy_stone_wall/mossy_stone_wall_arm_2k.jpg",
+          "sha256": "ed51f92e22c19515fb0ebca4f7ba12cf0f3c4e601cd0993755f165e9208dad50",
+          "size_bytes": 2772458,
+          "path": "mossy_stone_wall/mossy_stone_wall_arm.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/weathered_planks/weathered_planks_diff_2k.jpg",
+          "sha256": "e763f1257acdfdbb31764c9ec9d480fd4efa5cc008f8b63d73a916d53d938942",
+          "size_bytes": 2385451,
+          "path": "weathered_planks/weathered_planks_diff.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/weathered_planks/weathered_planks_nor_gl_2k.jpg",
+          "sha256": "d851c42bb0dbcf21012e9ca1ac308b04bc9071a4e87118ccd79eec762fd030dc",
+          "size_bytes": 3184832,
+          "path": "weathered_planks/weathered_planks_nor_gl.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/weathered_planks/weathered_planks_arm_2k.jpg",
+          "sha256": "379c785034a890844ac6a88497680a6d8a972d1fe489a8031fab432e007361c4",
+          "size_bytes": 2296561,
+          "path": "weathered_planks/weathered_planks_arm.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/green_metal_rust/green_metal_rust_diff_2k.jpg",
+          "sha256": "727515554ffb6410be82d3625a2837fe46612cb186ec391f77c50bd52c4d7ab2",
+          "size_bytes": 787402,
+          "path": "green_metal_rust/green_metal_rust_diff.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/green_metal_rust/green_metal_rust_nor_gl_2k.jpg",
+          "sha256": "45ec5d256c91ccf4a87dd4c4a90f6c58b460f3862287f014bfde432055ece239",
+          "size_bytes": 357436,
+          "path": "green_metal_rust/green_metal_rust_nor_gl.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/green_metal_rust/green_metal_rust_arm_2k.jpg",
+          "sha256": "5e6592a800b82bff8cd24fa0ceb84588c1396ee56992ab8c85fd44f607f4de46",
+          "size_bytes": 477556,
+          "path": "green_metal_rust/green_metal_rust_arm.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/metal_plate/metal_plate_diff_2k.jpg",
+          "sha256": "864c9a653acd1f5034c9bbe7f955b18cc9687a81bbdfa805e7a2319939676910",
+          "size_bytes": 2670774,
+          "path": "metal_plate/metal_plate_diff.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/metal_plate/metal_plate_nor_gl_2k.jpg",
+          "sha256": "146f8c00874a584bcc4a184643e72f160da2a7568d469198e02b26c9ff93cf43",
+          "size_bytes": 2516654,
+          "path": "metal_plate/metal_plate_nor_gl.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/metal_plate/metal_plate_arm_2k.jpg",
+          "sha256": "3b944444e12815f96c6850b385ba0e8f2f805338d8ad9e750907474b494f1ebe",
+          "size_bytes": 3926194,
+          "path": "metal_plate/metal_plate_arm.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_face/rock_face_diff_2k.jpg",
+          "sha256": "b989c832327538a9e546cca359417acb9a657d041f300407e8398daaf743f5bc",
+          "size_bytes": 2971109,
+          "path": "rock_face/rock_face_diff.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_face/rock_face_nor_gl_2k.jpg",
+          "sha256": "352b87db2502d54487b0ed8abdfb621fae2abf7d360a281b419f567346178cf0",
+          "size_bytes": 4158538,
+          "path": "rock_face/rock_face_nor_gl.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_face/rock_face_arm_2k.jpg",
+          "sha256": "7cb37a227ba58b0048289a9032e386656d10190cdf89d90e57625b3ef75a8c7a",
+          "size_bytes": 1596456,
+          "path": "rock_face/rock_face_arm.jpg"
+        }
+      ],
+      "used_for": "Photoscanned terrain, concrete, stone, wood, metal and rock materials"
     }
   ]
 }
