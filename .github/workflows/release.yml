@@ -29,7 +29,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  GODOT_VERSION: "4.3"
+  GODOT_VERSION: "4.7.2"
   GODOT_STATUS: "stable"
   ASSET_NAME: VerdantHold-macos-arm64.zip
 
