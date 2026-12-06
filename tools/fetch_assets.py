@@ -8,6 +8,12 @@ Usage (from the repo root):
 Downloads are cached in assets/.cache/, verified against the pinned SHA-256,
 and extracted into each pack's `dest` folder. Both folders are git-ignored.
 Only the Python standard library is used.
+
+A pack is either one zip (`url` + `sha256` + `extract`) or a list of single
+`files`, each with its own `url`, `sha256` and `path` (used for the Poly Haven
+textures). Loose textures get a Godot `.import` file next to them so they are
+imported with mipmaps and GPU compression even in a headless CI import, where
+Godot can't tell on its own that they are used in 3D.
 """
 import fnmatch
 import hashlib
@@ -62,15 +68,86 @@ def safe_extract(zf, members, dest, strip=""):
             shutil.copyfileobj(src, out)
 
 
+## Godot import settings for loose textures: VRAM-compressed with mipmaps;
+## files ending in `_nor_gl` are imported as (OpenGL-convention) normal maps,
+## and AO/roughness/metal (`_arm`) maps are halved to 1K, where the loss
+## doesn't show, to keep the app download smaller.
+IMPORT_TEMPLATE = """[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+
+[params]
+
+compress/mode=2
+compress/high_quality={hq}
+compress/normal_map={normal}
+compress/channel_pack=0
+mipmaps/generate=true
+roughness/mode=0
+process/fix_alpha_border=false
+process/size_limit={limit}
+detect_3d/compress_to=0
+"""
+
+
+def write_import(path):
+    stem = os.path.splitext(os.path.basename(path))[0]
+    normal = stem.endswith("_nor_gl")
+    with open(path + ".import", "w") as f:
+        f.write(IMPORT_TEMPLATE.format(normal=1 if normal else 2, hq="false",
+                                       limit=1024 if stem.endswith("_arm") else 0))
+
+
+def pack_digest(pack):
+    if "files" not in pack:
+        return pack["sha256"]
+    h = hashlib.sha256(IMPORT_TEMPLATE.encode())   # re-run when the import settings change
+    for f in pack["files"]:
+        h.update((f["path"] + f["sha256"]).encode())
+    return h.hexdigest()
+
+
+def fetch_files(pack, dest, force):
+    cache = os.path.join(CACHE, pack["id"])
+    os.makedirs(cache, exist_ok=True)
+    print("[get]  %s  (%s, %s)" % (pack["title"], pack["author"], pack["license"]))
+    if os.path.isdir(dest):
+        shutil.rmtree(dest)
+    for i, f in enumerate(pack["files"]):
+        cpath = os.path.join(cache, os.path.basename(f["url"]))
+        if force or not os.path.exists(cpath) or sha256_of(cpath) != f["sha256"]:
+            sys.stdout.write("  [%d/%d] %s" % (i + 1, len(pack["files"]), os.path.basename(f["url"])))
+            download(f["url"], cpath, f.get("size_bytes"))
+        digest = sha256_of(cpath)
+        if digest != f["sha256"]:
+            os.remove(cpath)
+            raise SystemExit("checksum mismatch for %s: got %s" % (f["url"], digest))
+        target = os.path.abspath(os.path.join(dest, f["path"]))
+        if not target.startswith(os.path.abspath(dest) + os.sep):
+            raise RuntimeError("refusing to write outside destination: " + f["path"])
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        shutil.copyfile(cpath, target)
+        if target.lower().endswith((".jpg", ".jpeg", ".png")):
+            write_import(target)
+    return len(pack["files"])
+
+
 def fetch(pack, force=False):
     dest = os.path.join(ROOT, pack["dest"])
     stamp = os.path.join(dest, ".fetched")
     if os.path.exists(stamp) and not force:
         with open(stamp) as f:
-            if f.read().strip() == pack["sha256"]:
+            if f.read().strip() == pack_digest(pack):
                 print("[ok]   %s already present" % pack["id"])
                 return
     os.makedirs(CACHE, exist_ok=True)
+    if "files" in pack:
+        n = fetch_files(pack, dest, force)
+        with open(stamp, "w") as f:
+            f.write(pack_digest(pack))
+        print("[done] %s -> %s (%d files)" % (pack["id"], pack["dest"], n))
+        return
     zpath = os.path.join(CACHE, pack["id"] + ".zip")
     if force or not os.path.exists(zpath) or sha256_of(zpath) != pack["sha256"]:
         print("[get]  %s  (%s, %s)" % (pack["title"], pack["author"], pack["license"]))

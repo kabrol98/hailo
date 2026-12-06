@@ -131,7 +131,22 @@ func _std(key: String, color: Color, rough := 0.9, metal := 0.0) -> StandardMate
 	return m
 
 
-func _make_materials() -> void:
+## Photoscanned surfaces (Poly Haven): name, repeats per metre, albedo tint,
+## moss, roughness scale, metalness scale.
+func _make_hd_materials() -> void:
+	mats["concrete"] = Shaders.hd_structure_material("concrete_wall_004", 0.33, Color(1.25, 1.24, 1.18), 0.4, 1.0, 0.0, 0.22)
+	mats["stone"] = Shaders.hd_structure_material("mossy_stone_wall", 0.4, Color(0.95, 0.97, 0.9), 0.75, 1.0, 0.0, 0.3)
+	mats["wood"] = Shaders.hd_structure_material("weathered_planks", 0.45, Color(0.95, 0.85, 0.75), 0.3, 1.0, 0.0, 0.3)
+	mats["metal"] = Shaders.hd_structure_material("green_metal_rust", 0.4, Color(0.85, 0.9, 0.85), 0.2, 1.0, 1.0, 0.25)
+	mats["metal_dark"] = Shaders.hd_structure_material("metal_plate", 0.5, Color(0.45, 0.47, 0.45), 0.2, 1.0, 1.0, 0.25)
+	mats["olive"] = Shaders.hd_structure_material("green_metal_rust", 0.5, Color(0.75, 0.85, 0.6), 0.3, 1.0, 1.0, 0.25)
+	mats["crate"] = Shaders.hd_structure_material("weathered_planks", 0.9, Color(0.55, 0.68, 0.38), 0.15, 1.0, 0.0, 0.2)
+	mats["rock"] = Shaders.hd_structure_material("rock_face", 0.3, Color(0.85, 0.88, 0.82), 0.8, 1.0, 0.0, 0.2)
+	# no photoscan for sandbags; the procedural one sits fine next to them
+	mats["sandbag"] = Shaders.structure_material(Color(0.36, 0.31, 0.2), Color(0.52, 0.46, 0.32), 0.4, 1.4, 1.0, 0.0, 0.1, 9.0)
+
+
+func _make_procedural_materials() -> void:
 	mats["concrete"] = Shaders.structure_material(Color(0.42, 0.42, 0.38), Color(0.53, 0.53, 0.48), 0.5, 0.12, 0.88, 0.0, 0.05, 3.0)
 	mats["stone"] = Shaders.structure_material(Color(0.3, 0.32, 0.26), Color(0.45, 0.45, 0.39), 0.85, 0.25, 0.95, 0.0, 0.06, 6.0)
 	mats["wood"] = Shaders.structure_material(Color(0.24, 0.15, 0.08), Color(0.42, 0.3, 0.17), 0.3, 0.7, 0.9, 0.0, 0.12, 6.0)
@@ -141,6 +156,13 @@ func _make_materials() -> void:
 	mats["sandbag"] = Shaders.structure_material(Color(0.36, 0.31, 0.2), Color(0.52, 0.46, 0.32), 0.4, 1.4, 1.0, 0.0, 0.1, 9.0)
 	mats["crate"] = Shaders.structure_material(Color(0.27, 0.31, 0.17), Color(0.34, 0.38, 0.21), 0.15, 0.5, 0.85, 0.0, 0.08, 4.0)
 	mats["rock"] = Shaders.structure_material(Color(0.24, 0.25, 0.22), Color(0.45, 0.45, 0.4), 0.9, 0.45, 1.0, 0.0, 0.07, 8.0)
+
+
+func _make_materials() -> void:
+	if Shaders.use_hd:
+		_make_hd_materials()
+	else:
+		_make_procedural_materials()
 	mats["bark"] = Shaders.bark_material(Color(0.16, 0.12, 0.08), Color(0.34, 0.26, 0.18))
 	mats["bark2"] = Shaders.bark_material(Color(0.3, 0.26, 0.19), Color(0.46, 0.41, 0.32))
 	_std("leaf_dark", Color(0.05, 0.13, 0.04), 0.9)

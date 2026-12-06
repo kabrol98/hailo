@@ -19,7 +19,7 @@ const TOD := {
 		"top": Color(0.22, 0.42, 0.68), "horizon": Color(0.72, 0.77, 0.68), "ground": Color(0.12, 0.15, 0.08),
 		"cloud": Color(1.0, 1.0, 0.98), "cloud_cover": 0.42, "sun_size": 0.035, "disk": 14.0, "stars": 0.0, "moon": 0.0,
 		"ambient": Color(0.6, 0.7, 0.55), "ambient_energy": 0.85, "sky_contrib": 0.75,
-		"fog": Color(0.58, 0.66, 0.52), "fog_density": 0.0045, "fog_height_density": 0.08,
+		"fog": Color(0.58, 0.66, 0.52), "fog_density": 0.0045, "fog_height_density": 0.08, "sun_scatter": 0.12,
 		"vfog_density": 0.012, "vfog_albedo": Color(0.85, 0.92, 0.8), "vfog_emission": Color(0, 0, 0),
 		"exposure": 1.0, "lamps": 0.35, "flood": 0.0, "pollen": true, "fireflies": false, "glow_threshold": 1.0,
 	},
@@ -28,7 +28,7 @@ const TOD := {
 		"top": Color(0.18, 0.22, 0.42), "horizon": Color(0.98, 0.56, 0.32), "ground": Color(0.1, 0.08, 0.06),
 		"cloud": Color(1.0, 0.62, 0.45), "cloud_cover": 0.5, "sun_size": 0.045, "disk": 10.0, "stars": 0.15, "moon": 0.0,
 		"ambient": Color(0.55, 0.45, 0.5), "ambient_energy": 0.6, "sky_contrib": 0.7,
-		"fog": Color(0.72, 0.5, 0.38), "fog_density": 0.0065, "fog_height_density": 0.12,
+		"fog": Color(0.72, 0.5, 0.38), "fog_density": 0.0065, "fog_height_density": 0.12, "sun_scatter": 0.18,
 		"vfog_density": 0.018, "vfog_albedo": Color(1.0, 0.8, 0.65), "vfog_emission": Color(0, 0, 0),
 		"exposure": 1.1, "lamps": 1.0, "flood": 0.7, "pollen": true, "fireflies": true, "glow_threshold": 0.9,
 	},
@@ -37,7 +37,7 @@ const TOD := {
 		"top": Color(0.008, 0.012, 0.035), "horizon": Color(0.04, 0.06, 0.09), "ground": Color(0.01, 0.012, 0.01),
 		"cloud": Color(0.06, 0.07, 0.1), "cloud_cover": 0.35, "sun_size": 0.03, "disk": 6.0, "stars": 1.0, "moon": 1.0,
 		"ambient": Color(0.18, 0.24, 0.38), "ambient_energy": 0.35, "sky_contrib": 0.3,
-		"fog": Color(0.04, 0.06, 0.09), "fog_density": 0.012, "fog_height_density": 0.2,
+		"fog": Color(0.04, 0.06, 0.09), "fog_density": 0.012, "fog_height_density": 0.2, "sun_scatter": 0.0,
 		"vfog_density": 0.025, "vfog_albedo": Color(0.6, 0.7, 0.9), "vfog_emission": Color(0.002, 0.003, 0.006),
 		"exposure": 1.35, "lamps": 2.4, "flood": 3.2, "pollen": false, "fireflies": true, "glow_threshold": 0.75,
 	},
@@ -55,8 +55,11 @@ func _ready() -> void:
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_white = 6.0
+	# AgX keeps bright highlights (sun, muzzle flashes, Thorn glow) from
+	# clipping to flat colour and desaturates them the way film does
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	env.tonemap_agx_white = 12.0
+	env.tonemap_agx_contrast = 1.15
 	env.fog_enabled = true
 	env.fog_sky_affect = 0.3
 	env.fog_height = 1.5
@@ -70,6 +73,10 @@ func _ready() -> void:
 	env.ssao_intensity = 2.2
 	env.ssao_light_affect = 0.15
 	env.ssil_radius = 6.0
+	env.ssr_max_steps = 64
+	env.ssr_fade_in = 0.15
+	env.ssr_fade_out = 2.0
+	env.ssr_depth_tolerance = 0.25
 	env.sdfgi_use_occlusion = true
 	env.sdfgi_cascades = 4
 	env.sdfgi_min_cell_size = 0.25
@@ -164,6 +171,7 @@ func apply_time_of_day(name: String) -> void:
 	env.ambient_light_sky_contribution = t.sky_contrib
 	env.fog_light_color = t.fog
 	env.fog_height_density = t.fog_height_density
+	env.fog_sun_scatter = t.sun_scatter
 	env.volumetric_fog_density = t.vfog_density
 	env.volumetric_fog_albedo = t.vfog_albedo
 	env.volumetric_fog_emission = t.vfog_emission
@@ -195,6 +203,7 @@ func _apply_fog_density() -> void:
 func apply_quality(s) -> void:
 	env.ssao_enabled = s.get_v("ssao")
 	env.ssil_enabled = s.get_v("ssil")
+	env.ssr_enabled = s.get_v("ssr")
 	env.sdfgi_enabled = s.get_v("sdfgi")
 	env.glow_enabled = s.get_v("glow")
 	vol_fog_on = s.get_v("volumetric_fog")

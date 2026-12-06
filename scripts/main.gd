@@ -75,6 +75,8 @@ func _ready() -> void:
 			settings.values["vegetation"] = a.get_slice("=", 1)
 		elif a.begins_with("--models="):
 			settings.values["models"] = a.get_slice("=", 1)
+		elif a.begins_with("--materials="):
+			settings.values["materials"] = a.get_slice("=", 1)
 		elif a.begins_with("--difficulty="):
 			settings.values["difficulty"] = a.get_slice("=", 1)
 		elif a.begins_with("--preset="):
@@ -101,6 +103,7 @@ func _ready() -> void:
 	arena.name = "Arena"
 	arena.vegetation_style = settings.get_v("vegetation")
 	ModelKit.enabled = settings.get_v("models") == "kit" and ModelKit.available()
+	Shaders.use_hd = settings.get_v("materials") == "hd" and Shaders.hd_available()
 	world.add_child(arena)
 	arena.build()
 	print("Arena built in %d ms" % (Time.get_ticks_msec() - t0))
@@ -145,7 +148,7 @@ func _ready() -> void:
 	waves.announce.connect(func(t): hud.show_banner("WARNING", t, 4.0))
 	settings.changed.connect(apply_settings)
 	apply_settings("*")
-	for test in ["padtest", "weapontest"]:
+	for test in ["padtest", "weapontest", "views"]:
 		if OS.get_cmdline_user_args().has("--" + test):
 			var t: Node = load("res://tests/%s.gd" % test).new()
 			t.main = self
@@ -246,7 +249,7 @@ func _menu_mouse_mode() -> int:
 
 func apply_settings(key: String = "*") -> void:
 	var s := settings
-	if key == "vegetation" or key == "models":
+	if key in ["vegetation", "models", "materials"]:
 		# the level is built once at load, so rebuild it
 		SettingsScript.quick_start = false
 		get_tree().paused = false
@@ -266,13 +269,23 @@ func apply_settings(key: String = "*") -> void:
 	# viewport / upscaling / anti-aliasing
 	var vp := get_viewport()
 	var up: int = s.get_v("upscaler")
-	vp.scaling_3d_mode = [Viewport.SCALING_3D_MODE_BILINEAR, Viewport.SCALING_3D_MODE_FSR, Viewport.SCALING_3D_MODE_FSR2][up]
+	if up >= 3 and RenderingServer.get_current_rendering_driver_name() != "metal":
+		up -= 2   # MetalFX needs the Metal renderer: use the matching FSR
+	vp.scaling_3d_mode = [Viewport.SCALING_3D_MODE_BILINEAR, Viewport.SCALING_3D_MODE_FSR, Viewport.SCALING_3D_MODE_FSR2,
+		Viewport.SCALING_3D_MODE_METALFX_SPATIAL, Viewport.SCALING_3D_MODE_METALFX_TEMPORAL][up]
 	vp.scaling_3d_scale = s.get_v("render_scale")
 	var aa: int = s.get_v("aa")
-	var fsr2 := up == 2
-	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_DISABLED][aa] if not fsr2 else Viewport.MSAA_DISABLED
-	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if aa == 1 and not fsr2 else Viewport.SCREEN_SPACE_AA_DISABLED
-	vp.use_taa = aa == 4 and not fsr2
+	# temporal upscalers do their own anti-aliasing
+	var temporal := up == 2 or up == 4
+	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED][aa] if not temporal else Viewport.MSAA_DISABLED
+	var ssaa := Viewport.SCREEN_SPACE_AA_DISABLED
+	if not temporal and aa == 1:
+		ssaa = Viewport.SCREEN_SPACE_AA_FXAA
+	elif not temporal and aa == 5:
+		ssaa = Viewport.SCREEN_SPACE_AA_SMAA
+	vp.screen_space_aa = ssaa
+	vp.use_taa = aa == 4 and not temporal
+	vp.use_debanding = true
 	vp.positional_shadow_atlas_size = 4096 if int(s.get_v("shadows")) >= 3 else 2048
 	# display
 	if not autotest:

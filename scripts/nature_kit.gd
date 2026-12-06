@@ -63,6 +63,9 @@ func _convert(m: Material, sway: float, sway_height: float, tint: Color) -> Mate
 	var bm := m as BaseMaterial3D
 	var n := bm.resource_name.to_lower()
 	var foliage := n.contains("leaf") or n.contains("leaves") or n.contains("grass") or n.contains("flower")
+	if Shaders.use_hd and n == "rocks":
+		# photoscanned rock surface, mapped in world space so every boulder differs
+		return Shaders.hd_structure_material("rock_face", 0.45, Color(1.05, 1.05, 1.0), 0.7, 1.0, 0.0, 0.15)
 	if not foliage or bm.albedo_texture == null:
 		bm.roughness = maxf(bm.roughness, 0.85)
 		return bm

@@ -14,12 +14,14 @@ const DEFAULTS := {
 	"preset": "high",
 	"time_of_day": "day",
 	"vegetation": "kit",
+	"materials": "hd",
 	"difficulty": "normal",
 	"models": "kit",
 	# graphics
 	"shadows": 3,
 	"ssao": true,
 	"ssil": false,
+	"ssr": true,
 	"sdfgi": false,
 	"volumetric_fog": true,
 	"vol_fog_quality": 0,
@@ -53,22 +55,22 @@ const DEFAULTS := {
 }
 
 ## Keys that presets control. Changing one of these switches the preset to "custom".
-const PRESET_KEYS := ["shadows", "ssao", "ssil", "sdfgi", "volumetric_fog", "vol_fog_quality",
+const PRESET_KEYS := ["shadows", "ssao", "ssil", "ssr", "sdfgi", "volumetric_fog", "vol_fog_quality",
 	"glow", "grass_density", "wind", "decals", "render_scale", "upscaler", "aa"]
 
 const PRESETS := {
-	"low": {"shadows": 1, "ssao": false, "ssil": false, "sdfgi": false, "volumetric_fog": false,
+	"low": {"shadows": 1, "ssao": false, "ssil": false, "ssr": false, "sdfgi": false, "volumetric_fog": false,
 		"vol_fog_quality": 0, "glow": true, "grass_density": 0.35, "wind": true, "decals": true,
 		"render_scale": 0.67, "upscaler": 1, "aa": 1},
-	"medium": {"shadows": 2, "ssao": true, "ssil": false, "sdfgi": false, "volumetric_fog": false,
+	"medium": {"shadows": 2, "ssao": true, "ssil": false, "ssr": false, "sdfgi": false, "volumetric_fog": false,
 		"vol_fog_quality": 0, "glow": true, "grass_density": 0.7, "wind": true, "decals": true,
-		"render_scale": 0.8, "upscaler": 1, "aa": 2},
-	"high": {"shadows": 3, "ssao": true, "ssil": false, "sdfgi": false, "volumetric_fog": true,
+		"render_scale": 0.8, "upscaler": 1, "aa": 5},
+	"high": {"shadows": 3, "ssao": true, "ssil": false, "ssr": true, "sdfgi": false, "volumetric_fog": true,
 		"vol_fog_quality": 0, "glow": true, "grass_density": 1.0, "wind": true, "decals": true,
-		"render_scale": 0.85, "upscaler": 1, "aa": 2},
-	"ultra": {"shadows": 4, "ssao": true, "ssil": true, "sdfgi": true, "volumetric_fog": true,
+		"render_scale": 0.85, "upscaler": 1, "aa": 5},
+	"ultra": {"shadows": 4, "ssao": true, "ssil": true, "ssr": true, "sdfgi": true, "volumetric_fog": true,
 		"vol_fog_quality": 1, "glow": true, "grass_density": 1.6, "wind": true, "decals": true,
-		"render_scale": 1.0, "upscaler": 0, "aa": 3},
+		"render_scale": 1.0, "upscaler": 0, "aa": 4},
 }
 
 ## UI description of every option. type: choice | toggle | slider
@@ -83,6 +85,8 @@ const OPTIONS := [
 		"hint": "Contact shadows in corners and under foliage."},
 	{"tab": "Graphics", "key": "ssil", "label": "Indirect light (SSIL)", "type": "toggle",
 		"hint": "Screen-space light bounce. Moderate cost."},
+	{"tab": "Graphics", "key": "ssr", "label": "Screen-space reflections", "type": "toggle",
+		"hint": "Reflections on wet mud, puddles and metal. Moderate cost."},
 	{"tab": "Graphics", "key": "sdfgi", "label": "Global illumination (SDFGI)", "type": "toggle",
 		"hint": "Real-time bounced light from the sun, moon and lamps. Expensive: Ultra / M4 Pro."},
 	{"tab": "Graphics", "key": "volumetric_fog", "label": "Volumetric fog", "type": "toggle",
@@ -99,16 +103,20 @@ const OPTIONS := [
 		"min": 0.5, "max": 1.0, "step": 0.01, "fmt": "%d%%", "fmt_mul": 100.0,
 		"hint": "Renders 3D below screen resolution and upscales. The biggest performance lever on Retina screens."},
 	{"tab": "Graphics", "key": "upscaler", "label": "Upscaler", "type": "choice",
-		"choices": [["Bilinear", 0], ["AMD FSR 1", 1], ["AMD FSR 2", 2]],
-		"hint": "FSR 2 looks best below 100% scale and replaces anti-aliasing."},
+		"choices": [["Bilinear", 0], ["AMD FSR 1", 1], ["AMD FSR 2", 2], ["MetalFX Spatial", 3], ["MetalFX Temporal", 4]],
+		"hint": "FSR 2 and MetalFX Temporal look best below 100% scale and replace anti-aliasing. MetalFX is Apple's upscaler (Mac only; elsewhere it falls back to the matching FSR)."},
 	{"tab": "Graphics", "key": "aa", "label": "Anti-aliasing", "type": "choice",
-		"choices": [["Off", 0], ["FXAA", 1], ["MSAA 2x", 2], ["MSAA 4x", 3], ["TAA", 4]]},
+		"choices": [["Off", 0], ["FXAA", 1], ["SMAA", 5], ["MSAA 2x", 2], ["MSAA 4x", 3], ["TAA", 4]],
+		"hint": "SMAA smooths foliage edges, which MSAA doesn't. TAA is the steadiest but slightly softer."},
 	{"tab": "World", "key": "time_of_day", "label": "Time of day", "type": "choice",
 		"choices": [["Day", "day"], ["Dusk", "dusk"], ["Night", "night"]],
 		"hint": "Night: the outpost floodlights come on, the Thorn glow, and you carry a flashlight (T)."},
 	{"tab": "World", "key": "vegetation", "label": "Vegetation style", "type": "choice",
 		"choices": [["Stylized asset pack", "kit"], ["Procedural", "procedural"]],
 		"hint": "Stylized uses the Quaternius nature pack if it has been downloaded (tools/fetch_assets.py). Changing this rebuilds the level."},
+	{"tab": "World", "key": "materials", "label": "Surface materials", "type": "choice",
+		"choices": [["Photoscanned (HD)", "hd"], ["Procedural", "procedural"]],
+		"hint": "Photoscanned uses the Poly Haven texture pack (2K, CC0) on the ground, buildings and rocks if it has been downloaded (tools/fetch_assets.py). Changing this rebuilds the level."},
 	{"tab": "World", "key": "models", "label": "Enemy & weapon models", "type": "choice",
 		"choices": [["Animated asset pack", "kit"], ["Procedural", "procedural"]],
 		"hint": "Animated robots, textured guns and pickups from the Quaternius sci-fi packs, overgrown by the Thorn. Changing this rebuilds the level."},
@@ -155,6 +163,11 @@ func _init() -> void:
 	if cf.load(PATH) == OK:
 		for k in DEFAULTS.keys():
 			values[k] = cf.get_value("settings", k, DEFAULTS[k])
+		# A named preset follows its current definition, so options added in
+		# an update (or retuned presets) reach players who never customised.
+		if PRESETS.has(values.preset):
+			for k in PRESETS[values.preset].keys():
+				values[k] = PRESETS[values.preset][k]
 	else:
 		first_run = true
 		var rec := recommended_preset()
