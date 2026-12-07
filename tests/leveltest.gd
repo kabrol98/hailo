@@ -79,6 +79,8 @@ const KNOWN := [
 ]
 var known := 0
 
+## registry keys a level may leave out (views.gd falls back to orbit views)
+const OPTIONAL_KEYS := ["views"]
 ## atmosphere.gd keys a level may set that aren't in its TOD table
 const OPTIONAL_ATMOS := {"aurora": 0.0, "pollen_color": Color(), "firefly_color": Color()}
 
@@ -144,7 +146,8 @@ func _check_registry(ids: Array) -> void:
 		var missing: Array = []
 		for k in ref:
 			if not e.has(k):
-				missing.append(k)
+				if not OPTIONAL_KEYS.has(k):
+					missing.append(k)
 			elif typeof(e[k]) != typeof(ref[k]):
 				missing.append("%s (is %s, want %s)" % [k, type_string(typeof(e[k])), type_string(typeof(ref[k]))])
 		_check("registry: '%s' has every key the jungle entry has" % id, missing.is_empty(), ", ".join(missing))
