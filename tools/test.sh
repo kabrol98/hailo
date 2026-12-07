@@ -7,7 +7,8 @@
 #   tools/test.sh [quick|full] [--level=<id>[,<id>]] [--only=<regex>] [-j N] [--list]
 #
 #   quick (default)  script check, weapontest, padtest, and per level: navtest,
-#                    leveltest (when tests/leveltest.gd exists) and a bot run.
+#                    leveltest (when tests/leveltest.gd exists) and a bot run
+#                    from wave 3 (bulwarks and lancers).
 #                    About 30 s on an M-series Mac.
 #   full             quick + per level: a nightmare late-wave run and an easy
 #                    night run, and longer bot runs.
@@ -54,6 +55,13 @@ EOF
 	code=$?
 	echo "$code" > "$LOG_DIR/$name.rc"
 	tail -1 "$LOG_DIR/$name.out" | sed "s/^/  $([ $code -eq 0 ] && echo '✓' || echo '✗') /"
+	# bot runs: enemies that stopped moving (scripts/stuck_watch.gd) don't fail
+	# the job, but they usually mean geometry an enemy wedges on, so say so
+	stuck=$(sed -n 's/^AUTOTEST DONE:.* stuck=\([0-9]*\).*/\1/p' "$LOG_DIR/$name.log" 2>/dev/null | tail -1)
+	if [ -n "$stuck" ] && [ "$stuck" != 0 ]; then
+		echo "    ⚠ $name: $stuck stuck enemies:"
+		grep '^STUCK' "$LOG_DIR/$name.log" | head -5 | sed 's/^/      /'
+	fi
 	exit 0
 fi
 
@@ -98,7 +106,10 @@ for l in $levels; do
 		add "bot-nightmare-$l" 300 'AUTOTEST DONE' "$BOT --autotest --difficulty=nightmare --wave=6 --level=$l --seconds=120"
 		add "bot-easy-night-$l" 300 'AUTOTEST DONE' "$BOT --autotest --godmode --difficulty=easy --tod=night --level=$l --seconds=90"
 	else
-		add "bot-$l" 300 'AUTOTEST DONE: .*kills=[1-9]' "$BOT --autotest --godmode --level=$l --seconds=120"
+		# from wave 3, so the quick run meets bulwarks (wave 3+) and lancers
+		# (wave 4+), the enemies most likely to wedge or misbehave; waves 1-2
+		# are covered by the full suite's run from wave 1
+		add "bot-$l" 300 'AUTOTEST DONE: .*kills=[1-9]' "$BOT --autotest --godmode --wave=3 --level=$l --seconds=120"
 	fi
 done
 if [ -n "$only" ]; then

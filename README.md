@@ -535,9 +535,10 @@ tests/views.gd       fixed-camera stills, every view x time of day (godot -- --a
 Physics runs on Jolt, which is built into Godot 4.6+ and set in
 `project.godot`.
 
-Tuning lives near the top of each script: weapon stats in `player.gd`
-(`weapons = [...]`), enemy stats in `enemy.gd` (`setup()`), and wave sizes in
-`waves.gd` (`_composition()`).
+Where the tuning lives: weapon stats in `weapons.gd` (`DEFS`, plus `START`,
+`RACK` and `ENEMY_WEAPON`), enemy stats in `enemy.gd` (`setup()`), wave sizes
+in `waves.gd` (`_composition()`), and the difficulty multipliers in
+`difficulty.gd` (`LEVELS`).
 
 ## Continuous integration
 
@@ -563,7 +564,7 @@ finishes in about 20 seconds on an M-series Mac:
 
 ```bash
 tools/setup_worktree.sh   # once per fresh clone / worktree: assets + import (~8 s)
-tools/test.sh             # quick: scripts, weapontest, padtest, navtest + a bot run per level
+tools/test.sh             # quick: scripts, weapontest, padtest, and per level navtest, leveltest + a bot run from wave 3
 tools/test.sh full        # exactly what CI runs
 tools/test.sh --level=desert --only=navtest   # a subset; --list shows the jobs
 ```
@@ -673,7 +674,7 @@ Extra flags: `--tod=day|dusk|night`, `--preset=low|medium|high|ultra`,
 `--shots=<dir>` (saves screenshots; needs a real renderer, not `--headless`),
 `--veg=kit|procedural`, `--models=kit|procedural`, `--wave=N` (start at wave
 N), `--shot-times=a,b,c` (when to take screenshots) and `--debug` (prints
-straggler enemy state). `stuck=N` on the `AUTOTEST DONE:` line counts enemies that went 10 s without moving 1 m while not attacking (each printed as `STUCK <type> at (x, y, z)`).
+straggler enemy state). `stuck=N` on the `AUTOTEST DONE:` line counts enemies that went 10 s without moving 1 m while not attacking (each printed as `STUCK <type> at (x, y, z)`). `tools/test.sh` flags bot runs with stuck enemies (⚠) without failing them.
 `--gallery` lines up one of each enemy in front of a
 frozen player and steps through hip fire and aiming on both guns. Add
 `--live` and the enemies attack, then the bot fights back.
