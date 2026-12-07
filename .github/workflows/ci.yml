@@ -132,19 +132,16 @@ jobs:
           version: ${{ env.GODOT_VERSION }}
           status: ${{ env.GODOT_STATUS }}
 
-      - name: Render fixed views (day)
+      - name: Render fixed views (day + night, one launch)
+        # Only here to catch shaders that fail to compile on a real renderer,
+        # so it renders small: lavapipe's cost scales with pixels (1600x900
+        # took ~8 min for these five stills).
         run: |
-          mkdir -p build/shots/day
-          xvfb-run -a -s "-screen 0 1600x900x24" \
-            tools/ci/godot_run.sh --name=render-day --timeout=900 --expect='saved view overview' -- \
-            --rendering-driver vulkan --audio-driver Dummy -- --autotest --godmode --views --shots="$PWD/build/shots/day" --only=fps,overview,bunker
-
-      - name: Render fixed views (night)
-        run: |
-          mkdir -p build/shots/night
-          xvfb-run -a -s "-screen 0 1600x900x24" \
-            tools/ci/godot_run.sh --name=render-night --timeout=900 --expect='saved view fps' -- \
-            --rendering-driver vulkan --audio-driver Dummy -- --autotest --godmode --views --tod=night --shots="$PWD/build/shots/night" --only=fps,trail
+          mkdir -p build/shots
+          xvfb-run -a -s "-screen 0 640x360x24" \
+            tools/ci/godot_run.sh --name=render --timeout=900 --expect='saved view overview' --expect='saved view trail' -- \
+            --rendering-driver vulkan --audio-driver Dummy --resolution 640x360 -- --autotest --godmode --views \
+            --tod=day,night --shots="$PWD/build/shots" --only=fps,overview,bunker,trail
 
       - name: Upload stills and logs
         if: always()
