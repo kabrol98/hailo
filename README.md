@@ -307,7 +307,7 @@ spawn afterwards.
 | Enemy damage | 60% | 100% | 140% | 175% |
 | Enemy health + shields | 80% | 100% | 125% | 150% |
 | Enemy accuracy / fire rate | lower / slower | — | higher / faster | highest / fastest |
-| Wave size | 75% | 100% | 130% | 150% |
+| Wave size (stalkers + troopers; bulwarks and lancers don't scale) | 75% | 100% | 130% | 150% |
 | Cache refills | 4 | 3 | 2 | 1 |
 | Drop chance (ammo / frags / health) | higher | — | lower | lowest |
 | Your shield recharge delay | 4.5 s | 4.5 s | 4.5 s | 6.3 s |
@@ -531,6 +531,7 @@ scripts/ammo_cache.gd     human + alien ammo caches with limited refills
 scripts/difficulty.gd     Easy / Normal / Hard / Nightmare multipliers
 tests/weapontest.gd  weapon-system test (godot --headless -- --weapontest)
 tests/padtest.gd     simulated-controller test (godot --headless -- --padtest)
+tests/gamerules.gd   game rules: waves, difficulty table, cache refills, best scores (godot --headless -- --test=gamerules)
 tests/navtest.gd     navmesh reachability per level (godot --headless -- --navtest --level=<id>)
 tests/leveltest.gd   registry, layout and enemy clearance per level (godot --headless -- --test=leveltest [--level=<id>])
 scripts/stuck_watch.gd  autotest: reports enemies that stop making progress (STUCK lines, stuck=N)
@@ -554,7 +555,7 @@ merge. The jobs:
 | Job | What it checks |
 |---|---|
 | `lint` | workflows (actionlint), shell scripts (shellcheck), Python tools (ruff), the asset manifest |
-| `test (asset packs)` / `test (procedural fallback)` | importing leaves no untracked `.uid` / `.import` files, then `tools/test.sh full`: every script parses and type-checks, the weapon and controller suites, and for every level the navmesh test plus three bot play-throughs (god mode, nightmare from wave 6 where the bot can die, easy at night). It runs once with the asset packs and once without them, as a fresh clone would |
+| `test (asset packs)` / `test (procedural fallback)` | importing leaves no untracked `.uid` / `.import` files, then `tools/test.sh full`: every script parses and type-checks, the weapon, controller and game-rules suites, and for every level the navmesh test plus three bot play-throughs (god mode, nightmare from wave 6 where the bot can die, easy at night). It runs once with the asset packs and once without them, as a fresh clone would |
 | `render` | the real Vulkan renderer (software, via lavapipe and Xvfb) draws fixed views by day and night. This catches shader compile errors that headless runs can't see. The stills are uploaded as the `render-stills` artifact |
 | `export` | builds and checks the macOS app the same way a release does. The zip is kept as a workflow artifact for a week |
 
@@ -569,7 +570,7 @@ finishes in about 20 seconds on an M-series Mac:
 
 ```bash
 tools/setup_worktree.sh   # once per fresh clone / worktree: assets + import (~8 s)
-tools/test.sh             # quick: scripts, weapontest, padtest, and per level navtest, leveltest + a bot run from wave 3
+tools/test.sh             # quick: scripts, weapontest, padtest, gamerules, and per level navtest, leveltest + a bot run from wave 3
 tools/test.sh full        # exactly what CI runs
 tools/test.sh --level=desert --only=navtest   # a subset; --list shows the jobs
 ```
@@ -753,6 +754,21 @@ Add `--difficulty=easy|normal|hard|nightmare` and `--level=<id>` to any run.
 Navigation test: `godot --headless -- --navtest --level=<id>` bakes the level's
 navmeshes (one per enemy size) and checks the Thorn can path from every spawn point to the player
 spawn and both ammo caches on each. It exits non-zero on any failure.
+
+Game-rules test: `godot --headless -- --test=gamerules` checks, against the
+tables above:
+- wave composition: which enemies show up from which wave, swarm waves with
+  twice the stalkers, waves that keep growing, and the difficulty wave sizes
+- the Difficulty table: enemy health, shields and damage, cache refills, your
+  shield recharge delay and the health for clearing a wave
+- the cache refill rule (at or below half, or out of frags) and the restock
+  before each swarm wave
+- best wave and score: kept per level and difficulty, saved on death, on
+  closing the window and on leaving a run, and counted toward the easiest
+  difficulty a run was played on
+
+It takes a few seconds and reloads the scene a few times (leaving a run and
+deploying another level both do).
 
 Controller test: `godot --headless -- --padtest` feeds simulated Xbox
 controller input into the real game. It checks menu navigation, look and

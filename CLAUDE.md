@@ -26,7 +26,7 @@ tools/setup_worktree.sh     # ~8 s: clones assets from the main checkout (APFS c
 ## Testing: use `tools/test.sh`
 
 ```bash
-tools/test.sh                         # quick, ~20 s: scripts, weapontest, padtest, per-level navtest, leveltest + bot run from wave 3
+tools/test.sh                         # quick, ~25 s: scripts, weapontest, padtest, gamerules, per-level navtest, leveltest + bot run from wave 3
 tools/test.sh full                    # exactly what CI runs (~25 s locally)
 tools/test.sh --level=desert --only=navtest|bot   # subsets; --list shows jobs
 ```

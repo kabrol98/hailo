@@ -6,9 +6,9 @@
 # Usage:
 #   tools/test.sh [quick|full] [--level=<id>[,<id>]] [--only=<regex>] [-j N] [--list]
 #
-#   quick (default)  script check, weapontest, padtest, and per level: navtest,
-#                    leveltest (when tests/leveltest.gd exists) and a bot run
-#                    from wave 3 (bulwarks and lancers).
+#   quick (default)  script check, weapontest, padtest, gamerules, and per level:
+#                    navtest, leveltest (when tests/leveltest.gd exists) and a
+#                    bot run from wave 3 (bulwarks and lancers).
 #                    About 30 s on an M-series Mac.
 #   full             quick + per level: a nightmare late-wave run and an easy
 #                    night run, and longer bot runs.
@@ -96,6 +96,7 @@ add() { printf '%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" >> "$spec"; }
 BOT='--headless --fixed-fps 60 --audio-driver Dummy --'
 add weapontest 300 'WEAPONTEST DONE: 0 failure' '--headless -- --weapontest'
 add padtest 300 'PADTEST DONE: 0 failure' '--headless -- --padtest'
+add gamerules 300 'GAMERULES DONE: 0 failure' '--headless --audio-driver Dummy -- --test=gamerules'
 for l in $levels; do
 	add "navtest-$l" 180 'NAVTEST DONE: 0 failure' "--headless -- --navtest --level=$l"
 	if [ -f tests/leveltest.gd ]; then
