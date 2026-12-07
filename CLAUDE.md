@@ -5,6 +5,10 @@ hand-edited scenes); `scripts/main.gd` is the entry. Read `README.md` for the
 game, the level framework ("To add a level") and every CLI flag ("Automated
 test mode").
 
+Project skills (`.claude/skills/`): **add-level** (building a map end to end),
+**verify-change** (which checks to run for which change, and landing) and
+**perf-investigation** (benchmarking with `tools/bench.sh`).
+
 ## First thing in a fresh worktree
 
 ```bash
@@ -65,6 +69,9 @@ admin-merge around a red or missing check.
   engine logs an ERROR (which fails godot_run.sh).
 - Known harmless log lines: `Parameter "m" is null` (allow-listed),
   `WARNING: N ObjectDB instances were leaked at exit`.
+- Don't assert tight wall-clock budgets in tests. CI runners are ~2-3x slower
+  than this Mac and run four Godot jobs at once (a 1.5 s build budget flaked
+  at 1.57 s). Assert counts (draws, nodes, hashes) instead, or use a generous budget.
 - Commit the `.gd.uid` Godot writes next to every new script and the
   `.import` next to every new image (CI fails when an import creates
   untracked files).
