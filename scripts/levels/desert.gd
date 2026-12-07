@@ -227,8 +227,9 @@ func _station() -> void:
 		var seg := (hz * 2 - 2.4) / 2
 		_box(Vector3(t, h, seg), Vector3(s * hx, h / 2, STATION_Z - 1.2 - seg / 2), c)
 		_box(Vector3(t, h, seg), Vector3(s * hx, h / 2, STATION_Z + 1.2 + seg / 2), c)
-		_box(Vector3(t, 0.9, 2.4), Vector3(s * hx, h - 0.45, STATION_Z), c)
-	_box(Vector3(3.0, 0.9, t), Vector3(0, h - 0.45, z1), c)
+		_box(Vector3(t, 0.4, 2.4), Vector3(s * hx, h - 0.2, STATION_Z), c)
+	# door headers start at 3.0 m so a bulwark (2.7 m tall) fits through
+	_box(Vector3(3.0, 0.4, t), Vector3(0, h - 0.2, z1), c)
 	_box(Vector3(hx * 2, 0.12, hz * 2), Vector3(0, 0.06, STATION_Z), c, Vector3.ZERO, false)
 	_box(Vector3(hx * 2 + t + 0.4, 0.4, hz * 2 + t + 0.4), Vector3(0, h + 0.2, STATION_Z), c)
 	var top := h + 0.4
