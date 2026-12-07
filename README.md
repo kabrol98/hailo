@@ -488,6 +488,7 @@ tools/fetch_assets.py  downloads + verifies the packs
 tools/setup_worktree.sh  readies a fresh clone / worktree: assets (cloned from the main checkout) + import
 tools/test.sh        runs every test suite in parallel, as CI does (tools/test.sh [quick|full])
 tools/ci/            CI helpers: godot_run.sh (pass/fail rules), check_scripts.sh, export_macos.sh
+tools/bench.sh       frame-time benchmarks (tools/bench/bench.gd harness, tools/bench_compare.py; see Benchmarking)
 tools/make_arm64_template.py  arm64-only macOS export template (for releases)
 install.sh           curl | bash installer for the release builds
 export_presets.cfg   macOS (arm64) export preset
@@ -517,7 +518,6 @@ tests/weapontest.gd  weapon-system test (godot --headless -- --weapontest)
 tests/padtest.gd     simulated-controller test (godot --headless -- --padtest)
 tests/navtest.gd     navmesh reachability per level (godot --headless -- --navtest --level=<id>)
 tests/views.gd       fixed-camera stills for comparing visuals (godot -- --autotest --godmode --views --shots=<dir>)
-tools/bench.sh       frame-time benchmarks (tools/bench/bench.gd harness, tools/bench_compare.py; see Benchmarking)
 ```
 
 Physics runs on Jolt, which is built into Godot 4.6+ and set in
