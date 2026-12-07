@@ -486,7 +486,10 @@ fireflies.
 
 ```
 main.tscn            entry scene (just runs scripts/main.gd)
-scripts/main.gd      input map, game states, applies settings, save file
+scripts/main.gd      world assembly, game states, applies settings
+scripts/input_map.gd keyboard / mouse and controller bindings
+scripts/save_data.gd the save file: best wave / score per level and difficulty
+scripts/test_hooks.gd  automated test mode: --test runner, autotest lines, --shots / --showcase / --gallery / --card
 scripts/settings.gd  options, presets, chip detection (drives the settings UI)
 scripts/ui.gd        home / mission select / settings / controls / pause / death menus
 scripts/atmosphere.gd  sky, sun/moon, post-processing, time of day, fireflies
@@ -516,7 +519,10 @@ scripts/levels/arctic.gd  the Frost Array level
 scripts/levels/ship.gd    the Thorn Hulk level (alien ship)
 scripts/levels/city.gd    the Meridian Block level
 assets/levels/       level card images for the mission screen (rendered with --card)
-scripts/player.gd    movement, shields/health, weapons, grenades, melee
+scripts/player.gd    movement, input and aim assist, shields/health, damage, score, pickups
+scripts/player_combat.gd  firing, ammo/heat, reload/switch, weapon pickups, grenades, melee
+scripts/viewmodel.gd the weapon in hand: models, muzzle flash, bob/sway/kick
+scripts/player_bot.gd  the --autotest bot
 scripts/enemy.gd     the four Thorn enemy types and their AI
 scripts/waves.gd     wave composition and spawning
 scripts/hud.gd       in-game HUD and radar
@@ -542,9 +548,10 @@ Physics runs on Jolt, which is built into Godot 4.6+ and set in
 `project.godot`.
 
 Where the tuning lives: weapon stats in `weapons.gd` (`DEFS`, plus `START`,
-`RACK` and `ENEMY_WEAPON`), enemy stats in `enemy.gd` (`setup()`), wave sizes
-in `waves.gd` (`_composition()`), and the difficulty multipliers in
-`difficulty.gd` (`LEVELS`).
+`RACK` and `ENEMY_WEAPON`), player movement and shield tuning in `player.gd`,
+enemy stats in `enemy.gd` (`setup()`), wave sizes in `waves.gd`
+(`_composition()`), and the difficulty multipliers in `difficulty.gd`
+(`LEVELS`).
 
 ## Continuous integration
 

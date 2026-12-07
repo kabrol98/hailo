@@ -25,7 +25,7 @@ const Levels = preload("res://scripts/levels.gd")
 var main: Node
 
 const DEFAULT_FOV := 62.0
-const CARD_FOV := 55.0   # same as main.gd's card render
+const CARD_FOV := 55.0   # same as test_hooks.gd's card render
 ## frames to wait after moving the camera, and after changing time of day
 ## (volumetric fog, the sky's radiance map and SDFGI need a moment to settle)
 var settle := 10
