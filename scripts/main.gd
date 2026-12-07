@@ -1,5 +1,7 @@
 extends Node3D
-## Entry point: input map, world assembly, settings application and game states.
+## Entry point: world assembly, settings application and game states. The
+## input map is in input_map.gd, the save file in save_data.gd and the
+## command-line test / debug hooks in test_hooks.gd.
 ## States: home, mission, loading, settings, controls, playing, pause, dead
 ## (and "card" while rendering a level card with --card=<level>)
 
@@ -7,7 +9,6 @@ const ModelKit = preload("res://scripts/model_kit.gd")
 const Levels = preload("res://scripts/levels.gd")
 const PlayerScript = preload("res://scripts/player.gd")
 const WavesScript = preload("res://scripts/waves.gd")
-const EnemyScript = preload("res://scripts/enemy.gd")
 const HudScript = preload("res://scripts/hud.gd")
 const UiScript = preload("res://scripts/ui.gd")
 const SettingsScript = preload("res://scripts/settings.gd")
@@ -15,12 +16,12 @@ const AtmosphereScript = preload("res://scripts/atmosphere.gd")
 const Shaders = preload("res://scripts/shaders.gd")
 const Decals = preload("res://scripts/decals.gd")
 const Sfx = preload("res://scripts/sfx.gd")
-const Showcase = preload("res://scripts/showcase.gd")
 const Gamepad = preload("res://scripts/gamepad.gd")
 const Difficulty = preload("res://scripts/difficulty.gd")
 const WeaponPickup = preload("res://scripts/weapon_pickup.gd")
-
-const STATS_PATH := "user://verdant_hold.cfg"
+const InputMapSetup = preload("res://scripts/input_map.gd")
+const SaveData = preload("res://scripts/save_data.gd")
+const TestHooks = preload("res://scripts/test_hooks.gd")
 
 var settings: Node
 var gamepad: Node
@@ -47,21 +48,8 @@ var _orbit_t := 0.0
 var autotest := false
 var autotest_time := 0.0
 var autotest_limit := 90.0
-var _shot_i := 0
-var _shot_dir := ""
-## --card=<level>: render that level's mission-screen card image and quit.
-var _card_level := ""
-var _card_t := 0.0
-var showcase: Array = []
-var _sc_t := 0.0
-## Test scripts still to run (--test=a,b or the older --padtest style flags),
-## one after another, and the failures counted so far. See _start_tests().
-## Static, so a test may reload the scene (leave a run, deploy another level)
-## and carry on: the queue and the count survive, and the new scene doesn't
-## start the tests over.
-static var _tests: Array = []
-static var _test_fails := 0
-static var _tests_started := false
+## --test runner, autotest reporting, --shots / --showcase / --gallery / --card.
+var hooks: TestHooks
 ## Autotest only: reports enemies that stop making progress (STUCK lines).
 var stuck_watch: Node
 
@@ -73,12 +61,7 @@ func _ready() -> void:
 	for a in args:
 		if a.begins_with("--seconds="):
 			autotest_limit = float(a.get_slice("=", 1))
-		elif a.begins_with("--shots="):
-			_shot_dir = a.get_slice("=", 1)
-		elif a.begins_with("--showcase="):
-			showcase = Array(a.get_slice("=", 1).split(","))
-		elif a.begins_with("--card="):
-			_card_level = a.get_slice("=", 1)
+	hooks = TestHooks.new(self)
 	settings = SettingsScript.new()
 	settings.name = "Settings"
 	add_child(settings)
@@ -107,9 +90,9 @@ func _ready() -> void:
 			settings.values["preset"] = pn
 			for k in SettingsScript.PRESETS[pn].keys():
 				settings.values[k] = SettingsScript.PRESETS[pn][k]
-	if _card_level != "":
-		_setup_card_render()
-	_setup_input()
+	if hooks.card_level != "":
+		hooks.setup_card_render()
+	InputMapSetup.setup()
 	Difficulty.level = settings.get_v("difficulty")
 	if not Levels.has(str(settings.get_v("level"))):
 		settings.values["level"] = "jungle"
@@ -181,13 +164,13 @@ func _ready() -> void:
 	waves.announce.connect(func(t): hud.show_banner("WARNING", t, 4.0))
 	settings.changed.connect(apply_settings)
 	apply_settings("*")
-	_start_tests()
-	if not showcase.is_empty():
+	hooks.start_tests()
+	if not hooks.showcase.is_empty():
 		autotest_limit = 0.0
-		for c in showcase:
-			autotest_limit += float(Showcase.clip(c).dur)
+		for c in hooks.showcase:
+			autotest_limit += float(TestHooks.Showcase.clip(c).dur)
 		waves.intermission = 2.0
-	if _card_level != "":
+	if hooks.card_level != "":
 		state = "card"
 		get_tree().paused = true
 		menu_cam.current = true
@@ -199,121 +182,10 @@ func _ready() -> void:
 		go_home_screen()
 
 
-## Test hooks: `--test=<name>[,<name>...]` loads res://tests/<name>.gd (the
-## older `--padtest`, `--weapontest`, `--views` and `--navtest` flags still
-## work). Tests run one after another; each ends by calling test_finished().
-func _start_tests() -> void:
-	if _tests_started:
-		return
-	_tests_started = true
-	var args := OS.get_cmdline_user_args()
-	for a in args:
-		if a.begins_with("--test="):
-			for n in a.get_slice("=", 1).split(",", false):
-				if not _tests.has(n):
-					_tests.append(n)
-	for n in ["padtest", "weapontest", "views", "navtest"]:
-		if args.has("--" + n) and not _tests.has(n):
-			_tests.append(n)
-	if not _tests.is_empty():
-		_next_test.call_deferred()
-
-
-## Called by a test when it is done, with its failure count. Starts the next
-## test, or quits with the total failures once every test has run.
+## Called by a test (res://tests/<name>.gd) when it is done, with its failure
+## count; see TestHooks.test_finished().
 func test_finished(fails: int) -> void:
-	_test_fails += fails
-	if _tests.is_empty():
-		get_tree().quit(_test_fails)
-	else:
-		_next_test.call_deferred()
-
-
-func _next_test() -> void:
-	var n: String = _tests.pop_front()
-	var path := "res://tests/%s.gd" % n
-	if not ResourceLoader.exists(path):
-		push_error("unknown test '%s': no %s" % [n, path])
-		test_finished(1)
-		return
-	var script: Script = load(path)
-	if script == null or not script.can_instantiate():
-		push_error("test '%s' failed to load (%s)" % [n, path])
-		test_finished(1)
-		return
-	print("TEST %s" % n)
-	var t: Node = script.new()
-	t.main = self
-	add_child(t)
-
-
-func _setup_input() -> void:
-	# keyboard / mouse, then the controller (Xbox layout; Godot maps other
-	# controllers onto the same buttons)
-	_bind("move_forward", [KEY_W, KEY_UP], [], [], [[JOY_AXIS_LEFT_Y, -1.0]], 0.2)
-	_bind("move_back", [KEY_S, KEY_DOWN], [], [], [[JOY_AXIS_LEFT_Y, 1.0]], 0.2)
-	_bind("move_left", [KEY_A, KEY_LEFT], [], [], [[JOY_AXIS_LEFT_X, -1.0]], 0.2)
-	_bind("move_right", [KEY_D, KEY_RIGHT], [], [], [[JOY_AXIS_LEFT_X, 1.0]], 0.2)
-	# look is read raw and shaped in player.gd (dead zone, curve, aim assist)
-	_bind("look_left", [], [], [], [[JOY_AXIS_RIGHT_X, -1.0]], 0.0)
-	_bind("look_right", [], [], [], [[JOY_AXIS_RIGHT_X, 1.0]], 0.0)
-	_bind("look_up", [], [], [], [[JOY_AXIS_RIGHT_Y, -1.0]], 0.0)
-	_bind("look_down", [], [], [], [[JOY_AXIS_RIGHT_Y, 1.0]], 0.0)
-	_bind("jump", [KEY_SPACE], [], [JOY_BUTTON_A])
-	_bind("sprint", [KEY_SHIFT])
-	_bind("sprint_toggle", [], [], [JOY_BUTTON_LEFT_STICK])
-	_bind("crouch", [KEY_C, KEY_CTRL], [], [JOY_BUTTON_B])
-	_bind("reload", [KEY_R])
-	_bind("interact", [KEY_E])
-	# controller X: tap to reload, hold to pick up (player.gd)
-	_bind("pad_x", [], [], [JOY_BUTTON_X])
-	_bind("switch_weapon", [KEY_Q], [], [JOY_BUTTON_Y, JOY_BUTTON_LEFT_SHOULDER])
-	_bind("weapon_1", [KEY_1])
-	_bind("weapon_2", [KEY_2])
-	_bind("grenade", [KEY_G], [], [JOY_BUTTON_RIGHT_SHOULDER])
-	_bind("melee", [KEY_F, KEY_V], [], [JOY_BUTTON_RIGHT_STICK])
-	_bind("flashlight", [KEY_T], [], [JOY_BUTTON_DPAD_UP])
-	_bind("fire", [], [MOUSE_BUTTON_LEFT], [], [[JOY_AXIS_TRIGGER_RIGHT, 1.0]], 0.3)
-	_bind("aim", [], [MOUSE_BUTTON_RIGHT], [], [[JOY_AXIS_TRIGGER_LEFT, 1.0]], 0.3)
-	_bind("pause", [KEY_ESCAPE], [], [JOY_BUTTON_START])
-	# menus
-	_bind("ui_accept", [], [], [JOY_BUTTON_A])
-	_bind("ui_cancel", [], [], [JOY_BUTTON_B])
-	_bind("ui_up", [], [], [JOY_BUTTON_DPAD_UP], [[JOY_AXIS_LEFT_Y, -1.0]])
-	_bind("ui_down", [], [], [JOY_BUTTON_DPAD_DOWN], [[JOY_AXIS_LEFT_Y, 1.0]])
-	_bind("ui_left", [], [], [JOY_BUTTON_DPAD_LEFT], [[JOY_AXIS_LEFT_X, -1.0]])
-	_bind("ui_right", [], [], [JOY_BUTTON_DPAD_RIGHT], [[JOY_AXIS_LEFT_X, 1.0]])
-	_bind("tab_prev", [], [], [JOY_BUTTON_LEFT_SHOULDER])
-	_bind("tab_next", [], [], [JOY_BUTTON_RIGHT_SHOULDER])
-
-
-## Adds keys, mouse buttons, joypad buttons and joypad axes ([axis, direction])
-## to an action. `deadzone` < 0 keeps an existing action's dead zone.
-func _bind(action: String, keys: Array, buttons: Array = [], joy_buttons: Array = [],
-		joy_axes: Array = [], deadzone := -1.0) -> void:
-	if not InputMap.has_action(action):
-		InputMap.add_action(action, 0.5 if deadzone < 0.0 else deadzone)
-	elif deadzone >= 0.0:
-		InputMap.action_set_deadzone(action, deadzone)
-	for k in keys:
-		var ev := InputEventKey.new()
-		ev.physical_keycode = k
-		InputMap.action_add_event(action, ev)
-	for b in buttons:
-		var mb := InputEventMouseButton.new()
-		mb.button_index = b
-		InputMap.action_add_event(action, mb)
-	for jb in joy_buttons:
-		var e := InputEventJoypadButton.new()
-		e.button_index = jb
-		e.device = -1
-		InputMap.action_add_event(action, e)
-	for ja in joy_axes:
-		var m := InputEventJoypadMotion.new()
-		m.axis = ja[0]
-		m.axis_value = ja[1]
-		m.device = -1
-		InputMap.action_add_event(action, m)
+	hooks.test_finished(fails)
 
 
 func _on_device_changed(using_pad: bool) -> void:
@@ -560,8 +432,8 @@ func quit_game() -> void:
 
 
 func _process(delta: float) -> void:
-	if _card_level != "":
-		_run_card_render(delta)
+	if hooks.card_level != "":
+		hooks.run_card_render(delta)
 		return
 	if not game_started and menu_cam.current:
 		_orbit_t += delta * 0.04
@@ -572,174 +444,13 @@ func _process(delta: float) -> void:
 		menu_cam.look_at(c, Vector3.UP)
 	if not autotest:
 		return
-	autotest_time += delta
-	_take_shots()
-	_run_showcase(delta)
-	_run_gallery()
-	if Engine.get_process_frames() % 300 == 0:
-		print("AUTOTEST t=%.1f wave=%d alive_enemies=%d remaining=%d kills=%d hp=%.0f sh=%.0f fps=%d" % [
-			autotest_time, waves.wave, get_tree().get_nodes_in_group("enemy").size(), waves.remaining(),
-			player.kills, player.health, player.shield, Engine.get_frames_per_second()])
-		if OS.get_cmdline_user_args().has("--debug") and waves.remaining() <= 2:
-			for e in get_tree().get_nodes_in_group("enemy"):
-				print("   %s pos=%s vel=%s state=%s los=%s navfin=%s goal=%s next=%s floor=%s" % [e.type, e.global_position.snapped(Vector3.ONE * 0.1), e.velocity.snapped(Vector3.ONE * 0.1), e.state, e.los, e.agent.is_navigation_finished(), e.goal.snapped(Vector3.ONE * 0.1), e.agent.get_next_path_position().snapped(Vector3.ONE * 0.1), e.is_on_floor()])
-			print("   player=%s" % player.global_position.snapped(Vector3.ONE * 0.1))
-	if autotest_time >= autotest_limit or (state == "dead" and autotest_time > 3.0 and not player.godmode):
-		print("AUTOTEST DONE: wave=%d kills=%d score=%d alive=%s nodes=%d stuck=%d" % [waves.wave, player.kills, player.score, player.alive,
-			get_tree().get_node_count(), stuck_watch.reported.size() if stuck_watch else 0])
-		get_tree().quit()
-
-
-func _run_showcase(delta: float) -> void:
-	if showcase.is_empty():
-		return
-	_sc_t += delta
-	var t := _sc_t
-	for name in showcase:
-		var c := Showcase.clip(name)
-		if t <= float(c.dur) or name == showcase[-1]:
-			if name == "fps":
-				player.camera.current = true
-				hud.visible = true
-			else:
-				var s := Showcase.sample(c, t)
-				menu_cam.current = true
-				hud.visible = false
-				menu_cam.fov = 62.0
-				menu_cam.global_position = s[0]
-				menu_cam.look_at(s[1], Vector3.UP)
-			return
-		t -= float(c.dur)
-
-
-## Debug: --gallery lines up one of each enemy type in front of a frozen
-## player and steps through hip fire / aim on both weapons (pair with --shots).
-var _gallery_step := -1
-
-
-func _run_gallery() -> void:
-	if not OS.get_cmdline_user_args().has("--gallery"):
-		return
-	var live := OS.get_cmdline_user_args().has("--live")
-	if _gallery_step < 0:
-		_gallery_step = 0
-		waves.set_physics_process(false)
-		player.autobot = false
-		player.scripted = true
-		player.rotation.y += PI
-		var p: Vector3 = arena.player_spawn
-		var spots := [[-2.6, 5.5, "stalker"], [-0.6, 8.5, "trooper"], [1.6, 7.0, "trooper"], [-3.8, 12.0, "bulwark"], [3.8, 11.0, "lancer"], [0.8, 14.5, "trooper"]]
-		var fwd := -player.global_transform.basis.z
-		var right := player.global_transform.basis.x
-		for sp in spots:
-			var e := EnemyScript.new()
-			e.setup(sp[2], 4)
-			world.add_child(e)
-			var q: Vector3 = p + right * float(sp[0]) + fwd * float(sp[1])
-			q.y = arena.height_at(q.x, q.z) + 0.2
-			e.global_position = q
-			e.rotation.y = player.rotation.y
-			if live:
-				e.player = player
-		return
-	var t := autotest_time
-	if live:
-		# enemies close in on a frozen player for a few seconds, then the bot fights back
-		if t >= 7.0 and not player.autobot:
-			player.scripted = false
-			player.autobot = true
-		return
-	var steps := [[3.0, false, 0], [5.0, true, 0], [7.0, false, 1], [9.0, true, 1]]
-	for st in steps:
-		if t >= st[0]:
-			player.in_aim = st[1]
-			player.in_select = st[2]
-	# then visit the armory (pick up the Breacher) and the alien cache
-	if t >= 10.0 and _gallery_step == 0:
-		_gallery_step = 1
-		player.in_aim = false
-		for r in get_tree().get_nodes_in_group("weapon_rack"):
-			if r.rack_id == "breacher":
-				_gallery_face(r.global_position, 1.3, 0.25)
-	elif t >= 12.0 and _gallery_step == 1:
-		_gallery_step = 2
-		if player.interact_target:
-			player._take(player.interact_target)
-		player.rotation.y += PI * 0.85
-	elif t >= 14.0 and _gallery_step == 2:
-		_gallery_step = 3
-		for c in get_tree().get_nodes_in_group("ammo_cache"):
-			if c.family == "alien":
-				_gallery_face(c.global_position, 4.0, -0.15)
-
-
-func _gallery_face(target: Vector3, dist: float, pitch: float) -> void:
-	var dir := (target - player.global_position)
-	dir.y = 0.0
-	dir = dir.normalized()
-	var at := target - dir * dist
-	at.y = maxf(arena.height_at(at.x, at.z), target.y - 1.45 if target.y > 1.0 else arena.height_at(at.x, at.z)) + 0.05
-	player.global_position = at
-	player.velocity = Vector3.ZERO
-	player.rotation.y = atan2(-dir.x, -dir.z)
-	player.head.rotation.x = pitch
-
-
-## Screenshot helper for automated visual checks: --shots=<dir>
-func _take_shots() -> void:
-	if _shot_dir == "":
-		return
-	var times := [3.0, 6.0, 9.0, 11.0, 13.0, 15.0, 17.0]
-	var menus := true
-	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--shot-times="):
-			times = Array(a.get_slice("=", 1).split(",")).map(func(x): return float(x))
-			menus = false
-	if _shot_i < times.size() and autotest_time >= times[_shot_i]:
-		var img := get_viewport().get_texture().get_image()
-		img.save_png("%s/shot_%d.png" % [_shot_dir, _shot_i])
-		print("saved shot %d" % _shot_i)
-		_shot_i += 1
-		if not menus:
-			return
-		if _shot_i == 3:
-			menu_cam.current = true
-			game_started = false
-			hud.visible = false
-			ui.show_screen("home")
-		elif _shot_i == 4:
-			ui.show_screen("settings")
-			if OS.get_cmdline_user_args().has("--shot-controls"):
-				ui.tabs.current_tab = 3   # Controller
-		elif _shot_i == 5:
-			ui.show_screen("controls")
-		elif _shot_i == 6:
-			ui.open_mission()
+	hooks.process_autotest(delta)
 
 
 # ---------------------------------------------------------------- stats
 
-## Best wave / score are kept per level and difficulty. The jungle keeps the
-## keys from before there were levels ("best_wave_hard"), and older saves
-## without any suffix count as jungle on Normal.
-static func _stat_key(kind: String, level: String, diff: String) -> String:
-	if level == "jungle":
-		return "%s_%s" % [kind, diff]
-	return "%s_%s_%s" % [kind, level, diff]
-
-
-## [best wave, best score] for a level on a difficulty.
-static func best_for(level: String, diff: String) -> Array:
-	var cf := ConfigFile.new()
-	if cf.load(STATS_PATH) != OK:
-		return [0, 0]
-	var legacy := level == "jungle" and diff == "normal"
-	return [cf.get_value("stats", _stat_key("best_wave", level, diff), cf.get_value("stats", "best_wave", 0) if legacy else 0),
-		cf.get_value("stats", _stat_key("best_score", level, diff), cf.get_value("stats", "best_score", 0) if legacy else 0)]
-
-
 func _load_stats() -> void:
-	var b := best_for(Levels.current, Difficulty.level)
+	var b := SaveData.best_for(Levels.current, Difficulty.level)
 	best_wave = b[0]
 	best_score = b[1]
 
@@ -752,62 +463,13 @@ func _record_run() -> bool:
 		return false
 	_run_recorded = true
 	var diff := run_difficulty if run_difficulty != "" else Difficulty.level
-	var b := best_for(Levels.current, diff)
-	if waves.wave < b[0] or (waves.wave == b[0] and player.score <= b[1]):
+	if not SaveData.record_best(Levels.current, diff, waves.wave, player.score):
 		return false
-	var cf := ConfigFile.new()
-	cf.load(STATS_PATH)
-	cf.set_value("stats", _stat_key("best_wave", Levels.current, diff), waves.wave)
-	cf.set_value("stats", _stat_key("best_score", Levels.current, diff), player.score)
-	cf.save(STATS_PATH)
 	_load_stats()
 	return true
 
 
-# ---------------------------------------------------------------- level cards
-
-## --card=<level>: Ultra graphics and the level's card time of day. Card runs
-## never save settings, so this doesn't touch the player's own.
-## While framing a new card, --card-shot=x,y,z,tx,ty,tz and --card-tod=dusk
-## override the level's entry; --card-out=<path> writes somewhere else.
-func _setup_card_render() -> void:
-	settings.values["level"] = _card_level
-	settings.values["time_of_day"] = Levels.info(_card_level).get("card_tod", "day")
-	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--card-tod="):
-			settings.values["time_of_day"] = a.get_slice("=", 1)
-	settings.values["preset"] = "ultra"
-	for k in SettingsScript.PRESETS.ultra.keys():
-		settings.values[k] = SettingsScript.PRESETS.ultra[k]
-	settings.values["fullscreen"] = false
-	settings.values["show_fps"] = false
-
-
-## Holds the card camera while shaders compile and lighting settles, then
-## saves a 960x540 JPEG to the level's `card` path and quits.
-func _run_card_render(delta: float) -> void:
-	var shot: Array = Levels.info().card_shot
-	var out := ProjectSettings.globalize_path(Levels.info().card)
-	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--card-shot="):
-			var f := a.get_slice("=", 1).split_floats(",")
-			shot = [Vector3(f[0], f[1], f[2]), Vector3(f[3], f[4], f[5])]
-		elif a.begins_with("--card-out="):
-			out = a.get_slice("=", 1)
-	menu_cam.fov = 55.0
-	menu_cam.global_position = shot[0]
-	menu_cam.look_at(shot[1], Vector3.UP)
-	ui.visible = false
-	_card_t += delta
-	if _card_t < 6.0:
-		return
-	var img := get_viewport().get_texture().get_image()
-	img.resize(960, 540, Image.INTERPOLATE_LANCZOS)
-	DirAccess.make_dir_recursive_absolute(out.get_base_dir())
-	var err := img.save_jpg(out, 0.88)
-	print("Card for '%s' saved to %s (%s)" % [Levels.current, out, error_string(err)])
-	get_tree().quit()
-
+# ---------------------------------------------------------------- waves
 
 func _on_wave_started(n: int) -> void:
 	WeaponPickup.on_wave_started(get_tree(), n)

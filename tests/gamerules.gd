@@ -25,6 +25,7 @@ const Weapons = preload("res://scripts/weapons.gd")
 const WeaponPickup = preload("res://scripts/weapon_pickup.gd")
 const Levels = preload("res://scripts/levels.gd")
 const SettingsScript = preload("res://scripts/settings.gd")
+const SaveData = preload("res://scripts/save_data.gd")
 
 ## The README "Difficulty" table: what the code is held to. shield_delay is
 ## seconds, wave_heal health points, the rest multipliers on Normal.
@@ -374,14 +375,13 @@ func _case(cache: Node, p: Node, setup: Callable, spends: bool, what: String) ->
 
 # ---------------------------------------------------------------- persistence
 
-# The save code's API, as far as this test uses it. If it moves out of
-# main.gd, these are the lines to change.
+# The save code's API (scripts/save_data.gd), as far as this test uses it.
 func _best(level: String, diff: String) -> Array:
-	return main.best_for(level, diff)
+	return SaveData.best_for(level, diff)
 
 
 func _stats_path() -> String:
-	return main.STATS_PATH
+	return SaveData.STATS_PATH
 
 
 ## Runs are started the way the mission screen does (deploy), given a wave and
