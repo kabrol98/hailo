@@ -111,13 +111,20 @@ func restock() -> void:
 	_light.visible = true
 
 
-## Every wave: expire forgotten ground weapons, restock the rack.
+## True when the armory and caches restock in the break before `wave`: the
+## one before each stalker swarm (waves 5, 10, 15...), so you face it stocked.
+static func restocks_before(wave: int) -> bool:
+	return wave > 1 and wave % RESTOCK_EVERY == 0
+
+
+static func restock_rack(tree: SceneTree) -> void:
+	for p in tree.get_nodes_in_group("weapon_rack"):
+		p.restock()
+
+
+## Every wave: expire forgotten ground weapons.
 static func on_wave_started(tree: SceneTree, wave: int) -> void:
 	current_wave = wave
-	var restock := wave > 1 and (wave - 1) % RESTOCK_EVERY == 0
-	if restock:
-		for p in tree.get_nodes_in_group("weapon_rack"):
-			p.restock()
 	for p in tree.get_nodes_in_group("weapon_pickup"):
 		if not p.rack and wave - int(p.last_touch) >= EXPIRE_WAVES:
 			p.expire()

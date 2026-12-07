@@ -19,7 +19,9 @@ const LEVELS := {
 		"card": "res://assets/levels/jungle.jpg",
 		# shown on the card when the image hasn't been rendered
 		"card_colors": [Color(0.05, 0.16, 0.06), Color(0.35, 0.5, 0.2)],
-		"resupply": "Resupply at the bunker cache",
+		# wave-cleared banner, and the extra line on the wave 1 banner
+		"resupply": "Resupply: ammo caches · armory on the bunker's back wall",
+		"intro": "Armory on the bunker's back wall · ammo caches by the east wall and at the crashed craft",
 		"fallen": "THE OUTPOST HAS FALLEN",
 		# menu camera circles `center` at `radius`, `height` metres up
 		"menu_orbit": {"center": Vector3(0, 2.5, -2), "radius": 46.0, "height": 20.0},
@@ -37,7 +39,8 @@ const LEVELS := {
 		"script": "res://scripts/levels/desert.gd",
 		"card": "res://assets/levels/desert.jpg",
 		"card_colors": [Color(0.42, 0.22, 0.1), Color(0.9, 0.7, 0.42)],
-		"resupply": "Resupply at the relay station cache",
+		"resupply": "Resupply: ammo caches · armory on the relay station's back wall",
+		"intro": "Armory on the station's back wall · ammo caches inside the station and by the buried dropship",
 		"fallen": "THE RELAY HAS FALLEN",
 		"menu_orbit": {"center": Vector3(0, 2.5, -3), "radius": 42.0, "height": 22.0},
 		"card_shot": [Vector3(-16, 7, 22), Vector3(4, 2.5, -6)],

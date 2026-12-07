@@ -122,8 +122,9 @@ func _bunker() -> void:
 		_box(Vector3(6.5, h, t), Vector3(4.75 * s, h / 2, cz + 6), c)
 		_box(Vector3(t, h, 4.5), Vector3(8 * s, h / 2, cz - 3.75), c)
 		_box(Vector3(t, h, 4.5), Vector3(8 * s, h / 2, cz + 3.75), c)
-		_box(Vector3(t, 0.9, 3.0), Vector3(8 * s, h - 0.45, cz), c)
-	_box(Vector3(3.0, 0.9, t), Vector3(0, h - 0.45, cz + 6), c)
+		_box(Vector3(t, 0.6, 3.0), Vector3(8 * s, h - 0.3, cz), c)
+	# door headers start at 3.0 m so a bulwark (2.7 m tall) fits through
+	_box(Vector3(3.0, 0.6, t), Vector3(0, h - 0.3, cz + 6), c)
 	# floor slab and roof
 	_box(Vector3(16.0, 0.12, 12.0), Vector3(0, 0.06, cz), mats.concrete, Vector3.ZERO, false)
 	_box(Vector3(16.6, 0.4, 12.6), Vector3(0, h + 0.2, cz), c)
