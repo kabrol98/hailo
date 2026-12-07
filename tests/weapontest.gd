@@ -179,10 +179,13 @@ func _run() -> void:
 	WeaponPickup.on_wave_started(get_tree(), w0 + 4)
 	await _frames(2)
 	_check("ground weapon survives 4 waves", _ground("carbine").size() == carbine_drop.size() and carbine_drop.size() > 0)
-	main._on_wave_started(6)
+	main._on_wave_started(w0 + 5)
 	await _secs(0.8)
 	_check("ground weapon expires after 5 untouched waves", _ground("carbine").is_empty())
-	_check("armory restocks (wave 6)", rb.is_in_group("weapon_pickup") and rb.state.get("id", "") == "breacher")
+	_check("armory doesn't restock after an ordinary wave", not rb.is_in_group("weapon_pickup"))
+	main._on_wave_cleared(4)
+	await _frames(2)
+	_check("armory restocks before the wave-5 swarm", rb.is_in_group("weapon_pickup") and rb.state.get("id", "") == "breacher")
 	# ---- human ammo cache: limited refills, only spent when needed, reset every 5 waves
 	var hc: Node = null
 	var ac: Node = null
@@ -200,15 +203,27 @@ func _run() -> void:
 	await _stand_at(hc, 0.3)
 	await _secs(0.3)
 	_check("human cache refills human weapons", p.weapons[bi].reserve == p.weapons[bi].max_reserve)
+	_check("cache also fills the magazine", p.weapons[bi].ammo == p.weapons[bi].mag)
 	_check("one refill spent", hc.refills == r0 - 1, "%d -> %d" % [r0, hc.refills])
 	await _secs(1.2)
 	_check("nothing to refill: no refill spent", hc.refills == r0 - 1)
+	# a half-used magazine with plenty in reserve isn't worth a refill
+	p.weapons[bi].ammo = 2
+	await _secs(2.2)
+	_check("partly used ammo doesn't spend a refill", hc.refills == r0 - 1 and p.weapons[bi].ammo == 2,
+		"refills %d, ammo %d" % [hc.refills, p.weapons[bi].ammo])
+	p.weapons[bi].reserve = 0
+	await _secs(1.2)
+	_check("low ammo spends exactly one refill", hc.refills == r0 - 2 and p.weapons[bi].ammo == p.weapons[bi].mag,
+		"refills %d" % hc.refills)
 	hc.refills = 0
 	p.weapons[bi].reserve = 0
 	await _secs(1.2)
 	_check("empty cache gives nothing", p.weapons[bi].reserve == 0)
 	main._on_wave_started(11)
-	_check("caches refill every 5 waves", hc.refills == hc.max_refills)
+	_check("caches don't refill at an ordinary wave start", hc.refills == 0)
+	main._on_wave_cleared(9)
+	_check("caches refill before every swarm wave", hc.refills == hc.max_refills)
 	# ---- alien cache recharges alien weapons
 	var spi: int = p._slot_of("spitter")
 	p.weapons[spi].battery = 0.1

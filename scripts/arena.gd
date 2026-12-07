@@ -414,6 +414,14 @@ func _armory(wall_z: float) -> void:
 	_box(Vector3(8.0, 1.5, 0.08), Vector3(0, 1.45, wall_z + 0.05), mats.metal_dark, Vector3.ZERO, false)
 	_box(Vector3(8.0, 0.06, 0.25), Vector3(0, 0.72, wall_z + 0.14), mats.metal, Vector3.ZERO, false)
 	_light(Vector3(0, 2.6, wall_z + 0.8), Color(1.0, 0.9, 0.75), 0.9, 5.0)
+	var sign := Label3D.new()
+	sign.text = "ARMORY\nrestocks before every %dth wave" % WeaponPickup.RESTOCK_EVERY
+	sign.font_size = 44
+	sign.pixel_size = 0.004
+	sign.outline_size = 8
+	sign.modulate = Color(1.0, 0.85, 0.55)
+	sign.position = Vector3(0, 2.55, wall_z + 0.12)
+	nav_region.add_child(sign)
 	var n := Weapons.RACK.size()
 	for i in n:
 		var p := WeaponPickup.new()

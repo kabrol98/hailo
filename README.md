@@ -135,7 +135,7 @@ CC0 (public domain):
 | Sci-Fi Essentials Kit | Stalker (QuadShell spider bot), Lancer (EyeDrone, hovers), the Carbine, Sidearm, Marksman and Arc Caster models, ammo / grenade / health pickups |
 | Animated Mech Pack | Troopers (three mech variants, picked at random) and the Bulwark |
 | Ultimate Gun Pack | The KR-4 Breacher shotgun (only that one model is extracted) |
-| Poly Haven textures | Twenty-two photoscanned 2K PBR materials (albedo, normal, AO/roughness/metal). Jungle: grass, trail dirt, forest mud, mossy rock, bunker concrete, mossy temple stone, weathered planks, painted rusty metal, steel plate and rock face. Desert: sandy gravel, rocky trail, cracked dry mud, layered cliff rock, sandstone blocks and cracked boulder. Alien ship: slate floor (chitin plates), damp rocky ground, muddy tracks (slime pools), corroded hull plate, rusty metal and a rusty tread-plate grate. Used on the terrain, buildings, wrecks and rocks |
+| Poly Haven textures | Twenty-eight photoscanned 2K PBR materials (albedo, normal, AO/roughness/metal). Jungle: grass, trail dirt, forest mud, mossy rock, bunker concrete, mossy temple stone, weathered planks, painted rusty metal, steel plate and rock face. Desert: sandy gravel, rocky trail, cracked dry mud, layered cliff rock, sandstone blocks and cracked boulder. Arctic: powder snow, trodden snow, wind-scoured snow, dark cliff rock, red box-profile cladding and worn corrugated iron. Alien ship: slate floor (chitin plates), damp rocky ground, muddy tracks (slime pools), corroded hull plate, rusty metal and a rusty tread-plate grate. Used on the terrain, buildings, wrecks and rocks |
 
 All the robots use one shared "Thorn" material: the model's own textures plus
 glowing veins that pulse across the metal (colour per enemy type), a rim
@@ -252,7 +252,8 @@ everything is generated at startup:
 ### Weapons
 
 **Human weapons** come from the **armory rack** on the bunker's back wall.
-Taken guns restock every 5 waves (waves 6, 11, 16...).
+Taken guns restock in the break before every stalker swarm (before waves 5,
+10, 15...), so you can rearm for it.
 
 | Weapon | Type | Notes |
 |---|---|---|
@@ -281,13 +282,15 @@ weapon), then switch and finish with a human gun.
 The single infinite supply cache has been replaced by two limited ones:
 
 - **Human ammo cache** (crate by the bunker's east wall). It refills human
-  magazine reserves, the Arc Caster's battery and frags (to 3).
+  magazines and reserves, the Arc Caster's battery and frags (to 3).
 - **Alien ammo cache** (a glowing Thorn pod grown out of the crashed craft,
   south-east). It recharges alien weapon batteries.
 
 Walk into one to use it. Each has a few refills (Easy 4, Normal 3, Hard 2, Nightmare 1),
-shown as dots above it. A refill is only spent if something actually needed
-topping up. Both refill every 5 waves, alongside the armory restock. Enemies
+shown as dots above it. A refill is only spent once a weapon of that family
+is at or below half its full load (or you're out of frags), so walking past
+with a half-used magazine doesn't waste one. Both refill alongside the armory
+restock, in the break before each swarm wave. Enemies
 still drop ammo, frags and med-packs, and clearing a wave gives +20% reserve
 ammo.
 
@@ -308,10 +311,16 @@ spawn afterwards.
 | Your shield recharge delay | 4.5 s | 4.5 s | 4.5 s | 6.3 s |
 | Health for clearing a wave | +30 | +30 | +30 | +15 |
 
-Best wave and score are kept per level and difficulty. To add a difficulty,
+Best wave and score are kept per level and difficulty. They're saved when you
+die and also when you quit or leave a run from the pause menu. Changing
+difficulty mid-run applies to enemies that spawn afterwards, and the run then
+counts toward the easiest difficulty it was played on. To add a difficulty,
 add a row to `LEVELS`, its name to `ORDER` and a line to `DESCRIPTIONS` in
 `scripts/difficulty.gd`, and a choice to the Difficulty option in
 `scripts/settings.gd`.
+
+**Headshots** (ballistic weapons, once the shield is down) do 2.5× damage,
+show a gold hit marker and are worth 50% more score as a kill.
 
 
 ### The Thorn
@@ -320,12 +329,12 @@ add a row to `LEVELS`, its name to `ORDER` and a line to `DESCRIPTIONS` in
 |---|---|---|
 | Stalker | Wave 1 | Fast and unshielded. Fires Spitter bolts on the approach, then leaps in and claws |
 | Trooper | Wave 1 | Shielded, fires plasma bursts, strafes, falls back to recharge when its shield breaks |
-| Bulwark | Wave 3 | Huge shield and health, lobs explosive spores, ground-slams if you get close |
+| Bulwark | Wave 3 | Huge shield and health, lobs explosive spores. Up close it roars and plants itself for half a second, then ground-slams: back off when it roars |
 | Lancer | Wave 4 | Long-range sniper. A red targeting beam tracks you, then locks (turns white) just before firing, so move when it locks |
 
 Every enemy carries its weapon (in hand, on its back, or slung under the
-drone) and drops it when killed. Every 5th wave is a stalker swarm. Waves are
-endless.
+drone) and drops it when killed. Every 5th wave is a stalker swarm with twice
+the stalkers, announced at the end of the wave before it. Waves are endless.
 
 ### Levels
 
@@ -334,7 +343,7 @@ a difficulty, then **Deploy**. Your last choice is remembered. The home screen's
 backdrop is the level you last played. Picking a different one rebuilds the
 scene (a second or two) and drops you straight in.
 
-There are three levels, the Jungle Outpost, the Desert Relay and the Thorn Hulk (below). Each level is a
+There are four levels, the Jungle Outpost, the Desert Relay, Frost Array and the Thorn Hulk (below). Each level is a
 script in `scripts/levels/` that extends `scripts/arena.gd`. The base class
 holds everything levels share: the terrain mesh and collision, the navigation
 bake, the material library, asset-pack batching, and the outpost props
@@ -393,6 +402,23 @@ Canyon cliffs ring the map, and the Thorn come in through eight canyon mouths
 marked by glowing Thorn spikes. The sky is a hard, pale desert blue with warm
 dust haze, and there are no fireflies.
 
+### The map: Frost Array
+
+A polar radar station on a windswept ice shelf. The red-clad station has a
+radome, a lattice mast and a dish on its roof (ramp up the back), and a living
+module on steel stilts off its west side that you can fight under. Containers,
+concrete barriers, a parked snowcat, a helipad and two watchtowers cover the
+yard. An icebreaker sits frozen into a cracked, glossy lake to the south-west,
+with a gangway up to its deck. To the east is a fuel depot with a Quonset
+hangar, tanks and two snowcat wrecks, one still burning. To the north-east is a
+radio mast field with guyed masts, equipment huts and a ground-station dish. To
+the north-west a Thorn seed lies frozen into a crater of glacial ice, glowing
+through the shards, and the alien cache grows beside it. Snow-laden pines line
+the north and west. Ice cliffs with blue seracs ring the map, and the Thorn
+come in through eight gaps marked by glowing spikes, along trails of red
+route flags. Snow blows across the map, the dusk is pink, and at night an
+aurora hangs over the station. There are no fireflies.
+
 ### The map: Thorn Hulk
 
 The inside of a crashed Thorn mothership whose hull split open along its
@@ -443,6 +469,7 @@ scripts/arena.gd     shared level builder: terrain, navmesh bake, materials, out
 scripts/levels.gd    level registry (names, card images, menu camera, atmosphere overrides)
 scripts/levels/jungle.gd  the Jungle Outpost level
 scripts/levels/desert.gd  the Desert Relay level
+scripts/levels/arctic.gd  the Frost Array level
 scripts/levels/ship.gd    the Thorn Hulk level (alien ship)
 assets/levels/       level card images for the mission screen (rendered with --card)
 scripts/player.gd    movement, shields/health, weapons, grenades, melee
@@ -471,6 +498,33 @@ Tuning lives near the top of each script: weapon stats in `player.gd`
 (`weapons = [...]`), enemy stats in `enemy.gd` (`setup()`), and wave sizes in
 `waves.gd` (`_composition()`).
 
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every pull request and every push to `main`.
+Branch protection on `main` requires its **CI passed** check before a PR can
+merge. The jobs:
+
+| Job | What it checks |
+|---|---|
+| `lint` | workflows (actionlint), shell scripts (shellcheck), Python tools (ruff), the asset manifest |
+| `test (asset packs)` / `test (procedural fallback)` | importing leaves no untracked `.uid` / `.import` files, every script parses and type-checks, the weapon and controller suites, and three bot play-throughs (normal + god mode, nightmare from wave 6 where the bot can die, easy at night). It runs once with the asset packs and once without them, as a fresh clone would |
+| `render` | the real Vulkan renderer (software, via lavapipe and Xvfb) draws fixed views by day and night. This catches shader compile errors that headless runs can't see. The stills are uploaded as the `render-stills` artifact |
+| `export` | builds and checks the macOS app the same way a release does. The zip is kept as a workflow artifact for a week |
+
+Godot exits 0 even when a script throws, so the Godot steps run through
+`tools/ci/godot_run.sh`. The step fails on a non-zero exit, a timeout, a
+`FAIL` check, an expected line that never shows up, or any `ERROR` /
+`SCRIPT ERROR` / `SHADER ERROR` in the log. A few known engine messages are
+allow-listed in the script. Each log is uploaded as an artifact. To run the
+same checks locally:
+
+```bash
+export GODOT=/Applications/Godot.app/Contents/MacOS/Godot
+tools/ci/check_scripts.sh
+tools/ci/godot_run.sh --name=weapontest --expect='WEAPONTEST DONE: 0 failure' -- --headless -- --weapontest
+tools/ci/godot_run.sh --name=padtest --expect='PADTEST DONE: 0 failure' -- --headless -- --padtest
+```
+
 ## Releasing
 
 `.github/workflows/release.yml` builds the Apple Silicon app whenever a GitHub
@@ -478,9 +532,11 @@ release is **published**:
 
 1. Create a tag and release, e.g. `gh release create v0.2.0 --generate-notes`,
    or use **Releases → Draft a new release** on GitHub.
-2. The workflow runs on Ubuntu. It installs Godot 4.7.2 and its macOS export
-   template (cached after the first run) and downloads the asset packs from the
-   manifest. It stamps the tag into the app version, then exports.
+2. The workflow runs on Ubuntu. It stamps the tag into the app version, then
+   sets up Godot 4.7.2, its macOS export template and the asset packs through
+   the shared `.github/actions/setup-godot` action (cached after the first
+   run). It reruns the weapon and controller suites, then exports with
+   `tools/ci/export_macos.sh`.
 3. It checks that the executable is a thin arm64 Mach-O with a code signature,
    then uploads to the release:
    - `VerdantHold-macos-arm64.zip`
@@ -535,8 +591,9 @@ Weapon test: `godot --headless -- --weapontest` checks:
 - armory pick-up and swapping, plus ammo scavenging
 - enemy weapon drops
 - alien weapons: battery, charged shot, overheat
-- ground-weapon expiry and the armory restock
-- both caches: limited refills and the 5-wave reset
+- ground-weapon expiry and the armory restock before swarm waves
+- both caches: limited refills, filling magazines, not spending a refill on a
+  small top-up, and the restock before each swarm wave
 - difficulty scaling
 
 Add `--difficulty=easy|normal|hard|nightmare` and `--level=<id>` to any run.

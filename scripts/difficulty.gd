@@ -37,3 +37,10 @@ static func v(key: String) -> float:
 
 static func refills() -> int:
 	return int(v("refills"))
+
+
+## The easier of two levels ("" counts as no level yet).
+static func easier(a: String, b: String) -> String:
+	if a == "" or ORDER.find(b) < ORDER.find(a):
+		return b
+	return a

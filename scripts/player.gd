@@ -27,6 +27,9 @@ const SHIELD_RATE := 34.0
 const BASE_FOV := 78.0
 const HIP_POS := Vector3(0.21, -0.2, -0.36)
 const AIM_POS := Vector3(0.0, -0.105, -0.28)
+## Ammo caches only spend a refill once a weapon is at or below this share of
+## its full load (or you're out of frags).
+const REFILL_BELOW := 0.5
 
 var max_health := 100.0
 var health := 100.0
@@ -96,6 +99,11 @@ var bob_t := 0.0
 var sway := Vector2.ZERO
 var hitmarker := 0.0
 var hit_kill := false
+var hit_head := false
+## Last score gain, shown briefly under the crosshair.
+var score_pop := 0
+var score_pop_head := false
+var score_pop_t := 0.0
 var aim_enemy := false
 var kills := 0
 var score := 0
@@ -514,6 +522,7 @@ func _update_shield(delta: float) -> void:
 
 func _update_feedback(delta: float) -> void:
 	hitmarker = maxf(hitmarker - delta, 0.0)
+	score_pop_t = maxf(score_pop_t - delta, 0.0)
 	msg_t = maxf(msg_t - delta, 0.0)
 	for d in damage_dirs:
 		d.t -= delta
@@ -661,6 +670,22 @@ func _aim_ray(spread: float) -> Dictionary:
 	return hit
 
 
+## Where a projectile fired from `point` (the muzzle, ~0.8 m ahead) can safely
+## start: if a wall or enemy is between the eye and that point, start just in
+## front of it instead, so shots and grenades can't spawn on the far side of
+## cover you're standing against.
+func _clear_spawn(point: Vector3, back := 0.08) -> Vector3:
+	var from := camera.global_position
+	var q := PhysicsRayQueryParameters3D.create(from, point, 1 | 4, [get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty():
+		return point
+	var dir := (point - from).normalized()
+	var p: Vector3 = hit.position - dir * back
+	# never behind the eye
+	return p if (p - from).dot(dir) > 0.0 else from
+
+
 func _current_spread(w: Dictionary) -> float:
 	var s: float = w.aim_spread if aiming else w.spread
 	if not is_on_floor():
@@ -735,7 +760,7 @@ func _fire(w: Dictionary, charged := false) -> void:
 					p.homing_target = t.enemy
 					p.homing = 3.0
 			get_parent().add_child(p)
-			p.global_position = mz
+			p.global_position = _clear_spawn(mz)
 			Gamepad.rumble(0.25, 0.3 if charged else 0.05, 0.12 if charged else 0.07)
 		"lob":
 			var b := camera.global_transform.basis
@@ -755,7 +780,7 @@ func _fire(w: Dictionary, charged := false) -> void:
 			p.shooter = self
 			p.source_pos = global_position
 			get_parent().add_child(p)
-			p.global_position = mz
+			p.global_position = _clear_spawn(mz)
 			Gamepad.rumble(0.3, 0.5, 0.15)
 		"beam":
 			var hit := _aim_ray(_current_spread(w))
@@ -860,7 +885,7 @@ func _throw_grenade() -> void:
 	g.thrower = self
 	var fwd := -camera.global_transform.basis.z
 	get_parent().add_child(g)
-	g.global_position = camera.global_position + fwd * 0.6 + Vector3.DOWN * 0.1
+	g.global_position = _clear_spawn(camera.global_position + fwd * 0.6 + Vector3.DOWN * 0.1, 0.25)
 	g.linear_velocity = fwd * 17.0 + Vector3.UP * 4.0 + velocity * 0.5
 	g.angular_velocity = Vector3(randf_range(-8, 8), randf_range(-8, 8), randf_range(-8, 8))
 	Sfx.play_ui(self, "throw", -2.0)
@@ -963,15 +988,21 @@ func add_shake(a: float) -> void:
 
 
 func register_hit(res) -> void:
-	if res == "hit" or res == "kill":
-		hitmarker = 0.18
-		hit_kill = res == "kill"
-		Sfx.play_ui(self, "kill" if hit_kill else "hit", -6.0 if hit_kill else -10.0)
+	if res in ["hit", "kill", "headshot", "headshot_kill"]:
+		hit_kill = res == "kill" or res == "headshot_kill"
+		hit_head = res == "headshot" or res == "headshot_kill"
+		hitmarker = 0.26 if hit_head else 0.18
+		Sfx.play_ui(self, "kill" if hit_kill else "hit", (-6.0 if hit_kill else -10.0) + (2.0 if hit_head else 0.0),
+			1.35 if hit_head else 1.0)
 
 
-func add_score(v: int) -> void:
+func add_score(v: int, headshot := false) -> void:
 	score += v
 	kills += 1
+	# kills in quick succession stack into one "+N"
+	score_pop = (score_pop if score_pop_t > 0.0 else 0) + v
+	score_pop_head = headshot or (score_pop_head and score_pop_t > 0.0)
+	score_pop_t = 1.2
 
 
 func notify(t: String) -> void:
@@ -1011,23 +1042,43 @@ func apply_pickup(kind: String) -> bool:
 
 
 ## Ammo caches: tops up every carried weapon of that family (and frags at a
-## human cache). Returns false if there was nothing to refill.
-func refill(family: String) -> bool:
-	var changed := false
+## human cache): magazines, reserves and batteries. A refill is only worth
+## spending once something is properly low, so walking past a cache with a
+## half-used magazine doesn't waste one.
+## Returns "full" (nothing missing), "low" (something missing, but not enough
+## to be worth a refill) or "refilled".
+func refill(family: String) -> String:
+	var missing := false
+	var worth := family == "human" and grenades == 0
+	for st in weapons:
+		if st.family != family:
+			continue
+		var frac := 1.0
+		if Weapons.uses_mag(st):
+			frac = float(st.ammo + st.reserve) / float(maxi(st.mag + st.max_reserve, 1))
+		else:
+			frac = st.battery
+		if frac < 0.995:
+			missing = true
+		if frac <= REFILL_BELOW:
+			worth = true
+	if family == "human" and grenades < 3:
+		missing = true
+	if not missing:
+		return "full"
+	if not worth:
+		return "low"
 	for st in weapons:
 		if st.family != family:
 			continue
 		if Weapons.uses_mag(st):
-			if st.reserve < st.max_reserve or st.ammo < st.mag:
-				st.reserve = st.max_reserve
-				changed = true
-		elif st.battery < 0.995:
+			st.ammo = st.mag
+			st.reserve = st.max_reserve
+		else:
 			st.battery = 1.0
-			changed = true
-	if family == "human" and grenades < 3:
-		grenades = 3
-		changed = true
-	return changed
+	if family == "human":
+		grenades = maxi(grenades, 3)
+	return "refilled"
 
 
 func on_wave_cleared() -> void:

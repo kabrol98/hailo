@@ -60,6 +60,7 @@ var beam_root: Node3D
 var beam_mat: StandardMaterial3D
 
 var alive := true
+var headshot_kill := false
 var state := "fight"
 var state_t := 0.0
 var goal := Vector3.ZERO
@@ -72,6 +73,11 @@ var burst_cd := 0.0
 var strafe_dir := 1.0
 var strafe_t := 0.0
 var melee_cd := 0.0
+## Bulwark ground slam: wind-up time left before it lands (0 = not slamming).
+var slam_t := 0.0
+const SLAM_WINDUP := 0.5
+const SLAM_RANGE := 3.4   # starts the wind-up
+const SLAM_REACH := 4.0   # still hit when it lands, so backing off dodges it
 var leap_cd := 2.0
 var leaping := false
 var leap_t := 0.0
@@ -492,10 +498,12 @@ func take_damage(amount: float, kind: String, from: Vector3, hit_pos = null) -> 
 	if state == "fight" and randf() < 0.3:
 		strafe_dir = -strafe_dir
 	if health <= 0.0:
+		headshot_kill = headshot
 		_die(from)
-		return "kill"
+		return "headshot_kill" if headshot else "kill"
 	if headshot:
 		Effects.burst(self, hit_pos, Vector3.UP, Color(1, 0.4, 0.8), 6, 4.0, 0.3, 0.05)
+		return "headshot"
 	return "hit"
 
 
@@ -627,6 +635,8 @@ func _physics_process(delta: float) -> void:
 		spd *= 1.25
 	if type == "lancer" and charge_t > 0.0:
 		spd *= 0.2
+	if slam_t > 0.0:
+		spd = 0.0   # planted while winding up the slam
 	if leaping:
 		leap_t -= delta
 		if leap_t <= 0.0 and is_on_floor():
@@ -671,6 +681,10 @@ func _unstick(delta: float, move_dir: Vector3) -> void:
 		repath_t = 1.5
 		if is_on_floor():
 			velocity = Vector3(cos(a) * speed, 4.5, sin(a) * speed)
+		else:
+			# wedged off the ground (e.g. against a door frame): push sideways
+			# and down instead of hopping further into it
+			velocity = Vector3(cos(a) * speed, minf(velocity.y, -2.0), sin(a) * speed)
 
 
 func _timers(delta: float) -> void:
@@ -756,6 +770,18 @@ func _separation() -> Vector3:
 	return push
 
 
+func _slam(dist: float) -> void:
+	Effects.burst(self, global_position, Vector3.UP, Color(0.5, 0.4, 0.3), 20, 6.0, 0.6, 0.12, 12.0, 80.0, 0.5)
+	Effects.flash(self, global_position + Vector3.UP, Color(0.4, 1.0, 0.3), 4.0, 6.0, 0.3)
+	Sfx.play_at(self, "melee", global_position, 6.0, 0.6)
+	if dist > SLAM_REACH:
+		return
+	player.take_damage(35.0 * dmg_mult, "melee", global_position, null)
+	if player.has_method("apply_knockback"):
+		var kd: Vector3 = (player.global_position - global_position).normalized()
+		player.apply_knockback(kd * 9.0 + Vector3.UP * 4.0)
+
+
 func _combat(delta: float, dist: float) -> void:
 	match type:
 		"stalker":
@@ -795,16 +821,19 @@ func _combat(delta: float, dist: float) -> void:
 					burst_left = 3 if wave < 6 else 4
 					burst_cd = 0.0
 		"bulwark":
-			if dist < 3.4 and melee_cd <= 0.0:
-				melee_cd = 2.0
-				_anim_action("melee", 0.55)
-				Effects.burst(self, global_position, Vector3.UP, Color(0.5, 0.4, 0.3), 20, 6.0, 0.6, 0.12, 12.0, 80.0, 0.5)
-				Effects.flash(self, global_position + Vector3.UP, Color(0.4, 1.0, 0.3), 4.0, 6.0, 0.3)
-				Sfx.play_at(self, "melee", global_position, 6.0, 0.6)
-				player.take_damage(35.0 * dmg_mult, "melee", global_position, null)
-				if player.has_method("apply_knockback"):
-					var kd: Vector3 = (player.global_position - global_position).normalized()
-					player.apply_knockback(kd * 9.0 + Vector3.UP * 4.0)
+			# ground slam: a short telegraphed wind-up (roar + glow), then it
+			# lands on whoever is still in reach
+			if slam_t > 0.0:
+				slam_t -= delta
+				if slam_t <= 0.0:
+					_slam(dist)
+				return
+			if dist < SLAM_RANGE and melee_cd <= 0.0:
+				melee_cd = 2.0 + SLAM_WINDUP
+				slam_t = SLAM_WINDUP
+				_anim_action("melee", SLAM_WINDUP + 0.55)
+				Sfx.play_at(self, "roar", global_position, 3.0, 1.3)
+				Effects.flash(self, global_position + Vector3.UP * 2.2, Color(1.0, 0.45, 0.15), 3.0, 5.0, SLAM_WINDUP)
 				return
 			if los and dist > 6.0 and dist < 42.0:
 				fire_cd -= delta

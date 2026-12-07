@@ -175,6 +175,8 @@ func apply_time_of_day(name: String) -> void:
 	sky_mat.set_shader_parameter("disk_energy", t.disk)
 	sky_mat.set_shader_parameter("stars", t.stars)
 	sky_mat.set_shader_parameter("moon", t.moon)
+	# northern lights (0..1), only where a level overrides "aurora"
+	sky_mat.set_shader_parameter("aurora", t.get("aurora", 0.0))
 	env.ambient_light_color = t.ambient
 	env.ambient_light_energy = t.ambient_energy
 	env.ambient_light_sky_contribution = t.sky_contrib
