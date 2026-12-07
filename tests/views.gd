@@ -25,7 +25,7 @@ const Levels = preload("res://scripts/levels.gd")
 var main: Node
 
 const DEFAULT_FOV := 62.0
-const CARD_FOV := 55.0   # same as main.gd's card render
+const CARD_FOV := 55.0   # same as test_hooks.gd's card render
 ## frames to wait after moving the camera, and after changing time of day
 ## (volumetric fog, the sky's radiance map and SDFGI need a moment to settle)
 var settle := 10
@@ -60,7 +60,7 @@ func _process(_delta: float) -> void:
 
 
 func _run() -> void:
-	var dir: String = main._shot_dir
+	var dir: String = main.hooks.shot_dir
 	var only: Array = []
 	var tods: Array = []
 	var custom: Array = []
@@ -111,7 +111,7 @@ func _run() -> void:
 		views = views.filter(func(v): return only.has(v[0]))
 	print("views: level '%s', %d view(s) x %d time(s) of day -> %s" % [Levels.current, views.size(), tods.size(), dir])
 
-	main._shot_dir = ""   # disable the timed screenshot helper
+	main.hooks.shot_dir = ""   # disable the timed screenshot helper
 	main.autotest_limit = 1e9
 	if not main.game_started:
 		main.start_game()   # without --autotest the menu camera would keep orbiting

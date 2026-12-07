@@ -7,6 +7,7 @@ const SettingsScript = preload("res://scripts/settings.gd")
 const Gamepad = preload("res://scripts/gamepad.gd")
 const Levels = preload("res://scripts/levels.gd")
 const Difficulty = preload("res://scripts/difficulty.gd")
+const SaveData = preload("res://scripts/save_data.gd")
 
 const ACCENT := Color(1.0, 0.75, 0.25)
 const TEXT := Color(0.9, 0.97, 0.88)
@@ -388,7 +389,7 @@ func _refresh_mission() -> void:
 	for id in level_cards:
 		var c: Dictionary = level_cards[id]
 		(c.btn as Button).set_pressed_no_signal(id == mission_level)
-		var b: Array = main.best_for(id, mission_diff)
+		var b: Array = SaveData.best_for(id, mission_diff)
 		(c.best as Label).text = ("Best on %s: wave %d  ·  %d pts" % [mission_diff.capitalize(), b[0], b[1]]) if int(b[0]) > 0 \
 			else "No runs on %s yet" % mission_diff.capitalize()
 	for d in diff_buttons:

@@ -113,7 +113,7 @@ func _draw_vignette() -> void:
 func _draw_crosshair() -> void:
 	var c := size * 0.5
 	var w: Dictionary = player.weapons[player.current]
-	var spread: float = player._current_spread(w)
+	var spread: float = player.combat.current_spread(w)
 	var gap := 6.0 + spread * 600.0
 	var col := C_WARN if player.aim_enemy else Color(1, 1, 1, 0.85)
 	if player.sprinting:
