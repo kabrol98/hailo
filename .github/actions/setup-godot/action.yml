@@ -38,7 +38,7 @@ runs:
 
     - name: Cache Godot
       id: cache-godot
-      uses: actions/cache@v4
+      uses: actions/cache@v6
       with:
         path: ~/godot
         key: godot-bin-${{ inputs.version }}-${{ inputs.status }}-linux-x86_64-v1
@@ -67,7 +67,7 @@ runs:
     - name: Cache the macOS export template
       id: cache-templates
       if: inputs.templates == 'true'
-      uses: actions/cache@v4
+      uses: actions/cache@v6
       with:
         path: ${{ steps.paths.outputs.templates }}
         key: godot-templates-${{ inputs.version }}-${{ inputs.status }}-macos-v1
@@ -88,7 +88,7 @@ runs:
 
     - name: Cache asset downloads
       if: inputs.assets == 'true'
-      uses: actions/cache@v4
+      uses: actions/cache@v6
       with:
         path: assets/.cache
         key: assets-${{ hashFiles('assets/manifest.json') }}
@@ -101,7 +101,7 @@ runs:
     # Only the imported copies are cached: Godot re-checks each one against its
     # source's checksum on import, so a stale entry is simply re-imported.
     - name: Cache imported resources
-      uses: actions/cache@v4
+      uses: actions/cache@v6
       with:
         path: .godot/imported
         key: godot-imported-${{ inputs.version }}-assets-${{ inputs.assets }}-${{ hashFiles('assets/manifest.json', '**/*.import', 'project.godot') }}

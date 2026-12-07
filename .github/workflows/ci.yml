@@ -38,11 +38,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Lint GitHub workflows (actionlint)
         run: |
-          bash <(curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.7/scripts/download-actionlint.bash) 1.7.7
+          bash <(curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.12/scripts/download-actionlint.bash) 1.7.12
           ./actionlint -color
 
       - name: Lint shell scripts (shellcheck)
@@ -77,7 +77,7 @@ jobs:
       matrix:
         assets: [true, false]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: ./.github/actions/setup-godot
         with:
@@ -120,7 +120,7 @@ jobs:
 
       - name: Upload logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: logs-test-${{ matrix.assets && 'assets' || 'procedural' }}
           path: build/ci-logs
@@ -130,7 +130,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install a virtual display and software Vulkan (lavapipe)
         run: |
@@ -148,18 +148,18 @@ jobs:
           mkdir -p build/shots/day
           xvfb-run -a -s "-screen 0 1600x900x24" \
             tools/ci/godot_run.sh --name=render-day --timeout=900 --expect='saved view overview' -- \
-            --rendering-driver vulkan -- --autotest --godmode --views --shots="$PWD/build/shots/day" --only=fps,overview,bunker
+            --rendering-driver vulkan --audio-driver Dummy -- --autotest --godmode --views --shots="$PWD/build/shots/day" --only=fps,overview,bunker
 
       - name: Render fixed views (night)
         run: |
           mkdir -p build/shots/night
           xvfb-run -a -s "-screen 0 1600x900x24" \
             tools/ci/godot_run.sh --name=render-night --timeout=900 --expect='saved view fps' -- \
-            --rendering-driver vulkan -- --autotest --godmode --views --tod=night --shots="$PWD/build/shots/night" --only=fps,trail
+            --rendering-driver vulkan --audio-driver Dummy -- --autotest --godmode --views --tod=night --shots="$PWD/build/shots/night" --only=fps,trail
 
       - name: Upload stills and logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: render-stills
           path: |
@@ -171,7 +171,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: ./.github/actions/setup-godot
         id: godot
@@ -184,7 +184,7 @@ jobs:
         run: tools/ci/export_macos.sh "${{ steps.godot.outputs.templates-dir }}/macos.zip" build/VerdantHold-macos-arm64.zip
 
       - name: Keep the build
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: VerdantHold-macos-arm64-${{ github.event.pull_request.number && format('pr{0}', github.event.pull_request.number) || github.sha }}
           path: |

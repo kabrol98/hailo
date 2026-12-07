@@ -38,7 +38,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Work out version
         id: ver
@@ -82,7 +82,7 @@ jobs:
         run: tools/ci/export_macos.sh "${{ steps.godot.outputs.templates-dir }}/macos.zip" "build/$ASSET_NAME"
 
       - name: Keep build as a workflow artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: VerdantHold-macos-arm64-${{ steps.ver.outputs.version }}
           path: |
