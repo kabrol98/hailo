@@ -121,7 +121,7 @@ func _run() -> void:
 	await _click()
 	_check("Breacher uses one shell per shot", p.weapons[p.current].ammo == a0 - 1, "%d -> %d" % [a0, p.weapons[p.current].ammo])
 	# ---- scavenge sidearm ammo by walking over a dropped sidearm
-	var si: int = p._slot_of("sidearm")
+	var si: int = p.combat.slot_of("sidearm")
 	p.weapons[si].reserve = 0
 	var gp := WeaponPickup.new()
 	gp.state = Weapons.new_state("sidearm")
@@ -197,7 +197,7 @@ func _run() -> void:
 	_check("human + alien caches exist", hc != null and ac != null)
 	if hc == null or ac == null:
 		return _finish()
-	var bi: int = p._slot_of("breacher")
+	var bi: int = p.combat.slot_of("breacher")
 	p.weapons[bi].reserve = 0
 	var r0: int = hc.refills
 	await _stand_at(hc, 0.3)
@@ -225,7 +225,7 @@ func _run() -> void:
 	main._on_wave_cleared(9)
 	_check("caches refill before every swarm wave", hc.refills == hc.max_refills)
 	# ---- alien cache recharges alien weapons
-	var spi: int = p._slot_of("spitter")
+	var spi: int = p.combat.slot_of("spitter")
 	p.weapons[spi].battery = 0.1
 	await _stand_at(ac, 0.3)
 	await _secs(0.4)
