@@ -1,9 +1,10 @@
 extends Node3D
 ## Entry point: input map, world assembly, settings application and game states.
-## States: home, settings, controls, playing, paused, dead
+## States: home, mission, loading, settings, controls, playing, pause, dead
+## (and "card" while rendering a level card with --card=<level>)
 
 const ModelKit = preload("res://scripts/model_kit.gd")
-const ArenaScript = preload("res://scripts/arena.gd")
+const Levels = preload("res://scripts/levels.gd")
 const PlayerScript = preload("res://scripts/player.gd")
 const WavesScript = preload("res://scripts/waves.gd")
 const EnemyScript = preload("res://scripts/enemy.gd")
@@ -43,6 +44,9 @@ var autotest_time := 0.0
 var autotest_limit := 90.0
 var _shot_i := 0
 var _shot_dir := ""
+## --card=<level>: render that level's mission-screen card image and quit.
+var _card_level := ""
+var _card_t := 0.0
 var showcase: Array = []
 var _sc_t := 0.0
 
@@ -58,6 +62,8 @@ func _ready() -> void:
 			_shot_dir = a.get_slice("=", 1)
 		elif a.begins_with("--showcase="):
 			showcase = Array(a.get_slice("=", 1).split(","))
+		elif a.begins_with("--card="):
+			_card_level = a.get_slice("=", 1)
 	settings = SettingsScript.new()
 	settings.name = "Settings"
 	add_child(settings)
@@ -79,13 +85,20 @@ func _ready() -> void:
 			settings.values["materials"] = a.get_slice("=", 1)
 		elif a.begins_with("--difficulty="):
 			settings.values["difficulty"] = a.get_slice("=", 1)
+		elif a.begins_with("--level="):
+			settings.values["level"] = a.get_slice("=", 1)
 		elif a.begins_with("--preset="):
 			var pn := a.get_slice("=", 1)
 			settings.values["preset"] = pn
 			for k in SettingsScript.PRESETS[pn].keys():
 				settings.values[k] = SettingsScript.PRESETS[pn][k]
+	if _card_level != "":
+		_setup_card_render()
 	_setup_input()
 	Difficulty.level = settings.get_v("difficulty")
+	if not Levels.has(str(settings.get_v("level"))):
+		settings.values["level"] = "jungle"
+	Levels.current = settings.get_v("level")
 	WeaponPickup.current_wave = 0
 	_load_stats()
 	Sfx.preload_all()
@@ -97,16 +110,17 @@ func _ready() -> void:
 	add_child(world)
 	atmosphere = AtmosphereScript.new()
 	atmosphere.name = "Atmosphere"
+	atmosphere.overrides = Levels.info().atmosphere
 	world.add_child(atmosphere)
 	var t0 := Time.get_ticks_msec()
-	arena = ArenaScript.new()
+	arena = load(Levels.info().script).new()
 	arena.name = "Arena"
 	arena.vegetation_style = settings.get_v("vegetation")
 	ModelKit.enabled = settings.get_v("models") == "kit" and ModelKit.available()
 	Shaders.use_hd = settings.get_v("materials") == "hd" and Shaders.hd_available()
 	world.add_child(arena)
 	arena.build()
-	print("Arena built in %d ms" % (Time.get_ticks_msec() - t0))
+	print("Level '%s' built in %d ms" % [Levels.current, Time.get_ticks_msec() - t0])
 	player = PlayerScript.new()
 	player.name = "Player"
 	world.add_child(player)
@@ -144,7 +158,7 @@ func _ready() -> void:
 	ui_layer.add_child(ui)
 	waves.wave_started.connect(func(n): hud.show_banner("WAVE %d" % n, "%d hostiles inbound" % waves.remaining(), 3.0))
 	waves.wave_started.connect(_on_wave_started)
-	waves.wave_cleared.connect(func(n): hud.show_banner("WAVE %d CLEARED" % n, "Resupply at the bunker cache", 3.5))
+	waves.wave_cleared.connect(func(n): hud.show_banner("WAVE %d CLEARED" % n, Levels.info().resupply, 3.5))
 	waves.announce.connect(func(t): hud.show_banner("WARNING", t, 4.0))
 	settings.changed.connect(apply_settings)
 	apply_settings("*")
@@ -158,7 +172,12 @@ func _ready() -> void:
 		for c in showcase:
 			autotest_limit += float(Showcase.clip(c).dur)
 		waves.intermission = 2.0
-	if autotest or SettingsScript.quick_start:
+	if _card_level != "":
+		state = "card"
+		get_tree().paused = true
+		menu_cam.current = true
+		hud.visible = false
+	elif autotest or SettingsScript.quick_start:
 		SettingsScript.quick_start = false
 		start_game()
 	else:
@@ -249,6 +268,8 @@ func _menu_mouse_mode() -> int:
 
 func apply_settings(key: String = "*") -> void:
 	var s := settings
+	if key == "level":
+		return   # takes effect through deploy(), which rebuilds the scene
 	if key in ["vegetation", "models", "materials"]:
 		# the level is built once at load, so rebuild it
 		SettingsScript.quick_start = false
@@ -327,6 +348,26 @@ func go_home_screen() -> void:
 
 func set_menu_state(s: String) -> void:
 	state = s
+
+
+## Mission screen: start `level_id` on `diff`. A level other than the one
+## built behind the menu means reloading the scene with it.
+func deploy(level_id: String, diff: String) -> void:
+	settings.set_v("difficulty", diff)
+	if level_id == Levels.current:
+		for c in get_tree().get_nodes_in_group("ammo_cache"):
+			c.reset_refills()
+		start_game()
+		return
+	settings.set_v("level", level_id)
+	state = "loading"
+	ui.show_loading(Levels.info(level_id).name)
+	# let the loading screen draw before the (blocking) level build
+	await get_tree().process_frame
+	await get_tree().process_frame
+	SettingsScript.quick_start = true
+	get_tree().paused = false
+	get_tree().reload_current_scene()
 
 
 func start_game() -> void:
@@ -419,7 +460,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if pause or back:
 				resume_game()
 				get_viewport().set_input_as_handled()
-		"settings", "controls":
+		"settings", "controls", "mission":
 			if pause or back:
 				ui.go_back()
 				get_viewport().set_input_as_handled()
@@ -434,11 +475,16 @@ func _notification(what: int) -> void:
 
 
 func _process(delta: float) -> void:
+	if _card_level != "":
+		_run_card_render(delta)
+		return
 	if not game_started and menu_cam.current:
 		_orbit_t += delta * 0.04
-		var p := Vector3(sin(_orbit_t) * 46.0, 20.0 + sin(_orbit_t * 0.7) * 3.0, cos(_orbit_t) * 46.0)
-		menu_cam.global_position = p
-		menu_cam.look_at(Vector3(0, 2.5, -2), Vector3.UP)
+		var orbit: Dictionary = Levels.info().menu_orbit
+		var c: Vector3 = orbit.center
+		var r: float = orbit.radius
+		menu_cam.global_position = Vector3(c.x + sin(_orbit_t) * r, float(orbit.height) + sin(_orbit_t * 0.7) * 3.0, c.z + cos(_orbit_t) * r)
+		menu_cam.look_at(c, Vector3.UP)
 	if not autotest:
 		return
 	autotest_time += delta
@@ -557,7 +603,7 @@ func _gallery_face(target: Vector3, dist: float, pitch: float) -> void:
 func _take_shots() -> void:
 	if _shot_dir == "":
 		return
-	var times := [3.0, 6.0, 9.0, 11.0, 13.0, 15.0]
+	var times := [3.0, 6.0, 9.0, 11.0, 13.0, 15.0, 17.0]
 	var menus := true
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shot-times="):
@@ -581,29 +627,88 @@ func _take_shots() -> void:
 				ui.tabs.current_tab = 3   # Controller
 		elif _shot_i == 5:
 			ui.show_screen("controls")
+		elif _shot_i == 6:
+			ui.open_mission()
 
 
 # ---------------------------------------------------------------- stats
 
-## Best wave / score are kept per difficulty ("best_wave_hard" ...). Older
-## saves without a suffix count as Normal.
-func _load_stats() -> void:
+## Best wave / score are kept per level and difficulty. The jungle keeps the
+## keys from before there were levels ("best_wave_hard"), and older saves
+## without any suffix count as jungle on Normal.
+static func _stat_key(kind: String, level: String, diff: String) -> String:
+	if level == "jungle":
+		return "%s_%s" % [kind, diff]
+	return "%s_%s_%s" % [kind, level, diff]
+
+
+## [best wave, best score] for a level on a difficulty.
+static func best_for(level: String, diff: String) -> Array:
 	var cf := ConfigFile.new()
-	best_wave = 0
-	best_score = 0
-	if cf.load(STATS_PATH) == OK:
-		var lv := Difficulty.level
-		var legacy := lv == "normal"
-		best_wave = cf.get_value("stats", "best_wave_" + lv, cf.get_value("stats", "best_wave", 0) if legacy else 0)
-		best_score = cf.get_value("stats", "best_score_" + lv, cf.get_value("stats", "best_score", 0) if legacy else 0)
+	if cf.load(STATS_PATH) != OK:
+		return [0, 0]
+	var legacy := level == "jungle" and diff == "normal"
+	return [cf.get_value("stats", _stat_key("best_wave", level, diff), cf.get_value("stats", "best_wave", 0) if legacy else 0),
+		cf.get_value("stats", _stat_key("best_score", level, diff), cf.get_value("stats", "best_score", 0) if legacy else 0)]
+
+
+func _load_stats() -> void:
+	var b := best_for(Levels.current, Difficulty.level)
+	best_wave = b[0]
+	best_score = b[1]
 
 
 func _save_stats() -> void:
 	var cf := ConfigFile.new()
 	cf.load(STATS_PATH)
-	cf.set_value("stats", "best_wave_" + Difficulty.level, best_wave)
-	cf.set_value("stats", "best_score_" + Difficulty.level, best_score)
+	cf.set_value("stats", _stat_key("best_wave", Levels.current, Difficulty.level), best_wave)
+	cf.set_value("stats", _stat_key("best_score", Levels.current, Difficulty.level), best_score)
 	cf.save(STATS_PATH)
+
+
+# ---------------------------------------------------------------- level cards
+
+## --card=<level>: Ultra graphics and the level's card time of day. Card runs
+## never save settings, so this doesn't touch the player's own.
+## While framing a new card, --card-shot=x,y,z,tx,ty,tz and --card-tod=dusk
+## override the level's entry; --card-out=<path> writes somewhere else.
+func _setup_card_render() -> void:
+	settings.values["level"] = _card_level
+	settings.values["time_of_day"] = Levels.info(_card_level).get("card_tod", "day")
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--card-tod="):
+			settings.values["time_of_day"] = a.get_slice("=", 1)
+	settings.values["preset"] = "ultra"
+	for k in SettingsScript.PRESETS.ultra.keys():
+		settings.values[k] = SettingsScript.PRESETS.ultra[k]
+	settings.values["fullscreen"] = false
+	settings.values["show_fps"] = false
+
+
+## Holds the card camera while shaders compile and lighting settles, then
+## saves a 960x540 JPEG to the level's `card` path and quits.
+func _run_card_render(delta: float) -> void:
+	var shot: Array = Levels.info().card_shot
+	var out := ProjectSettings.globalize_path(Levels.info().card)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--card-shot="):
+			var f := a.get_slice("=", 1).split_floats(",")
+			shot = [Vector3(f[0], f[1], f[2]), Vector3(f[3], f[4], f[5])]
+		elif a.begins_with("--card-out="):
+			out = a.get_slice("=", 1)
+	menu_cam.fov = 55.0
+	menu_cam.global_position = shot[0]
+	menu_cam.look_at(shot[1], Vector3.UP)
+	ui.visible = false
+	_card_t += delta
+	if _card_t < 6.0:
+		return
+	var img := get_viewport().get_texture().get_image()
+	img.resize(960, 540, Image.INTERPOLATE_LANCZOS)
+	DirAccess.make_dir_recursive_absolute(out.get_base_dir())
+	var err := img.save_jpg(out, 0.88)
+	print("Card for '%s' saved to %s (%s)" % [Levels.current, out, error_string(err)])
+	get_tree().quit()
 
 
 func _on_wave_started(n: int) -> void:

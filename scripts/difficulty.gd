@@ -5,11 +5,29 @@ extends RefCounted
 
 static var level := "normal"
 
+const ORDER := ["easy", "normal", "hard", "nightmare"]
+
 const LEVELS := {
-	#            enemy dmg  enemy hp/shield  enemy spread  enemy fire delay  wave size  cache refills  drop chance
-	"easy":   {"dmg": 0.6, "hp": 0.8, "spread": 1.45, "fire_delay": 1.3, "wave": 0.75, "refills": 4, "drops": 1.3},
-	"normal": {"dmg": 1.0, "hp": 1.0, "spread": 1.0, "fire_delay": 1.0, "wave": 1.0, "refills": 3, "drops": 1.0},
-	"hard":   {"dmg": 1.4, "hp": 1.25, "spread": 0.75, "fire_delay": 0.82, "wave": 1.3, "refills": 2, "drops": 0.75},
+	# dmg / hp / spread / fire_delay / wave: multipliers on enemy damage, health + shields,
+	# aim spread, time between shots and wave size. refills: uses per ammo cache.
+	# drops: med-pack / ammo drop chance. shield_delay: wait before your shield
+	# recharges (x 4.5 s). wave_heal: health restored when a wave is cleared.
+	"easy":      {"dmg": 0.6, "hp": 0.8, "spread": 1.45, "fire_delay": 1.3, "wave": 0.75, "refills": 4, "drops": 1.3,
+		"shield_delay": 1.0, "wave_heal": 30},
+	"normal":    {"dmg": 1.0, "hp": 1.0, "spread": 1.0, "fire_delay": 1.0, "wave": 1.0, "refills": 3, "drops": 1.0,
+		"shield_delay": 1.0, "wave_heal": 30},
+	"hard":      {"dmg": 1.4, "hp": 1.25, "spread": 0.75, "fire_delay": 0.82, "wave": 1.3, "refills": 2, "drops": 0.75,
+		"shield_delay": 1.0, "wave_heal": 30},
+	"nightmare": {"dmg": 1.75, "hp": 1.5, "spread": 0.6, "fire_delay": 0.7, "wave": 1.5, "refills": 1, "drops": 0.6,
+		"shield_delay": 1.4, "wave_heal": 15},
+}
+
+## One line for the mission screen.
+const DESCRIPTIONS := {
+	"easy": "Enemies hit softer, miss more and come in smaller waves. 4 refills per ammo cache.",
+	"normal": "The intended balance. 3 refills per ammo cache.",
+	"hard": "Tougher, more accurate enemies in bigger waves. 2 refills per ammo cache.",
+	"nightmare": "Hard, and then some: your shield waits longer to recharge, clearing a wave heals only 15, and each cache has 1 refill.",
 }
 
 

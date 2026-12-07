@@ -149,6 +149,13 @@ func _use(player: Node) -> void:
 	_update_label()
 
 
+## Before a run starts: take the newly chosen difficulty's full refill count.
+func reset_refills() -> void:
+	max_refills = Difficulty.refills()
+	refills = max_refills
+	_update_label()
+
+
 func on_wave_started(wave: int) -> void:
 	max_refills = Difficulty.refills()
 	if wave > 1 and (wave - 1) % RESET_EVERY == 0:

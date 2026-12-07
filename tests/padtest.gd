@@ -70,7 +70,29 @@ func _run() -> void:
 	await _tap(JOY_BUTTON_DPAD_UP)
 	await _tap(JOY_BUTTON_A)
 	await _frames(5)
-	_check("A on DEPLOY starts the game", main.state == "playing", main.state)
+	# ---- mission select
+	var ui: Node = main.ui
+	var card: Button = ui.level_cards[main.Levels.current].btn
+	_check("A on DEPLOY opens mission select", main.state == "mission", main.state)
+	_check("mission select focuses the current level", get_viewport().gui_get_focus_owner() == card, _focus_text())
+	await _tap(JOY_BUTTON_DPAD_DOWN)
+	var diff_btn := get_viewport().gui_get_focus_owner() as Button
+	_check("d-pad down reaches the difficulty row", diff_btn != null and diff_btn.text.to_lower() in main.Difficulty.ORDER, _focus_text())
+	if diff_btn != null and diff_btn.text.to_lower() in main.Difficulty.ORDER:
+		await _tap(JOY_BUTTON_A)
+		_check("A picks a difficulty", ui.mission_diff == diff_btn.text.to_lower(), ui.mission_diff)
+	await _tap(JOY_BUTTON_B)
+	await _frames(3)
+	_check("B backs out to home", main.state == "home" and ui.current == "home", main.state)
+	await _tap(JOY_BUTTON_A)
+	await _frames(3)
+	_check("reopening resets to the saved difficulty", ui.mission_diff == str(main.settings.get_v("difficulty")), ui.mission_diff)
+	await _tap(JOY_BUTTON_DPAD_DOWN)
+	await _tap(JOY_BUTTON_DPAD_DOWN)
+	_check("d-pad reaches mission DEPLOY", _focus_text() == "DEPLOY", _focus_text())
+	await _tap(JOY_BUTTON_A)
+	await _frames(5)
+	_check("A on mission DEPLOY starts the game", main.state == "playing", main.state)
 	_check("controller marked active", main.Gamepad.active)
 	await _secs(0.3)
 	# ---- look

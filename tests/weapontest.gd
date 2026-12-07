@@ -231,6 +231,24 @@ func _run() -> void:
 	var n_easy: int = wv._composition(6).size()
 	_check("hard waves are bigger", n_hard > n_easy, "%d vs %d" % [n_hard, n_easy])
 	_check("fewer cache refills on hard", Difficulty.LEVELS.hard.refills < Difficulty.LEVELS.easy.refills)
+	# nightmare: above hard on every axis, plus the player-side levers
+	Difficulty.level = "nightmare"
+	var nm: Node = EnemyScript.new()
+	nm.setup("trooper", 1)
+	var n_nm: int = wv._composition(6).size()
+	_check("nightmare enemies are tougher than hard", nm.max_health > hard.max_health and nm.dmg_mult > hard.dmg_mult,
+		"%.0f vs %.0f hp" % [nm.max_health, hard.max_health])
+	_check("nightmare waves are bigger than hard", n_nm > n_hard, "%d vs %d" % [n_nm, n_hard])
+	p.shield_delay = 0.0
+	p.take_damage(1.0, "bolt", p.global_position + Vector3.FORWARD)
+	_check("nightmare delays shield recharge", p.shield_delay > p.SHIELD_DELAY, "%.1f s" % p.shield_delay)
+	var hp0: float = 50.0
+	p.health = hp0
+	p.on_wave_cleared()
+	_check("nightmare heals less between waves", is_equal_approx(p.health, hp0 + 15.0), "%.0f -> %.0f" % [hp0, p.health])
+	for d in Difficulty.ORDER:
+		_check("difficulty '%s' has a description" % d, Difficulty.DESCRIPTIONS.has(d) and Difficulty.LEVELS.has(d))
+	nm.free()
 	easy.free()
 	hard.free()
 	wv.free()
