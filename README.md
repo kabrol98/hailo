@@ -416,6 +416,33 @@ Tuning lives near the top of each script: weapon stats in `player.gd`
 (`weapons = [...]`), enemy stats in `enemy.gd` (`setup()`), and wave sizes in
 `waves.gd` (`_composition()`).
 
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every pull request and every push to `main`.
+Branch protection on `main` requires its **CI passed** check before a PR can
+merge. The jobs:
+
+| Job | What it checks |
+|---|---|
+| `lint` | workflows (actionlint), shell scripts (shellcheck), Python tools (ruff), the asset manifest |
+| `test (asset packs)` / `test (procedural fallback)` | importing leaves no untracked `.uid` / `.import` files, every script parses and type-checks, the weapon and controller suites, and three bot play-throughs (normal + god mode, nightmare from wave 6 where the bot can die, easy at night). It runs once with the asset packs and once without them, as a fresh clone would |
+| `render` | the real Vulkan renderer (software, via lavapipe and Xvfb) draws fixed views by day and night. This catches shader compile errors that headless runs can't see. The stills are uploaded as the `render-stills` artifact |
+| `export` | builds and checks the macOS app the same way a release does. The zip is kept as a workflow artifact for a week |
+
+Godot exits 0 even when a script throws, so the Godot steps run through
+`tools/ci/godot_run.sh`. The step fails on a non-zero exit, a timeout, a
+`FAIL` check, an expected line that never shows up, or any `ERROR` /
+`SCRIPT ERROR` / `SHADER ERROR` in the log. A few known engine messages are
+allow-listed in the script. Each log is uploaded as an artifact. To run the
+same checks locally:
+
+```bash
+export GODOT=/Applications/Godot.app/Contents/MacOS/Godot
+tools/ci/check_scripts.sh
+tools/ci/godot_run.sh --name=weapontest --expect='WEAPONTEST DONE: 0 failure' -- --headless -- --weapontest
+tools/ci/godot_run.sh --name=padtest --expect='PADTEST DONE: 0 failure' -- --headless -- --padtest
+```
+
 ## Releasing
 
 `.github/workflows/release.yml` builds the Apple Silicon app whenever a GitHub
@@ -423,9 +450,11 @@ release is **published**:
 
 1. Create a tag and release, e.g. `gh release create v0.2.0 --generate-notes`,
    or use **Releases → Draft a new release** on GitHub.
-2. The workflow runs on Ubuntu. It installs Godot 4.7.2 and its macOS export
-   template (cached after the first run) and downloads the asset packs from the
-   manifest. It stamps the tag into the app version, then exports.
+2. The workflow runs on Ubuntu. It stamps the tag into the app version, then
+   sets up Godot 4.7.2, its macOS export template and the asset packs through
+   the shared `.github/actions/setup-godot` action (cached after the first
+   run). It reruns the weapon and controller suites, then exports with
+   `tools/ci/export_macos.sh`.
 3. It checks that the executable is a thin arm64 Mach-O with a code signature,
    then uploads to the release:
    - `VerdantHold-macos-arm64.zip`
