@@ -273,4 +273,4 @@ func _run() -> void:
 
 func _finish() -> void:
 	print("WEAPONTEST DONE: %d failure(s)" % fails)
-	get_tree().quit(fails)
+	main.test_finished(fails)

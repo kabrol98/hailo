@@ -54,6 +54,12 @@ var _card_level := ""
 var _card_t := 0.0
 var showcase: Array = []
 var _sc_t := 0.0
+## Test scripts still to run (--test=a,b or the older --padtest style flags),
+## one after another, and the failures counted so far. See _start_tests().
+var _tests: Array = []
+var _test_fails := 0
+## Autotest only: reports enemies that stop making progress (STUCK lines).
+var stuck_watch: Node
 
 
 func _ready() -> void:
@@ -131,6 +137,10 @@ func _ready() -> void:
 	world.add_child(player)
 	player.global_position = arena.player_spawn + Vector3.UP * arena.height_at(arena.player_spawn.x, arena.player_spawn.z)
 	player.autobot = autotest
+	if autotest:
+		stuck_watch = load("res://scripts/stuck_watch.gd").new()
+		stuck_watch.player = player
+		world.add_child(stuck_watch)
 	player.godmode = args.has("--godmode")
 	player.died.connect(_on_player_died)
 	waves = WavesScript.new()
@@ -167,11 +177,7 @@ func _ready() -> void:
 	waves.announce.connect(func(t): hud.show_banner("WARNING", t, 4.0))
 	settings.changed.connect(apply_settings)
 	apply_settings("*")
-	for test in ["padtest", "weapontest", "views", "navtest"]:
-		if OS.get_cmdline_user_args().has("--" + test):
-			var t: Node = load("res://tests/%s.gd" % test).new()
-			t.main = self
-			add_child(t)
+	_start_tests()
 	if not showcase.is_empty():
 		autotest_limit = 0.0
 		for c in showcase:
@@ -187,6 +193,51 @@ func _ready() -> void:
 		start_game()
 	else:
 		go_home_screen()
+
+
+## Test hooks: `--test=<name>[,<name>...]` loads res://tests/<name>.gd (the
+## older `--padtest`, `--weapontest`, `--views` and `--navtest` flags still
+## work). Tests run one after another; each ends by calling test_finished().
+func _start_tests() -> void:
+	var args := OS.get_cmdline_user_args()
+	for a in args:
+		if a.begins_with("--test="):
+			for n in a.get_slice("=", 1).split(",", false):
+				if not _tests.has(n):
+					_tests.append(n)
+	for n in ["padtest", "weapontest", "views", "navtest"]:
+		if args.has("--" + n) and not _tests.has(n):
+			_tests.append(n)
+	if not _tests.is_empty():
+		_next_test.call_deferred()
+
+
+## Called by a test when it is done, with its failure count. Starts the next
+## test, or quits with the total failures once every test has run.
+func test_finished(fails: int) -> void:
+	_test_fails += fails
+	if _tests.is_empty():
+		get_tree().quit(_test_fails)
+	else:
+		_next_test.call_deferred()
+
+
+func _next_test() -> void:
+	var n: String = _tests.pop_front()
+	var path := "res://tests/%s.gd" % n
+	if not ResourceLoader.exists(path):
+		push_error("unknown test '%s': no %s" % [n, path])
+		test_finished(1)
+		return
+	var script: Script = load(path)
+	if script == null or not script.can_instantiate():
+		push_error("test '%s' failed to load (%s)" % [n, path])
+		test_finished(1)
+		return
+	print("TEST %s" % n)
+	var t: Node = script.new()
+	t.main = self
+	add_child(t)
 
 
 func _setup_input() -> void:
@@ -527,7 +578,8 @@ func _process(delta: float) -> void:
 				print("   %s pos=%s vel=%s state=%s los=%s navfin=%s goal=%s next=%s floor=%s" % [e.type, e.global_position.snapped(Vector3.ONE * 0.1), e.velocity.snapped(Vector3.ONE * 0.1), e.state, e.los, e.agent.is_navigation_finished(), e.goal.snapped(Vector3.ONE * 0.1), e.agent.get_next_path_position().snapped(Vector3.ONE * 0.1), e.is_on_floor()])
 			print("   player=%s" % player.global_position.snapped(Vector3.ONE * 0.1))
 	if autotest_time >= autotest_limit or (state == "dead" and autotest_time > 3.0 and not player.godmode):
-		print("AUTOTEST DONE: wave=%d kills=%d score=%d alive=%s nodes=%d" % [waves.wave, player.kills, player.score, player.alive, get_tree().get_node_count()])
+		print("AUTOTEST DONE: wave=%d kills=%d score=%d alive=%s nodes=%d stuck=%d" % [waves.wave, player.kills, player.score, player.alive,
+			get_tree().get_node_count(), stuck_watch.reported.size() if stuck_watch else 0])
 		get_tree().quit()
 
 

@@ -26,10 +26,8 @@ func _run() -> void:
 	# the map takes the baked navmesh in on a background iteration; querying it
 	# before the first sync logs an engine error, so wait for the iteration id
 	var waited := 0
-	while waited < 600 and NavigationServer3D.map_get_iteration_id(map) == 0:
-		await get_tree().physics_frame
-		waited += 1
-	while waited < 600 and NavigationServer3D.map_get_closest_point(map, arena.player_spawn) == Vector3.ZERO:
+	while waited < 600 and (NavigationServer3D.map_get_iteration_id(map) == 0
+			or NavigationServer3D.map_get_closest_point(map, arena.player_spawn) == Vector3.ZERO):
 		await get_tree().physics_frame
 		waited += 1
 	var targets := {"player spawn": arena.player_spawn}
@@ -47,4 +45,4 @@ func _run() -> void:
 			_check("spawn %d reaches the %s" % [i, name], path.size() > 1 and end.distance_to(goal) < 1.5,
 				"%d points, ends %.1f m away" % [path.size(), end.distance_to(goal)])
 	print("NAVTEST DONE: %d failure(s)" % fails)
-	get_tree().quit(fails)
+	main.test_finished(fails)

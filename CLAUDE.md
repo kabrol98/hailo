@@ -74,9 +74,17 @@ admin-merge around a red or missing check.
 
 ## Level work
 
-- Biggest enemy (bulwark) is ~2.7 m tall. Doors and headers under ~3 m wedge
-  it (happened on jungle and desert). The navmesh bake uses
-  `agent_height = 2.0` (`scripts/arena.gd`), so navtest alone won't catch it.
+- Biggest enemy (bulwark) is 2.7 m tall and 1.7 m wide. Doors, headers and
+  ramp undersides lower than that wedge it: this happened on jungle and
+  desert, and again on arctic and ship. The navmesh bake uses a 0.5 m x 2.0 m agent
+  (`scripts/arena.gd`), so navtest alone won't catch it. `--test=leveltest`
+  does: it walks every spawn→target path with the bulwark's real collider.
+  Existing problems are listed in `KNOWN` at the top of `tests/leveltest.gd`
+  (they print KNOWN, not FAIL). Don't add new entries to dodge a failure; fix
+  the geometry, and delete entries when you fix them.
+- `tools/test.sh` runs leveltest, navtest and a bot run on every level, and
+  `STUCK <type> at (x, y, z)` lines in a bot log mark enemies that stopped
+  moving.
 - Parallel level branches always conflict in the same places: the README
   "There are N levels" line and map sections, `Levels.ORDER`/`LEVELS` in
   `scripts/levels.gd`, `assets/manifest.json` (Poly Haven textures) and

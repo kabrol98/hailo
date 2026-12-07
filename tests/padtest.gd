@@ -202,7 +202,7 @@ func _run() -> void:
 	await _frames(2)
 	_check("keyboard input switches prompts back", not main.Gamepad.active)
 	print("PADTEST DONE: %d failure(s)" % fails)
-	get_tree().quit(fails)
+	main.test_finished(fails)
 
 
 func _err_to(cam: Camera3D, e: Node3D) -> float:

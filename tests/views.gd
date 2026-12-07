@@ -6,6 +6,7 @@ extends Node
 ## --only=bunker,trail limits it to those views ("fps" is the first-person one).
 
 var main: Node
+var fails := 0
 
 ## [name, camera position, look target]
 const VIEWS := [
@@ -31,6 +32,16 @@ func _run() -> void:
 		if a.begins_with("--only="):
 			only = Array(a.get_slice("=", 1).split(","))
 	main._shot_dir = ""   # disable the timed screenshot helper
+	# frame_post_draw never fires without a renderer, so this would hang
+	var why := ""
+	if DisplayServer.get_name() == "headless":
+		why = "needs a renderer; run it without --headless"
+	elif dir == "" or not DirAccess.dir_exists_absolute(dir):
+		why = "--shots=<dir> must name an existing directory (got '%s')" % dir
+	if why != "":
+		print("FAIL  views  (%s)" % why)
+		main.test_finished(1)
+		return
 	main.autotest_limit = 1e9
 	for i in 30:
 		await get_tree().process_frame
@@ -50,7 +61,8 @@ func _run() -> void:
 		cam.look_at(v[2], Vector3.UP)
 		await _settle(SETTLE_FRAMES)
 		_save(dir, v[0])
-	get_tree().quit(0)
+	print("VIEWS DONE: %d failure(s)" % fails)
+	main.test_finished(fails)
 
 
 func _settle(n: int) -> void:
@@ -60,5 +72,13 @@ func _settle(n: int) -> void:
 
 func _save(dir: String, name: String) -> void:
 	var img := get_viewport().get_texture().get_image()
-	img.save_png("%s/view_%s.png" % [dir, name])
+	if img == null or img.is_empty():
+		print("FAIL  view %s  (no image; views needs a renderer, not --headless)" % name)
+		fails += 1
+		return
+	var err := img.save_png("%s/view_%s.png" % [dir, name])
+	if err != OK:
+		print("FAIL  view %s  (save_png to %s: %s)" % [name, dir, error_string(err)])
+		fails += 1
+		return
 	print("saved view ", name)
