@@ -348,7 +348,10 @@ scene (a second or two) and drops you straight in.
 There are five levels, the Jungle Outpost, the Desert Relay, Frost Array, the Thorn Hulk and Meridian Block (below). Each level is a
 script in `scripts/levels/` that extends `scripts/arena.gd`. The base class
 holds everything levels share: the terrain mesh and collision, the navigation
-bake, the material library, asset-pack batching, and the outpost props
+bake (two navmeshes on separate navigation maps: one for a 0.5 m x 2.0 m agent
+that stalkers, troopers and lancers use, and one for a 1 m x 2.75 m agent
+that the bulwark uses, so it never paths through a gap it can't fit; see
+`_bake_nav()`), the material library, asset-pack batching, and the outpost props
 (armory rack, both ammo caches, watchtowers, sandbags, barrels).
 
 To add a level:
@@ -382,9 +385,11 @@ To add a level:
    JPEG gets its `.import` file, and commit both.
 5. Check the enemies can get in: `godot --headless -- --navtest --level=<id>`
    checks that every spawn point has a path to the player spawn and both
-   ammo caches, and `godot --headless -- --test=leveltest --level=<id>` checks
-   the registry entry, the level's layout and that the biggest enemy fits
-   along those paths.
+   ammo caches on both navmeshes, and `godot --headless -- --test=leveltest --level=<id>` checks
+   the registry entry, the level's layout and that the biggest enemies fit
+   along those paths. The bulwark's navmesh needs doors on those routes to
+   be about 4 m wide with headers 3.1 m up (2.7 m tall and 1.7 m wide
+   itself, its navmesh keeps 1 m off every wall).
 6. Run `tools/test.sh`. It picks up the new id from `ORDER` and runs the
    navmesh test, leveltest and a bot play-through on every level.
 7. Look at it by day, dusk and night: `tools/shots.sh <id>` (see
@@ -743,11 +748,11 @@ Weapon test: `godot --headless -- --weapontest` checks:
 
 Add `--difficulty=easy|normal|hard|nightmare` and `--level=<id>` to any run.
 
-`--test=<name>[,<name>...]` runs tests/<name>.gd (one after another); `--test=leveltest [--level=<id>]` checks each level's registry entry, layout, navmesh bake and that the biggest enemy fits along every spawn path.
+`--test=<name>[,<name>...]` runs tests/<name>.gd (one after another); `--test=leveltest [--level=<id>]` checks each level's registry entry, layout, navmesh bakes and that the biggest enemies fit along every spawn path on the navmesh they use.
 
 Navigation test: `godot --headless -- --navtest --level=<id>` bakes the level's
-navmesh and checks the Thorn can path from every spawn point to the player
-spawn and both ammo caches. It exits non-zero on any failure.
+navmeshes (one per enemy size) and checks the Thorn can path from every spawn point to the player
+spawn and both ammo caches on each. It exits non-zero on any failure.
 
 Controller test: `godot --headless -- --padtest` feeds simulated Xbox
 controller input into the real game. It checks menu navigation, look and

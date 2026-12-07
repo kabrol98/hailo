@@ -584,10 +584,35 @@ func set_grass_density(d: float) -> void:
 
 # ---------------------------------------------------------------- navigation
 
-func _bake_nav() -> void:
+## Two navmeshes, each on its own navigation map, baked from one parse of the
+## level's static colliders. The small one (0.5 m x 2.0 m agent) is on the
+## world's default map and serves stalkers, troopers and lancers, so they keep
+## hugging walls and following the player into tight spots. The large one is
+## sized for the bulwark (r 0.85 m, 2.7 m tall) and lives on a second map, so
+## its paths never squeeze through a door or under a header it can't fit; on
+## the small mesh it wedged in doorways on four levels. Each enemy picks the
+## smallest map whose agent fits it (enemy.nav_map_for()). On the bulwark's
+## map a door needs to be about 4 m wide with its header 3.1 m up (voxel
+## rounding eats the rest), and every spawn, the player spawn and both ammo
+## caches have to be reachable on both maps; tests/navtest.gd and
+## tests/leveltest.gd check that.
+const NAV_AGENTS := [
+	{"radius": 0.5, "height": 2.0},
+	# 0.85 m rounded up to whole 0.25 m cells (the bake ceils it anyway)
+	{"radius": 1.0, "height": 2.75},
+]
+## World3D meta key: the `nav_maps` array, so enemies in this world can find
+## their map without a reference to the arena.
+const NAV_MAPS_META := &"nav_maps"
+## [{"map": RID, "mesh": NavigationMesh, "region": NavigationRegion3D}],
+## smallest agent first; [0] is the world's default map.
+var nav_maps: Array = []
+
+
+func _nav_mesh(agent: Dictionary) -> NavigationMesh:
 	var nm := NavigationMesh.new()
-	nm.agent_radius = 0.5
-	nm.agent_height = 2.0
+	nm.agent_radius = agent.radius
+	nm.agent_height = agent.height
 	nm.agent_max_climb = 0.25
 	nm.agent_max_slope = 42.0
 	nm.cell_size = 0.25
@@ -595,8 +620,53 @@ func _bake_nav() -> void:
 	nm.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	nm.geometry_collision_mask = 1
 	nm.filter_baking_aabb = AABB(Vector3(-HALF, -2, -HALF), Vector3(HALF * 2, 14, HALF * 2))
-	nav_region.navigation_mesh = nm
-	nav_region.bake_navigation_mesh(false)
+	return nm
+
+
+func _bake_nav() -> void:
+	var world_map := get_world_3d().navigation_map
+	var src := NavigationMeshSourceGeometryData3D.new()
+	for i in NAV_AGENTS.size():
+		var nm := _nav_mesh(NAV_AGENTS[i])
+		if i == 0:
+			# same parse settings for every mesh (the collision mask and type
+			# live on the mesh), so the geometry is parsed once
+			NavigationServer3D.parse_source_geometry_data(nm, src, nav_region)
+		NavigationServer3D.bake_from_source_geometry_data(nm, src)
+		var region := nav_region
+		var map := world_map
+		if i > 0:
+			map = NavigationServer3D.map_create()
+			NavigationServer3D.map_set_up(map, Vector3.UP)
+			NavigationServer3D.map_set_cell_size(map, nm.cell_size)
+			NavigationServer3D.map_set_cell_height(map, nm.cell_height)
+			NavigationServer3D.map_set_edge_connection_margin(map, NavigationServer3D.map_get_edge_connection_margin(world_map))
+			NavigationServer3D.map_set_link_connection_radius(map, NavigationServer3D.map_get_link_connection_radius(world_map))
+			NavigationServer3D.map_set_merge_rasterizer_cell_scale(map, NavigationServer3D.map_get_merge_rasterizer_cell_scale(world_map))
+			NavigationServer3D.map_set_active(map, true)
+			region = NavigationRegion3D.new()
+			region.name = "Nav%d" % i
+			# before it enters the tree, so it never joins the default map
+			region.set_navigation_map(map)
+			add_child(region)
+		region.navigation_mesh = nm
+		nav_maps.append({"map": map, "mesh": nm, "region": region})
+	get_world_3d().set_meta(NAV_MAPS_META, nav_maps)
+
+
+func _exit_tree() -> void:
+	var w := get_world_3d()
+	if w and is_same(w.get_meta(NAV_MAPS_META, null), nav_maps):
+		w.remove_meta(NAV_MAPS_META)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		for i in range(1, nav_maps.size()):
+			var region: NavigationRegion3D = nav_maps[i].region
+			if is_instance_valid(region):
+				NavigationServer3D.region_set_map(region.get_rid(), RID())
+			NavigationServer3D.free_rid(nav_maps[i].map)
 
 
 # ---------------------------------------------------------------- stylized asset pack

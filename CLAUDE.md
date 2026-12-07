@@ -81,14 +81,21 @@ admin-merge around a red or missing check.
 
 ## Level work
 
-- Biggest enemy (bulwark) is 2.7 m tall and 1.7 m wide. Doors, headers and
-  ramp undersides lower than that wedge it: this happened on jungle and
-  desert, and again on arctic and ship. The navmesh bake uses a 0.5 m x 2.0 m agent
-  (`scripts/arena.gd`), so navtest alone won't catch it. `--test=leveltest`
-  does: it walks every spawn→target path with the bulwark's real collider.
-  Existing problems are listed in `KNOWN` at the top of `tests/leveltest.gd`
+- Biggest enemy (bulwark) is 2.7 m tall and 1.7 m wide. It used to path on
+  the small navmesh and wedge in doorways (jungle, desert, arctic, ship), so
+  `arena._bake_nav()` bakes two navmeshes on separate navigation maps: 0.5 m x
+  2.0 m for the other enemies, 1.0 m x 2.75 m for the bulwark
+  (`enemy.nav_map_for()` picks one by size). A door on the only way to a spawn,
+  the player spawn or a cache must be about 4 m wide with its header 3.1 m up.
+  At 3.0 m wide or 2.9 m up, voxel rounding leaves no path and navtest fails
+  on the bulwark's map. `--test=leveltest` walks every spawn→target path on
+  each map with the real colliders of the biggest enemies that use it.
+  Unfixed problems go in `KNOWN` at the top of `tests/leveltest.gd`
   (they print KNOWN, not FAIL). Don't add new entries to dodge a failure; fix
   the geometry, and delete entries when you fix them.
+- The bulwark map logs `Navigation region synchronization had N edge
+  error(s)` (a WARNING) on arctic and desert: near-coincident edges in the
+  1 m-agent bake. It's harmless; the tests path through those areas.
 - `tools/test.sh` runs leveltest, navtest and a bot run on every level, and
   `STUCK <type> at (x, y, z)` lines in a bot log mark enemies that stopped
   moving.
