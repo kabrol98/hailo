@@ -5,6 +5,9 @@ hand-edited scenes); `scripts/main.gd` is the entry. Read `README.md` for the
 game, the level framework ("To add a level") and every CLI flag ("Automated
 test mode").
 
+Project skills (`.claude/skills/`): **add-level** (building a map end to end)
+and **verify-change** (which checks to run for which change, and landing).
+
 ## First thing in a fresh worktree
 
 ```bash
