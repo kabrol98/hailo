@@ -27,7 +27,7 @@ Before pushing, run `tools/test.sh full` (what CI runs, ~30 s locally).
 | Shared level code (arena.gd, atmosphere.gd, shaders.gd) | `tools/test.sh full` (every level), plus `tools/shots.sh <id>` for **each** level, compared with main's sheets |
 | Visuals, shaders, lighting, fog | `tools/shots.sh <id> --tod=day,dusk,night`; read the sheet and the L/S/C numbers (see README "Visual QA tools"). The CI `render` job only catches shader compile errors |
 | UI, menus, controller | `tools/test.sh --only=padtest`; for the look, a windowed run with `--shots=<dir>` |
-| Performance, hitches, frame time | the perf-investigation skill and `tools/bench.sh` if present; measure fullscreen, never windowed or headless |
+| Performance, hitches, frame time | the perf-investigation skill: `tools/bench.sh views --ref=origin/main` vs `--freeze`, then `tools/bench_compare.py`; fullscreen, never windowed or headless. Build-code refactors: `tools/bench.sh fp` before and after |
 | Scripts in tools/ or CI | `uvx --from shellcheck-py shellcheck tools/*.sh tools/ci/*.sh`, `uvx --from actionlint-py actionlint`, `uvx ruff check --isolated --select E9,F tools` |
 
 ## A new kind of bug → a new check
