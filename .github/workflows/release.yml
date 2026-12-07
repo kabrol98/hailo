@@ -38,7 +38,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Work out version
         id: ver
@@ -53,105 +53,36 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Building version $VERSION (tag: ${TAG:-none})"
 
-      - name: Cache Godot and export templates
-        id: godot-cache
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/godot
-            ~/.local/share/godot/export_templates
-          key: godot-${{ env.GODOT_VERSION }}-${{ env.GODOT_STATUS }}-macos-templates-v1
-
-      - name: Install Godot ${{ env.GODOT_VERSION }} and the macOS export template
-        if: steps.godot-cache.outputs.cache-hit != 'true'
-        run: |
-          set -euo pipefail
-          V="${GODOT_VERSION}-${GODOT_STATUS}"
-          BASE="https://github.com/godotengine/godot-builds/releases/download/$V"
-          mkdir -p ~/godot
-          curl -fsSL --retry 3 -o /tmp/godot.zip "$BASE/Godot_v${V}_linux.x86_64.zip"
-          unzip -q /tmp/godot.zip -d ~/godot
-          mv ~/godot/Godot_v${V}_linux.x86_64 ~/godot/godot
-          chmod +x ~/godot/godot
-          # The template bundle is ~1 GB; keep only what the macOS export needs.
-          curl -fsSL --retry 3 -o /tmp/templates.tpz "$BASE/Godot_v${V}_export_templates.tpz"
-          T=~/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_STATUS}
-          mkdir -p "$T"
-          unzip -oj /tmp/templates.tpz templates/macos.zip templates/version.txt -d "$T"
-          rm /tmp/templates.tpz /tmp/godot.zip
-
-      - name: Make an arm64-only export template
-        # Godot ships universal (Intel + Apple Silicon) templates; cut out the
-        # arm64 slice so the app is Apple Silicon-only and half the size.
-        run: |
-          mkdir -p build/templates && touch build/.gdignore
-          python3 tools/make_arm64_template.py \
-            ~/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_STATUS}/macos.zip \
-            build/templates/macos_arm64.zip
-
-      - name: Cache third-party asset downloads
-        uses: actions/cache@v4
-        with:
-          path: assets/.cache
-          key: assets-${{ hashFiles('assets/manifest.json') }}
-
-      - name: Fetch third-party assets (CC0, verified by SHA-256)
-        run: python3 tools/fetch_assets.py
-
       - name: Stamp version into the export preset
+        # Before the import, so the exported app carries the release version.
         run: |
           V="${{ steps.ver.outputs.version }}"
           sed -i "s/^application\/short_version=.*/application\/short_version=\"${V%%-*}\"/" export_presets.cfg
           sed -i "s/^application\/version=.*/application\/version=\"$V\"/" export_presets.cfg
           grep -E '^application/(short_)?version' export_presets.cfg
 
-      - name: Import project
-        # First run imports every model and texture into .godot/.
-        run: |
-          ~/godot/godot --headless --import 2>&1 | grep -vE 'Parameter "m" is null|^\s+at: ' || true
+      - uses: ./.github/actions/setup-godot
+        id: godot
+        with:
+          version: ${{ env.GODOT_VERSION }}
+          status: ${{ env.GODOT_STATUS }}
+          templates: "true"
 
+      # The full suite runs on every pull request (ci.yml); this is a last
+      # check that the tagged commit still passes.
       - name: Controller test (simulated input)
         run: |
-          set -o pipefail
-          ~/godot/godot --headless -- --padtest 2>&1 | grep -E 'PASS|FAIL|PADTEST|SCRIPT ERROR'
+          tools/ci/godot_run.sh --name=padtest --timeout=300 --expect='PADTEST DONE: 0 failure' -- --headless -- --padtest
 
       - name: Weapon system test
         run: |
-          set -o pipefail
-          ~/godot/godot --headless -- --weapontest 2>&1 | grep -E 'PASS|FAIL|WEAPONTEST|SCRIPT ERROR'
+          tools/ci/godot_run.sh --name=weapontest --timeout=300 --expect='WEAPONTEST DONE: 0 failure' -- --headless -- --weapontest
 
-      - name: Export macOS app (arm64)
-        run: |
-          set -euo pipefail
-          mkdir -p build
-          ~/godot/godot --headless --export-release "macOS" "build/$ASSET_NAME" 2>&1 \
-            | grep -vE 'Parameter "m" is null|^\s+at: ' || true
-          test -s "build/$ASSET_NAME" || { echo "::error::Export produced no file"; exit 1; }
-          # Sanity checks: the bundle is there, arm64, signed (ad-hoc) and contains the game data.
-          unzip -l "build/$ASSET_NAME" | grep -q "Verdant Hold.app/Contents/MacOS/" \
-            || { echo "::error::App bundle missing from zip"; exit 1; }
-          unzip -l "build/$ASSET_NAME" | grep -q "Contents/_CodeSignature/CodeResources" \
-            || { echo "::error::App is not code-signed"; exit 1; }
-          unzip -l "build/$ASSET_NAME" | grep -q "Contents/Resources/Verdant Hold.pck" \
-            || { echo "::error::Game data (.pck) missing"; exit 1; }
-          # The executable must be a thin arm64 Mach-O carrying a code signature.
-          unzip -p "build/$ASSET_NAME" "Verdant Hold.app/Contents/MacOS/Verdant Hold" > /tmp/vh_bin
-          python3 - <<'PY'
-          import struct
-          d = open("/tmp/vh_bin", "rb").read()
-          magic, cpu, _, _, ncmds = struct.unpack("<IiiII", d[:20])
-          assert magic == 0xFEEDFACF and cpu == 0x0100000C, "executable is not thin arm64"
-          off, cmds = 32, []
-          for _ in range(ncmds):
-              c, sz = struct.unpack("<II", d[off:off + 8]); cmds.append(c); off += sz
-          assert 0x1D in cmds, "executable has no code signature"
-          print("arm64 Mach-O, signed (ad-hoc)")
-          PY
-          ls -la build
-          (cd build && sha256sum "$ASSET_NAME" > "$ASSET_NAME.sha256" && cat "$ASSET_NAME.sha256")
+      - name: Export macOS app (arm64) and check it
+        run: tools/ci/export_macos.sh "${{ steps.godot.outputs.templates-dir }}/macos.zip" "build/$ASSET_NAME"
 
       - name: Keep build as a workflow artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: VerdantHold-macos-arm64-${{ steps.ver.outputs.version }}
           path: |
