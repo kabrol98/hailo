@@ -28,6 +28,16 @@ const LEVELS := {
 		# camera [position, look target] and time of day for the card image
 		"card_shot": [Vector3(-15, 8, 21), Vector3(3, 1.5, -5)],
 		"card_tod": "day",
+		# optional QA stills for tests/views.gd / tools/shots.sh: [name, camera, look target(, fov)].
+		# Without it, views.gd generates four orbit views around menu_orbit.
+		"views": [
+			["overview", Vector3(26.4, 27.0, 44.9), Vector3(0, 2, -2)],
+			["bunker", Vector3(9.0, 2.2, 16.0), Vector3(0.0, 2.5, 0.0)],
+			["trail", Vector3(-47, 1.9, 12), Vector3(-30, 2.5, 9)],
+			["ruins", Vector3(-43, 3.0, -21), Vector3(-31, 2.5, -29)],
+			["creek", Vector3(-22, 1.1, 40), Vector3(-5, 0.6, 45)],
+			["crash", Vector3(18, 2.0, 22), Vector3(30, 2.5, 27)],
+		],
 		# per time-of-day overrides of atmosphere.gd's TOD table ("*" applies to all)
 		"atmosphere": {},
 	},

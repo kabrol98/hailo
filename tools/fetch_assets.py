@@ -4,6 +4,7 @@
 Usage (from the repo root):
     python3 tools/fetch_assets.py            # fetch anything missing
     python3 tools/fetch_assets.py --force    # re-download and re-extract
+    python3 tools/fetch_assets.py polyhaven_textures   # just these packs
 
 Downloads are cached in assets/.cache/, verified against the pinned SHA-256,
 and extracted into each pack's `dest` folder. Both folders are git-ignored.
@@ -15,6 +16,7 @@ textures). Loose textures get a Godot `.import` file next to them so they are
 imported with mipmaps and GPU compression even in a headless CI import, where
 Godot can't tell on its own that they are used in 3D.
 """
+import argparse
 import fnmatch
 import hashlib
 import json
@@ -170,11 +172,22 @@ def fetch(pack, force=False):
 
 
 def main():
-    force = "--force" in sys.argv
+    ap = argparse.ArgumentParser(
+        description="Download the third-party asset packs listed in assets/manifest.json "
+                    "into assets/third_party/ (cached in assets/.cache/, checked against the pinned SHA-256).",
+        epilog="Add Poly Haven textures to the manifest with tools/add_polyhaven.py.")
+    ap.add_argument("--force", action="store_true", help="re-download and re-extract every pack")
+    ap.add_argument("packs", nargs="*", metavar="pack_id", help="only these packs (default: all)")
+    args = ap.parse_args()
     with open(os.path.join(ROOT, "assets", "manifest.json")) as f:
         manifest = json.load(f)
+    ids = [p["id"] for p in manifest["packs"]]
+    unknown = [p for p in args.packs if p not in ids]
+    if unknown:
+        ap.error("unknown pack(s) %s (have: %s)" % (", ".join(unknown), ", ".join(ids)))
     for pack in manifest["packs"]:
-        fetch(pack, force)
+        if not args.packs or pack["id"] in args.packs:
+            fetch(pack, args.force)
     print("Open (or re-open) the project in Godot so it imports the new files.")
 
 

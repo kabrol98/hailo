@@ -164,6 +164,8 @@ already public, CC0 and permanently hosted, so a pinned manifest gives the
 same reproducibility for free. LFS is the better fit later for assets we
 create ourselves, or for anything without a stable public URL. To add a pack,
 append an entry to the manifest. Get the checksum with `shasum -a 256 file.zip`.
+To add Poly Haven textures, use `tools/add_polyhaven.py <asset_id>...` (see
+[Visual QA tools](#visual-qa-tools)).
 
 The one exception is the level card images in `assets/levels/` (see
 [Levels](#levels)). They're rendered by the game itself, are about 50–100 KB
@@ -385,6 +387,9 @@ To add a level:
    along those paths.
 6. Run `tools/test.sh`. It picks up the new id from `ORDER` and runs the
    navmesh test, leveltest and a bot play-through on every level.
+7. Look at it by day, dusk and night: `tools/shots.sh <id>` (see
+   [Visual QA tools](#visual-qa-tools)). Add a `"views"` list to the entry
+   for hand-placed QA cameras; without one you get four orbit views.
 
 ### The map: Jungle Outpost
 
@@ -491,6 +496,9 @@ tools/setup_worktree.sh  readies a fresh clone / worktree: assets (cloned from t
 tools/test.sh        runs every test suite in parallel, as CI does (tools/test.sh [quick|full])
 tools/ci/            CI helpers: godot_run.sh (pass/fail rules), check_scripts.sh, export_macos.sh
 tools/bench.sh       frame-time benchmarks (tools/bench/bench.gd harness, tools/bench_compare.py; see Benchmarking)
+tools/add_polyhaven.py adds Poly Haven textures to the manifest
+tools/shots.sh         renders a level's QA stills + contact sheet
+tools/contact_sheet.gd tiles images into a labelled sheet with brightness stats
 tools/make_arm64_template.py  arm64-only macOS export template (for releases)
 install.sh           curl | bash installer for the release builds
 export_presets.cfg   macOS (arm64) export preset
@@ -521,7 +529,7 @@ tests/padtest.gd     simulated-controller test (godot --headless -- --padtest)
 tests/navtest.gd     navmesh reachability per level (godot --headless -- --navtest --level=<id>)
 tests/leveltest.gd   registry, layout and enemy clearance per level (godot --headless -- --test=leveltest [--level=<id>])
 scripts/stuck_watch.gd  autotest: reports enemies that stop making progress (STUCK lines, stuck=N)
-tests/views.gd       fixed-camera stills for comparing visuals (godot -- --autotest --godmode --views --shots=<dir>)
+tests/views.gd       fixed-camera stills, every view x time of day (godot -- --autotest --godmode --views --shots=<dir> --level=<id>)
 ```
 
 Physics runs on Jolt, which is built into Godot 4.6+ and set in
@@ -671,11 +679,57 @@ frozen player and steps through hip fire and aiming on both guns. Add
 `--live` and the enemies attack, then the bot fights back.
 
 Visual comparison: `godot -- --autotest --godmode --views --shots=<dir>`
-renders fixed camera views (first person, overview, bunker, trail, ruins,
-creek, crashed craft) to `view_<name>.png` and quits. Combine it with
-`--tod`, `--preset`, `--materials=hd|procedural` and `--only=bunker,trail`.
-It needs a real renderer. On a machine without a GPU, Mesa's software Vulkan
-driver (lavapipe) under `xvfb-run` works, at a few seconds per frame.
+renders fixed camera views to `view_<name>.png` and quits: first person
+(`fps`), the level's card camera (`card`), then the level's `"views"` list in
+`scripts/levels.gd` (the jungle has overview, bunker, trail, ruins, creek and
+crash), or four `orbit_*` views for a level without one. Combine it with
+`--level=<id>`, `--preset`, `--materials=hd|procedural` and
+`--only=bunker,trail`. `--tod=day,dusk,night` renders every view at each time
+of day in the same launch, as `view_<tod>_<name>.png`. It needs a real
+renderer. On a machine without a GPU, Mesa's software Vulkan driver
+(lavapipe) under `xvfb-run` works, at a few seconds per frame.
+
+### Visual QA tools
+
+For checking how a level looks without relaunching Godot per camera:
+
+```bash
+tools/shots.sh desert                          # fps, card + views, day/dusk/night
+tools/shots.sh jungle --tod=dusk --only=fps,creek --preset=ultra
+tools/shots.sh desert --view=gate:0,3,30,0,2,0 --view=tower:12,9,-14,0,2,0,50 --out=/tmp/try
+tools/shots.sh desert --views-file=views.json  # {"gate": [0,3,30, 0,2,0]} or [{"name", "pos", "target", "fov"}]
+```
+
+`tools/shots.sh <level>` renders every view × time of day in one launch
+(about 20–60 s), tiles them into `build/shots/<level>/sheet.jpg` (one row per
+time of day) and prints a table and the sheet's path. It uses `$GODOT` or the
+standard Mac app path, runs Godot with `HOME=build/qa-home` so your settings
+and scores aren't touched, stops it with `gtimeout` (Godot hangs on a script
+parse error), and keeps `render.log` / `sheet.log` next to the stills. Other
+`--flags` go to the game. The window is kept on top: macOS stops drawing a
+covered window, and the run would stall.
+
+`tools/contact_sheet.gd` works on any PNG / JPG / WebP files or folders:
+
+```bash
+godot --headless --path . --script tools/contact_sheet.gd -- [--cols=N] [--tile=480] [--title=T] out.png a.png b.webp shots/
+```
+
+Always pass `--path` (without a project Godot opens the project manager and
+hangs). For each image it prints mean luminance (`lum`), brightness-weighted
+mean saturation (`sat`) and contrast (luma standard deviation), and draws
+them under the tile as `L / S / C`. Typical values on the current levels:
+day stills are around L 0.40–0.50, S 0.25–0.45, C 0.08–0.17; jungle dusk
+around S 0.63–0.77; night L 0.06–0.25. Dusk at S 0.8+ with C under 0.1 (the
+desert's dusk) reads as an orange wall of haze: lower that time of day's
+`fog_density` / `vfog_density` or desaturate its `fog` / `vfog_albedo`.
+
+`tools/add_polyhaven.py <asset_id>... [--res=2k] [--maps=diff,nor_gl,arm]
+[--use="what it's for"] [--dry-run]` looks textures up on the Poly Haven API,
+downloads them into `assets/.cache/`, checks their MD5 and adds entries with
+their SHA-256 to the `polyhaven_textures` pack in `assets/manifest.json`,
+keeping the file's formatting. Re-running updates entries in place. Then run
+`python3 tools/fetch_assets.py polyhaven_textures`.
 
 Weapon test: `godot --headless -- --weapontest` checks:
 - armory pick-up and swapping, plus ammo scavenging

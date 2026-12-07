@@ -1,68 +1,207 @@
 extends Node
 ## Fixed-camera stills for comparing visual changes (before / after, presets,
-## time of day). Needs a real renderer (not --headless):
-##   godot -- --autotest --godmode --views --shots=<dir> [--tod=night] [--preset=ultra]
-## Saves view_<name>.png for each camera below, then quits.
-## --only=bunker,trail limits it to those views ("fps" is the first-person one).
+## time of day), every view × time of day in one Godot launch. Needs a real
+## renderer (not --headless):
+##   godot -- --autotest --godmode --views --shots=<dir> [--level=<id>]
+##          [--tod=day,dusk,night] [--only=fps,card] [--preset=ultra]
+##          [--view=name:x,y,z,tx,ty,tz[,fov]]... [--views-file=views.json]
+##          [--settle=N]
+## tools/shots.sh wraps this and builds a contact sheet.
+##
+## Views: "fps" (first person, with the HUD), "card" (the level's card_shot),
+## then the level's own "views" list from scripts/levels.gd, or, for a level
+## without one, four orbit views around its menu_orbit. --view / --views-file
+## replace those defaults (add --view=fps / --view=card to keep those two).
+## --only=a,b filters by name.
+##
+## Files: view_<name>.png with one time of day, view_<tod>_<name>.png with
+## several. Prints "saved view <name> [<tod>] <path>" per file.
+##
+## --views-file is JSON, either {"name": [x,y,z,tx,ty,tz(,fov)], ...} or
+## [{"name": "n", "pos": [x,y,z], "target": [x,y,z], "fov": 62}, ...].
+
+const Levels = preload("res://scripts/levels.gd")
 
 var main: Node
-var fails := 0
 
-## [name, camera position, look target]
-const VIEWS := [
-	["overview", Vector3(26.4, 27.0, 44.9), Vector3(0, 2, -2)],
-	["bunker", Vector3(9.0, 2.2, 16.0), Vector3(0.0, 2.5, 0.0)],
-	["trail", Vector3(-47, 1.9, 12), Vector3(-30, 2.5, 9)],
-	["ruins", Vector3(-43, 3.0, -21), Vector3(-31, 2.5, -29)],
-	["creek", Vector3(-22, 1.1, 40), Vector3(-5, 0.6, 45)],
-	["crash", Vector3(18, 2.0, 22), Vector3(30, 2.5, 27)],
-]
-const SETTLE_FRAMES := 8
+const DEFAULT_FOV := 62.0
+const CARD_FOV := 55.0   # same as main.gd's card render
+## frames to wait after moving the camera, and after changing time of day
+## (volumetric fog, the sky's radiance map and SDFGI need a moment to settle)
+var settle := 10
+var tod_settle := 40
+## macOS stops drawing a window that is hidden or covered (by a fullscreen
+## app, say) while the game keeps ticking, so a run can stall between shots.
+## Raise the window after STALL_RAISE s without a frame; give up after STALL_QUIT.
+const STALL_RAISE := 4.0
+const STALL_QUIT := 45.0
+var _last_draw := 0
+var _raised := false
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_last_draw = Time.get_ticks_msec()
+	RenderingServer.frame_post_draw.connect(func(): _last_draw = Time.get_ticks_msec())
 	_run.call_deferred()
+
+
+func _process(_delta: float) -> void:
+	var idle := (Time.get_ticks_msec() - _last_draw) / 1000.0
+	if idle > STALL_QUIT:
+		push_error("views: no frame drawn for %d s; the Godot window is probably hidden or covered. Giving up." % int(idle))
+		get_tree().quit(3)
+	elif idle > STALL_RAISE and not _raised:
+		_raised = true
+		print("views: no frame drawn for %d s (window hidden or covered?); bringing it to the front" % int(idle))
+		DisplayServer.window_move_to_foreground()
+	elif idle < 1.0:
+		_raised = false
 
 
 func _run() -> void:
 	var dir: String = main._shot_dir
 	var only: Array = []
+	var tods: Array = []
+	var custom: Array = []
+	var bad := false
 	for a in OS.get_cmdline_user_args():
+		var val := a.get_slice("=", 1)
 		if a.begins_with("--only="):
-			only = Array(a.get_slice("=", 1).split(","))
-	main._shot_dir = ""   # disable the timed screenshot helper
+			only = Array(val.split(",", false))
+		elif a.begins_with("--tod="):
+			tods = Array(val.split(",", false))
+		elif a.begins_with("--settle="):
+			settle = maxi(int(val), 1)
+			tod_settle = settle * 4
+		elif a.begins_with("--view="):
+			var v := _parse_view_arg(val)
+			if v.is_empty():
+				bad = true
+			else:
+				custom.append(v)
+		elif a.begins_with("--level=") and not Levels.has(val):
+			push_error("views: unknown level '%s' (%s)" % [val, ", ".join(PackedStringArray(Levels.ids()))])
+			bad = true
+		elif a.begins_with("--views-file="):
+			var vs := _load_views_file(val)
+			if vs.is_empty():
+				bad = true
+			custom.append_array(vs)
+	if dir == "":
+		push_error("views: --shots=<dir> is required")
+		bad = true
 	# frame_post_draw never fires without a renderer, so this would hang
-	var why := ""
 	if DisplayServer.get_name() == "headless":
-		why = "needs a renderer; run it without --headless"
-	elif dir == "" or not DirAccess.dir_exists_absolute(dir):
-		why = "--shots=<dir> must name an existing directory (got '%s')" % dir
-	if why != "":
-		print("FAIL  views  (%s)" % why)
-		main.test_finished(1)
+		push_error("views: needs a renderer; run it without --headless")
+		bad = true
+	if bad:
+		get_tree().quit(2)
 		return
+	DirAccess.make_dir_recursive_absolute(dir)
+	if tods.is_empty():
+		tods = [str(main.settings.get_v("time_of_day"))]
+	for t in tods:
+		if not main.atmosphere.TOD.has(t):
+			push_error("views: unknown time of day '%s' (day, dusk, night)" % t)
+			get_tree().quit(2)
+			return
+	var views: Array = custom if not custom.is_empty() else default_views(Levels.current)
+	if not only.is_empty():
+		views = views.filter(func(v): return only.has(v[0]))
+	print("views: level '%s', %d view(s) x %d time(s) of day -> %s" % [Levels.current, views.size(), tods.size(), dir])
+
+	main._shot_dir = ""   # disable the timed screenshot helper
 	main.autotest_limit = 1e9
+	if not main.game_started:
+		main.start_game()   # without --autotest the menu camera would keep orbiting
 	for i in 30:
 		await get_tree().process_frame
-	# first-person shot with the HUD, before freezing the world
-	if only.is_empty() or only.has("fps"):
-		await _settle(SETTLE_FRAMES)
-		_save(dir, "fps")
 	get_tree().paused = true
-	main.hud.visible = false
 	var cam: Camera3D = main.menu_cam
-	cam.current = true
-	cam.fov = 62.0
-	for v in VIEWS:
-		if not only.is_empty() and not only.has(v[0]):
-			continue
-		cam.global_position = v[1]
-		cam.look_at(v[2], Vector3.UP)
-		await _settle(SETTLE_FRAMES)
-		_save(dir, v[0])
-	print("VIEWS DONE: %d failure(s)" % fails)
-	main.test_finished(fails)
+	for tod in tods:
+		_set_tod(tod)
+		var first := true
+		for v in views:
+			var n: int = tod_settle if first else settle
+			first = false
+			if v[0] == "fps":
+				main.player.camera.current = true
+				main.hud.visible = true
+			else:
+				main.hud.visible = false
+				cam.current = true
+				cam.fov = v[3]
+				cam.global_position = v[1]
+				cam.look_at(v[2], Vector3.UP)
+			await _settle(n)
+			var file := "view_%s.png" % v[0] if tods.size() == 1 else "view_%s_%s.png" % [tod, v[0]]
+			_save(dir.path_join(file), v[0], tod)
+	get_tree().quit(0)
+
+
+## [name, position, target, fov] for every default view of a level.
+static func default_views(level: String) -> Array:
+	var info: Dictionary = Levels.info(level)
+	var out: Array = [["fps", Vector3.ZERO, Vector3.ZERO, 0.0]]
+	if info.has("card_shot"):
+		out.append(["card", info.card_shot[0], info.card_shot[1], CARD_FOV])
+	if info.has("views"):
+		for v in info.views:
+			out.append([v[0], v[1], v[2], float(v[3]) if v.size() > 3 else DEFAULT_FOV])
+		return out
+	# no hand-placed views: look in at the orbit centre from four sides
+	var orbit: Dictionary = info.menu_orbit
+	var c: Vector3 = orbit.center
+	var r: float = float(orbit.radius) * 0.8
+	var h: float = float(orbit.height) * 0.7
+	for side in [["north", Vector3(0, 0, -1)], ["east", Vector3(1, 0, 0)], ["south", Vector3(0, 0, 1)], ["west", Vector3(-1, 0, 0)]]:
+		out.append(["orbit_" + side[0], c + side[1] * r + Vector3.UP * h, c, DEFAULT_FOV])
+	return out
+
+
+## "name:x,y,z,tx,ty,tz[,fov]", or a bare "fps" / "card".
+func _parse_view_arg(s: String) -> Array:
+	if s == "fps" or s == "card":
+		for v in default_views(Levels.current):
+			if v[0] == s:
+				return v
+	var name := s.get_slice(":", 0)
+	var f := s.get_slice(":", 1).split_floats(",")
+	if name == "" or s.find(":") < 0 or f.size() < 6:
+		push_error("views: bad --view=%s (want name:x,y,z,tx,ty,tz[,fov])" % s)
+		return []
+	return [name, Vector3(f[0], f[1], f[2]), Vector3(f[3], f[4], f[5]), f[6] if f.size() > 6 else DEFAULT_FOV]
+
+
+func _load_views_file(path: String) -> Array:
+	var text := FileAccess.get_file_as_string(path)
+	var data = JSON.parse_string(text)
+	var out: Array = []
+	if data is Dictionary:
+		for k in data:
+			var v := _parse_view_arg("%s:%s" % [k, ",".join(PackedStringArray(Array(data[k]).map(func(x): return str(x))))])
+			if v.is_empty():
+				return []
+			out.append(v)
+	elif data is Array:
+		for d in data:
+			if not (d is Dictionary and d.has("name") and d.has("pos") and d.has("target")):
+				push_error("views: %s: each entry needs name, pos and target" % path)
+				return []
+			var p: Array = d.pos
+			var t: Array = d.target
+			out.append([str(d.name), Vector3(p[0], p[1], p[2]), Vector3(t[0], t[1], t[2]), float(d.get("fov", DEFAULT_FOV))])
+	else:
+		push_error("views: can't read views from %s" % path)
+	return out
+
+
+func _set_tod(tod: String) -> void:
+	main.settings.values["time_of_day"] = tod   # not saved
+	main.atmosphere.apply_time_of_day(tod)
+	if main.settings.get_v("flashlight_auto"):
+		main.player.set_flashlight(tod == "night")
 
 
 func _settle(n: int) -> void:
@@ -70,15 +209,10 @@ func _settle(n: int) -> void:
 		await RenderingServer.frame_post_draw
 
 
-func _save(dir: String, name: String) -> void:
+func _save(path: String, name: String, tod: String) -> void:
 	var img := get_viewport().get_texture().get_image()
-	if img == null or img.is_empty():
-		print("FAIL  view %s  (no image; views needs a renderer, not --headless)" % name)
-		fails += 1
-		return
-	var err := img.save_png("%s/view_%s.png" % [dir, name])
+	var err := img.save_png(path)
 	if err != OK:
-		print("FAIL  view %s  (save_png to %s: %s)" % [name, dir, error_string(err)])
-		fails += 1
+		push_error("views: couldn't save %s (%s)" % [path, error_string(err)])
 		return
-	print("saved view ", name)
+	print("saved view %s [%s] %s" % [name, tod, ProjectSettings.globalize_path(path)])
