@@ -29,10 +29,37 @@ const LEVELS := {
 		# per time-of-day overrides of atmosphere.gd's TOD table ("*" applies to all)
 		"atmosphere": {},
 	},
+	"desert": {
+		"name": "Desert Relay",
+		"tagline": "DESERT RELAY  //  WAVE DEFENSE",
+		"blurb": "The Thorn crossed the dunes overnight. Keep the relay station standing as long as you can.",
+		"card_blurb": "A walled relay station in a canyon basin, with container cover, sandstone ruins and a buried dropship.",
+		"script": "res://scripts/levels/desert.gd",
+		"card": "res://assets/levels/desert.jpg",
+		"card_colors": [Color(0.42, 0.22, 0.1), Color(0.9, 0.7, 0.42)],
+		"resupply": "Resupply at the relay station cache",
+		"fallen": "THE RELAY HAS FALLEN",
+		"menu_orbit": {"center": Vector3(0, 2.5, -3), "radius": 42.0, "height": 22.0},
+		"card_shot": [Vector3(-16, 7, 22), Vector3(4, 2.5, -6)],
+		"card_tod": "day",
+		# hard sun, pale dusty sky, warm haze; no fireflies
+		"atmosphere": {
+			"*": {"fireflies": false},
+			"day": {"sun_rot": Vector3(-58, -40, 0), "sun_color": Color(1.0, 0.93, 0.8), "sun_energy": 1.6,
+				"top": Color(0.2, 0.4, 0.72), "horizon": Color(0.86, 0.78, 0.63), "ground": Color(0.4, 0.31, 0.2),
+				"cloud_cover": 0.12, "ambient": Color(0.78, 0.7, 0.58), "ambient_energy": 0.9,
+				"fog": Color(0.84, 0.74, 0.58), "fog_density": 0.003, "fog_height_density": 0.05, "sun_scatter": 0.2,
+				"vfog_density": 0.007, "vfog_albedo": Color(1.0, 0.9, 0.75), "exposure": 0.92},
+			"dusk": {"sun_color": Color(1.0, 0.52, 0.26), "top": Color(0.16, 0.17, 0.36), "horizon": Color(1.0, 0.52, 0.26),
+				"cloud_cover": 0.22, "ambient": Color(0.62, 0.46, 0.42), "fog": Color(0.82, 0.5, 0.3), "fog_density": 0.0035,
+				"fog_height_density": 0.06, "vfog_density": 0.007, "vfog_albedo": Color(1.0, 0.75, 0.55)},
+			"night": {"ambient": Color(0.2, 0.24, 0.36), "cloud_cover": 0.15},
+		},
+	},
 }
 
 ## Display order on the mission screen.
-const ORDER := ["jungle"]
+const ORDER := ["jungle", "desert"]
 
 
 static func ids() -> Array:

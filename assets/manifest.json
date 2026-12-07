@@ -89,7 +89,13 @@
         "weathered_planks": "watchtowers, wood",
         "green_metal_rust": "olive-drab metal, crates",
         "metal_plate": "dark metal, floors",
-        "rock_face": "rocks"
+        "rock_face": "rocks",
+        "sandy_gravel_02": "desert terrain sand",
+        "rocky_trail_02": "desert trails",
+        "mud_cracked_dry_03": "desert dry riverbed",
+        "cliff_side": "desert cliffs and slopes",
+        "sandstone_blocks_05": "desert ruins",
+        "rock_boulder_cracked": "desert boulders"
       },
       "files": [
         {
@@ -271,6 +277,114 @@
           "sha256": "7cb37a227ba58b0048289a9032e386656d10190cdf89d90e57625b3ef75a8c7a",
           "size_bytes": 1596456,
           "path": "rock_face/rock_face_arm.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/sandy_gravel_02/sandy_gravel_02_diff_2k.jpg",
+          "sha256": "db0d563089e4a4e2f6da0172297168718c9bd4413ff7912f0180bfda33b8c2b3",
+          "size_bytes": 4097984,
+          "path": "sandy_gravel_02/sandy_gravel_02_diff.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/sandy_gravel_02/sandy_gravel_02_nor_gl_2k.jpg",
+          "sha256": "ad1e336887cb37b7d3dd1ce4719ab393425fa715dffaffe01381d97d207d2248",
+          "size_bytes": 5311499,
+          "path": "sandy_gravel_02/sandy_gravel_02_nor_gl.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/sandy_gravel_02/sandy_gravel_02_arm_2k.jpg",
+          "sha256": "0279eea78d3f9dc3edce3631a082d662d144fb2810ad0e8a36d20028f236c3c5",
+          "size_bytes": 3510676,
+          "path": "sandy_gravel_02/sandy_gravel_02_arm.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rocky_trail_02/rocky_trail_02_diff_2k.jpg",
+          "sha256": "d755ac6c70729afce6bb78b9a265d16bdf599ece64f4f079d681433e77bb24a9",
+          "size_bytes": 3513677,
+          "path": "rocky_trail_02/rocky_trail_02_diff.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rocky_trail_02/rocky_trail_02_nor_gl_2k.jpg",
+          "sha256": "d85fc706716b921e1511b5dc0730ed820c904fe68603605a161095501622c0dd",
+          "size_bytes": 5696654,
+          "path": "rocky_trail_02/rocky_trail_02_nor_gl.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rocky_trail_02/rocky_trail_02_arm_2k.jpg",
+          "sha256": "2f8d71fb073c893e6a8330268d59eb85b4e3f46bbf41fa0b9bb7b230d1a0542f",
+          "size_bytes": 3878149,
+          "path": "rocky_trail_02/rocky_trail_02_arm.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/mud_cracked_dry_03/mud_cracked_dry_03_diff_2k.jpg",
+          "sha256": "5f711035ea182d94791259b22576eb4f54912e3f1d56786dcc391982f6f764b4",
+          "size_bytes": 3910412,
+          "path": "mud_cracked_dry_03/mud_cracked_dry_03_diff.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/mud_cracked_dry_03/mud_cracked_dry_03_nor_gl_2k.jpg",
+          "sha256": "cb3d9760fa63ff49406fd75d6494b7840e44ee9b75ba05a4d81e0b7300c12582",
+          "size_bytes": 5026404,
+          "path": "mud_cracked_dry_03/mud_cracked_dry_03_nor_gl.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/mud_cracked_dry_03/mud_cracked_dry_03_arm_2k.jpg",
+          "sha256": "71b433724f721c6e0f6e84b777dd75845db1975a18e6e37fa2cb5334b5ec4a1e",
+          "size_bytes": 3265733,
+          "path": "mud_cracked_dry_03/mud_cracked_dry_03_arm.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/cliff_side/cliff_side_diff_2k.jpg",
+          "sha256": "bc6f92d72eb6383ecc3a1094ed9f5b37efb36ccf83cf29699bb5990e6775afee",
+          "size_bytes": 3387348,
+          "path": "cliff_side/cliff_side_diff.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/cliff_side/cliff_side_nor_gl_2k.jpg",
+          "sha256": "eec5c0bb3daa1ad72f0f9c1d19caf78e84dfedcf3283b35b5a5dcf163718025f",
+          "size_bytes": 3585856,
+          "path": "cliff_side/cliff_side_nor_gl.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/cliff_side/cliff_side_arm_2k.jpg",
+          "sha256": "4c7eda3983f14892717baea852690840e6b4f6e7f30fb95f4f2c7c25b1856230",
+          "size_bytes": 2130381,
+          "path": "cliff_side/cliff_side_arm.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/sandstone_blocks_05/sandstone_blocks_05_diff_2k.jpg",
+          "sha256": "46c0be03ddf94e2eee4cc4ce3aa5526dedfcb85f41e78ea95017640164596602",
+          "size_bytes": 2302231,
+          "path": "sandstone_blocks_05/sandstone_blocks_05_diff.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/sandstone_blocks_05/sandstone_blocks_05_nor_gl_2k.jpg",
+          "sha256": "df63ca75c87476f8ba0c6a3fab3fb841d590da2e5877a753815f20e1f091da1e",
+          "size_bytes": 4187323,
+          "path": "sandstone_blocks_05/sandstone_blocks_05_nor_gl.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/sandstone_blocks_05/sandstone_blocks_05_arm_2k.jpg",
+          "sha256": "ce5206714ea29d9719fe478659b4373568ed28193e74795c99411a931ef4c320",
+          "size_bytes": 562341,
+          "path": "sandstone_blocks_05/sandstone_blocks_05_arm.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_boulder_cracked/rock_boulder_cracked_diff_2k.jpg",
+          "sha256": "d7010ebf5157dc707f4bb555c74f589e1b794a308c186f6de2271f3ad0ff0da4",
+          "size_bytes": 3962095,
+          "path": "rock_boulder_cracked/rock_boulder_cracked_diff.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_boulder_cracked/rock_boulder_cracked_nor_gl_2k.jpg",
+          "sha256": "03a9815ebb58cc9ab5a59ab333f1bc50fa2539571aa6868bfb30d76b21601b30",
+          "size_bytes": 4144084,
+          "path": "rock_boulder_cracked/rock_boulder_cracked_nor_gl.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_boulder_cracked/rock_boulder_cracked_arm_2k.jpg",
+          "sha256": "6bcc1431e4ebdfc188789b677d4da4659315baf67f4fcc41c89265f4956a4567",
+          "size_bytes": 2027858,
+          "path": "rock_boulder_cracked/rock_boulder_cracked_arm.jpg"
         }
       ],
       "used_for": "Photoscanned terrain, concrete, stone, wood, metal and rock materials"

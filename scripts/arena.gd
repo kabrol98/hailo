@@ -54,6 +54,11 @@ var use_kit := false
 var kit = null
 var kit_batches := {}
 var density_mms: Array = []
+## Asset-pack category -> material used instead of the model's own (e.g. the
+## desert puts its photoscanned rock on the pack's boulders).
+var kit_mat_override := {}
+## What creeps up structures from the ground: moss here, sand in the desert.
+var cover_color := Shaders.MOSS
 
 # terrain
 var flat_zones: Array = []
@@ -126,28 +131,28 @@ func _std(key: String, color: Color, rough := 0.9, metal := 0.0) -> StandardMate
 ## Photoscanned surfaces (Poly Haven): name, repeats per metre, albedo tint,
 ## moss, roughness scale, metalness scale.
 func _make_hd_materials() -> void:
-	mats["concrete"] = Shaders.hd_structure_material("concrete_wall_004", 0.33, Color(1.25, 1.24, 1.18), 0.4, 1.0, 0.0, 0.22)
-	mats["stone"] = Shaders.hd_structure_material("mossy_stone_wall", 0.4, Color(0.95, 0.97, 0.9), 0.75, 1.0, 0.0, 0.3)
-	mats["wood"] = Shaders.hd_structure_material("weathered_planks", 0.45, Color(0.95, 0.85, 0.75), 0.3, 1.0, 0.0, 0.3)
-	mats["metal"] = Shaders.hd_structure_material("green_metal_rust", 0.4, Color(0.85, 0.9, 0.85), 0.2, 1.0, 1.0, 0.25)
-	mats["metal_dark"] = Shaders.hd_structure_material("metal_plate", 0.5, Color(0.45, 0.47, 0.45), 0.2, 1.0, 1.0, 0.25)
-	mats["olive"] = Shaders.hd_structure_material("green_metal_rust", 0.5, Color(0.75, 0.85, 0.6), 0.3, 1.0, 1.0, 0.25)
-	mats["crate"] = Shaders.hd_structure_material("weathered_planks", 0.9, Color(0.55, 0.68, 0.38), 0.15, 1.0, 0.0, 0.2)
-	mats["rock"] = Shaders.hd_structure_material("rock_face", 0.3, Color(0.85, 0.88, 0.82), 0.8, 1.0, 0.0, 0.2)
+	mats["concrete"] = Shaders.hd_structure_material("concrete_wall_004", 0.33, Color(1.25, 1.24, 1.18), 0.4, 1.0, 0.0, 0.22, 1.0, cover_color)
+	mats["stone"] = Shaders.hd_structure_material("mossy_stone_wall", 0.4, Color(0.95, 0.97, 0.9), 0.75, 1.0, 0.0, 0.3, 1.0, cover_color)
+	mats["wood"] = Shaders.hd_structure_material("weathered_planks", 0.45, Color(0.95, 0.85, 0.75), 0.3, 1.0, 0.0, 0.3, 1.0, cover_color)
+	mats["metal"] = Shaders.hd_structure_material("green_metal_rust", 0.4, Color(0.85, 0.9, 0.85), 0.2, 1.0, 1.0, 0.25, 1.0, cover_color)
+	mats["metal_dark"] = Shaders.hd_structure_material("metal_plate", 0.5, Color(0.45, 0.47, 0.45), 0.2, 1.0, 1.0, 0.25, 1.0, cover_color)
+	mats["olive"] = Shaders.hd_structure_material("green_metal_rust", 0.5, Color(0.75, 0.85, 0.6), 0.3, 1.0, 1.0, 0.25, 1.0, cover_color)
+	mats["crate"] = Shaders.hd_structure_material("weathered_planks", 0.9, Color(0.55, 0.68, 0.38), 0.15, 1.0, 0.0, 0.2, 1.0, cover_color)
+	mats["rock"] = Shaders.hd_structure_material("rock_face", 0.3, Color(0.85, 0.88, 0.82), 0.8, 1.0, 0.0, 0.2, 1.0, cover_color)
 	# no photoscan for sandbags; the procedural one sits fine next to them
-	mats["sandbag"] = Shaders.structure_material(Color(0.36, 0.31, 0.2), Color(0.52, 0.46, 0.32), 0.4, 1.4, 1.0, 0.0, 0.1, 9.0)
+	mats["sandbag"] = Shaders.structure_material(Color(0.36, 0.31, 0.2), Color(0.52, 0.46, 0.32), 0.4, 1.4, 1.0, 0.0, 0.1, 9.0, cover_color)
 
 
 func _make_procedural_materials() -> void:
-	mats["concrete"] = Shaders.structure_material(Color(0.42, 0.42, 0.38), Color(0.53, 0.53, 0.48), 0.5, 0.12, 0.88, 0.0, 0.05, 3.0)
-	mats["stone"] = Shaders.structure_material(Color(0.3, 0.32, 0.26), Color(0.45, 0.45, 0.39), 0.85, 0.25, 0.95, 0.0, 0.06, 6.0)
-	mats["wood"] = Shaders.structure_material(Color(0.24, 0.15, 0.08), Color(0.42, 0.3, 0.17), 0.3, 0.7, 0.9, 0.0, 0.12, 6.0)
-	mats["metal"] = Shaders.structure_material(Color(0.24, 0.27, 0.24), Color(0.38, 0.41, 0.37), 0.2, 0.4, 0.5, 0.6, 0.1, 2.0)
-	mats["metal_dark"] = Shaders.structure_material(Color(0.1, 0.11, 0.1), Color(0.2, 0.21, 0.19), 0.2, 0.4, 0.55, 0.6, 0.1, 2.0)
-	mats["olive"] = Shaders.structure_material(Color(0.2, 0.23, 0.13), Color(0.32, 0.35, 0.2), 0.3, 0.5, 0.7, 0.3, 0.08, 2.5)
-	mats["sandbag"] = Shaders.structure_material(Color(0.36, 0.31, 0.2), Color(0.52, 0.46, 0.32), 0.4, 1.4, 1.0, 0.0, 0.1, 9.0)
-	mats["crate"] = Shaders.structure_material(Color(0.27, 0.31, 0.17), Color(0.34, 0.38, 0.21), 0.15, 0.5, 0.85, 0.0, 0.08, 4.0)
-	mats["rock"] = Shaders.structure_material(Color(0.24, 0.25, 0.22), Color(0.45, 0.45, 0.4), 0.9, 0.45, 1.0, 0.0, 0.07, 8.0)
+	mats["concrete"] = Shaders.structure_material(Color(0.42, 0.42, 0.38), Color(0.53, 0.53, 0.48), 0.5, 0.12, 0.88, 0.0, 0.05, 3.0, cover_color)
+	mats["stone"] = Shaders.structure_material(Color(0.3, 0.32, 0.26), Color(0.45, 0.45, 0.39), 0.85, 0.25, 0.95, 0.0, 0.06, 6.0, cover_color)
+	mats["wood"] = Shaders.structure_material(Color(0.24, 0.15, 0.08), Color(0.42, 0.3, 0.17), 0.3, 0.7, 0.9, 0.0, 0.12, 6.0, cover_color)
+	mats["metal"] = Shaders.structure_material(Color(0.24, 0.27, 0.24), Color(0.38, 0.41, 0.37), 0.2, 0.4, 0.5, 0.6, 0.1, 2.0, cover_color)
+	mats["metal_dark"] = Shaders.structure_material(Color(0.1, 0.11, 0.1), Color(0.2, 0.21, 0.19), 0.2, 0.4, 0.55, 0.6, 0.1, 2.0, cover_color)
+	mats["olive"] = Shaders.structure_material(Color(0.2, 0.23, 0.13), Color(0.32, 0.35, 0.2), 0.3, 0.5, 0.7, 0.3, 0.08, 2.5, cover_color)
+	mats["sandbag"] = Shaders.structure_material(Color(0.36, 0.31, 0.2), Color(0.52, 0.46, 0.32), 0.4, 1.4, 1.0, 0.0, 0.1, 9.0, cover_color)
+	mats["crate"] = Shaders.structure_material(Color(0.27, 0.31, 0.17), Color(0.34, 0.38, 0.21), 0.15, 0.5, 0.85, 0.0, 0.08, 4.0, cover_color)
+	mats["rock"] = Shaders.structure_material(Color(0.24, 0.25, 0.22), Color(0.45, 0.45, 0.4), 0.9, 0.45, 1.0, 0.0, 0.07, 8.0, cover_color)
 
 
 ## Shared material library. Levels can override to add their own (call super first).
@@ -486,6 +491,57 @@ func _barrels_at(points: Array) -> void:
 		b.position = Vector3(p.x, height_at(p.x, p.z), p.z)
 
 
+## Smoke column, embers and firelight rising from wreckage at `fire_pos`.
+func _wreck_fire(fire_pos: Vector3) -> void:
+	var p := CPUParticles3D.new()
+	p.amount = 40
+	p.lifetime = 5.0
+	p.preprocess = 5.0
+	var sm := SphereMesh.new()
+	sm.radius = 0.8
+	sm.height = 1.6
+	sm.radial_segments = 8
+	sm.rings = 4
+	var smat := StandardMaterial3D.new()
+	smat.albedo_color = Color(0.12, 0.12, 0.11, 0.35)
+	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.material = smat
+	p.mesh = sm
+	p.direction = Vector3.UP
+	p.spread = 12.0
+	p.initial_velocity_min = 1.5
+	p.initial_velocity_max = 2.5
+	p.gravity = Vector3(0.4, 0.3, 0)
+	p.scale_amount_min = 0.8
+	p.scale_amount_max = 2.5
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.position = fire_pos
+	deco.add_child(p)
+	# flickering embers
+	var em := CPUParticles3D.new()
+	em.amount = 24
+	em.lifetime = 1.4
+	var emm := SphereMesh.new()
+	emm.radius = 0.04
+	emm.height = 0.08
+	var emat := StandardMaterial3D.new()
+	emat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	emat.albedo_color = Color(4.0, 1.6, 0.4)
+	emm.material = emat
+	em.mesh = emm
+	em.direction = Vector3.UP
+	em.spread = 25.0
+	em.initial_velocity_min = 1.0
+	em.initial_velocity_max = 3.0
+	em.gravity = Vector3(0, 0.5, 0)
+	em.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	em.emission_sphere_radius = 0.6
+	em.position = fire_pos
+	deco.add_child(em)
+	_light(fire_pos + Vector3.UP * 0.3, Color(1.0, 0.5, 0.15), 2.5, 10.0)
+
+
 # ---------------------------------------------------------------- batching
 
 func _multimesh(mesh: Mesh, mat: Material, transforms: Array, colors: Array = [], shadows := true, layer := 1) -> MultiMesh:
@@ -549,16 +605,21 @@ func _kit_flush() -> void:
 		return
 	for key in kit_batches:
 		var b: Dictionary = kit_batches[key]
-		var cfg: Array = KIT_CFG[b.cat]
+		var cfg: Array = _kit_cfg(b.cat)
 		var pr: Dictionary = kit.proto(b.model, cfg[0], cfg[1], cfg[2])
 		for part in pr.parts:
 			var xfs: Array = []
 			for x in b.xf:
 				xfs.append((x as Transform3D) * (part.xform as Transform3D))
-			var mm := _multimesh(part.mesh, null, xfs, [], cfg[3], cfg[4])
+			var mm := _multimesh(part.mesh, kit_mat_override.get(b.cat), xfs, [], cfg[3], cfg[4])
 			if cfg[5]:
 				density_mms.append([mm, xfs.size()])
 	kit_batches.clear()
+
+
+## Override to retune a category (e.g. a drier leaf tint). See KIT_CFG.
+func _kit_cfg(cat: String) -> Array:
+	return KIT_CFG[cat]
 
 
 func _ground_xf(p: Vector2, sc: float, sink := 0.1) -> Transform3D:
