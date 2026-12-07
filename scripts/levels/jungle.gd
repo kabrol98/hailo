@@ -243,53 +243,7 @@ func _crash_site() -> void:
 	var pod_pos := base + b * Vector3(-5.5, 0, -3.0)
 	_ammo_cache("alien", Vector3(pod_pos.x, height_at(pod_pos.x, pod_pos.z), pod_pos.z))
 	var fire_pos := base + b * Vector3(0.4, 2.8, -8.0)
-	var p := CPUParticles3D.new()
-	p.amount = 40
-	p.lifetime = 5.0
-	p.preprocess = 5.0
-	var sm := SphereMesh.new()
-	sm.radius = 0.8
-	sm.height = 1.6
-	sm.radial_segments = 8
-	sm.rings = 4
-	var smat := StandardMaterial3D.new()
-	smat.albedo_color = Color(0.12, 0.12, 0.11, 0.35)
-	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	sm.material = smat
-	p.mesh = sm
-	p.direction = Vector3.UP
-	p.spread = 12.0
-	p.initial_velocity_min = 1.5
-	p.initial_velocity_max = 2.5
-	p.gravity = Vector3(0.4, 0.3, 0)
-	p.scale_amount_min = 0.8
-	p.scale_amount_max = 2.5
-	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	p.position = fire_pos
-	deco.add_child(p)
-	# flickering embers
-	var em := CPUParticles3D.new()
-	em.amount = 24
-	em.lifetime = 1.4
-	var emm := SphereMesh.new()
-	emm.radius = 0.04
-	emm.height = 0.08
-	var emat := StandardMaterial3D.new()
-	emat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	emat.albedo_color = Color(4.0, 1.6, 0.4)
-	emm.material = emat
-	em.mesh = emm
-	em.direction = Vector3.UP
-	em.spread = 25.0
-	em.initial_velocity_min = 1.0
-	em.initial_velocity_max = 3.0
-	em.gravity = Vector3(0, 0.5, 0)
-	em.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	em.emission_sphere_radius = 0.6
-	em.position = fire_pos
-	deco.add_child(em)
-	_light(fire_pos + Vector3.UP * 0.3, Color(1.0, 0.5, 0.15), 2.5, 10.0)
+	_wreck_fire(fire_pos)
 
 
 func _creek() -> void:

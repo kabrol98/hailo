@@ -162,7 +162,7 @@ func _ready() -> void:
 	waves.announce.connect(func(t): hud.show_banner("WARNING", t, 4.0))
 	settings.changed.connect(apply_settings)
 	apply_settings("*")
-	for test in ["padtest", "weapontest", "views"]:
+	for test in ["padtest", "weapontest", "views", "navtest"]:
 		if OS.get_cmdline_user_args().has("--" + test):
 			var t: Node = load("res://tests/%s.gd" % test).new()
 			t.main = self

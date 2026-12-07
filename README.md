@@ -135,7 +135,7 @@ CC0 (public domain):
 | Sci-Fi Essentials Kit | Stalker (QuadShell spider bot), Lancer (EyeDrone, hovers), the Carbine, Sidearm, Marksman and Arc Caster models, ammo / grenade / health pickups |
 | Animated Mech Pack | Troopers (three mech variants, picked at random) and the Bulwark |
 | Ultimate Gun Pack | The KR-4 Breacher shotgun (only that one model is extracted) |
-| Poly Haven textures | Ten photoscanned 2K PBR materials (albedo, normal, AO/roughness/metal): jungle-floor grass, trail dirt, forest mud, mossy rock, bunker concrete, mossy temple stone, weathered planks, painted rusty metal, steel plate and rock face. Used on the terrain, buildings, crashed craft and the nature pack's rocks |
+| Poly Haven textures | Sixteen photoscanned 2K PBR materials (albedo, normal, AO/roughness/metal). Jungle: grass, trail dirt, forest mud, mossy rock, bunker concrete, mossy temple stone, weathered planks, painted rusty metal, steel plate and rock face. Desert: sandy gravel, rocky trail, cracked dry mud, layered cliff rock, sandstone blocks and cracked boulder. Used on the terrain, buildings, wrecks and rocks |
 
 All the robots use one shared "Thorn" material: the model's own textures plus
 glowing veins that pulse across the metal (colour per enemy type), a rim
@@ -334,7 +334,7 @@ a difficulty, then **Deploy**. Your last choice is remembered. The home screen's
 backdrop is the level you last played. Picking a different one rebuilds the
 scene (a second or two) and drops you straight in.
 
-Right now there's one level, the Jungle Outpost (below). Each level is a
+There are two levels, the Jungle Outpost and the Desert Relay (below). Each level is a
 script in `scripts/levels/` that extends `scripts/arena.gd`. The base class
 holds everything levels share: the terrain mesh and collision, the navigation
 bake, the material library, asset-pack batching, and the outpost props
@@ -346,8 +346,16 @@ To add a level:
    Override `_raw_height()` for the ground shape and `_layout()` to build it.
    `_layout()` must fill `spawn_points`, set `player_spawn`, call
    `_terrain()`, and place `_armory()` and both `_ammo_cache()`s.
-   Optionally override `_make_materials()` (call `super()` first) and
-   `_terrain_material()`.
+   Optionally override:
+   - `_make_materials()`, `_make_hd_materials()` or
+     `_make_procedural_materials()` (call `super()` first), to swap entries
+     in `mats`
+   - `_terrain_material()`: pass `Shaders.terrain_material()` a dictionary
+     like `JUNGLE_TERRAIN` in `scripts/shaders.gd`, with its own Poly Haven
+     layers, colours and `wet_amount`
+   - `_kit_cfg()`, to retint the vegetation pack
+   Set `cover_color` (what creeps up walls: moss, sand...) and `level_seed`
+   in `_init()`. `scripts/levels/desert.gd` is a compact example.
 2. Add an entry to `LEVELS` and its id to `ORDER` in `scripts/levels.gd`. The
    entry holds the name and text, the menu camera orbit, the card camera, and
    any atmosphere overrides: per time of day (or `"*"` for all), any key of
@@ -360,6 +368,9 @@ To add a level:
    shows a gradient in the entry's `card_colors`.
 4. Run the game once in the editor (or `godot --headless --import`) so the
    JPEG gets its `.import` file, and commit both.
+5. Check the enemies can get in: `godot --headless -- --navtest --level=<id>`
+   checks that every spawn point has a path to the player spawn and both
+   ammo caches.
 
 ### The map: Jungle Outpost
 
@@ -367,6 +378,19 @@ A concrete command bunker in the centre. A ramp on its north side leads to a
 roof with a parapet. Around it are two wooden watchtowers with ramps, temple
 ruins on a raised platform to the north-west, a crashed cargo craft to the
 south-east, a creek to the south, and eight jungle trails where the Thorn come in.
+
+### The map: Desert Relay
+
+A walled concrete relay station in a sandy basin, with a ramp up the back to a
+roof holding a radio mast, a satellite dish and solar panels. The yard has
+shipping containers (one stack two high), a stalled cargo truck, blast-wall
+barriers, fuel tanks and two watchtowers. Sandstone temple ruins with a
+colonnade and gateway lie to the north-east, and a dropship sits nose-down in a
+dune to the south-west (the alien cache grows out of it). A dry riverbed runs
+along the north. Rock pillars, dead trees and cacti break up the open dunes.
+Canyon cliffs ring the map, and the Thorn come in through eight canyon mouths
+marked by glowing Thorn spikes. The sky is a hard, pale desert blue with warm
+dust haze, and there are no fireflies.
 
 ## Project layout
 
@@ -390,6 +414,7 @@ export_presets.cfg   macOS (arm64) export preset
 scripts/arena.gd     shared level builder: terrain, navmesh bake, materials, outpost props
 scripts/levels.gd    level registry (names, card images, menu camera, atmosphere overrides)
 scripts/levels/jungle.gd  the Jungle Outpost level
+scripts/levels/desert.gd  the Desert Relay level
 assets/levels/       level card images for the mission screen (rendered with --card)
 scripts/player.gd    movement, shields/health, weapons, grenades, melee
 scripts/enemy.gd     the four Thorn enemy types and their AI
@@ -406,6 +431,7 @@ scripts/ammo_cache.gd     human + alien ammo caches with limited refills
 scripts/difficulty.gd     Easy / Normal / Hard / Nightmare multipliers
 tests/weapontest.gd  weapon-system test (godot --headless -- --weapontest)
 tests/padtest.gd     simulated-controller test (godot --headless -- --padtest)
+tests/navtest.gd     navmesh reachability per level (godot --headless -- --navtest --level=<id>)
 tests/views.gd       fixed-camera stills for comparing visuals (godot -- --autotest --godmode --views --shots=<dir>)
 ```
 
@@ -485,6 +511,10 @@ Weapon test: `godot --headless -- --weapontest` checks:
 - difficulty scaling
 
 Add `--difficulty=easy|normal|hard|nightmare` and `--level=<id>` to any run.
+
+Navigation test: `godot --headless -- --navtest --level=<id>` bakes the level's
+navmesh and checks the Thorn can path from every spawn point to the player
+spawn and both ammo caches. It exits non-zero on any failure.
 
 Controller test: `godot --headless -- --padtest` feeds simulated Xbox
 controller input into the real game. It checks menu navigation, look and

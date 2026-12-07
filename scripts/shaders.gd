@@ -157,6 +157,7 @@ uniform sampler2D mud_tex : source_color, filter_linear_mipmap_anisotropic, repe
 uniform sampler2D mask_tex : filter_linear, repeat_enable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float tile = 0.22;
+uniform float wet_amount = 1.0;   // 0: the mud layer is dry, cracked ground
 varying vec3 wpos;
 varying vec3 wnorm;
 void vertex() {
@@ -178,10 +179,10 @@ void fragment() {
 	vec3 col = mix(g, d, clamp(dirt, 0.0, 1.0));
 	col = mix(col, m, mud);
 	ALBEDO = col;
-	ROUGHNESS = mix(0.95, 0.3, mud);
-	SPECULAR = mix(0.3, 0.6, mud);
+	ROUGHNESS = mix(0.95, 0.3, mud * wet_amount);
+	SPECULAR = mix(0.3, 0.6, mud * wet_amount);
 	NORMAL_MAP = texture(normal_tex, uv * 1.7).rgb;
-	NORMAL_MAP_DEPTH = mix(1.2, 0.4, mud);
+	NORMAL_MAP_DEPTH = mix(1.2, 0.4, mud * wet_amount);
 }
 """
 
@@ -285,6 +286,7 @@ uniform float mud_tile = 0.33;
 uniform float rock_tile = 0.25;
 uniform vec3 grass_tint : source_color = vec3(0.78, 1.0, 0.5);
 uniform float grass_saturation = 1.35;
+uniform float wet_amount = 1.0;   // 0: the mud layer is dry, cracked ground
 varying vec3 wpos;
 varying vec3 wnorm;
 
@@ -332,7 +334,7 @@ void fragment() {
 	col = mix(col, ma * 0.85, tmud);
 	tn = mix(tn, mnr, tmud);
 	orm = mix(orm, mo, tmud);
-	float wet = tmud;
+	float wet = tmud * wet_amount;
 	// steep ground turns to mossy rock (triplanar on the two side planes)
 	float slope = smoothstep(0.12, 0.32, 1.0 - n.y);
 	if (slope > 0.001) {
@@ -508,6 +510,8 @@ static func foliage_material(tex: Texture2D, tint: Color, sway := 1.0, transluce
 
 ## Photoscanned (Poly Haven, CC0) textures, fetched by tools/fetch_assets.py.
 const HD_DIR := "res://assets/third_party/polyhaven/"
+## Default structure cover colour (the shader's moss_color).
+const MOSS := Color(0.13, 0.21, 0.07)
 ## Set by main.gd from the "materials" setting before the level is built.
 static var use_hd := false
 
@@ -522,31 +526,56 @@ static func hd_maps(name: String) -> Array:
 	return [load(base + "_diff.jpg"), load(base + "_nor_gl.jpg"), load(base + "_arm.jpg")]
 
 
-static func terrain_material() -> ShaderMaterial:
+## The jungle's ground. A level passes its own dictionary with the same keys
+## (any it leaves out fall back to these) to terrain_material().
+const JUNGLE_TERRAIN := {
+	# Poly Haven material per layer: base ground, trails (vertex red),
+	# mud (vertex green), steep slopes
+	"hd_layers": {"grass": "leafy_grass", "dirt": "forest_ground_04", "mud": "mud_forest", "rock": "mossy_rock"},
+	# extra shader parameters for the photoscanned shader (grass_tint, *_tile, wet_amount ...)
+	"hd_params": {},
+	# [dark, light] noise colours per layer without the texture pack
+	"proc_colors": {"grass": [Color(0.12, 0.2, 0.06), Color(0.3, 0.36, 0.12)],
+		"dirt": [Color(0.2, 0.15, 0.09), Color(0.38, 0.3, 0.19)],
+		"mud": [Color(0.08, 0.07, 0.05), Color(0.2, 0.17, 0.11)]},
+	"proc_params": {},
+}
+
+
+static func terrain_material(cfg: Dictionary = {}) -> ShaderMaterial:
+	var c := JUNGLE_TERRAIN.duplicate()
+	c.merge(cfg, true)
 	var m := ShaderMaterial.new()
 	if use_hd:
 		m.shader = _shader("terrain_pbr", TERRAIN_PBR)
-		for layer in [["grass", "leafy_grass"], ["dirt", "forest_ground_04"], ["mud", "mud_forest"], ["rock", "mossy_rock"]]:
-			var maps := hd_maps(layer[1])
-			m.set_shader_parameter(layer[0] + "_alb", maps[0])
-			m.set_shader_parameter(layer[0] + "_nrm", maps[1])
-			m.set_shader_parameter(layer[0] + "_orm", maps[2])
+		for layer in ["grass", "dirt", "mud", "rock"]:
+			var maps := hd_maps(c.hd_layers[layer])
+			m.set_shader_parameter(layer + "_alb", maps[0])
+			m.set_shader_parameter(layer + "_nrm", maps[1])
+			m.set_shader_parameter(layer + "_orm", maps[2])
 		m.set_shader_parameter("mask_tex", noise_tex(Color.BLACK, Color.WHITE, 0.03, 256, 3, true))
+		for k in c.hd_params:
+			m.set_shader_parameter(k, c.hd_params[k])
 		return m
 	m.shader = _shader("terrain", TERRAIN)
-	m.set_shader_parameter("grass_tex", noise_tex(Color(0.12, 0.2, 0.06), Color(0.3, 0.36, 0.12), 0.05, 512, 3, true))
-	m.set_shader_parameter("dirt_tex", noise_tex(Color(0.2, 0.15, 0.09), Color(0.38, 0.3, 0.19), 0.08, 256, 4, true))
-	m.set_shader_parameter("mud_tex", noise_tex(Color(0.08, 0.07, 0.05), Color(0.2, 0.17, 0.11), 0.06, 256, 4, true))
+	var pc: Dictionary = c.proc_colors
+	m.set_shader_parameter("grass_tex", noise_tex(pc.grass[0], pc.grass[1], 0.05, 512, 3, true))
+	m.set_shader_parameter("dirt_tex", noise_tex(pc.dirt[0], pc.dirt[1], 0.08, 256, 4, true))
+	m.set_shader_parameter("mud_tex", noise_tex(pc.mud[0], pc.mud[1], 0.06, 256, 4, true))
 	m.set_shader_parameter("mask_tex", noise_tex(Color.BLACK, Color.WHITE, 0.03, 256, 3, true))
 	m.set_shader_parameter("normal_tex", normal_tex(0.09, 512, 6.0))
+	for k in c.proc_params:
+		m.set_shader_parameter(k, c.proc_params[k])
 	return m
 
 
 ## Structure material from a photoscanned texture set. scale_f is texture
 ## repeats per metre; tint multiplies the albedo; rough / metal scale the
 ## texture's own roughness and metalness.
-static func hd_structure_material(name: String, scale_f := 0.5, tint := Color(1, 1, 1), moss := 0.5, rough := 1.0, metal := 1.0, grime := 0.35, normal_k := 1.0) -> ShaderMaterial:
-	var key := "hdm|%s|%s|%s|%s|%s|%s|%s|%s" % [name, scale_f, tint, moss, rough, metal, grime, normal_k]
+## `cover` is what creeps up from the ground and settles on top: moss in the
+## jungle, drifted sand in the desert.
+static func hd_structure_material(name: String, scale_f := 0.5, tint := Color(1, 1, 1), moss := 0.5, rough := 1.0, metal := 1.0, grime := 0.35, normal_k := 1.0, cover := MOSS) -> ShaderMaterial:
+	var key := "hdm|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [name, scale_f, tint, moss, rough, metal, grime, normal_k, cover]
 	if _cache.has(key):
 		return _cache[key]
 	var m := ShaderMaterial.new()
@@ -563,11 +592,12 @@ static func hd_structure_material(name: String, scale_f := 0.5, tint := Color(1,
 	m.set_shader_parameter("metal", metal)
 	m.set_shader_parameter("grime", grime)
 	m.set_shader_parameter("normal_strength", normal_k)
+	m.set_shader_parameter("moss_color", cover)
 	_cache[key] = m
 	return m
 
 
-static func structure_material(c0: Color, c1: Color, moss := 0.5, scale_f := 0.3, rough := 0.85, metal := 0.0, freq := 0.06, bump := 4.0) -> ShaderMaterial:
+static func structure_material(c0: Color, c1: Color, moss := 0.5, scale_f := 0.3, rough := 0.85, metal := 0.0, freq := 0.06, bump := 4.0, cover := MOSS) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = _shader("structure", STRUCTURE)
 	m.set_shader_parameter("base_tex", noise_tex(c0, c1, freq, 256, 4, true))
@@ -577,6 +607,7 @@ static func structure_material(c0: Color, c1: Color, moss := 0.5, scale_f := 0.3
 	m.set_shader_parameter("tex_scale", scale_f)
 	m.set_shader_parameter("rough", rough)
 	m.set_shader_parameter("metal", metal)
+	m.set_shader_parameter("moss_color", cover)
 	return m
 
 
