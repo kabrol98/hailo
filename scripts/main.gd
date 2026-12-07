@@ -56,8 +56,12 @@ var showcase: Array = []
 var _sc_t := 0.0
 ## Test scripts still to run (--test=a,b or the older --padtest style flags),
 ## one after another, and the failures counted so far. See _start_tests().
-var _tests: Array = []
-var _test_fails := 0
+## Static, so a test may reload the scene (leave a run, deploy another level)
+## and carry on: the queue and the count survive, and the new scene doesn't
+## start the tests over.
+static var _tests: Array = []
+static var _test_fails := 0
+static var _tests_started := false
 ## Autotest only: reports enemies that stop making progress (STUCK lines).
 var stuck_watch: Node
 
@@ -199,6 +203,9 @@ func _ready() -> void:
 ## older `--padtest`, `--weapontest`, `--views` and `--navtest` flags still
 ## work). Tests run one after another; each ends by calling test_finished().
 func _start_tests() -> void:
+	if _tests_started:
+		return
+	_tests_started = true
 	var args := OS.get_cmdline_user_args()
 	for a in args:
 		if a.begins_with("--test="):
