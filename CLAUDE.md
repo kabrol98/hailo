@@ -94,6 +94,15 @@ admin-merge around a red or missing check.
 - Dusk fog/colour has come out too heavy or saturated on every new level so
   far; check dusk and night stills, not just day.
 
+## Performance work
+
+Use `tools/bench.sh` (README "Benchmarking", skill
+`.claude/skills/perf-investigation`); don't write a new harness. Bench a
+frozen tree (`--ref=<ref>` or `--freeze`), never the tree you're editing;
+compare with `tools/bench_compare.py`, and prove build refactors don't change
+the scene with `tools/bench.sh fp`. Frame times only: Metal GPU timestamps
+read 0.
+
 ## Shell / harness notes
 
 - Foreground `sleep` is blocked. Wait on background commands with the

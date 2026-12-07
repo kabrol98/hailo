@@ -490,6 +490,7 @@ tools/fetch_assets.py  downloads + verifies the packs
 tools/setup_worktree.sh  readies a fresh clone / worktree: assets (cloned from the main checkout) + import
 tools/test.sh        runs every test suite in parallel, as CI does (tools/test.sh [quick|full])
 tools/ci/            CI helpers: godot_run.sh (pass/fail rules), check_scripts.sh, export_macos.sh
+tools/bench.sh       frame-time benchmarks (tools/bench/bench.gd harness, tools/bench_compare.py; see Benchmarking)
 tools/make_arm64_template.py  arm64-only macOS export template (for releases)
 install.sh           curl | bash installer for the release builds
 export_presets.cfg   macOS (arm64) export preset
@@ -602,6 +603,53 @@ godot --headless --export-release macOS build/VerdantHold-macos-arm64.zip
 ```
 
 (Install the export templates once via **Editor → Manage Export Templates**.)
+
+## Benchmarking
+
+`tools/bench.sh` measures frame times with `tools/bench/bench.gd`, a harness
+that wraps `main.tscn`. Each run gets its own `HOME` (your settings and
+saved run are not touched), a time limit, and a cross-process GPU lock
+(`/tmp/hailo-gpu.lock`). It then waits for any other Godot game window to
+close, because another render on the GPU skews the numbers. It repeats the
+run N times and writes `build/bench/<label>.json`, with the raw runs and the
+median / min / max of each metric.
+
+```bash
+tools/bench.sh views --level=desert --repeat=3       # fixed cameras, fullscreen on screen 0
+tools/bench.sh bot -- --bench-secs=40                # the autotest bot plays; percentiles, 1% low, hitches, spikes
+tools/bench.sh restart                               # scene reload time and the first frames after it
+tools/bench.sh fp --level=jungle                     # scene fingerprint (headless)
+tools/bench.sh views --ref=origin/main --label=base  # the same, on a frozen checkout of a ref
+tools/bench.sh views --freeze --label=try -- --exp=softmed --set=shadows:2
+tools/bench_compare.py build/bench/base.json build/bench/try.json
+```
+
+- **Modes.** `views` pauses the world and times each camera: the level's
+  `views` list in `scripts/levels.gd` if it has one, else its card shot and
+  three orbit views, plus `fps` (the player camera). `bot` records every
+  frame of a bot run, including the first frame each enemy type appears.
+  `restart` times `main.restart()`. `fp` hashes every arena transform and
+  MultiMesh instance and counts triangles per batch. An unchanged `set_hash`
+  shows that a refactor of the level build produced the same scene.
+- **Options.** `--level`, `--preset` (default ultra), `--tod`, `--screen=N`,
+  `--repeat=N`, `--label`, `--cold` (empty shader cache each run) and
+  `--windowed`. Game and harness flags go after `--`: `--set=key:value,...`
+  overrides settings, `--exp=a,b` applies render experiments
+  (`godot --path . res://tools/bench/bench.tscn -- --bench-exps` lists them),
+  and `--only=`, `--bench-frames=`, `--bench-secs=`, `--bench-warm=` and
+  `--bench-shots=<dir>` are also accepted. The header of
+  `tools/bench/bench.gd` lists them all.
+- **Frozen checkouts.** `--ref=<ref>` benches a `git worktree add --detach`
+  checkout in `build/bench/trees/<sha>`. It is created and imported on first
+  use and reused after that, with the assets cloned in and the current
+  harness copied over it. `--freeze` snapshots the working tree, uncommitted
+  edits included, so you can keep editing while it runs.
+- **Comparing.** `bench_compare.py` prints a markdown table per metric, with
+  each file's change against the first. A change within the run-to-run
+  spread of the repeats is marked `~`.
+- **Pitfalls.** On Apple Silicon, Metal GPU timestamps read 0, so use frame
+  times. Windowed runs are capped at the display refresh, so the script runs
+  fullscreen with vsync off. A window that's covered up stalls.
 
 ## Automated test mode
 
