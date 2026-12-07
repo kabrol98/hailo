@@ -135,7 +135,7 @@ CC0 (public domain):
 | Sci-Fi Essentials Kit | Stalker (QuadShell spider bot), Lancer (EyeDrone, hovers), the Carbine, Sidearm, Marksman and Arc Caster models, ammo / grenade / health pickups |
 | Animated Mech Pack | Troopers (three mech variants, picked at random) and the Bulwark |
 | Ultimate Gun Pack | The KR-4 Breacher shotgun (only that one model is extracted) |
-| Poly Haven textures | Sixteen photoscanned 2K PBR materials (albedo, normal, AO/roughness/metal). Jungle: grass, trail dirt, forest mud, mossy rock, bunker concrete, mossy temple stone, weathered planks, painted rusty metal, steel plate and rock face. Desert: sandy gravel, rocky trail, cracked dry mud, layered cliff rock, sandstone blocks and cracked boulder. Used on the terrain, buildings, wrecks and rocks |
+| Poly Haven textures | Twenty-two photoscanned 2K PBR materials (albedo, normal, AO/roughness/metal). Jungle: grass, trail dirt, forest mud, mossy rock, bunker concrete, mossy temple stone, weathered planks, painted rusty metal, steel plate and rock face. Desert: sandy gravel, rocky trail, cracked dry mud, layered cliff rock, sandstone blocks and cracked boulder. Alien ship: slate floor (chitin plates), damp rocky ground, muddy tracks (slime pools), corroded hull plate, rusty metal and a rusty tread-plate grate. Used on the terrain, buildings, wrecks and rocks |
 
 All the robots use one shared "Thorn" material: the model's own textures plus
 glowing veins that pulse across the metal (colour per enemy type), a rim
@@ -334,7 +334,7 @@ a difficulty, then **Deploy**. Your last choice is remembered. The home screen's
 backdrop is the level you last played. Picking a different one rebuilds the
 scene (a second or two) and drops you straight in.
 
-There are two levels, the Jungle Outpost and the Desert Relay (below). Each level is a
+There are three levels, the Jungle Outpost, the Desert Relay and the Thorn Hulk (below). Each level is a
 script in `scripts/levels/` that extends `scripts/arena.gd`. The base class
 holds everything levels share: the terrain mesh and collision, the navigation
 bake, the material library, asset-pack batching, and the outpost props
@@ -359,7 +359,8 @@ To add a level:
 2. Add an entry to `LEVELS` and its id to `ORDER` in `scripts/levels.gd`. The
    entry holds the name and text, the menu camera orbit, the card camera, and
    any atmosphere overrides: per time of day (or `"*"` for all), any key of
-   `TOD` in `scripts/atmosphere.gd`, such as fog colour or the sun.
+   `TOD` in `scripts/atmosphere.gd`, such as fog colour or the sun, plus
+   `pollen_color` / `firefly_color` to recolour the drifting motes.
 3. Render its card: `godot --path . -- --card=<id>`. This saves a 960×540
    JPEG to `assets/levels/<id>.jpg` and quits (it needs a real renderer, not
    `--headless`). To try framings without editing the entry, add
@@ -392,6 +393,33 @@ Canyon cliffs ring the map, and the Thorn come in through eight canyon mouths
 marked by glowing Thorn spikes. The sky is a hard, pale desert blue with warm
 dust haze, and there are no fireflies.
 
+### The map: Thorn Hulk
+
+The inside of a crashed Thorn mothership whose hull split open along its
+spine. Five great ribs arch overhead (two of them snapped off), and the alien
+sky shows between them: teal by day, a low red sun at dusk. The deck is dark
+chitin plating veined with pulsing Thorn glow. A human forward base is dug
+into the breach in the middle: a HESCO ring with four gates and sandbag
+nests, and a prefab concrete command post holding the armory and the human
+cache, with a steel ramp up to a roof deck with a comms mast. Inside the ring
+are two steel floodlight towers, prefab cabins, fuel bladders and a generator.
+Around it:
+- **the reactor heart** (north-east): a sphere of Thorn light held up by six
+  claws in a bowl of glowing fluid, with conduits running off across the deck
+  and up to the ribs. The alien cache grows at its foot.
+- **a collapsed bulkhead** (north-west): a deck section left standing 4.5 m
+  up, reached by the fallen bulkhead plate and a debris ramp, with the torn
+  bulkhead behind it.
+- **the hatchery** (south-west): egg pods round pools of glowing fluid under
+  arching spines.
+- **the dropship that flew the base in** (south-east), nose-down and burning.
+
+Fallen ribs, broken hull plates and chitin growths give cover in the open.
+The hull walls rise steeply on every side, framed and torn ragged at the top.
+The Thorn come in through eight ruptured corridors, each marked by a glowing
+membrane ring and Thorn spikes. Spores drift in the air instead of fireflies,
+and at night the base floodlights and the Thorn glow are most of the light.
+
 ## Project layout
 
 ```
@@ -415,6 +443,7 @@ scripts/arena.gd     shared level builder: terrain, navmesh bake, materials, out
 scripts/levels.gd    level registry (names, card images, menu camera, atmosphere overrides)
 scripts/levels/jungle.gd  the Jungle Outpost level
 scripts/levels/desert.gd  the Desert Relay level
+scripts/levels/ship.gd    the Thorn Hulk level (alien ship)
 assets/levels/       level card images for the mission screen (rendered with --card)
 scripts/player.gd    movement, shields/health, weapons, grenades, melee
 scripts/enemy.gd     the four Thorn enemy types and their AI

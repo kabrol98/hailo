@@ -56,10 +56,40 @@ const LEVELS := {
 			"night": {"ambient": Color(0.2, 0.24, 0.36), "cloud_cover": 0.15},
 		},
 	},
+	"ship": {
+		"name": "Thorn Hulk",
+		"tagline": "THORN HULK  //  WAVE DEFENSE",
+		"blurb": "A Thorn mothership came down and split open. We dug in inside the breach. Now they want their ship back.",
+		"card_blurb": "A forward base dug into a crashed alien ship, under broken ribs, by a pulsing reactor heart and a hatchery.",
+		"script": "res://scripts/levels/ship.gd",
+		"card": "res://assets/levels/ship.jpg",
+		"card_colors": [Color(0.08, 0.03, 0.1), Color(0.55, 0.2, 0.5)],
+		"resupply": "Resupply at the command post cache",
+		"fallen": "THE BREACH HAS FALLEN",
+		"menu_orbit": {"center": Vector3(0, 4.0, -4), "radius": 44.0, "height": 22.0},
+		"card_shot": [Vector3(46, 4.5, -22), Vector3(2, 8, -4)],
+		"card_tod": "dusk",
+		# alien sky through the broken hull; drifting spores instead of fireflies
+		"atmosphere": {
+			"*": {"fireflies": true, "pollen_color": Color(1.25, 1.0, 1.3, 0.3), "firefly_color": Color(2.2, 0.6, 1.9, 0.9)},
+			"day": {"sun_rot": Vector3(-56, -30, 0), "sun_color": Color(1.0, 0.95, 0.86), "sun_energy": 1.35,
+				"top": Color(0.04, 0.26, 0.3), "horizon": Color(0.58, 0.68, 0.7), "ground": Color(0.08, 0.06, 0.08),
+				"cloud": Color(0.88, 0.74, 0.86), "cloud_cover": 0.4, "sun_size": 0.05,
+				"ambient": Color(0.56, 0.6, 0.66), "ambient_energy": 0.85,
+				"fog": Color(0.5, 0.55, 0.6), "fog_density": 0.0035, "fog_height_density": 0.05, "sun_scatter": 0.15,
+				"vfog_density": 0.008, "vfog_albedo": Color(0.88, 0.85, 0.88)},
+			"dusk": {"sun_rot": Vector3(-14, -62, 0), "sun_color": Color(1.0, 0.6, 0.36), "top": Color(0.06, 0.07, 0.2),
+				"horizon": Color(0.9, 0.5, 0.32), "cloud": Color(0.5, 0.32, 0.46), "cloud_cover": 0.45,
+				"ambient": Color(0.38, 0.4, 0.56), "fog": Color(0.3, 0.27, 0.36), "fog_density": 0.0035,
+				"sun_scatter": 0.1, "vfog_density": 0.01, "vfog_albedo": Color(0.75, 0.7, 0.85)},
+			"night": {"top": Color(0.012, 0.006, 0.03), "horizon": Color(0.05, 0.025, 0.07), "cloud": Color(0.07, 0.045, 0.09),
+				"ambient": Color(0.21, 0.21, 0.36), "fog": Color(0.04, 0.035, 0.07), "vfog_albedo": Color(0.62, 0.6, 0.85)},
+		},
+	},
 }
 
 ## Display order on the mission screen.
-const ORDER := ["jungle", "desert"]
+const ORDER := ["jungle", "desert", "ship"]
 
 
 static func ids() -> Array:
