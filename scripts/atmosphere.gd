@@ -12,6 +12,9 @@ var pollen: CPUParticles3D
 var fireflies: CPUParticles3D
 var tod := "day"
 var vol_fog_on := false
+## The level's changes to TOD below, as {"*" or time of day: {key: value}}.
+## Set before the first apply_time_of_day().
+var overrides := {}
 
 const TOD := {
 	"day": {
@@ -152,7 +155,7 @@ func apply_time_of_day(name: String) -> void:
 	if not TOD.has(name):
 		name = "day"
 	tod = name
-	var t: Dictionary = TOD[name]
+	var t := _tod_values(name)
 	var r: Vector3 = t.sun_rot
 	sun.rotation = Vector3(deg_to_rad(r.x), deg_to_rad(r.y), deg_to_rad(r.z))
 	sun.light_color = t.sun_color
@@ -194,8 +197,16 @@ func apply_time_of_day(name: String) -> void:
 		(m as Node3D).visible = name != "day"
 
 
+## TOD[name] with the level's overrides applied.
+func _tod_values(name: String) -> Dictionary:
+	var t: Dictionary = TOD[name].duplicate()
+	t.merge(overrides.get("*", {}), true)
+	t.merge(overrides.get(name, {}), true)
+	return t
+
+
 func _apply_fog_density() -> void:
-	var t: Dictionary = TOD[tod]
+	var t := _tod_values(tod)
 	# depth fog is lighter when volumetric fog provides the haze
 	env.fog_density = float(t.fog_density) * (0.45 if vol_fog_on else 1.0)
 

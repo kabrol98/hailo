@@ -71,7 +71,7 @@ verified". Right-click the app and choose **Open**, or run
    Terminal, run `python3 tools/fetch_assets.py` (~220 MB total, under a
    minute), then reopen the project so Godot imports them. Without them the
    game uses its procedural vegetation, enemies and guns.
-4. Press **Play** (▶ at top right, or `Cmd+B`). The home screen opens. Pick **Settings** to adjust graphics or time of day, or **Deploy** to play.
+4. Press **Play** (▶ at top right, or `Cmd+B`). The home screen opens. Pick **Settings** to adjust graphics or time of day, or **Deploy** to choose a level and difficulty and play.
 
 To build the `.app` yourself, use **Project → Export → macOS** (a preset is
 included). First run the template step from [Releasing](#releasing) once.
@@ -165,6 +165,13 @@ same reproducibility for free. LFS is the better fit later for assets we
 create ourselves, or for anything without a stable public URL. To add a pack,
 append an entry to the manifest. Get the checksum with `shasum -a 256 file.zip`.
 
+The one exception is the level card images in `assets/levels/` (see
+[Levels](#levels)). They're rendered by the game itself, are about 50–100 KB
+each, and are committed directly. At that size LFS would add a required
+install for every clone and an `lfs: true` checkout in CI without saving
+anything worth having. Move them (and any larger assets we author, such as
+custom models or audio) to LFS once they add up to tens of megabytes.
+
 ## Settings & graphics
 
 On first launch the game reads your chip and picks a preset: **High** for an
@@ -204,7 +211,8 @@ To add a new option, add a default to `DEFAULTS` and a row to `OPTIONS` in
 
 ## What's procedural
 
-No image or model files are committed. Without the optional packs,
+Apart from the small level card images in `assets/levels/`, no image or
+model files are committed. Without the optional packs,
 everything is generated at startup:
 
 - **Sky shader:** gradient, sun/moon disk, drifting clouds and twinkling stars.
@@ -228,9 +236,9 @@ everything is generated at startup:
 
 ## How it plays
 
-- **Shields** recharge 4.5 s after you stop taking damage. **Health** does not
-  regenerate. Red med-packs dropped by enemies restore it, and you get +30
-  between waves.
+- **Shields** recharge 4.5 s after you stop taking damage (6.3 s on
+  Nightmare). **Health** does not regenerate. Red med-packs dropped by enemies
+  restore it, and you get +30 between waves (+15 on Nightmare).
 - **Two weapons at a time.** Switch with Y / LB / Q / mouse wheel. The HUD
   shows icons for the gun in hand (big) and the one on your back (small).
   You start with the VK-9 Carbine and P-7 Sidearm.
@@ -277,7 +285,7 @@ The single infinite supply cache has been replaced by two limited ones:
 - **Alien ammo cache** (a glowing Thorn pod grown out of the crashed craft,
   south-east). It recharges alien weapon batteries.
 
-Walk into one to use it. Each has a few refills (Easy 4, Normal 3, Hard 2),
+Walk into one to use it. Each has a few refills (Easy 4, Normal 3, Hard 2, Nightmare 1),
 shown as dots above it. A refill is only spent if something actually needed
 topping up. Both refill every 5 waves, alongside the armory restock. Enemies
 still drop ammo, frags and med-packs, and clearing a wave gives +20% reserve
@@ -285,19 +293,25 @@ ammo.
 
 ### Difficulty
 
-Settings → Gameplay → Difficulty (shown on the home screen).
+Chosen on the mission screen when you deploy. It's also under Settings →
+Gameplay → Difficulty, where changing it mid-run applies to enemies that
+spawn afterwards.
 
-| | Easy | Normal | Hard |
-|---|---|---|---|
-| Enemy damage | 60% | 100% | 140% |
-| Enemy health + shields | 80% | 100% | 125% |
-| Enemy accuracy / fire rate | lower / slower | — | higher / faster |
-| Wave size | 75% | 100% | 130% |
-| Cache refills | 4 | 3 | 2 |
-| Drop chance (ammo / frags / health) | higher | — | lower |
+| | Easy | Normal | Hard | Nightmare |
+|---|---|---|---|---|
+| Enemy damage | 60% | 100% | 140% | 175% |
+| Enemy health + shields | 80% | 100% | 125% | 150% |
+| Enemy accuracy / fire rate | lower / slower | — | higher / faster | highest / fastest |
+| Wave size | 75% | 100% | 130% | 150% |
+| Cache refills | 4 | 3 | 2 | 1 |
+| Drop chance (ammo / frags / health) | higher | — | lower | lowest |
+| Your shield recharge delay | 4.5 s | 4.5 s | 4.5 s | 6.3 s |
+| Health for clearing a wave | +30 | +30 | +30 | +15 |
 
-Best wave and score are kept per difficulty. Changing difficulty mid-run
-applies to enemies that spawn afterwards.
+Best wave and score are kept per level and difficulty. To add a difficulty,
+add a row to `LEVELS`, its name to `ORDER` and a line to `DESCRIPTIONS` in
+`scripts/difficulty.gd`, and a choice to the Difficulty option in
+`scripts/settings.gd`.
 
 
 ### The Thorn
@@ -313,7 +327,41 @@ Every enemy carries its weapon (in hand, on its back, or slung under the
 drone) and drops it when killed. Every 5th wave is a stalker swarm. Waves are
 endless.
 
-### The map
+### Levels
+
+**Deploy** on the home screen opens the mission screen: pick a level card and
+a difficulty, then **Deploy**. Your last choice is remembered. The home screen's
+backdrop is the level you last played. Picking a different one rebuilds the
+scene (a second or two) and drops you straight in.
+
+Right now there's one level, the Jungle Outpost (below). Each level is a
+script in `scripts/levels/` that extends `scripts/arena.gd`. The base class
+holds everything levels share: the terrain mesh and collision, the navigation
+bake, the material library, asset-pack batching, and the outpost props
+(armory rack, both ammo caches, watchtowers, sandbags, barrels).
+
+To add a level:
+
+1. Write `scripts/levels/<id>.gd` extending `res://scripts/arena.gd`.
+   Override `_raw_height()` for the ground shape and `_layout()` to build it.
+   `_layout()` must fill `spawn_points`, set `player_spawn`, call
+   `_terrain()`, and place `_armory()` and both `_ammo_cache()`s.
+   Optionally override `_make_materials()` (call `super()` first) and
+   `_terrain_material()`.
+2. Add an entry to `LEVELS` and its id to `ORDER` in `scripts/levels.gd`. The
+   entry holds the name and text, the menu camera orbit, the card camera, and
+   any atmosphere overrides: per time of day (or `"*"` for all), any key of
+   `TOD` in `scripts/atmosphere.gd`, such as fog colour or the sun.
+3. Render its card: `godot --path . -- --card=<id>`. This saves a 960×540
+   JPEG to `assets/levels/<id>.jpg` and quits (it needs a real renderer, not
+   `--headless`). To try framings without editing the entry, add
+   `--card-shot=x,y,z,tx,ty,tz`, `--card-tod=day|dusk|night` and
+   `--card-out=/tmp/try.jpg`. Until a card is rendered, the mission screen
+   shows a gradient in the entry's `card_colors`.
+4. Run the game once in the editor (or `godot --headless --import`) so the
+   JPEG gets its `.import` file, and commit both.
+
+### The map: Jungle Outpost
 
 A concrete command bunker in the centre. A ramp on its north side leads to a
 roof with a parapet. Around it are two wooden watchtowers with ramps, temple
@@ -326,7 +374,7 @@ south-east, a creek to the south, and eight jungle trails where the Thorn come i
 main.tscn            entry scene (just runs scripts/main.gd)
 scripts/main.gd      input map, game states, applies settings, save file
 scripts/settings.gd  options, presets, chip detection (drives the settings UI)
-scripts/ui.gd        home / settings / controls / pause / death menus
+scripts/ui.gd        home / mission select / settings / controls / pause / death menus
 scripts/atmosphere.gd  sky, sun/moon, post-processing, time of day, fireflies
 scripts/shaders.gd   all shaders + procedural textures and foliage meshes
 scripts/decals.gd    pooled bullet holes and scorch marks
@@ -339,7 +387,10 @@ tools/make_arm64_template.py  arm64-only macOS export template (for releases)
 install.sh           curl | bash installer for the release builds
 export_presets.cfg   macOS (arm64) export preset
 .github/workflows/release.yml  builds + attaches the app on each release
-scripts/arena.gd     procedural level + runtime navmesh bake
+scripts/arena.gd     shared level builder: terrain, navmesh bake, materials, outpost props
+scripts/levels.gd    level registry (names, card images, menu camera, atmosphere overrides)
+scripts/levels/jungle.gd  the Jungle Outpost level
+assets/levels/       level card images for the mission screen (rendered with --card)
 scripts/player.gd    movement, shields/health, weapons, grenades, melee
 scripts/enemy.gd     the four Thorn enemy types and their AI
 scripts/waves.gd     wave composition and spawning
@@ -352,7 +403,7 @@ scripts/weapons.gd   weapon registry: stats, fire modes, models, ammo state
 scripts/weapon_pickup.gd  dropped / racked weapons, expiry and restock
 scripts/weapon_icons.gd   renders HUD weapon silhouettes from the models
 scripts/ammo_cache.gd     human + alien ammo caches with limited refills
-scripts/difficulty.gd     Easy / Normal / Hard multipliers
+scripts/difficulty.gd     Easy / Normal / Hard / Nightmare multipliers
 tests/weapontest.gd  weapon-system test (godot --headless -- --weapontest)
 tests/padtest.gd     simulated-controller test (godot --headless -- --padtest)
 tests/views.gd       fixed-camera stills for comparing visuals (godot -- --autotest --godmode --views --shots=<dir>)
@@ -433,7 +484,7 @@ Weapon test: `godot --headless -- --weapontest` checks:
 - both caches: limited refills and the 5-wave reset
 - difficulty scaling
 
-Add `--difficulty=easy|normal|hard` to any run.
+Add `--difficulty=easy|normal|hard|nightmare` and `--level=<id>` to any run.
 
 Controller test: `godot --headless -- --padtest` feeds simulated Xbox
 controller input into the real game. It checks menu navigation, look and

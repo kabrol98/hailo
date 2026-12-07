@@ -13,6 +13,7 @@ const ModelKit = preload("res://scripts/model_kit.gd")
 const Gamepad = preload("res://scripts/gamepad.gd")
 const Weapons = preload("res://scripts/weapons.gd")
 const WeaponPickup = preload("res://scripts/weapon_pickup.gd")
+const Difficulty = preload("res://scripts/difficulty.gd")
 
 const WALK_SPEED := 6.2
 const SPRINT_SPEED := 9.6
@@ -928,7 +929,7 @@ func take_damage(amount: float, _kind: String, from: Vector3, _hit_pos = null) -
 		return ""
 	if godmode:
 		amount *= 0.0
-	shield_delay = SHIELD_DELAY
+	shield_delay = SHIELD_DELAY * Difficulty.v("shield_delay")
 	shield_charging = false
 	var had_shield := shield > 0.0
 	if shield > 0.0:
@@ -1030,12 +1031,13 @@ func refill(family: String) -> bool:
 
 
 func on_wave_cleared() -> void:
-	health = minf(max_health, health + 30.0)
+	var heal := int(Difficulty.v("wave_heal"))
+	health = minf(max_health, health + heal)
 	grenades = mini(grenades + 1, max_grenades)
 	for st in weapons:
 		if Weapons.uses_mag(st):
 			st.reserve = mini(st.reserve + int(ceil(st.max_reserve * 0.2)), st.max_reserve)
-	notify("WAVE CLEARED  +30 HEALTH  +1 FRAG  +AMMO")
+	notify("WAVE CLEARED  +%d HEALTH  +1 FRAG  +AMMO" % heal)
 
 
 func _die() -> void:
