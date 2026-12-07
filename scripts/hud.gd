@@ -21,6 +21,7 @@ const C_SHIELD := Color(0.35, 0.85, 1.0)
 const C_HEALTH := Color(0.55, 0.95, 0.4)
 const C_WARN := Color(1.0, 0.3, 0.2)
 const C_ACCENT := Color(1.0, 0.75, 0.25)
+const C_HEAD := Color(1.0, 0.85, 0.2)
 
 
 func _ready() -> void:
@@ -71,8 +72,11 @@ func _draw() -> void:
 	if banner_t > 0.0:
 		var a := clampf(banner_t, 0.0, 1.0)
 		_ctext(size.y * 0.28, banner, 46, Color(C_ACCENT.r, C_ACCENT.g, C_ACCENT.b, a))
-		if banner_sub != "":
-			_ctext(size.y * 0.28 + 38, banner_sub, 20, Color(C_TEXT.r, C_TEXT.g, C_TEXT.b, a))
+		var lines := banner_sub.split("\n", false)
+		for i in lines.size():
+			# first line is the subtitle; any further lines are smaller tips
+			_ctext(size.y * 0.28 + 38 + i * 26, lines[i], 20 if i == 0 else 17,
+				Color(C_TEXT.r, C_TEXT.g, C_TEXT.b, a * (1.0 if i == 0 else 0.8)))
 	if player.msg_t > 0.0:
 		_ctext(size.y * 0.62, player.msg, 18, Color(C_TEXT.r, C_TEXT.g, C_TEXT.b, clampf(player.msg_t, 0.0, 1.0)))
 	if main.settings.get_v("show_fps"):
@@ -125,12 +129,18 @@ func _draw_crosshair() -> void:
 		draw_line(c - Vector2(0, gap), c - Vector2(0, gap + l), col, 2.0)
 		draw_circle(c, 1.5, col)
 	if player.hitmarker > 0.0:
-		var hc := C_WARN if player.hit_kill else Color(1, 1, 1)
+		# white hit, red kill, gold and bigger for a headshot
+		var hc := C_HEAD if player.hit_head else (C_WARN if player.hit_kill else Color(1, 1, 1))
 		hc.a = clampf(player.hitmarker * 6.0, 0.0, 1.0)
-		var s := 7.0
-		var o := 14.0
+		var s := 8.0 if player.hit_head else 7.0
+		var o := 18.0 if player.hit_head else 14.0
 		for d in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
-			draw_line(c + d * s, c + d * o, hc, 2.5)
+			draw_line(c + d * s, c + d * o, hc, 3.0 if player.hit_head else 2.5)
+	if player.score_pop_t > 0.0:
+		var pc := C_HEAD if player.score_pop_head else C_TEXT
+		pc.a = clampf(player.score_pop_t * 3.0, 0.0, 0.9)
+		var rise: float = (1.2 - player.score_pop_t) * 10.0
+		_ctext(c.y + 46.0 - rise, ("HEADSHOT  +%d" if player.score_pop_head else "+%d") % player.score_pop, 16, pc)
 
 
 func _local_dir(world_pos: Vector3) -> Vector2:

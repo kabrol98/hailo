@@ -19,7 +19,9 @@ const LEVELS := {
 		"card": "res://assets/levels/jungle.jpg",
 		# shown on the card when the image hasn't been rendered
 		"card_colors": [Color(0.05, 0.16, 0.06), Color(0.35, 0.5, 0.2)],
-		"resupply": "Resupply at the bunker cache",
+		# wave-cleared banner, and the extra line on the wave 1 banner
+		"resupply": "Resupply: ammo caches · armory on the bunker's back wall",
+		"intro": "Armory on the bunker's back wall · ammo caches by the east wall and at the crashed craft",
 		"fallen": "THE OUTPOST HAS FALLEN",
 		# menu camera circles `center` at `radius`, `height` metres up
 		"menu_orbit": {"center": Vector3(0, 2.5, -2), "radius": 46.0, "height": 20.0},

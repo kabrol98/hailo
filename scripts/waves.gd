@@ -22,6 +22,11 @@ var max_alive := 10
 var _announced := {}
 
 
+## Every 5th wave doubles the stalkers.
+static func is_swarm(n: int) -> bool:
+	return n % 5 == 0
+
+
 func remaining() -> int:
 	return alive_count + to_spawn.size()
 
@@ -68,7 +73,7 @@ func _composition(n: int) -> Array:
 	var troopers := maxi(1, int(round((1 + int(n * 1.2)) * size)))
 	var bulwarks := 0 if n < 3 else 1 + int((n - 3) / 3)
 	var lancers := 0 if n < 4 else 1 + int((n - 4) / 2)
-	if n % 5 == 0:
+	if is_swarm(n):
 		stalkers *= 2
 	for i in stalkers:
 		list.append("stalker")
@@ -108,4 +113,5 @@ func _on_enemy_died(e: Node) -> void:
 	alive_count -= 1
 	kills += 1
 	if player != null and is_instance_valid(player):
-		player.add_score(e.score_value)
+		# headshot kills are worth 50% more
+		player.add_score(int(e.score_value * (1.5 if e.headshot_kill else 1.0)), e.headshot_kill)

@@ -256,7 +256,7 @@ func _build_home() -> Control:
 	vb.add_child(_button("DEPLOY", open_mission))
 	vb.add_child(_button("SETTINGS", func(): open_settings("home")))
 	vb.add_child(_button("CONTROLS", func(): open_controls("home")))
-	vb.add_child(_button("QUIT", func(): get_tree().quit()))
+	vb.add_child(_button("QUIT", func(): main.quit_game()))
 	var fill := Control.new()
 	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vb.add_child(fill)
@@ -430,8 +430,20 @@ func show_loading(level_name: String) -> void:
 
 func open_settings(from: String) -> void:
 	back_target = from
+	_lock_rebuild_options(main.run_active())
 	main.set_menu_state("settings")
 	show_screen("settings")
+
+
+## World options that rebuild the level can't change mid-run.
+func _lock_rebuild_options(locked: bool) -> void:
+	for key in main.REBUILD_KEYS:
+		if not rows.has(key):
+			continue
+		var e: Dictionary = rows[key]
+		(e.ctrl as OptionButton).disabled = locked
+		e.lbl.text = e.opt.label + ("  (locked mid-run)" if locked else "")
+		e.lbl.modulate.a = 0.5 if locked else 1.0
 
 
 func open_controls(from: String) -> void:
@@ -501,7 +513,7 @@ func _row(opt: Dictionary) -> Control:
 	lbl.tooltip_text = opt.get("hint", "")
 	row.add_child(lbl)
 	var key: String = opt.key
-	var entry := {"opt": opt}
+	var entry := {"opt": opt, "lbl": lbl}
 	match opt.type:
 		"choice":
 			var ob := OptionButton.new()
@@ -600,7 +612,7 @@ func _build_controls() -> Control:
 		grid.add_child(k)
 		grid.add_child(_label(c[2], 18, ACCENT))
 	vb.add_child(grid)
-	vb.add_child(_label("Shields recharge when you avoid damage; health doesn't, so grab red med-packs.\nCarbine: strong vs flesh, headshots once shields are down.\nArc Caster: shreds shields but overheats.\nAmmo caches have a few refills each (fewer on harder difficulties) and restock every 5 waves.", 15, DIM))
+	vb.add_child(_label("Shields recharge when you avoid damage; health doesn't, so grab red med-packs.\nStrip shields with plasma (Arc Caster, Thorn weapons), finish with bullets: headshots do 2.5x once shields are down.\nArmory rack: human weapons. Ammo caches: a human crate and an alien Thorn pod.\nCaches have a few refills (fewer on harder difficulties), used once your ammo is below half.\nArmory and caches restock in the break before every 5th wave (a stalker swarm).", 15, DIM))
 	vb.add_child(_button("BACK", go_back, 20))
 	return r[0]
 
@@ -613,7 +625,7 @@ func _build_pause() -> Control:
 	vb.add_child(_button("SETTINGS", func(): open_settings("pause")))
 	vb.add_child(_button("CONTROLS", func(): open_controls("pause")))
 	vb.add_child(_button("QUIT TO HOME", func(): main.go_home()))
-	vb.add_child(_button("QUIT GAME", func(): get_tree().quit()))
+	vb.add_child(_button("QUIT GAME", func(): main.quit_game()))
 	return r[0]
 
 
@@ -635,8 +647,13 @@ func _build_dead() -> Control:
 	return r[0]
 
 
-func show_dead(wave: int, kills: int, score: int, new_best: bool) -> void:
+func show_dead(wave: int, kills: int, score: int, new_best: bool, prev_best: Vector2i) -> void:
 	dead_title.text = Levels.info().fallen
 	dead_stats.text = "Survived to wave %d  ·  %d kills  ·  %d pts" % [wave, kills, score]
-	dead_best.visible = new_best
+	if new_best:
+		dead_best.text = "NEW BEST" + ("  (was wave %d · %d pts)" % [prev_best.x, prev_best.y] if prev_best.x > 0 else "")
+	else:
+		dead_best.text = "Best: wave %d  ·  %d pts" % [main.best_wave, main.best_score]
+	dead_best.modulate = Color.WHITE if new_best else Color(1, 1, 1, 0.6)
+	dead_best.visible = true
 	show_screen("dead")

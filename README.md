@@ -252,7 +252,8 @@ everything is generated at startup:
 ### Weapons
 
 **Human weapons** come from the **armory rack** on the bunker's back wall.
-Taken guns restock every 5 waves (waves 6, 11, 16...).
+Taken guns restock in the break before every stalker swarm (before waves 5,
+10, 15...), so you can rearm for it.
 
 | Weapon | Type | Notes |
 |---|---|---|
@@ -281,13 +282,15 @@ weapon), then switch and finish with a human gun.
 The single infinite supply cache has been replaced by two limited ones:
 
 - **Human ammo cache** (crate by the bunker's east wall). It refills human
-  magazine reserves, the Arc Caster's battery and frags (to 3).
+  magazines and reserves, the Arc Caster's battery and frags (to 3).
 - **Alien ammo cache** (a glowing Thorn pod grown out of the crashed craft,
   south-east). It recharges alien weapon batteries.
 
 Walk into one to use it. Each has a few refills (Easy 4, Normal 3, Hard 2, Nightmare 1),
-shown as dots above it. A refill is only spent if something actually needed
-topping up. Both refill every 5 waves, alongside the armory restock. Enemies
+shown as dots above it. A refill is only spent once a weapon of that family
+is at or below half its full load (or you're out of frags), so walking past
+with a half-used magazine doesn't waste one. Both refill alongside the armory
+restock, in the break before each swarm wave. Enemies
 still drop ammo, frags and med-packs, and clearing a wave gives +20% reserve
 ammo.
 
@@ -308,10 +311,16 @@ spawn afterwards.
 | Your shield recharge delay | 4.5 s | 4.5 s | 4.5 s | 6.3 s |
 | Health for clearing a wave | +30 | +30 | +30 | +15 |
 
-Best wave and score are kept per level and difficulty. To add a difficulty,
+Best wave and score are kept per level and difficulty. They're saved when you
+die and also when you quit or leave a run from the pause menu. Changing
+difficulty mid-run applies to enemies that spawn afterwards, and the run then
+counts toward the easiest difficulty it was played on. To add a difficulty,
 add a row to `LEVELS`, its name to `ORDER` and a line to `DESCRIPTIONS` in
 `scripts/difficulty.gd`, and a choice to the Difficulty option in
 `scripts/settings.gd`.
+
+**Headshots** (ballistic weapons, once the shield is down) do 2.5× damage,
+show a gold hit marker and are worth 50% more score as a kill.
 
 
 ### The Thorn
@@ -320,12 +329,12 @@ add a row to `LEVELS`, its name to `ORDER` and a line to `DESCRIPTIONS` in
 |---|---|---|
 | Stalker | Wave 1 | Fast and unshielded. Fires Spitter bolts on the approach, then leaps in and claws |
 | Trooper | Wave 1 | Shielded, fires plasma bursts, strafes, falls back to recharge when its shield breaks |
-| Bulwark | Wave 3 | Huge shield and health, lobs explosive spores, ground-slams if you get close |
+| Bulwark | Wave 3 | Huge shield and health, lobs explosive spores. Up close it roars and plants itself for half a second, then ground-slams: back off when it roars |
 | Lancer | Wave 4 | Long-range sniper. A red targeting beam tracks you, then locks (turns white) just before firing, so move when it locks |
 
 Every enemy carries its weapon (in hand, on its back, or slung under the
-drone) and drops it when killed. Every 5th wave is a stalker swarm. Waves are
-endless.
+drone) and drops it when killed. Every 5th wave is a stalker swarm with twice
+the stalkers, announced at the end of the wave before it. Waves are endless.
 
 ### Levels
 
@@ -506,8 +515,9 @@ Weapon test: `godot --headless -- --weapontest` checks:
 - armory pick-up and swapping, plus ammo scavenging
 - enemy weapon drops
 - alien weapons: battery, charged shot, overheat
-- ground-weapon expiry and the armory restock
-- both caches: limited refills and the 5-wave reset
+- ground-weapon expiry and the armory restock before swarm waves
+- both caches: limited refills, filling magazines, not spending a refill on a
+  small top-up, and the restock before each swarm wave
 - difficulty scaling
 
 Add `--difficulty=easy|normal|hard|nightmare` and `--level=<id>` to any run.

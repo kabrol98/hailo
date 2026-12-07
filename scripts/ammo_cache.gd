@@ -2,8 +2,8 @@ extends Area3D
 ## Ammo caches. A human cache (in the bunker) tops up magazine reserves, the
 ## Arc Caster's battery and frags; an alien cache (a Thorn pod at the crash
 ## site) recharges alien weapons. Each has a few refills (by difficulty) that
-## come back every RESET_EVERY waves. Walk into it to use it; a refill is only
-## spent if something actually needed topping up.
+## come back in the break before every RESET_EVERY-th wave. Walk into it to use it; a refill is only
+## spent once something is properly low (see Player.REFILL_BELOW).
 
 const Sfx = preload("res://scripts/sfx.gd")
 const Shaders = preload("res://scripts/shaders.gd")
@@ -15,6 +15,7 @@ var family := "human"
 var max_refills := 3
 var refills := 3
 var _cd := 0.0
+var _told := false  # "not low enough" shown for this visit
 var _label: Label3D
 var _glow: StandardMaterial3D
 var _light: OmniLight3D
@@ -131,18 +132,29 @@ func _process(delta: float) -> void:
 		_light.light_energy = 1.0 + 0.3 * sin(_t * 3.0)
 	if _cd > 0.0:
 		return
+	var inside := false
 	for b in get_overlapping_bodies():
 		if b.has_method("refill"):
+			inside = true
 			_use(b)
+	if not inside:
+		_told = false
 
 
 func _use(player: Node) -> void:
 	_cd = 1.0
 	if refills <= 0:
-		player.notify("%s CACHE EMPTY - restocks every %d waves" % [family.to_upper(), RESET_EVERY])
+		if not _told:
+			player.notify("%s CACHE EMPTY - restocks before every %dth wave" % [family.to_upper(), RESET_EVERY])
+			_told = true
 		return
-	if not player.refill(family):
+	var res: String = player.refill(family)
+	if res == "low" and not _told:
+		player.notify("AMMO ABOVE HALF - CACHE SAVED FOR LATER")
+		_told = true
+	if res != "refilled":
 		return
+	_told = true
 	refills -= 1
 	Sfx.play_ui(self, "pickup", -3.0, 0.8 if family == "alien" else 1.0)
 	player.notify("%s WEAPONS REFILLED  (%d left)" % [family.to_upper(), refills])
@@ -156,9 +168,14 @@ func reset_refills() -> void:
 	_update_label()
 
 
-func on_wave_started(wave: int) -> void:
+func on_wave_started(_wave: int) -> void:
 	max_refills = Difficulty.refills()
-	if wave > 1 and (wave - 1) % RESET_EVERY == 0:
-		refills = max_refills
 	refills = mini(refills, max_refills)
+	_update_label()
+
+
+## Called in the break before every RESET_EVERY-th wave (see main.gd).
+func restock() -> void:
+	max_refills = Difficulty.refills()
+	refills = max_refills
 	_update_label()
