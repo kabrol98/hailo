@@ -135,7 +135,7 @@ CC0 (public domain):
 | Sci-Fi Essentials Kit | Stalker (QuadShell spider bot), Lancer (EyeDrone, hovers), the Carbine, Sidearm, Marksman and Arc Caster models, ammo / grenade / health pickups |
 | Animated Mech Pack | Troopers (three mech variants, picked at random) and the Bulwark |
 | Ultimate Gun Pack | The KR-4 Breacher shotgun (only that one model is extracted) |
-| Poly Haven textures | Sixteen photoscanned 2K PBR materials (albedo, normal, AO/roughness/metal). Jungle: grass, trail dirt, forest mud, mossy rock, bunker concrete, mossy temple stone, weathered planks, painted rusty metal, steel plate and rock face. Desert: sandy gravel, rocky trail, cracked dry mud, layered cliff rock, sandstone blocks and cracked boulder. Used on the terrain, buildings, wrecks and rocks |
+| Poly Haven textures | Twenty-two photoscanned 2K PBR materials (albedo, normal, AO/roughness/metal). Jungle: grass, trail dirt, forest mud, mossy rock, bunker concrete, mossy temple stone, weathered planks, painted rusty metal, steel plate and rock face. Desert: sandy gravel, rocky trail, cracked dry mud, layered cliff rock, sandstone blocks and cracked boulder. Arctic: powder snow, trodden snow, wind-scoured snow, dark cliff rock, red box-profile cladding and worn corrugated iron. Used on the terrain, buildings, wrecks and rocks |
 
 All the robots use one shared "Thorn" material: the model's own textures plus
 glowing veins that pulse across the metal (colour per enemy type), a rim
@@ -334,7 +334,7 @@ a difficulty, then **Deploy**. Your last choice is remembered. The home screen's
 backdrop is the level you last played. Picking a different one rebuilds the
 scene (a second or two) and drops you straight in.
 
-There are two levels, the Jungle Outpost and the Desert Relay (below). Each level is a
+There are three levels, the Jungle Outpost, the Desert Relay and Frost Array (below). Each level is a
 script in `scripts/levels/` that extends `scripts/arena.gd`. The base class
 holds everything levels share: the terrain mesh and collision, the navigation
 bake, the material library, asset-pack batching, and the outpost props
@@ -392,6 +392,23 @@ Canyon cliffs ring the map, and the Thorn come in through eight canyon mouths
 marked by glowing Thorn spikes. The sky is a hard, pale desert blue with warm
 dust haze, and there are no fireflies.
 
+### The map: Frost Array
+
+A polar radar station on a windswept ice shelf. The red-clad station has a
+radome, a lattice mast and a dish on its roof (ramp up the back), and a living
+module on steel stilts off its west side that you can fight under. Containers,
+concrete barriers, a parked snowcat, a helipad and two watchtowers cover the
+yard. An icebreaker sits frozen into a cracked, glossy lake to the south-west,
+with a gangway up to its deck. To the east is a fuel depot with a Quonset
+hangar, tanks and two snowcat wrecks, one still burning. To the north-east is a
+radio mast field with guyed masts, equipment huts and a ground-station dish. To
+the north-west a Thorn seed lies frozen into a crater of glacial ice, glowing
+through the shards, and the alien cache grows beside it. Snow-laden pines line
+the north and west. Ice cliffs with blue seracs ring the map, and the Thorn
+come in through eight gaps marked by glowing spikes, along trails of red
+route flags. Snow blows across the map, the dusk is pink, and at night an
+aurora hangs over the station. There are no fireflies.
+
 ## Project layout
 
 ```
@@ -415,6 +432,7 @@ scripts/arena.gd     shared level builder: terrain, navmesh bake, materials, out
 scripts/levels.gd    level registry (names, card images, menu camera, atmosphere overrides)
 scripts/levels/jungle.gd  the Jungle Outpost level
 scripts/levels/desert.gd  the Desert Relay level
+scripts/levels/arctic.gd  the Frost Array level
 assets/levels/       level card images for the mission screen (rendered with --card)
 scripts/player.gd    movement, shields/health, weapons, grenades, melee
 scripts/enemy.gd     the four Thorn enemy types and their AI

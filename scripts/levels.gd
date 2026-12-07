@@ -56,10 +56,41 @@ const LEVELS := {
 			"night": {"ambient": Color(0.2, 0.24, 0.36), "cloud_cover": 0.15},
 		},
 	},
+	"arctic": {
+		"name": "Frost Array",
+		"tagline": "FROST ARRAY  //  WAVE DEFENSE",
+		"blurb": "The Thorn are coming down off the glacier. Keep the radar station on the air as long as you can.",
+		"card_blurb": "A polar radar station on an ice shelf, with an icebreaker frozen in a lake, a fuel depot and a seed in the ice.",
+		"script": "res://scripts/levels/arctic.gd",
+		"card": "res://assets/levels/arctic.jpg",
+		"card_colors": [Color(0.1, 0.16, 0.3), Color(0.75, 0.84, 0.94)],
+		"resupply": "Resupply at the station cache",
+		"fallen": "THE ARRAY HAS FALLEN",
+		"menu_orbit": {"center": Vector3(0, 2.5, -3), "radius": 44.0, "height": 22.0},
+		"card_shot": [Vector3(20, 9, 26), Vector3(-4, 2, -6)],
+		"card_tod": "day",
+		# low, cold sun; pink dusk; dark blue night with an aurora; blowing snow, no fireflies
+		"atmosphere": {
+			"*": {"fireflies": false, "pollen": false},
+			"day": {"sun_rot": Vector3(-30, -35, 0), "sun_color": Color(1.0, 0.96, 0.92), "sun_energy": 1.2,
+				"top": Color(0.14, 0.36, 0.74), "horizon": Color(0.74, 0.83, 0.93), "ground": Color(0.5, 0.55, 0.62),
+				"cloud_cover": 0.3, "ambient": Color(0.62, 0.72, 0.88), "ambient_energy": 0.8,
+				"fog": Color(0.78, 0.85, 0.93), "fog_density": 0.003, "fog_height_density": 0.05, "sun_scatter": 0.1,
+				"vfog_density": 0.004, "vfog_albedo": Color(0.9, 0.95, 1.0), "exposure": 0.9},
+			"dusk": {"sun_rot": Vector3(-7, -62, 0), "sun_color": Color(1.0, 0.58, 0.4), "sun_energy": 1.3,
+				"top": Color(0.1, 0.13, 0.36), "horizon": Color(1.0, 0.55, 0.45), "ground": Color(0.14, 0.13, 0.2),
+				"cloud": Color(1.0, 0.6, 0.6), "cloud_cover": 0.3, "ambient": Color(0.38, 0.44, 0.72), "ambient_energy": 0.5,
+				"fog": Color(0.46, 0.44, 0.6), "fog_density": 0.003, "fog_height_density": 0.05, "sun_scatter": 0.3,
+				"vfog_density": 0.005, "vfog_albedo": Color(0.8, 0.76, 0.88), "exposure": 1.0},
+			"night": {"top": Color(0.006, 0.012, 0.04), "horizon": Color(0.03, 0.06, 0.1), "cloud_cover": 0.1,
+				"ambient": Color(0.16, 0.22, 0.4), "ambient_energy": 0.4, "fog": Color(0.03, 0.05, 0.1),
+				"fog_density": 0.006, "vfog_density": 0.012, "aurora": 1.0, "exposure": 1.25},
+		},
+	},
 }
 
 ## Display order on the mission screen.
-const ORDER := ["jungle", "desert"]
+const ORDER := ["jungle", "desert", "arctic"]
 
 
 static func ids() -> Array:
