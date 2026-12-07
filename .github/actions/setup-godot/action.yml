@@ -1,0 +1,117 @@
+name: Set up Godot
+description: >
+  Installs headless Godot (Linux x86_64) on PATH, optionally the macOS export
+  template, optionally the third-party asset packs, then imports the project.
+  Everything downloaded is cached between runs.
+
+inputs:
+  version:
+    description: Godot version, e.g. 4.7.2
+    required: true
+  status:
+    description: Release status, e.g. stable or rc1
+    default: stable
+  templates:
+    description: Also install the macOS export template ("true" / "false")
+    default: "false"
+  assets:
+    description: Fetch the CC0 asset packs from assets/manifest.json ("true" / "false")
+    default: "true"
+
+outputs:
+  godot:
+    description: Absolute path of the Godot binary
+    value: ${{ steps.paths.outputs.godot }}
+  templates-dir:
+    description: Export template folder (only filled when templates is "true")
+    value: ${{ steps.paths.outputs.templates }}
+
+runs:
+  using: composite
+  steps:
+    - name: Work out paths
+      id: paths
+      shell: bash
+      run: |
+        echo "godot=$HOME/godot/godot" >> "$GITHUB_OUTPUT"
+        echo "templates=$HOME/.local/share/godot/export_templates/${{ inputs.version }}.${{ inputs.status }}" >> "$GITHUB_OUTPUT"
+
+    - name: Cache Godot
+      id: cache-godot
+      uses: actions/cache@v6
+      with:
+        path: ~/godot
+        key: godot-bin-${{ inputs.version }}-${{ inputs.status }}-linux-x86_64-v1
+
+    - name: Install Godot ${{ inputs.version }}-${{ inputs.status }}
+      if: steps.cache-godot.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        V="${{ inputs.version }}-${{ inputs.status }}"
+        BASE="https://github.com/godotengine/godot-builds/releases/download/$V"
+        mkdir -p ~/godot
+        curl -fsSL --retry 3 -o /tmp/godot.zip "$BASE/Godot_v${V}_linux.x86_64.zip"
+        unzip -q /tmp/godot.zip -d ~/godot
+        mv ~/godot/Godot_v${V}_linux.x86_64 ~/godot/godot
+        chmod +x ~/godot/godot
+        rm /tmp/godot.zip
+
+    - name: Put Godot on PATH
+      shell: bash
+      run: |
+        echo "$HOME/godot" >> "$GITHUB_PATH"
+        echo "GODOT=$HOME/godot/godot" >> "$GITHUB_ENV"
+        ~/godot/godot --version
+
+    - name: Cache the macOS export template
+      id: cache-templates
+      if: inputs.templates == 'true'
+      uses: actions/cache@v6
+      with:
+        path: ${{ steps.paths.outputs.templates }}
+        key: godot-templates-${{ inputs.version }}-${{ inputs.status }}-macos-v1
+
+    - name: Install the macOS export template
+      if: inputs.templates == 'true' && steps.cache-templates.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        V="${{ inputs.version }}-${{ inputs.status }}"
+        BASE="https://github.com/godotengine/godot-builds/releases/download/$V"
+        # The template bundle is ~1 GB; keep only what the macOS export needs.
+        curl -fsSL --retry 3 -o /tmp/templates.tpz "$BASE/Godot_v${V}_export_templates.tpz"
+        T="${{ steps.paths.outputs.templates }}"
+        mkdir -p "$T"
+        unzip -oj /tmp/templates.tpz templates/macos.zip templates/version.txt -d "$T"
+        rm /tmp/templates.tpz
+
+    - name: Cache asset downloads
+      if: inputs.assets == 'true'
+      uses: actions/cache@v6
+      with:
+        path: assets/.cache
+        key: assets-${{ hashFiles('assets/manifest.json') }}
+
+    - name: Fetch third-party assets (CC0, verified by SHA-256)
+      if: inputs.assets == 'true'
+      shell: bash
+      run: python3 tools/fetch_assets.py
+
+    # Only the imported copies are cached: Godot re-checks each one against its
+    # source's checksum on import, so a stale entry is simply re-imported.
+    - name: Cache imported resources
+      uses: actions/cache@v6
+      with:
+        path: .godot/imported
+        key: godot-imported-${{ inputs.version }}-assets-${{ inputs.assets }}-${{ hashFiles('assets/manifest.json', '**/*.import', 'project.godot') }}
+        restore-keys: |
+          godot-imported-${{ inputs.version }}-assets-${{ inputs.assets }}-
+
+    - name: Import project
+      shell: bash
+      # Imports every model and texture into .godot/ and fails on import errors.
+      run: |
+        # build/ holds logs, screenshots and exports; keep Godot out of it.
+        mkdir -p build && touch build/.gdignore
+        tools/ci/godot_run.sh --name=import --timeout=1200 -- --headless --import

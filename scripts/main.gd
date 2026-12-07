@@ -37,6 +37,11 @@ var game_started := false
 var best_wave := 0
 var best_score := 0
 var new_best := false
+## The easiest difficulty this run has been played on; the run's score counts
+## toward that difficulty's best.
+var run_difficulty := ""
+var _run_recorded := false
+var _prev_best := Vector2i.ZERO
 var _orbit_t := 0.0
 
 var autotest := false
@@ -156,9 +161,9 @@ func _ready() -> void:
 	ui.main = self
 	ui.settings = settings
 	ui_layer.add_child(ui)
-	waves.wave_started.connect(func(n): hud.show_banner("WAVE %d" % n, "%d hostiles inbound" % waves.remaining(), 3.0))
+	waves.wave_started.connect(func(n): hud.show_banner("WAVE %d" % n, _wave_subtitle(n), 3.5 if n == 1 else 3.0))
 	waves.wave_started.connect(_on_wave_started)
-	waves.wave_cleared.connect(func(n): hud.show_banner("WAVE %d CLEARED" % n, Levels.info().resupply, 3.5))
+	waves.wave_cleared.connect(_on_wave_cleared)
 	waves.announce.connect(func(t): hud.show_banner("WARNING", t, 4.0))
 	settings.changed.connect(apply_settings)
 	apply_settings("*")
@@ -266,11 +271,18 @@ func _menu_mouse_mode() -> int:
 
 # ---------------------------------------------------------------- settings
 
+## Settings that rebuild the level. The settings screen locks them during a
+## run, since rebuilding would end it.
+const REBUILD_KEYS := ["vegetation", "models", "materials"]
+
+
 func apply_settings(key: String = "*") -> void:
 	var s := settings
 	if key == "level":
 		return   # takes effect through deploy(), which rebuilds the scene
-	if key in ["vegetation", "models", "materials"]:
+	if key in REBUILD_KEYS:
+		if run_active():
+			return   # saved; the next deploy builds with it
 		# the level is built once at load, so rebuild it
 		SettingsScript.quick_start = false
 		get_tree().paused = false
@@ -322,6 +334,8 @@ func apply_settings(key: String = "*") -> void:
 	player.invert_y = s.get_v("invert_y")
 	if key == "*" or key == "difficulty":
 		Difficulty.level = s.get_v("difficulty")
+		if run_active():
+			run_difficulty = Difficulty.easier(run_difficulty, Difficulty.level)
 		_load_stats()
 		if ui and ui.current == "home":
 			ui.show_screen("home")
@@ -372,6 +386,8 @@ func deploy(level_id: String, diff: String) -> void:
 
 func start_game() -> void:
 	state = "playing"
+	if not game_started:
+		run_difficulty = Difficulty.level
 	game_started = true
 	player.camera.current = true
 	get_tree().paused = false
@@ -396,13 +412,20 @@ func resume_game() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
+## A run is in progress (it may be paused).
+func run_active() -> bool:
+	return game_started and state != "dead"
+
+
 func restart() -> void:
+	_record_run()
 	SettingsScript.quick_start = true
 	get_tree().paused = false
 	get_tree().reload_current_scene()
 
 
 func go_home() -> void:
+	_record_run()
 	SettingsScript.quick_start = false
 	get_tree().paused = false
 	get_tree().reload_current_scene()
@@ -411,12 +434,9 @@ func go_home() -> void:
 func _on_player_died() -> void:
 	state = "dead"
 	Input.mouse_mode = _menu_mouse_mode()
-	new_best = false
-	if waves.wave > best_wave or (waves.wave == best_wave and player.score > best_score):
-		best_wave = waves.wave
-		best_score = player.score
-		new_best = true
-	_save_stats()
+	var prev := Vector2i(best_wave, best_score)
+	new_best = _record_run()
+	_prev_best = prev
 	if autotest:
 		print("AUTOTEST: player died at wave %d, kills %d, score %d, t=%.1f" % [waves.wave, player.kills, player.score, autotest_time])
 	else:
@@ -426,7 +446,7 @@ func _on_player_died() -> void:
 
 func _show_dead_screen() -> void:
 	if state == "dead":
-		ui.show_dead(waves.wave, player.kills, player.score, new_best)
+		ui.show_dead(waves.wave, player.kills, player.score, new_best, _prev_best)
 
 
 func _input(event: InputEvent) -> void:
@@ -472,6 +492,13 @@ func _unhandled_input(event: InputEvent) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and state == "playing" and not autotest:
 		pause_game()
+	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_record_run()
+
+
+func quit_game() -> void:
+	_record_run()
+	get_tree().quit()
 
 
 func _process(delta: float) -> void:
@@ -658,12 +685,24 @@ func _load_stats() -> void:
 	best_score = b[1]
 
 
-func _save_stats() -> void:
+## Saves this run's wave and score if they beat the best for this level on
+## the run's difficulty. Called once per run: on death, and when leaving or
+## quitting mid-run. Returns true for a new best.
+func _record_run() -> bool:
+	if not game_started or _run_recorded or autotest or waves == null or waves.wave <= 0:
+		return false
+	_run_recorded = true
+	var diff := run_difficulty if run_difficulty != "" else Difficulty.level
+	var b := best_for(Levels.current, diff)
+	if waves.wave < b[0] or (waves.wave == b[0] and player.score <= b[1]):
+		return false
 	var cf := ConfigFile.new()
 	cf.load(STATS_PATH)
-	cf.set_value("stats", _stat_key("best_wave", Levels.current, Difficulty.level), best_wave)
-	cf.set_value("stats", _stat_key("best_score", Levels.current, Difficulty.level), best_score)
+	cf.set_value("stats", _stat_key("best_wave", Levels.current, diff), waves.wave)
+	cf.set_value("stats", _stat_key("best_score", Levels.current, diff), player.score)
 	cf.save(STATS_PATH)
+	_load_stats()
+	return true
 
 
 # ---------------------------------------------------------------- level cards
@@ -715,5 +754,25 @@ func _on_wave_started(n: int) -> void:
 	WeaponPickup.on_wave_started(get_tree(), n)
 	for c in get_tree().get_nodes_in_group("ammo_cache"):
 		c.on_wave_started(n)
-	if n > 1 and (n - 1) % WeaponPickup.RESTOCK_EVERY == 0:
-		hud.show_banner("WAVE %d" % n, "Armory restocked  ·  ammo caches refilled", 3.5)
+
+
+## Between waves. Before every stalker swarm (each 5th wave) the armory and
+## ammo caches restock, so the break before it is the time to resupply.
+func _on_wave_cleared(n: int) -> void:
+	var nxt := n + 1
+	if WeaponPickup.restocks_before(nxt):
+		WeaponPickup.restock_rack(get_tree())
+		for c in get_tree().get_nodes_in_group("ammo_cache"):
+			c.restock()
+		hud.show_banner("WAVE %d CLEARED" % n, "Armory restocked · ammo caches refilled\nStalker swarm next: resupply now", 5.0)
+	else:
+		hud.show_banner("WAVE %d CLEARED" % n, Levels.info().resupply, 3.5)
+
+
+func _wave_subtitle(n: int) -> String:
+	var s := "%d hostiles inbound" % waves.remaining()
+	if n == 1 and Levels.info().get("intro", "") != "":
+		s += "\n" + Levels.info().intro
+	elif waves.is_swarm(n):
+		s = "STALKER SWARM  ·  " + s + "\nThey're fast: hold high ground or a doorway"
+	return s

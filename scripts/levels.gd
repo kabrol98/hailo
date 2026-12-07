@@ -19,7 +19,9 @@ const LEVELS := {
 		"card": "res://assets/levels/jungle.jpg",
 		# shown on the card when the image hasn't been rendered
 		"card_colors": [Color(0.05, 0.16, 0.06), Color(0.35, 0.5, 0.2)],
-		"resupply": "Resupply at the bunker cache",
+		# wave-cleared banner, and the extra line on the wave 1 banner
+		"resupply": "Resupply: ammo caches · armory on the bunker's back wall",
+		"intro": "Armory on the bunker's back wall · ammo caches by the east wall and at the crashed craft",
 		"fallen": "THE OUTPOST HAS FALLEN",
 		# menu camera circles `center` at `radius`, `height` metres up
 		"menu_orbit": {"center": Vector3(0, 2.5, -2), "radius": 46.0, "height": 20.0},
@@ -37,7 +39,8 @@ const LEVELS := {
 		"script": "res://scripts/levels/desert.gd",
 		"card": "res://assets/levels/desert.jpg",
 		"card_colors": [Color(0.42, 0.22, 0.1), Color(0.9, 0.7, 0.42)],
-		"resupply": "Resupply at the relay station cache",
+		"resupply": "Resupply: ammo caches · armory on the relay station's back wall",
+		"intro": "Armory on the station's back wall · ammo caches inside the station and by the buried dropship",
 		"fallen": "THE RELAY HAS FALLEN",
 		"menu_orbit": {"center": Vector3(0, 2.5, -3), "radius": 42.0, "height": 22.0},
 		"card_shot": [Vector3(-16, 7, 22), Vector3(4, 2.5, -6)],
@@ -54,6 +57,67 @@ const LEVELS := {
 				"cloud_cover": 0.22, "ambient": Color(0.62, 0.46, 0.42), "fog": Color(0.82, 0.5, 0.3), "fog_density": 0.0035,
 				"fog_height_density": 0.06, "vfog_density": 0.007, "vfog_albedo": Color(1.0, 0.75, 0.55)},
 			"night": {"ambient": Color(0.2, 0.24, 0.36), "cloud_cover": 0.15},
+		},
+	},
+	"arctic": {
+		"name": "Frost Array",
+		"tagline": "FROST ARRAY  //  WAVE DEFENSE",
+		"blurb": "The Thorn are coming down off the glacier. Keep the radar station on the air as long as you can.",
+		"card_blurb": "A polar radar station on an ice shelf, with an icebreaker frozen in a lake, a fuel depot and a seed in the ice.",
+		"script": "res://scripts/levels/arctic.gd",
+		"card": "res://assets/levels/arctic.jpg",
+		"card_colors": [Color(0.1, 0.16, 0.3), Color(0.75, 0.84, 0.94)],
+		"resupply": "Resupply at the station cache",
+		"fallen": "THE ARRAY HAS FALLEN",
+		"menu_orbit": {"center": Vector3(0, 2.5, -3), "radius": 44.0, "height": 22.0},
+		"card_shot": [Vector3(20, 9, 26), Vector3(-4, 2, -6)],
+		"card_tod": "day",
+		# low, cold sun; pink dusk; dark blue night with an aurora; blowing snow, no fireflies
+		"atmosphere": {
+			"*": {"fireflies": false, "pollen": false},
+			"day": {"sun_rot": Vector3(-30, -35, 0), "sun_color": Color(1.0, 0.96, 0.92), "sun_energy": 1.2,
+				"top": Color(0.14, 0.36, 0.74), "horizon": Color(0.74, 0.83, 0.93), "ground": Color(0.5, 0.55, 0.62),
+				"cloud_cover": 0.3, "ambient": Color(0.62, 0.72, 0.88), "ambient_energy": 0.8,
+				"fog": Color(0.78, 0.85, 0.93), "fog_density": 0.003, "fog_height_density": 0.05, "sun_scatter": 0.1,
+				"vfog_density": 0.004, "vfog_albedo": Color(0.9, 0.95, 1.0), "exposure": 0.9},
+			"dusk": {"sun_rot": Vector3(-7, -62, 0), "sun_color": Color(1.0, 0.58, 0.4), "sun_energy": 1.3,
+				"top": Color(0.1, 0.13, 0.36), "horizon": Color(1.0, 0.55, 0.45), "ground": Color(0.14, 0.13, 0.2),
+				"cloud": Color(1.0, 0.6, 0.6), "cloud_cover": 0.3, "ambient": Color(0.38, 0.44, 0.72), "ambient_energy": 0.5,
+				"fog": Color(0.46, 0.44, 0.6), "fog_density": 0.003, "fog_height_density": 0.05, "sun_scatter": 0.3,
+				"vfog_density": 0.005, "vfog_albedo": Color(0.8, 0.76, 0.88), "exposure": 1.0},
+			"night": {"top": Color(0.006, 0.012, 0.04), "horizon": Color(0.03, 0.06, 0.1), "cloud_cover": 0.1,
+				"ambient": Color(0.16, 0.22, 0.4), "ambient_energy": 0.4, "fog": Color(0.03, 0.05, 0.1),
+				"fog_density": 0.006, "vfog_density": 0.012, "aurora": 1.0, "exposure": 1.25},
+		},
+	},
+	"ship": {
+		"name": "Thorn Hulk",
+		"tagline": "THORN HULK  //  WAVE DEFENSE",
+		"blurb": "A Thorn mothership came down and split open. We dug in inside the breach. Now they want their ship back.",
+		"card_blurb": "A forward base dug into a crashed alien ship, under broken ribs, by a pulsing reactor heart and a hatchery.",
+		"script": "res://scripts/levels/ship.gd",
+		"card": "res://assets/levels/ship.jpg",
+		"card_colors": [Color(0.08, 0.03, 0.1), Color(0.55, 0.2, 0.5)],
+		"resupply": "Resupply at the command post cache",
+		"fallen": "THE BREACH HAS FALLEN",
+		"menu_orbit": {"center": Vector3(0, 4.0, -4), "radius": 44.0, "height": 22.0},
+		"card_shot": [Vector3(46, 4.5, -22), Vector3(2, 8, -4)],
+		"card_tod": "dusk",
+		# alien sky through the broken hull; drifting spores instead of fireflies
+		"atmosphere": {
+			"*": {"fireflies": true, "pollen_color": Color(1.25, 1.0, 1.3, 0.3), "firefly_color": Color(2.2, 0.6, 1.9, 0.9)},
+			"day": {"sun_rot": Vector3(-56, -30, 0), "sun_color": Color(1.0, 0.95, 0.86), "sun_energy": 1.35,
+				"top": Color(0.04, 0.26, 0.3), "horizon": Color(0.58, 0.68, 0.7), "ground": Color(0.08, 0.06, 0.08),
+				"cloud": Color(0.88, 0.74, 0.86), "cloud_cover": 0.4, "sun_size": 0.05,
+				"ambient": Color(0.56, 0.6, 0.66), "ambient_energy": 0.85,
+				"fog": Color(0.5, 0.55, 0.6), "fog_density": 0.0035, "fog_height_density": 0.05, "sun_scatter": 0.15,
+				"vfog_density": 0.008, "vfog_albedo": Color(0.88, 0.85, 0.88)},
+			"dusk": {"sun_rot": Vector3(-14, -62, 0), "sun_color": Color(1.0, 0.6, 0.36), "top": Color(0.06, 0.07, 0.2),
+				"horizon": Color(0.9, 0.5, 0.32), "cloud": Color(0.5, 0.32, 0.46), "cloud_cover": 0.45,
+				"ambient": Color(0.38, 0.4, 0.56), "fog": Color(0.3, 0.27, 0.36), "fog_density": 0.0035,
+				"sun_scatter": 0.1, "vfog_density": 0.01, "vfog_albedo": Color(0.75, 0.7, 0.85)},
+			"night": {"top": Color(0.012, 0.006, 0.03), "horizon": Color(0.05, 0.025, 0.07), "cloud": Color(0.07, 0.045, 0.09),
+				"ambient": Color(0.21, 0.21, 0.36), "fog": Color(0.04, 0.035, 0.07), "vfog_albedo": Color(0.62, 0.6, 0.85)},
 		},
 	},
 	"city": {
@@ -89,7 +153,7 @@ const LEVELS := {
 }
 
 ## Display order on the mission screen.
-const ORDER := ["jungle", "desert", "city"]
+const ORDER := ["jungle", "desert", "arctic", "ship", "city"]
 
 
 static func ids() -> Array:

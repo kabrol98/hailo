@@ -1,0 +1,10 @@
+# Keeps the GitHub Actions used by ci.yml / release.yml up to date.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directories: ["/", "/.github/actions/*"]
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

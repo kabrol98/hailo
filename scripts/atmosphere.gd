@@ -13,6 +13,7 @@ var fireflies: CPUParticles3D
 var tod := "day"
 var vol_fog_on := false
 ## The level's changes to TOD below, as {"*" or time of day: {key: value}}.
+## Besides TOD's keys, "pollen_color" and "firefly_color" recolour the motes.
 ## Set before the first apply_time_of_day().
 var overrides := {}
 
@@ -130,17 +131,22 @@ func _motes(col: Color, amount: int, size: float, life: float, drift: Vector3) -
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.material = mat
 	p.mesh = m
+	p.color_ramp = _mote_ramp(col)
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.position = Vector3(0, 2.5, 0)
+	add_child(p)
+	return p
+
+
+## Fade in, flicker, fade out, in colour `col`.
+func _mote_ramp(col: Color) -> Gradient:
 	var g := Gradient.new()
 	g.set_color(0, Color(col.r, col.g, col.b, 0.0))
 	g.set_color(1, Color(col.r, col.g, col.b, 0.0))
 	g.add_point(0.25, col)
 	g.add_point(0.45, Color(col.r, col.g, col.b, col.a * 0.2))
 	g.add_point(0.65, col)
-	p.color_ramp = g
-	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	p.position = Vector3(0, 2.5, 0)
-	add_child(p)
-	return p
+	return g
 
 
 func _process(_delta: float) -> void:
@@ -169,6 +175,8 @@ func apply_time_of_day(name: String) -> void:
 	sky_mat.set_shader_parameter("disk_energy", t.disk)
 	sky_mat.set_shader_parameter("stars", t.stars)
 	sky_mat.set_shader_parameter("moon", t.moon)
+	# northern lights (0..1), only where a level overrides "aurora"
+	sky_mat.set_shader_parameter("aurora", t.get("aurora", 0.0))
 	env.ambient_light_color = t.ambient
 	env.ambient_light_energy = t.ambient_energy
 	env.ambient_light_sky_contribution = t.sky_contrib
@@ -186,6 +194,11 @@ func apply_time_of_day(name: String) -> void:
 	fireflies.emitting = t.fireflies
 	fireflies.visible = t.fireflies
 	fireflies.amount = 120 if name == "night" else 40
+	# optional per-level recolours (the alien ship's drifting spores)
+	if t.has("pollen_color"):
+		pollen.color_ramp = _mote_ramp(t.pollen_color)
+	if t.has("firefly_color"):
+		fireflies.color_ramp = _mote_ramp(t.firefly_color)
 	for l in get_tree().get_nodes_in_group("lamp"):
 		var base: float = l.get_meta("base_energy", 1.0)
 		(l as Light3D).light_energy = base * float(t.lamps)
