@@ -107,7 +107,15 @@
         "muddy_tracks": "alien ship: slime pools",
         "metal_plate_02": "alien ship: hull plating, ribs and walls",
         "rusty_metal_04": "alien ship: corroded hull debris, conduits",
-        "metal_grate_rusty": "alien ship: forward-base tread plate and ramps"
+        "metal_grate_rusty": "alien ship: forward-base tread plate and ramps",
+        "asphalt_02": "city streets",
+        "concrete_pavement": "city sidewalks",
+        "herringbone_pavement": "city plaza paving",
+        "brick_wall_001": "city brick facades",
+        "painted_plaster_wall": "city plaster facades",
+        "corrugated_iron_02": "city corrugated metal, hoardings",
+        "rubble": "city rubble, craters, collapsed overpass",
+        "rusty_metal_shutter": "city shop shutters"
       },
       "files": [
         {
@@ -613,6 +621,150 @@
           "sha256": "17af141eb9ec835e0561993e7c7c8c18ad94363af95ba900f9ed96568355173c",
           "size_bytes": 4085634,
           "path": "metal_grate_rusty/metal_grate_rusty_arm.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/asphalt_02/asphalt_02_diff_2k.jpg",
+          "sha256": "28f5ba8690553f192c0e5e1a5ff40f34765b4b93f4cc7059b1a3e9c795b6c28c",
+          "size_bytes": 3075676,
+          "path": "asphalt_02/asphalt_02_diff.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/asphalt_02/asphalt_02_nor_gl_2k.jpg",
+          "sha256": "ffe49db71a0fd34c1e259625df66a302a237597d6ef655307987ec4e45bc6f21",
+          "size_bytes": 4943950,
+          "path": "asphalt_02/asphalt_02_nor_gl.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/asphalt_02/asphalt_02_arm_2k.jpg",
+          "sha256": "ed70e88640e4ed51cf1c3e57cb20db26983599b20b867c2526439e3a2c849fea",
+          "size_bytes": 1299186,
+          "path": "asphalt_02/asphalt_02_arm.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_pavement/concrete_pavement_diff_2k.jpg",
+          "sha256": "e5a1cecfe7765cc0b24a6ab0abf492bd21c9e7af64e97fc46ef6021d0645fbd3",
+          "size_bytes": 3817566,
+          "path": "concrete_pavement/concrete_pavement_diff.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_pavement/concrete_pavement_nor_gl_2k.jpg",
+          "sha256": "72def937e418ccc9d7736c9b1f51ae22a127fa2a53a54f4d1fe4d3cf828b781c",
+          "size_bytes": 5179971,
+          "path": "concrete_pavement/concrete_pavement_nor_gl.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_pavement/concrete_pavement_arm_2k.jpg",
+          "sha256": "1ee3ab8013a6204c739b40ef9b87ccfdff32711525bccf94ee9b3c171aa731f6",
+          "size_bytes": 3465289,
+          "path": "concrete_pavement/concrete_pavement_arm.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/herringbone_pavement/herringbone_pavement_diff_2k.jpg",
+          "sha256": "9e2b6a78df1abde83d8a35f25e9bd1d5d07d0fa0fcc64c17035b6c7755834194",
+          "size_bytes": 3796204,
+          "path": "herringbone_pavement/herringbone_pavement_diff.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/herringbone_pavement/herringbone_pavement_nor_gl_2k.jpg",
+          "sha256": "434eee60936c3746039ab2634cd28a77043585df20ddeecee407f254e8bc6eac",
+          "size_bytes": 4225006,
+          "path": "herringbone_pavement/herringbone_pavement_nor_gl.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/herringbone_pavement/herringbone_pavement_arm_2k.jpg",
+          "sha256": "83b20855a7be971958a05915f71bd7fca7004169a611a74e23c2f37320094cf7",
+          "size_bytes": 3152961,
+          "path": "herringbone_pavement/herringbone_pavement_arm.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brick_wall_001/brick_wall_001_diffuse_2k.jpg",
+          "sha256": "aefa7f3743282de2c7df4e4282c868de204239ac3c94e818b1ef74f2a2d74f1a",
+          "size_bytes": 2043756,
+          "path": "brick_wall_001/brick_wall_001_diff.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brick_wall_001/brick_wall_001_nor_gl_2k.jpg",
+          "sha256": "62cc36d391b2f73c3855fd745a5815686db59d73bf3ef9db2ad96ca27eb97e32",
+          "size_bytes": 1160617,
+          "path": "brick_wall_001/brick_wall_001_nor_gl.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brick_wall_001/brick_wall_001_arm_2k.jpg",
+          "sha256": "0d6c6a14399c34350e4152680d95ed636a9bbd36db8e5ae05f68272d3f9520e2",
+          "size_bytes": 436079,
+          "path": "brick_wall_001/brick_wall_001_arm.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/painted_plaster_wall/painted_plaster_wall_diff_2k.jpg",
+          "sha256": "6fd812ed8dd5be1873c29aeef38ce9bf1fb30a22c6d4b3a12db725e98c26a1be",
+          "size_bytes": 3132937,
+          "path": "painted_plaster_wall/painted_plaster_wall_diff.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/painted_plaster_wall/painted_plaster_wall_nor_gl_2k.jpg",
+          "sha256": "2d601a46ed5ce2af866741c53cafa3cba472620c272e633b6484d4de16a80eb1",
+          "size_bytes": 4048392,
+          "path": "painted_plaster_wall/painted_plaster_wall_nor_gl.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/painted_plaster_wall/painted_plaster_wall_arm_2k.jpg",
+          "sha256": "8d6a2e391e87130aabb1dc6fea23e6ebcc80aca6559a0aa82e57b75729055be5",
+          "size_bytes": 2159906,
+          "path": "painted_plaster_wall/painted_plaster_wall_arm.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/corrugated_iron_02/corrugated_iron_02_diff_2k.jpg",
+          "sha256": "1bd2b9900e066d7e6cbacc5093aa4204db71c1bbe13b42a3d8ad23d04fa8075a",
+          "size_bytes": 2325335,
+          "path": "corrugated_iron_02/corrugated_iron_02_diff.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/corrugated_iron_02/corrugated_iron_02_nor_gl_2k.jpg",
+          "sha256": "a7972360f64fb44beee57750b0ad6bee1f3b64268cd9f649b5e92e1de4de0632",
+          "size_bytes": 2178443,
+          "path": "corrugated_iron_02/corrugated_iron_02_nor_gl.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/corrugated_iron_02/corrugated_iron_02_arm_2k.jpg",
+          "sha256": "80ae7f8b9ff7521898049cb79b7cfb82a0bb95bf0cba312ffe1d0e5760f45dcb",
+          "size_bytes": 4037544,
+          "path": "corrugated_iron_02/corrugated_iron_02_arm.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rubble/rubble_diff_2k.jpg",
+          "sha256": "81a931b8cf6d448f030ea21cd2089dc492cd560ce0508e651c8d7c28dab23b91",
+          "size_bytes": 3004880,
+          "path": "rubble/rubble_diff.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rubble/rubble_nor_gl_2k.jpg",
+          "sha256": "21746eb946263d95c9909bccd8b87e87b5ae954f91be97425d76d55d66898201",
+          "size_bytes": 4259793,
+          "path": "rubble/rubble_nor_gl.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rubble/rubble_arm_2k.jpg",
+          "sha256": "213b1d95b185da163c281bd24d2f7965b0ebe9d06844c502230653ca7a981a93",
+          "size_bytes": 2784282,
+          "path": "rubble/rubble_arm.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rusty_metal_shutter/rusty_metal_shutter_diff_2k.jpg",
+          "sha256": "58c28f520de1c105ef9891b6693ccb9f78402ad7b77be67b157ce665832fdde5",
+          "size_bytes": 2475569,
+          "path": "rusty_metal_shutter/rusty_metal_shutter_diff.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rusty_metal_shutter/rusty_metal_shutter_nor_gl_2k.jpg",
+          "sha256": "3f8fd0bb9f57e4033978792625602eab7af98bad0c54249ce9cd360d4ca30128",
+          "size_bytes": 2903817,
+          "path": "rusty_metal_shutter/rusty_metal_shutter_nor_gl.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rusty_metal_shutter/rusty_metal_shutter_arm_2k.jpg",
+          "sha256": "4fd20cc0179a05d9b491a7ea7f9117f9da67cae6368b1545c6df21a93bb547b9",
+          "size_bytes": 2198750,
+          "path": "rusty_metal_shutter/rusty_metal_shutter_arm.jpg"
         }
       ],
       "used_for": "Photoscanned terrain, concrete, stone, wood, metal and rock materials"
