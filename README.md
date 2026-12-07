@@ -135,7 +135,7 @@ CC0 (public domain):
 | Sci-Fi Essentials Kit | Stalker (QuadShell spider bot), Lancer (EyeDrone, hovers), the Carbine, Sidearm, Marksman and Arc Caster models, ammo / grenade / health pickups |
 | Animated Mech Pack | Troopers (three mech variants, picked at random) and the Bulwark |
 | Ultimate Gun Pack | The KR-4 Breacher shotgun (only that one model is extracted) |
-| Poly Haven textures | Sixteen photoscanned 2K PBR materials (albedo, normal, AO/roughness/metal). Jungle: grass, trail dirt, forest mud, mossy rock, bunker concrete, mossy temple stone, weathered planks, painted rusty metal, steel plate and rock face. Desert: sandy gravel, rocky trail, cracked dry mud, layered cliff rock, sandstone blocks and cracked boulder. Used on the terrain, buildings, wrecks and rocks |
+| Poly Haven textures | Twenty-four photoscanned 2K PBR materials (albedo, normal, AO/roughness/metal). Jungle: grass, trail dirt, forest mud, mossy rock, bunker concrete, mossy temple stone, weathered planks, painted rusty metal, steel plate and rock face. Desert: sandy gravel, rocky trail, cracked dry mud, layered cliff rock, sandstone blocks and cracked boulder. City: asphalt, concrete sidewalk, herringbone paving, red brick, painted plaster, corrugated iron, rubble and rusty shop shutters. Used on the terrain, buildings, wrecks and rocks |
 
 All the robots use one shared "Thorn" material: the model's own textures plus
 glowing veins that pulse across the metal (colour per enemy type), a rim
@@ -334,7 +334,7 @@ a difficulty, then **Deploy**. Your last choice is remembered. The home screen's
 backdrop is the level you last played. Picking a different one rebuilds the
 scene (a second or two) and drops you straight in.
 
-There are two levels, the Jungle Outpost and the Desert Relay (below). Each level is a
+There are three levels, the Jungle Outpost, the Desert Relay and Meridian Block (below). Each level is a
 script in `scripts/levels/` that extends `scripts/arena.gd`. The base class
 holds everything levels share: the terrain mesh and collision, the navigation
 bake, the material library, asset-pack batching, and the outpost props
@@ -392,6 +392,28 @@ Canyon cliffs ring the map, and the Thorn come in through eight canyon mouths
 marked by glowing Thorn spikes. The sky is a hard, pale desert blue with warm
 dust haze, and there are no fireflies.
 
+### The map: Meridian Block
+
+An evacuated city district on a three-by-three street grid. Police Precinct 14
+holds the centre block: the armory and the human cache are on the ground floor,
+a ramp up the west side climbs to the roof, and a second ramp reaches the roof
+of a watch room with firing slots. Patrol cars, jersey barriers and sandbags
+fill its yard. Around it are Meridian Square to the north (a dry fountain round
+an obelisk, tree planters, a news kiosk and a shuttered metro entrance), a park
+with a bandstand to the south, and a construction site to the west with a
+two-storey concrete frame you can climb by scaffold ramps and a tower crane
+over it. To the east a Thorn pod lies in a crater with a spine driven into a
+tower block, and the alien cache grows at the crater's rim. The corner block
+north-east of the precinct has collapsed into the junction, and a fallen slab
+leads up onto what is left of its first floor. The streets hold abandoned cars,
+a bus slewed across a junction, bomb craters, traffic lights and sodium
+streetlights. Brick and plaster blocks ring the district, with shop fronts,
+fire escapes and a few burning floors, and their windows light up at dusk and
+night. The Thorn come in along the eight streets that leave the district, each
+marked by a broken police line and glowing spines on the corner buildings. Day
+is smoggy and overcast, dusk is orange through the smoke, and there are no
+fireflies.
+
 ## Project layout
 
 ```
@@ -415,6 +437,7 @@ scripts/arena.gd     shared level builder: terrain, navmesh bake, materials, out
 scripts/levels.gd    level registry (names, card images, menu camera, atmosphere overrides)
 scripts/levels/jungle.gd  the Jungle Outpost level
 scripts/levels/desert.gd  the Desert Relay level
+scripts/levels/city.gd    the Meridian Block level
 assets/levels/       level card images for the mission screen (rendered with --card)
 scripts/player.gd    movement, shields/health, weapons, grenades, melee
 scripts/enemy.gd     the four Thorn enemy types and their AI

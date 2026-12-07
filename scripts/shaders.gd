@@ -158,6 +158,7 @@ uniform sampler2D mask_tex : filter_linear, repeat_enable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float tile = 0.22;
 uniform float wet_amount = 1.0;   // 0: the mud layer is dry, cracked ground
+uniform float macro_dirt = 0.8;   // how much trail dirt shows in big random patches
 varying vec3 wpos;
 varying vec3 wnorm;
 void vertex() {
@@ -172,7 +173,7 @@ void fragment() {
 	vec3 d = texture(dirt_tex, uv * 0.8).rgb;
 	vec3 m = texture(mud_tex, uv * 1.3).rgb;
 	float n = texture(mask_tex, wpos.xz * 0.011).r;
-	float dirt = smoothstep(0.55, 0.72, n) * 0.8;
+	float dirt = smoothstep(0.55, 0.72, n) * macro_dirt;
 	dirt = max(dirt, COLOR.r);
 	dirt = max(dirt, smoothstep(0.1, 0.25, 1.0 - wnorm.y));
 	float mud = COLOR.g;
@@ -287,6 +288,7 @@ uniform float rock_tile = 0.25;
 uniform vec3 grass_tint : source_color = vec3(0.78, 1.0, 0.5);
 uniform float grass_saturation = 1.35;
 uniform float wet_amount = 1.0;   // 0: the mud layer is dry, cracked ground
+uniform float macro_dirt = 0.45;   // how much trail dirt shows in big random patches
 varying vec3 wpos;
 varying vec3 wnorm;
 
@@ -323,7 +325,7 @@ void fragment() {
 	vec3 mnr = unpack_n(texture(mud_nrm, mu).xyz);
 	vec3 mo = texture(mud_orm, mu).rgb;
 	// layer weights, as painted by the arena
-	float dirt = smoothstep(0.6, 0.75, macro) * 0.45;
+	float dirt = smoothstep(0.6, 0.75, macro) * macro_dirt;
 	dirt = max(dirt, COLOR.r);
 	float mud = COLOR.g;
 	float tdirt = hblend(go.r, dor.r, clamp(dirt, 0.0, 1.0));
@@ -532,7 +534,7 @@ const JUNGLE_TERRAIN := {
 	# Poly Haven material per layer: base ground, trails (vertex red),
 	# mud (vertex green), steep slopes
 	"hd_layers": {"grass": "leafy_grass", "dirt": "forest_ground_04", "mud": "mud_forest", "rock": "mossy_rock"},
-	# extra shader parameters for the photoscanned shader (grass_tint, *_tile, wet_amount ...)
+	# extra shader parameters for the photoscanned shader (grass_tint, *_tile, wet_amount, macro_dirt ...)
 	"hd_params": {},
 	# [dark, light] noise colours per layer without the texture pack
 	"proc_colors": {"grass": [Color(0.12, 0.2, 0.06), Color(0.3, 0.36, 0.12)],

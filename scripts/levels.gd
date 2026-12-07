@@ -56,10 +56,40 @@ const LEVELS := {
 			"night": {"ambient": Color(0.2, 0.24, 0.36), "cloud_cover": 0.15},
 		},
 	},
+	"city": {
+		"name": "Meridian Block",
+		"tagline": "MERIDIAN BLOCK  //  WAVE DEFENSE",
+		"blurb": "The district was evacuated hours ago. The Thorn are coming up the streets. Hold the precinct as long as you can.",
+		"card_blurb": "A fortified police precinct in an evacuated city district, with a plaza, a park, a building site and a Thorn pod speared into a tower block.",
+		"script": "res://scripts/levels/city.gd",
+		"card": "res://assets/levels/city.jpg",
+		"card_colors": [Color(0.1, 0.1, 0.12), Color(0.78, 0.45, 0.24)],
+		"resupply": "Resupply at the precinct cache",
+		"fallen": "THE PRECINCT HAS FALLEN",
+		"menu_orbit": {"center": Vector3(0, 3, -3), "radius": 34.0, "height": 22.0},
+		"card_shot": [Vector3(-7, 7.5, 31), Vector3(14, 5, -5)],
+		"card_tod": "dusk",
+		# smoggy overcast day, orange dusk through smoke, sodium-lit night; no fireflies
+		"atmosphere": {
+			"*": {"fireflies": false},
+			"day": {"sun_rot": Vector3(-55, -30, 0), "sun_color": Color(1.0, 0.95, 0.86), "sun_energy": 1.05,
+				"top": Color(0.4, 0.45, 0.52), "horizon": Color(0.72, 0.71, 0.68), "ground": Color(0.16, 0.15, 0.14),
+				"cloud": Color(0.86, 0.86, 0.85), "cloud_cover": 0.72, "ambient": Color(0.62, 0.64, 0.66), "ambient_energy": 0.95,
+				"fog": Color(0.6, 0.6, 0.58), "fog_density": 0.004, "fog_height_density": 0.06, "sun_scatter": 0.1,
+				"vfog_density": 0.01, "vfog_albedo": Color(0.85, 0.85, 0.82), "pollen": false},
+			"dusk": {"sun_color": Color(1.0, 0.5, 0.24), "top": Color(0.2, 0.2, 0.34), "horizon": Color(1.0, 0.5, 0.25),
+				"cloud": Color(0.95, 0.55, 0.4), "cloud_cover": 0.55, "ambient": Color(0.42, 0.42, 0.52),
+				"fog": Color(0.5, 0.4, 0.38), "fog_density": 0.0028, "fog_height_density": 0.05, "vfog_density": 0.006,
+				"vfog_albedo": Color(0.95, 0.75, 0.6), "exposure": 1.0, "pollen": false},
+			"night": {"ambient": Color(0.16, 0.19, 0.28), "fog": Color(0.07, 0.07, 0.09), "fog_density": 0.006,
+				"fog_height_density": 0.1, "vfog_density": 0.012, "stars": 0.35, "horizon": Color(0.12, 0.09, 0.08),
+				"cloud": Color(0.09, 0.08, 0.09)},
+		},
+	},
 }
 
 ## Display order on the mission screen.
-const ORDER := ["jungle", "desert"]
+const ORDER := ["jungle", "desert", "city"]
 
 
 static func ids() -> Array:
