@@ -95,7 +95,13 @@
         "mud_cracked_dry_03": "desert dry riverbed",
         "cliff_side": "desert cliffs and slopes",
         "sandstone_blocks_05": "desert ruins",
-        "rock_boulder_cracked": "desert boulders"
+        "rock_boulder_cracked": "desert boulders",
+        "snow_02": "arctic terrain snow",
+        "snow_01": "arctic trodden snow trails",
+        "snow_field_aerial": "arctic wind-scoured snow, lake shore",
+        "dark_rock_02": "arctic cliffs, ridges and boulders",
+        "box_profile_metal_sheet": "arctic station red cladding",
+        "worn_corrugated_iron": "arctic sheds, hangar, ship hull"
       },
       "files": [
         {
@@ -385,6 +391,114 @@
           "sha256": "6bcc1431e4ebdfc188789b677d4da4659315baf67f4fcc41c89265f4956a4567",
           "size_bytes": 2027858,
           "path": "rock_boulder_cracked/rock_boulder_cracked_arm.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/snow_02/snow_02_diff_2k.jpg",
+          "sha256": "d185c2853c7e674161789db4eed1c5708d85e4f6e3dcb5698209568adf02aa98",
+          "size_bytes": 1314409,
+          "path": "snow_02/snow_02_diff.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/snow_02/snow_02_nor_gl_2k.jpg",
+          "sha256": "288539ee33387e91035be4dc8d10da574bf6a95c8374d33b6b1dc465c6949e8f",
+          "size_bytes": 4761595,
+          "path": "snow_02/snow_02_nor_gl.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/snow_02/snow_02_arm_2k.jpg",
+          "sha256": "b17b8e2f1be87aa72e024993b4353a897af041fb76e6a9b31887fb0c09eac2d2",
+          "size_bytes": 390341,
+          "path": "snow_02/snow_02_arm.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/snow_01/snow_01_diff_2k.jpg",
+          "sha256": "57bd6eb1f35fe9184dc6f2034c65921126e406986f5e6d853bf8628568dd86d5",
+          "size_bytes": 1331975,
+          "path": "snow_01/snow_01_diff.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/snow_01/snow_01_nor_gl_2k.jpg",
+          "sha256": "fdc0a004eafbad2f91a7843a06219df39913df7451b1085aa1b9c7c42a8832ef",
+          "size_bytes": 5457613,
+          "path": "snow_01/snow_01_nor_gl.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/snow_01/snow_01_arm_2k.jpg",
+          "sha256": "9c139d7fb53aea9f595326f2bbf7b0b88974fe629bffb799eeaa49f2b0894f7d",
+          "size_bytes": 571675,
+          "path": "snow_01/snow_01_arm.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/snow_field_aerial/snow_field_aerial_col_2k.jpg",
+          "sha256": "aa52efea36819ea5bdbefad370cbcd587952f622eb526218bcfa0c72c3fd047a",
+          "size_bytes": 2769596,
+          "path": "snow_field_aerial/snow_field_aerial_diff.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/snow_field_aerial/snow_field_aerial_nor_gl_2k.jpg",
+          "sha256": "1b5807059f13b46adfef3aa8fbbaea61495f3ff97659145a2430f2e1e0f684b3",
+          "size_bytes": 2320174,
+          "path": "snow_field_aerial/snow_field_aerial_nor_gl.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/snow_field_aerial/snow_field_aerial_arm_2k.jpg",
+          "sha256": "014703207aeae3c43065f4e38c73e6bf8897953e9a54795d0deee5dedf53492c",
+          "size_bytes": 1016772,
+          "path": "snow_field_aerial/snow_field_aerial_arm.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/dark_rock_02/dark_rock_02_diff_2k.jpg",
+          "sha256": "da78fb6dd90414ada98f6e1627aca6bc1acb480c8bce7aabfbde8e3beb666a71",
+          "size_bytes": 2441558,
+          "path": "dark_rock_02/dark_rock_02_diff.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/dark_rock_02/dark_rock_02_nor_gl_2k.jpg",
+          "sha256": "37710c782598f158e07310dcbd3a8a89247d31255e6f21136707f66c3653bdec",
+          "size_bytes": 3870014,
+          "path": "dark_rock_02/dark_rock_02_nor_gl.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/dark_rock_02/dark_rock_02_arm_2k.jpg",
+          "sha256": "e34aa572f0c578eadbf9d812ad514a22775880c7b19a6b98e979d99474fccbb5",
+          "size_bytes": 2575178,
+          "path": "dark_rock_02/dark_rock_02_arm.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/box_profile_metal_sheet/box_profile_metal_sheet_diff_2k.jpg",
+          "sha256": "ac6136f370a9ec7370e2bac2e5467cabd92857693033e1a49fa67a5cafa1303b",
+          "size_bytes": 1473974,
+          "path": "box_profile_metal_sheet/box_profile_metal_sheet_diff.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/box_profile_metal_sheet/box_profile_metal_sheet_nor_gl_2k.jpg",
+          "sha256": "8f4f34e06aae460b0f0de2b1dd6f76ac2e1e251e5cc929907ff258bd04793e1e",
+          "size_bytes": 2481787,
+          "path": "box_profile_metal_sheet/box_profile_metal_sheet_nor_gl.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/box_profile_metal_sheet/box_profile_metal_sheet_arm_2k.jpg",
+          "sha256": "ce9c722a34df21ce469a9ffa08d9d357340866885647ba5dff48d054fa724313",
+          "size_bytes": 2879869,
+          "path": "box_profile_metal_sheet/box_profile_metal_sheet_arm.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/worn_corrugated_iron/worn_corrugated_iron_diff_2k.jpg",
+          "sha256": "523a3d07e3d5b3aabae8c8ed5f3e7dfb79df7ea01be5bc8b9826b12827f4fa0c",
+          "size_bytes": 3254293,
+          "path": "worn_corrugated_iron/worn_corrugated_iron_diff.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/worn_corrugated_iron/worn_corrugated_iron_nor_gl_2k.jpg",
+          "sha256": "5a2ab6a4c4e117097d6d786e1b955b9c84d6d17a8c76b3f41538796f5fc1028f",
+          "size_bytes": 4264832,
+          "path": "worn_corrugated_iron/worn_corrugated_iron_nor_gl.jpg"
+        },
+        {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/worn_corrugated_iron/worn_corrugated_iron_arm_2k.jpg",
+          "sha256": "060cc7772fe90acc6392cd79ccbbb79614d0b7269a9ce4312a12c3d9856b5555",
+          "size_bytes": 2863764,
+          "path": "worn_corrugated_iron/worn_corrugated_iron_arm.jpg"
         }
       ],
       "used_for": "Photoscanned terrain, concrete, stone, wood, metal and rock materials"

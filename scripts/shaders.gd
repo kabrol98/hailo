@@ -36,6 +36,8 @@ uniform float sun_glow = 1.0;
 uniform float disk_energy = 12.0;
 uniform float stars = 0.0;
 uniform float moon = 0.0;
+// aurora curtains (0 = off); set per level through the atmosphere overrides
+uniform float aurora = 0.0;
 
 float hash3(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -87,6 +89,35 @@ void sky() {
 			float s = step(0.986, r) * smoothstep(0.12, 0.0, length(f - o));
 			float tw = 0.6 + 0.4 * sin(TIME * (2.0 + r * 5.0) + r * 40.0);
 			col += vec3(0.9, 0.95, 1.0) * s * tw * stars * (1.0 - c) * 3.0;
+		}
+		if (aurora > 0.0 && !AT_CUBEMAP_PASS) {
+			// curtains: wavy vertical sheets 1 unit up, a few units away; find
+			// where the view ray crosses each one and light it from the bottom
+			// edge up, with vertical rays and brighter folds seen edge-on
+			vec3 acc = vec3(0.0);
+			for (int i = 0; i < 3; i++) {
+				float fi = float(i);
+				float side = i == 2 ? 1.0 : -1.0;     // two to the north, one south
+				float dist = 2.3 + fi * 0.35;
+				float along_d = d.z * side;
+				if (along_d > 0.02) {
+					float t = dist / along_d;
+					float x = d.x * t;
+					float wig = sin(x * 0.55 + fi * 2.1 + TIME * 0.04) * 0.7 + sin(x * 1.4 - TIME * 0.09 + fi) * 0.18;
+					t = (dist + wig) / along_d;
+					x = d.x * t;
+					float y = h * t;
+					float bottom = 1.0 + float(i == 1) * 0.3;
+					float prof = smoothstep(bottom - 0.04, bottom + 0.1, y) * exp(-(y - bottom) * 1.5) * step(0.0, 3.2 - y);
+					float slope = cos(x * 0.55 + fi * 2.1 + TIME * 0.04) * 0.385 + cos(x * 1.4 - TIME * 0.09 + fi) * 0.25;
+					float edge = 1.0 / (abs(dot(normalize(vec2(-slope, 1.0)), normalize(vec2(d.x, along_d)))) + 0.35);
+					float rays = 0.35 + 0.65 * vnoise(vec2(x * 9.0 + TIME * 0.3, fi * 5.0));
+					float patch = smoothstep(0.35, 0.75, fbm(vec2(x * 0.25 + fi * 3.0 + TIME * 0.015, fi)));
+					vec3 tint = mix(vec3(0.15, 1.0, 0.5), vec3(0.6, 0.25, 0.95), smoothstep(bottom + 0.2, bottom + 1.4, y));
+					acc += tint * prof * rays * edge * patch * (1.0 - fi * 0.2);
+				}
+			}
+			col += acc * aurora * 0.22 * smoothstep(0.02, 0.15, h) * (1.0 - c * 0.8);
 		}
 	}
 	COLOR = col;
@@ -197,6 +228,8 @@ uniform sampler2D moss_noise : filter_linear_mipmap, repeat_enable;
 uniform vec3 tint : source_color = vec3(1.0);
 uniform vec3 moss_color : source_color = vec3(0.13, 0.21, 0.07);
 uniform float moss_amount = 0.5;
+// 1: the cover is an even layer (snow) rather than taking on the surface's shading
+uniform float cover_flat = 0.0;
 uniform float grime = 0.35;
 uniform float tex_scale = 0.3;
 uniform float rough = 0.85;
@@ -242,7 +275,7 @@ void fragment() {
 	vec3 orm = TRI(orm_tex, p, bw).rgb;
 	// moss keeps some of the surface detail underneath
 	float lum = dot(col, vec3(0.3, 0.55, 0.15));
-	vec3 moss_col = moss_color * (0.55 + mn * 0.35 + lum * 1.1);
+	vec3 moss_col = mix(moss_color * (0.55 + mn * 0.35 + lum * 1.1), moss_color * (0.88 + mn * 0.14), cover_flat);
 	ALBEDO = mix(col, moss_col, moss);
 	ROUGHNESS = mix(orm.g * rough, 0.95, moss);
 	METALLIC = orm.b * metal * (1.0 - moss);
@@ -251,7 +284,7 @@ void fragment() {
 	vec3 nw = tri_normal(normal_tex, p, n, bw, normal_strength * (1.0 - moss * 0.6));
 	NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
 #else
-	ALBEDO = mix(col, moss_color * (0.8 + mn * 0.4), moss);
+	ALBEDO = mix(col, moss_color * mix(0.8 + mn * 0.4, 0.88 + mn * 0.14, cover_flat), moss);
 	ROUGHNESS = mix(rough, 0.95, moss);
 	METALLIC = metal * (1.0 - moss);
 	NORMAL_MAP = TRI(normal_tex, p, bw).rgb;
