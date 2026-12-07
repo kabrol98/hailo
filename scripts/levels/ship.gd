@@ -602,10 +602,7 @@ func _base() -> void:
 	_sandbag_arc(Vector3(BASE.x + 8, 0, BASE.z), 19.5, PI / 2 - 0.3, PI / 2 + 0.3, 5)
 	_sandbag_arc(Vector3(BASE.x - 8, 0, BASE.z), 19.5, -PI / 2 - 0.3, -PI / 2 + 0.3, 5)
 	# supply crates
-	for p in [Vector3(-5.5, 0, 14), Vector3(17, 0, -7), Vector3(-9, 0, -21), Vector3(-17, 0, -6), Vector3(7, 0, 16), Vector3(18, 0, 0)]:
-		_box(Vector3(1.3, 1.3, 1.3), p + Vector3.UP * 0.65, mats.crate, Vector3(0, rng.randf() * 1.5, 0))
-		if rng.randf() < 0.6:
-			_box(Vector3(1.3, 1.3, 1.3), p + Vector3(0.7, 0.65, 0.9), mats.crate, Vector3(0, rng.randf() * 1.5, 0))
+	_crate_stacks([Vector3(-5.5, 0, 14), Vector3(17, 0, -7), Vector3(-9, 0, -21), Vector3(-17, 0, -6), Vector3(7, 0, 16), Vector3(18, 0, 0)], false, false)
 	# fuel bladders and a generator
 	for i in 2:
 		_cyl(1.0, 4.0, Vector3(-16.2 + i * 2.3, 1.0, 2.0), mats.olive, true, Vector3(PI / 2, 0, 0))
@@ -669,62 +666,36 @@ func _hq() -> void:
 	var c: Material = mats.concrete
 	var h := 3.4
 	var t := 0.5
-	# The bulwark (2.7 m tall, 1.7 m wide) paths on a navmesh baked for a
-	# 2.75 m x 2 m agent (arena._bake_nav()), so the front door is 4 m wide and
-	# every door header leaves 2.9 m clear. The 2.4 m side doors are too narrow
-	# for it; the other enemies use them.
-	var door := 4.0
-	var header := 0.3
+	var door := DOOR_W
 	var hx := 6.5
 	var hz := 4.0
 	var z0 := HQ_Z - hz
 	var z1 := HQ_Z + hz
+	# a DOOR_W front door for the bulwark; the 2.4 m side doors are too narrow
+	# for it, the other enemies use them
+	var b := {"z": HQ_Z, "hx": hx, "hz": hz, "h": h, "t": t, "mat": c, "door": door, "side_door": 2.4}
 	_occupy(Vector2(0, HQ_Z), Vector2(hx + 2, hz + 2))
-	_box(Vector3(hx * 2 + t, h, t), Vector3(0, h / 2, z0), c)
-	for s in [-1.0, 1.0]:
-		# front wall either side of the doorway
-		_box(Vector3(hx - door / 2, h, t), Vector3(s * (door / 2 + (hx - door / 2) / 2), h / 2, z1), c)
-		# side walls either side of a 2.4 m doorway
-		var seg := (hz * 2 - 2.4) / 2
-		_box(Vector3(t, h, seg), Vector3(s * hx, h / 2, HQ_Z - 1.2 - seg / 2), c)
-		_box(Vector3(t, h, seg), Vector3(s * hx, h / 2, HQ_Z + 1.2 + seg / 2), c)
-		_box(Vector3(t, header, 2.4), Vector3(s * hx, h - header / 2, HQ_Z), c)
-	_box(Vector3(door, header, t), Vector3(0, h - header / 2, z1), c)
-	# tread-plate floor and roof slab
+	var top := _shell(b)
+	# tread-plate floor
 	_box(Vector3(hx * 2, 0.1, hz * 2), Vector3(0, 0.05, HQ_Z), mats.grate, Vector3.ZERO, false)
-	_box(Vector3(hx * 2 + t + 0.4, 0.4, hz * 2 + t + 0.4), Vector3(0, h + 0.2, HQ_Z), c)
 	# prefab panel joints on the outside
 	for i in 7:
 		var x := -hx + 0.2 + i * (hx * 2 - 0.4) / 6.0
 		if absf(x) > door / 2 + 0.3:
 			_batch(m_box, mats.metal_dark, Transform3D(Basis().scaled(Vector3(0.16, h, 0.08)), Vector3(x, h / 2, z1 + 0.27)))
 		_batch(m_box, mats.metal_dark, Transform3D(Basis().scaled(Vector3(0.16, h, 0.08)), Vector3(x, h / 2, z0 - 0.27)))
-	var top := h + 0.4
-	var ex := hx + 0.45
-	_box(Vector3(ex * 2, 0.9, 0.35), Vector3(0, top + 0.45, z1 + 0.2), c)
-	for s in [-1.0, 1.0]:
-		_box(Vector3(0.35, 0.9, hz * 2 + 0.9), Vector3(s * (hx + 0.2), top + 0.45, HQ_Z), c)
 	# back parapet leaves a gap where the ramp arrives
-	var g0 := RAMP_X - 1.7
-	var g1 := RAMP_X + 1.7
-	_box(Vector3(g0 + ex, 0.9, 0.35), Vector3((g0 - ex) / 2, top + 0.45, z0 - 0.2), c)
-	_box(Vector3(ex - g1, 0.9, 0.35), Vector3((g1 + ex) / 2, top + 0.45, z0 - 0.2), c)
-	_ramp(Vector3(RAMP_X, 0, z0 - 0.3 - 10.0), Vector3(0, 0, 1), 10.0, top, 3.0, mats.grate)
-	_occupy(Vector2(RAMP_X, z0 - 5.5), Vector2(2.5, 6))
+	_parapet(b, top, RAMP_X - 1.7, RAMP_X + 1.7)
+	_roof_ramp(b, RAMP_X, top, mats.grate)
 	for s in [-1.0, 1.0]:
 		_batch(m_box, mats.metal_dark, _beam_xf(Vector3(RAMP_X + s * 1.45, 1.0, z0 - 10.3), Vector3(RAMP_X + s * 1.45, top + 1.0, z0 - 0.3), Vector3.RIGHT, 0.06, 0.06), false)
 	# inside: weapons rack, ammo cache, comms desks
 	_armory(z0 + t / 2)
 	_ammo_cache("human", Vector3(5.0, 0.1, HQ_Z + 2.4), PI / 2)
-	_box(Vector3(3.2, 0.85, 0.9), Vector3(-4.2, 0.43, HQ_Z + 3.0), mats.metal_dark)
-	for i in 3:
-		_deco_mesh(m_box, mats.screen, Vector3(-5.2 + i * 1.0, 1.15, HQ_Z + 3.3), Vector3(0.8, 0.5, 0.05), Vector3(-0.2, 0, 0), null, false)
+	_comms_desk(-4.2, HQ_Z + 3.0, mats.screen)
 	_light(Vector3(0, h - 0.3, HQ_Z), Color(1.0, 0.9, 0.75), 1.6, 10.0, true)
 	# awning and lamp over the front door
-	for s in [-1.0, 1.0]:
-		_cyl(0.07, 2.6, Vector3(s * 2.4, 1.3, z1 + 2.4), mats.metal_dark, true)
-	_deco_mesh(m_box, mats.canvas, Vector3(0, 2.75, z1 + 1.25), Vector3(5.4, 0.04, 2.6), Vector3(-0.22, 0, 0), null, true)
-	_light(Vector3(0, 2.5, z1 + 0.7), Color(1.0, 0.8, 0.55), 1.0, 9.0)
+	_awning(b, mats.canvas, Color(1.0, 0.8, 0.55), 1.0)
 	# roof: comms mast, aerials, an ammo crate and a sandbag nest
 	_mast(Vector3(-4.8, top, z0 + 1.4))
 	_box(Vector3(1.2, 0.8, 0.8), Vector3(3.5, top + 0.4, HQ_Z + 2.4), mats.crate)

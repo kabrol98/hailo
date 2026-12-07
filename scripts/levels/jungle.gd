@@ -114,28 +114,17 @@ func _spawn_trails() -> void:
 func _bunker() -> void:
 	var c: Material = mats.concrete
 	var h := 3.6
-	var t := 0.6
 	var cz := -2.0
+	# 3 m doors with 3.0 m headers, narrower than DOOR_W: only the smaller
+	# enemies path through them. Thick walls, flush roof, heavier parapet.
+	var b := {"z": cz, "hx": 8.0, "hz": 6.0, "h": h, "t": 0.6, "mat": c, "door": 3.0, "side_door": 3.0, "header": 0.6,
+		"roof_overhang": 0.0, "parapet_t": 0.4, "parapet_off": 0.1, "parapet_margin": 0.3}
 	_occupy(Vector2(0, -7), Vector2(13, 13))
-	_box(Vector3(16.6, h, t), Vector3(0, h / 2, cz - 6), c)
-	for s in [-1.0, 1.0]:
-		_box(Vector3(6.5, h, t), Vector3(4.75 * s, h / 2, cz + 6), c)
-		_box(Vector3(t, h, 4.5), Vector3(8 * s, h / 2, cz - 3.75), c)
-		_box(Vector3(t, h, 4.5), Vector3(8 * s, h / 2, cz + 3.75), c)
-		_box(Vector3(t, 0.6, 3.0), Vector3(8 * s, h - 0.3, cz), c)
-	# door headers start at 3.0 m so a bulwark (2.7 m tall) fits through
-	_box(Vector3(3.0, 0.6, t), Vector3(0, h - 0.3, cz + 6), c)
-	# floor slab and roof
+	var top := _shell(b)
+	# floor slab
 	_box(Vector3(16.0, 0.12, 12.0), Vector3(0, 0.06, cz), mats.concrete, Vector3.ZERO, false)
-	_box(Vector3(16.6, 0.4, 12.6), Vector3(0, h + 0.2, cz), c)
-	var top := h + 0.4
-	_box(Vector3(16.6, 0.9, 0.4), Vector3(0, top + 0.45, cz + 6.1), c)
-	for s in [-1.0, 1.0]:
-		_box(Vector3(0.4, 0.9, 12.6), Vector3(8.1 * s, top + 0.45, cz), c)
-	_box(Vector3(11.0, 0.9, 0.4), Vector3(-2.8, top + 0.45, cz - 6.1), c)
-	_box(Vector3(1.6, 0.9, 0.4), Vector3(7.5, top + 0.45, cz - 6.1), c)
-	_ramp(Vector3(5.0, 0, cz - 6.3 - 10.0), Vector3(0, 0, 1), 10.0, top, 3.0, mats.metal)
-	_occupy(Vector2(5, cz - 11.5), Vector2(2.5, 6))
+	_parapet(b, top, 2.7, 6.7)
+	_roof_ramp(b, 5.0, top, mats.metal)
 	_box(Vector3(1.3, 1.3, 1.3), Vector3(-6.2, 0.65, cz - 4.2), mats.crate)
 	_box(Vector3(1.3, 1.3, 1.3), Vector3(-6.2, 1.95, cz - 4.2), mats.crate, Vector3(0, 0.3, 0))
 	_box(Vector3(1.3, 1.3, 1.3), Vector3(-4.8, 0.65, cz - 4.4), mats.crate)
@@ -164,13 +153,7 @@ func _courtyard_cover() -> void:
 	_sandbag_arc(Vector3(0, 0, 13), 6.5, -0.9, 0.9, 7)
 	_sandbag_arc(Vector3(-14, 0, 2), 4.0, -PI * 0.75, -PI * 0.25, 4)
 	_sandbag_arc(Vector3(14, 0, 2), 4.0, PI * 0.25, PI * 0.75, 4)
-	for p in [Vector3(-9, 0, 10), Vector3(9.5, 0, 9), Vector3(-12, 0, -14), Vector3(13, 0, -12), Vector3(3, 0, 20), Vector3(-5, 0, 19)]:
-		_box(Vector3(1.3, 1.3, 1.3), p + Vector3.UP * 0.65, mats.crate, Vector3(0, rng.randf() * 1.5, 0))
-		if rng.randf() < 0.6:
-			_box(Vector3(1.3, 1.3, 1.3), p + Vector3(0.7, 0.65, 0.9), mats.crate, Vector3(0, rng.randf() * 1.5, 0))
-		if rng.randf() < 0.4:
-			_box(Vector3(1.2, 1.2, 1.2), p + Vector3(0.2, 1.9, 0.2), mats.crate, Vector3(0, rng.randf() * 1.5, 0))
-		_occupy(Vector2(p.x, p.z), Vector2(2.5, 2.5))
+	_crate_stacks([Vector3(-9, 0, 10), Vector3(9.5, 0, 9), Vector3(-12, 0, -14), Vector3(13, 0, -12), Vector3(3, 0, 20), Vector3(-5, 0, 19)], true)
 	for i in 2:
 		var tp := Vector3(16, 1.3, -4 + i * 3.2)
 		_cyl(1.2, 4.0, tp, mats.olive, true, Vector3(PI / 2, 0, 0))
@@ -181,9 +164,7 @@ func _courtyard_cover() -> void:
 		_box(Vector3(3.0, 1.1, 0.6), Vector3(-17, 0.55, -6 + i * 5), mats.concrete, Vector3(0, PI / 2 + rng.randf_range(-0.2, 0.2), 0))
 	_occupy(Vector2(-17, -1), Vector2(2, 8))
 	# lamp posts around the courtyard
-	for lp in [Vector3(-11, 0, 15), Vector3(11, 0, 15), Vector3(-12, 0, -11), Vector3(12, 0, -10)]:
-		_cyl(0.08, 4.0, lp + Vector3.UP * 2.0, mats.metal_dark, true)
-		_light(lp + Vector3(0, 4.05, 0), Color(1.0, 0.78, 0.5), 1.4, 12.0, true)
+	_lamp_posts([Vector3(-11, 0, 15), Vector3(11, 0, 15), Vector3(-12, 0, -11), Vector3(12, 0, -10)], Color(1.0, 0.78, 0.5))
 
 
 func _barrels() -> void:

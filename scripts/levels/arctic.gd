@@ -399,32 +399,20 @@ func _station() -> void:
 	var c: Material = mats.clad
 	var h := 3.4
 	var t := 0.5
-	# The bulwark (2.7 m tall, 1.7 m wide) paths on a navmesh baked for a
-	# 2.75 m x 2 m agent (arena._bake_nav()), so the front door is 4 m wide and
-	# every door header leaves 2.9 m clear. The 2.4 m side doors are too narrow
-	# for it; the other enemies use them.
-	var door := 4.0
-	var header := 0.3
 	var hx := 8.0
 	var hz := 5.5
 	var z0 := STATION_Z - hz
 	var z1 := STATION_Z + hz
+	# a DOOR_W front door for the bulwark; the 2.4 m side doors are too narrow
+	# for it, the other enemies use them
+	var b := {"z": STATION_Z, "hx": hx, "hz": hz, "h": h, "t": t, "mat": c, "side_door": 2.4, "roof_mat": mats.white}
 	_occupy(Vector2(0, STATION_Z), Vector2(10, 8))
-	_box(Vector3(hx * 2 + t, h, t), Vector3(0, h / 2, z0), c)
+	var top := _shell(b)
+	# corner posts and a white trim band
 	for s in [-1.0, 1.0]:
-		# front wall either side of the doorway
-		_box(Vector3(hx - door / 2, h, t), Vector3(s * (door / 2 + (hx - door / 2) / 2), h / 2, z1), c)
-		# side walls either side of a 2.4 m doorway
-		var seg := (hz * 2 - 2.4) / 2
-		_box(Vector3(t, h, seg), Vector3(s * hx, h / 2, STATION_Z - 1.2 - seg / 2), c)
-		_box(Vector3(t, h, seg), Vector3(s * hx, h / 2, STATION_Z + 1.2 + seg / 2), c)
-		_box(Vector3(t, header, 2.4), Vector3(s * hx, h - header / 2, STATION_Z), c)
-		# corner posts and a white trim band
 		for zc in [z0, z1]:
 			_box(Vector3(0.7, h + 0.1, 0.7), Vector3(s * hx, (h + 0.1) / 2, zc), mats.white, Vector3.ZERO, false)
-	_box(Vector3(door, header, t), Vector3(0, h - header / 2, z1), c)
 	_box(Vector3(hx * 2, 0.12, hz * 2), Vector3(0, 0.06, STATION_Z), mats.concrete, Vector3.ZERO, false)
-	_box(Vector3(hx * 2 + t + 0.4, 0.4, hz * 2 + t + 0.4), Vector3(0, h + 0.2, STATION_Z), mats.white)
 	# window bands on every outside face
 	for s in [-1.0, 1.0]:
 		for i in 2:
@@ -433,33 +421,24 @@ func _station() -> void:
 			_window(Vector3(wx, 2.1, z0 - t / 2 - 0.01), Vector3(1.6, 0.8, 0.04), Vector3.ZERO)
 		for zc in [STATION_Z - 3.4, STATION_Z + 3.4]:
 			_window(Vector3(s * (hx + t / 2 + 0.01), 2.1, zc), Vector3(0.04, 0.8, 1.6), Vector3.ZERO)
-	var top := h + 0.4
-	var ex := hx + 0.45
-	_box(Vector3(ex * 2, 0.9, 0.35), Vector3(0, top + 0.45, z1 + 0.2), c)
-	for s in [-1.0, 1.0]:
-		_box(Vector3(0.35, 0.9, hz * 2 + 0.9), Vector3(s * (hx + 0.2), top + 0.45, STATION_Z), c)
 	# back parapet leaves a gap where the ramp arrives
-	_box(Vector3(3.4 + ex, 0.9, 0.35), Vector3((3.4 - ex) / 2, top + 0.45, z0 - 0.2), c)
-	_box(Vector3(ex - 6.6, 0.9, 0.35), Vector3((6.6 + ex) / 2, top + 0.45, z0 - 0.2), c)
-	_ramp(Vector3(5.0, 0, z0 - 0.3 - 10.0), Vector3(0, 0, 1), 10.0, top, 3.0, mats.metal)
+	_parapet(b, top, 3.4, 6.6)
+	_roof_ramp(b, 5.0, top, mats.metal)
 	for s in [-1.0, 1.0]:
 		for k in 3:
 			var rz := z0 - 0.3 - 10.0 + 2.0 + k * 3.5
 			var ry := top * (2.0 + k * 3.5) / 10.0
 			_cyl(0.04, 1.0, Vector3(5.0 + s * 1.45, ry + 0.5, rz), mats.metal_dark, false)
-	_occupy(Vector2(5, z0 - 5.5), Vector2(2.5, 6))
 	# inside: weapons rack, ammo cache, radar consoles, lockers
 	_armory(z0 + t / 2)
 	_ammo_cache("human", Vector3(6.4, 0.12, STATION_Z + 3.2), PI / 2)
-	_box(Vector3(3.2, 0.85, 0.9), Vector3(-5.6, 0.43, STATION_Z + 3.4), mats.metal_dark)
-	_box(Vector3(0.9, 0.85, 2.6), Vector3(-7.0, 0.43, STATION_Z - 3.8), mats.metal_dark)
-	_box(Vector3(0.6, 2.0, 2.0), Vector3(7.3, 1.0, STATION_Z - 3.6), mats.blue)
 	var screen := _std("screen", Color(0.02, 0.05, 0.04), 0.3)
 	screen.emission_enabled = true
 	screen.emission = Color(0.3, 0.75, 0.6)
 	screen.emission_energy_multiplier = 0.6
-	for i in 3:
-		_deco_mesh(m_box, screen, Vector3(-6.6 + i * 1.0, 1.15, STATION_Z + 3.7), Vector3(0.8, 0.5, 0.05), Vector3(-0.2, 0, 0), null, false)
+	_comms_desk(-5.6, STATION_Z + 3.4, screen)
+	_box(Vector3(0.9, 0.85, 2.6), Vector3(-7.0, 0.43, STATION_Z - 3.8), mats.metal_dark)
+	_box(Vector3(0.6, 2.0, 2.0), Vector3(7.3, 1.0, STATION_Z - 3.6), mats.blue)
 	_light(Vector3(0, h - 0.3, STATION_Z), Color(1.0, 0.88, 0.7), 1.6, 11.0, true)
 	_light(Vector3(-5.6, h - 0.3, STATION_Z + 3.2), Color(0.5, 1.0, 0.7), 0.6, 5.0)
 	# porch roof over the front door
@@ -469,7 +448,7 @@ func _station() -> void:
 	_light(Vector3(0, 2.55, z1 + 0.8), Color(1.0, 0.8, 0.55), 1.1, 9.0)
 	# roof: radome, lattice mast and a small dish
 	_radome(Vector3(-4.2, top, STATION_Z - 0.5))
-	_mast(Vector3(5.8, top, STATION_Z + 3.4), 12.0)
+	_radio_mast(Vector3(5.8, top, STATION_Z + 3.4), 12.0, false, mats.flag)
 	_dish(Vector3(1.8, top, STATION_Z + 2.8), 1.1)
 	# living module on stilts off the west side, porch under it
 	_stilt_module(Vector3(-13.6, 0, STATION_Z))
@@ -523,68 +502,6 @@ func _stilt_module(c: Vector3) -> void:
 	_occupy(Vector2(c.x, c.z), Vector2(5.0, 3.0))
 
 
-## Lattice radio mast with a red beacon at the top.
-func _mast(base: Vector3, hgt: float, guys := false) -> void:
-	var r := 0.45
-	var legs: Array = []
-	for i in 3:
-		var a := TAU * i / 3.0
-		legs.append(Vector3(sin(a) * r, 0, cos(a) * r))
-	for l in legs:
-		_rod(base + l, base + l * 0.3 + Vector3.UP * hgt, 0.05, mats.metal_dark)
-	var rungs := int(hgt / 2.0)
-	for k in range(1, rungs):
-		var y := k * hgt / rungs
-		var f := 1.0 - 0.7 * y / hgt
-		for i in 3:
-			_rod(base + legs[i] * f + Vector3.UP * y, base + legs[(i + 1) % 3] * f + Vector3.UP * y, 0.025,
-				mats.flag if k % 2 == 0 else mats.metal_dark)
-	_box(Vector3(1.2, 0.5, 1.2), base + Vector3.UP * 0.25, mats.metal_dark)
-	if guys:
-		for i in 3:
-			var a := TAU * i / 3.0 + 0.5
-			var anchor := base + Vector3(sin(a), 0, cos(a)) * hgt * 0.55
-			anchor.y = height_at(anchor.x, anchor.z)
-			_rod(base + Vector3.UP * hgt * 0.8, anchor, 0.012, mats.metal_dark)
-	var tip := base + Vector3.UP * (hgt + 0.15)
-	_deco_mesh(m_sph, mats.beacon, tip, Vector3.ONE * 0.16, Vector3.ZERO, null, false)
-	var l := OmniLight3D.new()
-	l.light_color = Color(1.0, 0.2, 0.1)
-	l.light_energy = 1.5
-	l.omni_range = 7.0
-	l.position = tip
-	l.add_to_group("lamp")
-	l.set_meta("base_energy", 1.5)
-	deco.add_child(l)
-
-
-## Satellite dish on a post, tipped towards the sky.
-func _dish(base: Vector3, sc := 1.0) -> void:
-	_box(Vector3(0.5, 1.4, 0.5) * sc, base + Vector3.UP * 0.7 * sc, mats.metal_dark)
-	var dish := CylinderMesh.new()
-	dish.top_radius = 1.7
-	dish.bottom_radius = 0.25
-	dish.height = 0.55
-	dish.radial_segments = 24
-	dish.cap_top = false
-	var rot := Vector3(-0.85, 0.6, 0)
-	var mi := _deco_mesh(dish, mats.dish, base + Vector3.UP * 1.9 * sc, Vector3.ONE * sc, rot)
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
-	_rod(base + Vector3.UP * 1.9 * sc, base + Vector3.UP * 1.9 * sc + Basis.from_euler(rot) * Vector3.UP * 1.4 * sc, 0.03 * sc, mats.metal_dark)
-
-
-## A thin cylinder from `a` to `b` (decoration only).
-func _rod(a: Vector3, b: Vector3, r: float, mat: Material) -> void:
-	var y := b - a
-	var length := y.length()
-	y /= length
-	var ref := Vector3.FORWARD if absf(y.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT
-	var x := y.cross(ref).normalized()
-	var z := x.cross(y)
-	var mi := _deco_mesh(m_cyl, mat, (a + b) * 0.5, Vector3.ONE, Vector3.ZERO, null, false)
-	mi.basis = Basis(x * r, y * length, z * r)
-
-
 func _towers() -> void:
 	_tower(Vector3(-22, 0, -14), Vector3(-1, 0, 0))
 	_tower(Vector3(20, 0, -16), Vector3(0, 0, -1))
@@ -606,11 +523,7 @@ func _yard() -> void:
 	_barrier(Vector3(22, 0, -5), Vector3(23, 0, 1))
 	_barrier(Vector3(-5, 0, -19), Vector3(1, 0, -20))
 	_sandbag_arc(Vector3(0, 0, 13), 6.5, -0.9, 0.9, 7)
-	for p in [Vector3(-9, 0, 12), Vector3(9, 0, 3), Vector3(-7, 0, -25), Vector3(14, 0, -4), Vector3(-24, 0, 6), Vector3(24, 0, 28)]:
-		_box(Vector3(1.3, 1.3, 1.3), p + Vector3.UP * 0.65, mats.crate, Vector3(0, rng.randf() * 1.5, 0))
-		if rng.randf() < 0.6:
-			_box(Vector3(1.3, 1.3, 1.3), p + Vector3(0.7, 0.65, 0.9), mats.crate, Vector3(0, rng.randf() * 1.5, 0))
-		_occupy(Vector2(p.x, p.z), Vector2(2.5, 2.5))
+	_crate_stacks([Vector3(-9, 0, 12), Vector3(9, 0, 3), Vector3(-7, 0, -25), Vector3(14, 0, -4), Vector3(-24, 0, 6), Vector3(24, 0, 28)])
 	# helipad south-east of the station
 	var hp := Vector3(17, 0, 20)
 	_deco_mesh(m_cyl, mats.concrete, hp + Vector3.UP * 0.02, Vector3(6.0, 0.08, 6.0), Vector3.ZERO, null, false)
@@ -623,22 +536,7 @@ func _yard() -> void:
 	ring.rings = 32
 	_deco_mesh(ring, paint, hp + Vector3.UP * 0.07, Vector3(1, 0.05, 1), Vector3.ZERO, null, false)
 	_occupy(Vector2(hp.x, hp.z), Vector2(5, 5))
-	for lp in [Vector3(-9, 0, 16), Vector3(10, 0, 14), Vector3(-9, 0, -19), Vector3(13, 0, -19)]:
-		_cyl(0.08, 4.0, lp + Vector3.UP * 2.0, mats.metal_dark, true)
-		_light(lp + Vector3(0, 4.05, 0), Color(1.0, 0.82, 0.6), 1.4, 12.0, true)
-
-
-## 20-foot shipping container: one collider, corrugated sides and door bars.
-func _container(pos: Vector3, yaw: float, mat: Material) -> void:
-	var size := Vector3(6.1, 2.6, 2.45)
-	var body := _box(size, pos + Vector3.UP * size.y * 0.5, mat, Vector3(0, yaw, 0))
-	for i in 12:
-		var x := -2.75 + i * 0.5
-		for s in [-1.0, 1.0]:
-			_box(Vector3(0.18, 2.3, 0.06), Vector3(x, 0, s * (size.z * 0.5 + 0.02)), mat, Vector3.ZERO, false, body)
-	for k in 4:
-		_box(Vector3(0.05, 2.2, 0.06), Vector3(size.x * 0.5 + 0.03, 0, -0.9 + k * 0.6), mats.metal_dark, Vector3.ZERO, false, body)
-	_occupy(Vector2(pos.x, pos.z), Vector2(3.4, 3.4))
+	_lamp_posts([Vector3(-9, 0, 16), Vector3(10, 0, 14), Vector3(-9, 0, -19), Vector3(13, 0, -19)], Color(1.0, 0.82, 0.6))
 
 
 ## Tracked snowcat: cab, cargo box, two tracks. `wrecked` tips it and burns it out.
@@ -840,7 +738,7 @@ func _mast_field() -> void:
 	for i in spots.size():
 		var p: Vector3 = c + spots[i]
 		p.y = height_at(p.x, p.z)
-		_mast(p, hs[i], true)
+		_radio_mast(p, hs[i], true, mats.flag)
 	# equipment huts with cable trays
 	for hp in [[c + Vector3(-1.5, 0, 6.5), 0.1], [c + Vector3(8.5, 0, -2.0), 1.4]]:
 		var p: Vector3 = hp[0]

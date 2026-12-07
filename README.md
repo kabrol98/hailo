@@ -351,8 +351,12 @@ holds everything levels share: the terrain mesh and collision, the navigation
 bake (two navmeshes on separate navigation maps: one for a 0.5 m x 2.0 m agent
 that stalkers, troopers and lancers use, and one for a 1 m x 2.75 m agent
 that the bulwark uses, so it never paths through a gap it can't fit; see
-`_bake_nav()`), the material library, asset-pack batching, and the outpost props
-(armory rack, both ammo caches, watchtowers, sandbags, barrels).
+`_bake_nav()`), the material library, asset-pack batching, the outpost props
+(armory rack, both ammo caches, watchtowers, sandbags, barrels, crates, lamp
+posts, containers, radio masts, dishes) and the building kit every level's
+outpost is made of (see "Buildings" in `arena.gd`): `_shell()` (walls,
+doorways, headers and roof slab), `_parapet()` (roof wall with a gap where
+the ramp arrives), `_roof_ramp()`, `_awning()` and `_comms_desk()`.
 
 To add a level:
 
@@ -360,6 +364,11 @@ To add a level:
    Override `_raw_height()` for the ground shape and `_layout()` to build it.
    `_layout()` must fill `spawn_points`, set `player_spawn`, call
    `_terrain()`, and place `_armory()` and both `_ammo_cache()`s.
+   Build the outpost from the building kit: describe it once as a
+   dictionary (`{"z": .., "hx": .., "hz": .., "mat": ..}`) and pass it to
+   `_shell()`, `_parapet()`, `_roof_ramp()` and `_awning()`. Their defaults
+   give 4 m doors with headers 3.1 m up (`DOOR_W`, `DOOR_CLEAR`), which the
+   bulwark fits through; the desert station is the shortest example.
    Optionally override:
    - `_make_materials()`, `_make_hd_materials()` or
      `_make_procedural_materials()` (call `super()` first), to swap entries
@@ -508,7 +517,7 @@ tools/make_arm64_template.py  arm64-only macOS export template (for releases)
 install.sh           curl | bash installer for the release builds
 export_presets.cfg   macOS (arm64) export preset
 .github/workflows/release.yml  builds + attaches the app on each release
-scripts/arena.gd     shared level builder: terrain, navmesh bake, materials, outpost props
+scripts/arena.gd     shared level builder: terrain, navmesh bake, materials, outpost props, building kit
 scripts/levels.gd    level registry (names, card images, menu camera, atmosphere overrides)
 scripts/levels/jungle.gd  the Jungle Outpost level
 scripts/levels/desert.gd  the Desert Relay level
