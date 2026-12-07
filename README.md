@@ -380,9 +380,11 @@ To add a level:
    JPEG gets its `.import` file, and commit both.
 5. Check the enemies can get in: `godot --headless -- --navtest --level=<id>`
    checks that every spawn point has a path to the player spawn and both
-   ammo caches.
+   ammo caches, and `godot --headless -- --test=leveltest --level=<id>` checks
+   the registry entry, the level's layout and that the biggest enemy fits
+   along those paths.
 6. Run `tools/test.sh`. It picks up the new id from `ORDER` and runs the
-   navmesh test and a bot play-through on every level.
+   navmesh test, leveltest and a bot play-through on every level.
 
 ### The map: Jungle Outpost
 
@@ -516,6 +518,8 @@ scripts/difficulty.gd     Easy / Normal / Hard / Nightmare multipliers
 tests/weapontest.gd  weapon-system test (godot --headless -- --weapontest)
 tests/padtest.gd     simulated-controller test (godot --headless -- --padtest)
 tests/navtest.gd     navmesh reachability per level (godot --headless -- --navtest --level=<id>)
+tests/leveltest.gd   registry, layout and enemy clearance per level (godot --headless -- --test=leveltest [--level=<id>])
+scripts/stuck_watch.gd  autotest: reports enemies that stop making progress (STUCK lines, stuck=N)
 tests/views.gd       fixed-camera stills for comparing visuals (godot -- --autotest --godmode --views --shots=<dir>)
 ```
 
@@ -613,7 +617,8 @@ Extra flags: `--tod=day|dusk|night`, `--preset=low|medium|high|ultra`,
 `--shots=<dir>` (saves screenshots; needs a real renderer, not `--headless`),
 `--veg=kit|procedural`, `--models=kit|procedural`, `--wave=N` (start at wave
 N), `--shot-times=a,b,c` (when to take screenshots) and `--debug` (prints
-straggler enemy state). `--gallery` lines up one of each enemy in front of a
+straggler enemy state). `stuck=N` on the `AUTOTEST DONE:` line counts enemies that went 10 s without moving 1 m while not attacking (each printed as `STUCK <type> at (x, y, z)`).
+`--gallery` lines up one of each enemy in front of a
 frozen player and steps through hip fire and aiming on both guns. Add
 `--live` and the enemies attack, then the bot fights back.
 
@@ -634,6 +639,8 @@ Weapon test: `godot --headless -- --weapontest` checks:
 - difficulty scaling
 
 Add `--difficulty=easy|normal|hard|nightmare` and `--level=<id>` to any run.
+
+`--test=<name>[,<name>...]` runs tests/<name>.gd (one after another); `--test=leveltest [--level=<id>]` checks each level's registry entry, layout, navmesh bake and that the biggest enemy fits along every spawn path.
 
 Navigation test: `godot --headless -- --navtest --level=<id>` bakes the level's
 navmesh and checks the Thorn can path from every spawn point to the player
