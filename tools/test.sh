@@ -121,6 +121,14 @@ echo "Godot: $GODOT"
 echo "Levels: $levels   suite: $suite   jobs: $n (+ script check)   parallel: $jobs"
 [ -d assets/third_party ] || echo "note: no assets/third_party — testing the procedural fallback (run tools/setup_worktree.sh for the asset packs)"
 
+# After a pull/rebase that adds textures to the manifest, fetch them (cached,
+# SHA-checked; a no-op when nothing is missing). Skipped without the packs,
+# so the procedural fallback stays testable.
+if [ -d assets/third_party ] && ! python3 tools/fetch_assets.py > "$LOG_DIR/fetch_assets.out" 2>&1; then
+	echo "✗ tools/fetch_assets.py failed:"; tail -5 "$LOG_DIR/fetch_assets.out"
+	exit 1
+fi
+
 # Import first (fast when nothing changed); a broken import fails everything after it.
 if ! HOME="$ROOT/build/test-home/import" tools/ci/godot_run.sh --name=import --timeout=900 -- --headless --import > "$LOG_DIR/import.out" 2>&1; then
 	echo "✗ import failed:"; grep -E '^FAIL|ERROR' "$LOG_DIR/import.out" | head -20
