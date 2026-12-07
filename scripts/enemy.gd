@@ -204,6 +204,7 @@ func _ready() -> void:
 	agent.radius = radius
 	agent.height = height
 	agent.path_max_distance = 4.0
+	agent.set_navigation_map(nav_map_for(get_world_3d(), radius, height))
 	add_child(agent)
 	_build_visual()
 	_arm()
@@ -715,8 +716,20 @@ func _check_los() -> bool:
 
 
 func _nav_point(p: Vector3) -> Vector3:
-	var map := get_world_3d().navigation_map
-	return NavigationServer3D.map_get_closest_point(map, p)
+	return NavigationServer3D.map_get_closest_point(agent.get_navigation_map(), p)
+
+
+## The navigation map baked for the smallest agent that fits an enemy of this
+## size (arena._bake_nav()): the world's default map for most enemies, a
+## bulwark-sized one for the bulwark. Falls back to the largest map there is,
+## and to the default map in a world without an arena.
+static func nav_map_for(world: World3D, r: float, h: float) -> RID:
+	var maps: Array = world.get_meta(&"nav_maps", [])
+	for m in maps:
+		var nm: NavigationMesh = m.mesh
+		if nm.agent_radius >= r - 0.001 and nm.agent_height >= h - 0.001:
+			return m.map
+	return maps[maps.size() - 1].map if not maps.is_empty() else world.navigation_map
 
 
 func _think(_delta: float, dist: float, to_p: Vector3) -> void:

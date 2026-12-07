@@ -669,6 +669,12 @@ func _hq() -> void:
 	var c: Material = mats.concrete
 	var h := 3.4
 	var t := 0.5
+	# The bulwark (2.7 m tall, 1.7 m wide) paths on a navmesh baked for a
+	# 2.75 m x 2 m agent (arena._bake_nav()), so the front door is 4 m wide and
+	# every door header leaves 2.9 m clear. The 2.4 m side doors are too narrow
+	# for it; the other enemies use them.
+	var door := 4.0
+	var header := 0.3
 	var hx := 6.5
 	var hz := 4.0
 	var z0 := HQ_Z - hz
@@ -676,21 +682,21 @@ func _hq() -> void:
 	_occupy(Vector2(0, HQ_Z), Vector2(hx + 2, hz + 2))
 	_box(Vector3(hx * 2 + t, h, t), Vector3(0, h / 2, z0), c)
 	for s in [-1.0, 1.0]:
-		# front wall either side of a 3 m doorway
-		_box(Vector3(hx - 1.5, h, t), Vector3(s * (1.5 + (hx - 1.5) / 2), h / 2, z1), c)
+		# front wall either side of the doorway
+		_box(Vector3(hx - door / 2, h, t), Vector3(s * (door / 2 + (hx - door / 2) / 2), h / 2, z1), c)
 		# side walls either side of a 2.4 m doorway
 		var seg := (hz * 2 - 2.4) / 2
 		_box(Vector3(t, h, seg), Vector3(s * hx, h / 2, HQ_Z - 1.2 - seg / 2), c)
 		_box(Vector3(t, h, seg), Vector3(s * hx, h / 2, HQ_Z + 1.2 + seg / 2), c)
-		_box(Vector3(t, 0.9, 2.4), Vector3(s * hx, h - 0.45, HQ_Z), c)
-	_box(Vector3(3.0, 0.9, t), Vector3(0, h - 0.45, z1), c)
+		_box(Vector3(t, header, 2.4), Vector3(s * hx, h - header / 2, HQ_Z), c)
+	_box(Vector3(door, header, t), Vector3(0, h - header / 2, z1), c)
 	# tread-plate floor and roof slab
 	_box(Vector3(hx * 2, 0.1, hz * 2), Vector3(0, 0.05, HQ_Z), mats.grate, Vector3.ZERO, false)
 	_box(Vector3(hx * 2 + t + 0.4, 0.4, hz * 2 + t + 0.4), Vector3(0, h + 0.2, HQ_Z), c)
 	# prefab panel joints on the outside
 	for i in 7:
 		var x := -hx + 0.2 + i * (hx * 2 - 0.4) / 6.0
-		if absf(x) > 1.8:
+		if absf(x) > door / 2 + 0.3:
 			_batch(m_box, mats.metal_dark, Transform3D(Basis().scaled(Vector3(0.16, h, 0.08)), Vector3(x, h / 2, z1 + 0.27)))
 		_batch(m_box, mats.metal_dark, Transform3D(Basis().scaled(Vector3(0.16, h, 0.08)), Vector3(x, h / 2, z0 - 0.27)))
 	var top := h + 0.4

@@ -15,9 +15,12 @@ extends Node
 ## capsule's width at each height. A door header lower than the enemy, or a
 ## gap narrower than it, fails with the spot and the box in the way. Enemies
 ## follow those paths blindly, so a spot like that is where they wedge for
-## good (the bulwark did this in the doorways of both the jungle and the
-## desert levels). The navmesh check below makes the bake agent at least as
-## big as the biggest enemy, which keeps such spots off the navmesh.
+## good (the bulwark did this in the doorways of the jungle, desert, arctic
+## and ship levels). Each enemy paths on the navigation map baked for the
+## smallest agent that fits it (arena._bake_nav(), enemy.nav_map_for()); the
+## navmesh check below makes sure that agent is at least as big as the enemy,
+## which keeps such spots off its navmesh, and the sweep walks each map with
+## the tallest and the widest enemy that uses it.
 
 const Levels = preload("res://scripts/levels.gd")
 const AtmosphereScript = preload("res://scripts/atmosphere.gd")
@@ -61,18 +64,7 @@ func _ready() -> void:
 ## that print KNOWN instead of FAIL and don't count as failures, so CI stays
 ## green while every *new* problem still fails. Remove a line once its fix
 ## lands.
-## Bulwarks (r 0.85 m, 2.7 m tall) path through spots they can't fit, because
-## arena._bake_nav() bakes for a 0.5 m x 2.0 m agent; baking for the bulwark
-## instead cuts the human cache off on arctic and ship, whose caches sit under
-## ceilings lower than 2.7 m. Fix the levels, then the bake, then this list.
-const KNOWN := [
-	"*: navmesh agent_radius *",
-	"*: navmesh agent_height *",
-	"desert: bulwark * fits from spawn *",
-	"jungle: bulwark * fits from spawn *",
-	"arctic: bulwark * fits from spawn *",
-	"ship: bulwark * fits from spawn *",
-]
+const KNOWN := []
 var known := 0
 
 ## registry keys a level may leave out (views.gd falls back to orbit views)
@@ -214,17 +206,17 @@ func _measure_enemies() -> void:
 	await get_tree().process_frame
 
 
-func _tallest() -> Dictionary:
-	var best: Dictionary = enemies[0]
-	for e in enemies:
+func _tallest(of: Array) -> Dictionary:
+	var best: Dictionary = of[0]
+	for e in of:
 		if e.height > best.height:
 			best = e
 	return best
 
 
-func _widest() -> Dictionary:
-	var best: Dictionary = enemies[0]
-	for e in enemies:
+func _widest(of: Array) -> Dictionary:
+	var best: Dictionary = of[0]
+	for e in of:
 		if e.radius > best.radius:
 			best = e
 	return best
@@ -252,18 +244,24 @@ func _check_level(id: String) -> void:
 	arena.build()
 	var ms := Time.get_ticks_msec() - t0
 	_check("%s: builds in under %d ms" % [id, BUILD_BUDGET_MS], ms < BUILD_BUDGET_MS, "%d ms" % ms)
-	var map: RID = arena.get_world_3d().navigation_map
-	var waited := 0
-	while waited < 600 and (NavigationServer3D.map_get_iteration_id(map) == 0
-			or NavigationServer3D.map_get_closest_point(map, arena.player_spawn) == Vector3.ZERO):
-		await get_tree().physics_frame
-		waited += 1
+	var maps: Array = arena.nav_maps
+	if not _check("%s: has a baked navmesh" % id, not maps.is_empty()):
+		vp.queue_free()
+		return
+	# each map takes its navmesh in on a background iteration; querying one
+	# before its first sync logs an engine error
+	for m in maps:
+		var waited := 0
+		while waited < 600 and (NavigationServer3D.map_get_iteration_id(m.map) == 0
+				or NavigationServer3D.map_get_closest_point(m.map, arena.player_spawn) == Vector3.ZERO):
+			await get_tree().physics_frame
+			waited += 1
 	await get_tree().physics_frame
 	var space := arena.get_world_3d().direct_space_state
-	_check_shape(id, arena, map)
+	_check_shape(id, arena, maps)
 	if not enemies.is_empty():   # else measuring them already failed
 		_check_bake(id, arena)
-		await _check_clearance(id, arena, map, space)
+		await _check_clearance(id, arena, space)
 	vp.queue_free()
 	await get_tree().process_frame
 
@@ -272,7 +270,7 @@ func _ground(arena: Node3D, p: Vector3) -> Vector3:
 	return p + Vector3.UP * arena.height_at(p.x, p.z)
 
 
-func _check_shape(id: String, arena: Node3D, map: RID) -> void:
+func _check_shape(id: String, arena: Node3D, maps: Array) -> void:
 	var sp: Array = arena.spawn_points
 	_check("%s: has at least %d spawn points" % [id, MIN_SPAWNS], sp.size() >= MIN_SPAWNS, "%d" % sp.size())
 	var far := 0
@@ -281,15 +279,18 @@ func _check_shape(id: String, arena: Node3D, map: RID) -> void:
 			far += 1
 	_expect("%s: at least 2 spawn points are over %.0f m from the player spawn" % [id, SPAWN_SAFE_RADIUS], far >= 2,
 		"%d are; waves.gd spawns at those first" % far)
-	for i in sp.size():
-		var p: Vector3 = _ground(arena, sp[i])
-		var on := NavigationServer3D.map_get_closest_point(map, p)
-		_check("%s: spawn %d %s is inside the map and on the navmesh" % [id, i, _v(sp[i])],
-			absf(p.x) <= ArenaScript.HALF and absf(p.z) <= ArenaScript.HALF and on.distance_to(p) < 2.5, "%.1f m off the navmesh" % on.distance_to(p))
-	var ps: Vector3 = _ground(arena, arena.player_spawn)
-	var on_ps := NavigationServer3D.map_get_closest_point(map, ps)
-	_check("%s: player spawn %s is on the navmesh" % [id, _v(arena.player_spawn)], on_ps.distance_to(ps) < 1.5,
-		"%.1f m off" % on_ps.distance_to(ps))
+	for m in maps:
+		var map: RID = m.map
+		var which := _nav_name(m.mesh)
+		for i in sp.size():
+			var p: Vector3 = _ground(arena, sp[i])
+			var on := NavigationServer3D.map_get_closest_point(map, p)
+			_check("%s: spawn %d %s is inside the map and on the %s" % [id, i, _v(sp[i]), which],
+				absf(p.x) <= ArenaScript.HALF and absf(p.z) <= ArenaScript.HALF and on.distance_to(p) < 2.5, "%.1f m off the navmesh" % on.distance_to(p))
+		var ps: Vector3 = _ground(arena, arena.player_spawn)
+		var on_ps := NavigationServer3D.map_get_closest_point(map, ps)
+		_check("%s: player spawn %s is on the %s" % [id, _v(arena.player_spawn), which], on_ps.distance_to(ps) < 1.5,
+			"%.1f m off" % on_ps.distance_to(ps))
 	var fams := {}
 	for c in _under(arena, "ammo_cache"):
 		fams[c.family] = fams.get(c.family, 0) + 1
@@ -306,17 +307,41 @@ func _check_shape(id: String, arena: Node3D, map: RID) -> void:
 		"%d rack weapons" % rack)
 
 
+func _nav_name(nm: NavigationMesh) -> String:
+	return "r %.2f x %.2f m navmesh" % [nm.agent_radius, nm.agent_height]
+
+
+## The arena.nav_maps entry the enemy paths on (enemy.nav_map_for()).
+func _nav_of(arena: Node3D, e: Dictionary) -> Dictionary:
+	var rid: RID = EnemyScript.nav_map_for(arena.get_world_3d(), e.radius, e.height)
+	for m in arena.nav_maps:
+		if m.map == rid:
+			return m
+	return {}
+
+
+## Every enemy's map is baked for an agent at least its size, and a spawned
+## enemy's NavigationAgent3D really is on that map.
 func _check_bake(id: String, arena: Node3D) -> void:
-	var nm: NavigationMesh = arena.nav_region.navigation_mesh if arena.get("nav_region") else null
-	if nm == null:
-		_check("%s: has a baked navmesh" % id, false)
-		return
-	var tall := _tallest()
-	var wide := _widest()
-	_expect("%s: navmesh agent_height %.2f >= tallest enemy (%s, %.2f m)" % [id, nm.agent_height, tall.type, tall.height],
-		nm.agent_height >= tall.height - 0.001, "paths go under overhangs it can't fit under; see arena._bake_nav()")
-	_expect("%s: navmesh agent_radius %.2f >= widest enemy (%s, %.2f m)" % [id, nm.agent_radius, wide.type, wide.radius],
-		nm.agent_radius >= wide.radius - 0.001, "paths go through gaps it can't fit through; see arena._bake_nav()")
+	for e in enemies:
+		var m := _nav_of(arena, e)
+		if not _check("%s: %s paths on one of the arena's navmeshes" % [id, e.type], not m.is_empty(),
+				"enemy.nav_map_for() returned a map arena._bake_nav() didn't make"):
+			continue
+		var en = EnemyScript.new()
+		en.setup(e.type, 1)
+		en.position = Vector3(0, 1000, 0)
+		arena.add_child(en)
+		var on: RID = en.agent.get_navigation_map()
+		_expect("%s: a spawned %s's agent is on its navmesh's map" % [id, e.type], on == m.map,
+			"enemy._ready() didn't put its NavigationAgent3D on enemy.nav_map_for()")
+		arena.remove_child(en)
+		en.free()
+		var nm: NavigationMesh = m.mesh
+		_expect("%s: %s navmesh agent_height %.2f >= its height %.2f m" % [id, e.type, nm.agent_height, e.height],
+			nm.agent_height >= e.height - 0.001, "paths go under overhangs it can't fit under; see arena.NAV_AGENTS")
+		_expect("%s: %s navmesh agent_radius %.2f >= its radius %.2f m" % [id, e.type, nm.agent_radius, e.radius],
+			nm.agent_radius >= e.radius - 0.001, "paths go through gaps it can't fit through; see arena.NAV_AGENTS")
 
 
 func _under(arena: Node, group: String) -> Array:
@@ -329,17 +354,27 @@ func _under(arena: Node, group: String) -> Array:
 
 # ---------------------------------------------------------------- clearance
 
-func _check_clearance(id: String, arena: Node3D, map: RID, space: PhysicsDirectSpaceState3D) -> void:
+func _check_clearance(id: String, arena: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 	# sanity: the probes see the world at all (a ray down at the player spawn hits the ground)
 	var ps := _ground(arena, arena.player_spawn)
 	var q := PhysicsRayQueryParameters3D.create(ps + Vector3.UP * 3.0, ps + Vector3.DOWN * 3.0, 1)
 	var hit_ground := not space.intersect_ray(q).is_empty()
 	if not _expect("%s: physics probes hit the level" % id, hit_ground, "a ray down at the player spawn hit nothing"):
 		return
-	var nav: NavigationMesh = arena.nav_region.navigation_mesh
-	var who: Array = [_tallest()]
-	if _widest() != who[0]:
-		who.append(_widest())
+	# per map, the tallest and the widest enemy that paths on it
+	var who: Array = []
+	for m in arena.nav_maps:
+		var on: Array = []
+		for e in enemies:
+			if _nav_of(arena, e).get("map") == m.map:
+				on.append(e)
+		if on.is_empty():
+			continue
+		var tall := _tallest(on)
+		var wide := _widest(on)
+		who.append([tall, m])
+		if wide != tall:
+			who.append([wide, m])
 	var targets := {"player spawn": arena.player_spawn}
 	for c in _under(arena, "ammo_cache"):
 		targets["%s cache" % c.family] = c.global_position
@@ -349,7 +384,10 @@ func _check_clearance(id: String, arena: Node3D, map: RID, space: PhysicsDirectS
 	for n in arena.find_children("*", "CollisionShape3D", true, false):
 		if n.shape is HeightMapShape3D:
 			terrain.append(n.get_parent().get_rid())
-	for e in who:
+	for pair in who:
+		var e: Dictionary = pair[0]
+		var map: RID = pair[1].map
+		var nav: NavigationMesh = pair[1].mesh
 		# the vertical probe: the enemy's height, from KNEE up, but thin, since
 		# the path passes corners at about the navmesh's agent radius (a wider
 		# enemy just slides along the wall there)

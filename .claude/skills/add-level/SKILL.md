@@ -43,13 +43,17 @@ Never hand-edit or reformat `assets/manifest.json`; the tool appends in place.
 
 Rules that past levels broke:
 
-- **Headroom for the bulwark (2.7 m tall, 1.7 m wide).** Every door header,
-  ramp underside and overhang on a path enemies take must be at least 3.0 m
-  up, and every gap at least 1.8 m wide. A 2.5 m door wedges bulwarks, and
-  ramp undersides at 2.4 m catch them. This happened on jungle, desert,
-  arctic and ship.
+- **Room for the bulwark (2.7 m tall, 1.7 m wide).** It paths on its own
+  navmesh, baked for a 1 m x 2.75 m agent (`arena._bake_nav()`), so a door
+  or gap on the only way to a spawn, the player spawn or a cache must be
+  about 4 m wide with its header at least 3.1 m up. 3 m wide, or a header
+  at 2.9 m, leaves no path on that navmesh, and navtest fails "spawn N
+  reaches the human cache" on the `nav r 1.00 x 2.75 m` map. Narrower side
+  doors are fine; the other enemies use them. Low doors and ramp undersides
+  wedged bulwarks on jungle, desert, arctic and ship before it had its own
+  navmesh.
 - Don't put the ammo caches in a room that is only reachable through low
-  doors.
+  or narrow doors.
 - Register every prop with `_occupy()` and check `_is_free()` before placing
   scatter: props overlapping ramps, doorways and each other were the most
   common code-review finding.
