@@ -603,11 +603,13 @@ func _meta() -> Dictionary:
 	if DisplayServer.get_name() != "headless":
 		var w := get_window()
 		m["screen"] = w.current_screen
-		m["screen_size"] = str(DisplayServer.screen_get_size(w.current_screen))
+		var ss := DisplayServer.screen_get_size(w.current_screen)
+		var rs := Vector2i(get_viewport().get_texture().get_size())
+		m["screen_size"] = "%dx%d" % [ss.x, ss.y]
 		m["refresh"] = DisplayServer.screen_get_refresh_rate(w.current_screen)
 		m["fullscreen"] = w.mode == Window.MODE_FULLSCREEN or w.mode == Window.MODE_EXCLUSIVE_FULLSCREEN
-		m["window"] = str(w.size)
-		m["res"] = str(get_viewport().get_texture().get_size())
+		m["window"] = "%dx%d" % [w.size.x, w.size.y]
+		m["res"] = "%dx%d" % [rs.x, rs.y]
 		m["render_scale"] = get_viewport().scaling_3d_scale
 	return m
 

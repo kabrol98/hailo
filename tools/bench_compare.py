@@ -53,6 +53,8 @@ def cell(base, other, stat):
         return fmt(v)
     b = base[stat]
     delta = v - b
+    if delta == 0:
+        return fmt(v) + " (=)"
     pct = (delta / b * 100.0) if b else 0.0
     noise = max(base["max"] - base["min"], other["max"] - other["min"])
     txt = "%s (%+.1f%%)" % (fmt(v), pct) if b else "%s (%+g)" % (fmt(v), delta)
