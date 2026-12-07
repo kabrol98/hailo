@@ -26,8 +26,11 @@ const Weapons = preload("res://scripts/weapons.gd")
 const WeaponPickup = preload("res://scripts/weapon_pickup.gd")
 const ArenaScript = preload("res://scripts/arena.gd")
 
-## headless build time of one level (arena.build(), navmesh bake included)
-const BUILD_BUDGET_MS := 1500
+## headless build time of one level (arena.build(), navmesh bake included).
+## Levels take ~0.4-0.8 s on an M-series Mac, but CI runners are slower and run
+## four Godot jobs at once, so this only catches gross regressions; measure
+## real build/restart times with the bench harness, not this.
+const BUILD_BUDGET_MS := 5000
 const MIN_SPAWNS := 4
 ## waves.gd only spawns at points farther than this from the player
 const SPAWN_SAFE_RADIUS := 28.0
