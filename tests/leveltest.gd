@@ -65,7 +65,6 @@ func _ready() -> void:
 ## arena._bake_nav() bakes for a 0.5 m x 2.0 m agent; baking for the bulwark
 ## instead cuts the human cache off on arctic and ship, whose caches sit under
 ## ceilings lower than 2.7 m. Fix the levels, then the bake, then this list.
-## arctic, ship and city also predate the "intro" key (wave 1 banner line).
 const KNOWN := [
 	"*: navmesh agent_radius *",
 	"*: navmesh agent_height *",
@@ -73,9 +72,6 @@ const KNOWN := [
 	"jungle: bulwark * fits from spawn *",
 	"arctic: bulwark * fits from spawn *",
 	"ship: bulwark * fits from spawn *",
-	"registry: 'arctic' has every key the jungle entry has",
-	"registry: 'ship' has every key the jungle entry has",
-	"registry: 'city' has every key the jungle entry has",
 ]
 var known := 0
 
