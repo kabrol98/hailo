@@ -1,16 +1,19 @@
 # Checks every pull request (and every push to main) before it can merge.
 #
 #   lint         workflows, shell scripts, Python tools, asset manifest
-#   test         GDScript parse check, weapon + controller suites and bot
-#                play-throughs, both with the asset packs and with the
-#                procedural fallback that a fresh clone uses
+#   test         tools/test.sh full: GDScript parse check, weapon + controller
+#                suites, and per level navtest + bot play-throughs, both with
+#                the asset packs and with the procedural fallback that a fresh
+#                clone uses
 #   render       real Vulkan renderer (software, lavapipe): catches shader
 #                compile errors the headless runs can't see; uploads stills
 #   export       builds the macOS app the same way a release does
 #   CI passed    the single check branch protection requires
 #
-# Run any Godot step locally with the same pass/fail rules, e.g.
-#   GODOT=/Applications/Godot.app/Contents/MacOS/Godot tools/ci/check_scripts.sh
+# Run the test job locally (~20 s on an M-series Mac):
+#   tools/test.sh            # quick
+#   tools/test.sh full       # what CI runs
+# or one Godot run with the same pass/fail rules:
 #   GODOT=... tools/ci/godot_run.sh --name=weapontest -- --headless -- --weapontest
 
 name: CI
@@ -46,7 +49,7 @@ jobs:
           ./actionlint -color
 
       - name: Lint shell scripts (shellcheck)
-        run: shellcheck install.sh tools/ci/*.sh
+        run: shellcheck install.sh tools/*.sh tools/ci/*.sh
 
       - name: Lint Python tools (ruff, errors only)
         run: pipx run ruff==0.8.6 check --select E9,F --output-format=github tools
@@ -95,35 +98,21 @@ jobs:
             exit 1
           fi
 
-      - name: GDScript parse and type check
-        run: tools/ci/check_scripts.sh
-
-      - name: Weapon system test
-        run: |
-          tools/ci/godot_run.sh --name=weapontest --timeout=300 --expect='WEAPONTEST DONE: 0 failure' -- --headless -- --weapontest
-
-      - name: Controller test (simulated input)
-        run: |
-          tools/ci/godot_run.sh --name=padtest --timeout=300 --expect='PADTEST DONE: 0 failure' -- --headless -- --padtest
-
-      - name: Bot play-through (god mode, normal)
-        run: |
-          tools/ci/godot_run.sh --name=autotest-normal --timeout=400 --expect='AUTOTEST DONE: .*kills=[1-9]' -- --headless -- --autotest --godmode --seconds=90
-
-      - name: Bot play-through (nightmare, late waves, can die)
-        run: |
-          tools/ci/godot_run.sh --name=autotest-nightmare --timeout=400 --expect='AUTOTEST DONE' -- --headless -- --autotest --difficulty=nightmare --wave=6 --seconds=60
-
-      - name: Bot play-through (easy, night)
-        run: |
-          tools/ci/godot_run.sh --name=autotest-easy-night --timeout=300 --expect='AUTOTEST DONE' -- --headless -- --autotest --godmode --difficulty=easy --tod=night --seconds=30
+      - name: Test suites (tools/test.sh full — the same command you run locally)
+        # Script check, weapontest, padtest, and for every level in
+        # Levels.ORDER: navtest, leveltest (when present) and bot play-throughs
+        # (god mode, nightmare late waves, easy night). Bot runs use
+        # --fixed-fps 60, so game time runs faster than real time.
+        run: tools/test.sh full -j 4
 
       - name: Upload logs
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: logs-test-${{ matrix.assets && 'assets' || 'procedural' }}
-          path: build/ci-logs
+          path: |
+            build/ci-logs
+            build/test-logs
           retention-days: 7
 
   render:

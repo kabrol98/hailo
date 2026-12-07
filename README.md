@@ -381,6 +381,8 @@ To add a level:
 5. Check the enemies can get in: `godot --headless -- --navtest --level=<id>`
    checks that every spawn point has a path to the player spawn and both
    ammo caches.
+6. Run `tools/test.sh`. It picks up the new id from `ORDER` and runs the
+   navmesh test and a bot play-through on every level.
 
 ### The map: Jungle Outpost
 
@@ -461,6 +463,9 @@ scripts/model_kit.gd   loads the optional robot / gun / pickup models
 scripts/showcase.gd  scripted camera paths for recording videos
 assets/manifest.json third-party asset packs (fetched, not committed)
 tools/fetch_assets.py  downloads + verifies the packs
+tools/setup_worktree.sh  readies a fresh clone / worktree: assets (cloned from the main checkout) + import
+tools/test.sh        runs every test suite in parallel, as CI does (tools/test.sh [quick|full])
+tools/ci/            CI helpers: godot_run.sh (pass/fail rules), check_scripts.sh, export_macos.sh
 tools/make_arm64_template.py  arm64-only macOS export template (for releases)
 install.sh           curl | bash installer for the release builds
 export_presets.cfg   macOS (arm64) export preset
@@ -507,7 +512,7 @@ merge. The jobs:
 | Job | What it checks |
 |---|---|
 | `lint` | workflows (actionlint), shell scripts (shellcheck), Python tools (ruff), the asset manifest |
-| `test (asset packs)` / `test (procedural fallback)` | importing leaves no untracked `.uid` / `.import` files, every script parses and type-checks, the weapon and controller suites, and three bot play-throughs (normal + god mode, nightmare from wave 6 where the bot can die, easy at night). It runs once with the asset packs and once without them, as a fresh clone would |
+| `test (asset packs)` / `test (procedural fallback)` | importing leaves no untracked `.uid` / `.import` files, then `tools/test.sh full`: every script parses and type-checks, the weapon and controller suites, and for every level the navmesh test plus three bot play-throughs (god mode, nightmare from wave 6 where the bot can die, easy at night). It runs once with the asset packs and once without them, as a fresh clone would |
 | `render` | the real Vulkan renderer (software, via lavapipe and Xvfb) draws fixed views by day and night. This catches shader compile errors that headless runs can't see. The stills are uploaded as the `render-stills` artifact |
 | `export` | builds and checks the macOS app the same way a release does. The zip is kept as a workflow artifact for a week |
 
@@ -515,15 +520,22 @@ Godot exits 0 even when a script throws, so the Godot steps run through
 `tools/ci/godot_run.sh`. The step fails on a non-zero exit, a timeout, a
 `FAIL` check, an expected line that never shows up, or any `ERROR` /
 `SCRIPT ERROR` / `SHADER ERROR` in the log. A few known engine messages are
-allow-listed in the script. Each log is uploaded as an artifact. To run the
-same checks locally:
+allow-listed in the script. Each log is uploaded as an artifact.
+
+Run the same checks locally with one command. It runs the jobs in parallel and
+finishes in about 20 seconds on an M-series Mac:
 
 ```bash
-export GODOT=/Applications/Godot.app/Contents/MacOS/Godot
-tools/ci/check_scripts.sh
-tools/ci/godot_run.sh --name=weapontest --expect='WEAPONTEST DONE: 0 failure' -- --headless -- --weapontest
-tools/ci/godot_run.sh --name=padtest --expect='PADTEST DONE: 0 failure' -- --headless -- --padtest
+tools/setup_worktree.sh   # once per fresh clone / worktree: assets + import (~8 s)
+tools/test.sh             # quick: scripts, weapontest, padtest, navtest + a bot run per level
+tools/test.sh full        # exactly what CI runs
+tools/test.sh --level=desert --only=navtest   # a subset; --list shows the jobs
 ```
+
+Bot runs use Godot's `--fixed-fps 60`. Each frame advances exactly 1/60 s of
+game time and headless frames aren't paced, so two minutes of play take about
+six seconds. Every Godot process gets a throwaway `HOME`, so tests never touch
+your settings or best scores. Logs are in `build/test-logs/`.
 
 ## Releasing
 
@@ -570,6 +582,8 @@ A bot plays the game by itself (used for headless testing):
 
 ```bash
 godot --headless -- --autotest --godmode --seconds=120
+# the same 120 game-seconds in ~6 s of real time:
+godot --headless --fixed-fps 60 -- --autotest --godmode --seconds=120
 ```
 
 Extra flags: `--tod=day|dusk|night`, `--preset=low|medium|high|ultra`,

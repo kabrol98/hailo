@@ -1,0 +1,94 @@
+# Verdant Hold (hailo): notes for agents
+
+Godot 4.7.2 wave-defense FPS. Everything is built in GDScript at runtime (no
+hand-edited scenes); `scripts/main.gd` is the entry. Read `README.md` for the
+game, the level framework ("To add a level") and every CLI flag ("Automated
+test mode").
+
+## First thing in a fresh worktree
+
+```bash
+tools/setup_worktree.sh     # ~8 s: clones assets from the main checkout (APFS cp -c), imports
+```
+
+- Godot is **not on PATH**: `/Applications/Godot.app/Contents/MacOS/Godot`
+  (the tools default to it; override with `GODOT=`).
+- Never symlink `assets/third_party` to the main checkout. An import in the
+  worktree then rewrites `.import` files under `/Users/kabrol/hailo`, where the
+  user may have the editor open. Don't run imports in the main checkout either.
+- After a pull/rebase that adds images or scripts, re-import
+  (`$GODOT --headless --import`, ~4 s warm).
+
+## Testing: use `tools/test.sh`
+
+```bash
+tools/test.sh                         # quick, ~20 s: scripts, weapontest, padtest, per-level navtest + bot run
+tools/test.sh full                    # exactly what CI runs (~25 s locally)
+tools/test.sh --level=desert --only=navtest|bot   # subsets; --list shows jobs
+```
+
+Run it before every push. It checks every level in `Levels.ORDER`, so a new
+level is tested once it's registered. Logs: `build/test-logs/<job>.log`.
+CI (`.github/workflows/ci.yml`) runs `tools/test.sh full` with and without the
+asset packs; branch protection on `main` requires **CI passed**, so don't
+admin-merge around a red or missing check.
+
+### Godot gotchas that cost past threads the most time
+
+- **Godot exits 0 on script errors, and a GDScript parse error in a script it
+  loads at startup makes it hang forever** (the scene never starts, so nothing
+  calls `quit`). For any one-off run:
+  - use `tools/ci/godot_run.sh --name=x --timeout=120 --expect='DONE' -- <godot args>`
+    (timeout, log file, fails on `ERROR`/`FAIL` lines), or at minimum
+    `gtimeout 120 $GODOT ... > log 2>&1` then grep the file;
+  - never pipe a bare Godot run into `grep`/`tail`: the pipe hides the exit
+    code and a hang looks like "no output";
+  - `timeout` on this machine's PATH is a non-GNU shim that waits out the full
+    limit when its output is piped. Use `gtimeout` (coreutils).
+- **`var x := <Variant expression>` is a parse error** ("Cannot infer the
+  type"), e.g. `:=` from a Dictionary/Array element or an untyped call. Type it
+  explicitly (`var x: float = d["k"]`). `tools/ci/check_scripts.sh` catches it.
+- **Isolate user data.** Manual runs share `~/Library/Application Support/Godot/app_userdata/Verdant Hold`
+  (settings, best scores, saved run) with the user and with other agents. Run
+  with `HOME=<scratch dir>` (tools/test.sh does this per job). Two Godot
+  processes sharing one user dir have hung.
+- **Bot runs: add `--fixed-fps 60`** (engine arg, before `--`). Game time is
+  then decoupled from wall time: `--seconds=120` takes ~6 s headless instead
+  of 2 minutes. `fps=` in AUTOTEST lines is meaningless then.
+- **Tests run headless.** Windowed runs take real mouse input and padtest /
+  weapontest flake. Rendering (stills, `--card`, `--views`) needs a real
+  window: keep it short, it stalls when occluded, and windowed mode is capped
+  at the display refresh, so frame-time measurement needs fullscreen.
+  Metal GPU timestamps read 0, so use frame times, not the GPU profiler.
+- **Navigation maps sync asynchronously.** Wait until
+  `NavigationServer3D.map_get_iteration_id(map) > 0` before querying, or the
+  engine logs an ERROR (which fails godot_run.sh).
+- Known harmless log lines: `Parameter "m" is null` (allow-listed),
+  `WARNING: N ObjectDB instances were leaked at exit`.
+- Commit the `.gd.uid` Godot writes next to every new script and the
+  `.import` next to every new image (CI fails when an import creates
+  untracked files).
+- `tools/fetch_assets.py` downloads on any argument it doesn't know, `--help`
+  included.
+- No PIL on this Mac. Use Godot's `Image` API (a `--script` tool) for image work.
+
+## Level work
+
+- Biggest enemy (bulwark) is ~2.7 m tall. Doors and headers under ~3 m wedge
+  it (happened on jungle and desert). The navmesh bake uses
+  `agent_height = 2.0` (`scripts/arena.gd`), so navtest alone won't catch it.
+- Parallel level branches always conflict in the same places: the README
+  "There are N levels" line and map sections, `Levels.ORDER`/`LEVELS` in
+  `scripts/levels.gd`, `assets/manifest.json` (Poly Haven textures) and
+  `scripts/atmosphere.gd` hooks. Append; don't reorder or reformat.
+- Shared-code edits (arena.gd, atmosphere.gd, shaders.gd) can change the
+  existing levels. Re-run `tools/test.sh` on all levels and compare stills.
+- Dusk fog/colour has come out too heavy or saturated on every new level so
+  far; check dusk and night stills, not just day.
+
+## Shell / harness notes
+
+- Foreground `sleep` is blocked. Wait on background commands with the
+  harness's background-wait tool, not polling loops.
+- macOS `/bin/bash` is 3.2: no associative arrays, `wait -n` or `mapfile` in
+  repo scripts (CI runs bash 5, so it won't catch these).

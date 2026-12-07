@@ -23,8 +23,12 @@ func _check(name: String, ok: bool, detail := "") -> void:
 func _run() -> void:
 	var arena: Node = main.arena
 	var map: RID = arena.get_world_3d().navigation_map
-	# the map takes the baked navmesh in on a background iteration
+	# the map takes the baked navmesh in on a background iteration; querying it
+	# before the first sync logs an engine error, so wait for the iteration id
 	var waited := 0
+	while waited < 600 and NavigationServer3D.map_get_iteration_id(map) == 0:
+		await get_tree().physics_frame
+		waited += 1
 	while waited < 600 and NavigationServer3D.map_get_closest_point(map, arena.player_spawn) == Vector3.ZERO:
 		await get_tree().physics_frame
 		waited += 1
