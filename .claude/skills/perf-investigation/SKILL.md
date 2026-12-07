@@ -1,0 +1,76 @@
+---
+name: perf-investigation
+description: Measure and compare Verdant Hold performance with tools/bench.sh. Use for any perf, fps, frame-time, jank, hitch, stutter, spike, slow-load, shader-compile, GPU or "is it faster" work, and before and after refactors of level building or rendering code.
+---
+
+# Perf investigation
+
+The harness is already built. Don't write a new one. `tools/bench.sh` runs
+`tools/bench/bench.gd` (modes and flags are in its header) and
+`tools/bench_compare.py` diffs the results. README "Benchmarking" has the
+overview.
+
+## The loop
+
+1. **Freeze a baseline.** `tools/bench.sh views --ref=origin/main --label=base`
+   (also `bot`, `restart` as needed). `--ref` benches a detached worktree in
+   `build/bench/trees/<sha>`, created once and then reused. The same harness
+   is copied into it, so both sides are measured the same way.
+2. **Measure the change on a frozen copy.** Use
+   `tools/bench.sh views --freeze --label=try`. Editing the files a bench is
+   loading changes the result, so never bench the live tree while you edit.
+   Commit first and use `--ref=HEAD`, or use `--freeze`.
+3. **Try ideas without code.** Settings overrides:
+   `-- --set=shadows:2,sdfgi:false`. Render experiments: `-- --exp=softmed,gi_half`.
+   To list the experiments, run
+   `/Applications/Godot.app/Contents/MacOS/Godot --path . res://tools/bench/bench.tscn -- --bench-exps`.
+   Label each variant and compare them all in one table:
+   `tools/bench_compare.py build/bench/base.json build/bench/a.json build/bench/b.json`.
+4. **Repeat, then believe.** Use `--repeat=3` or more (the default is 3).
+   The compare uses the median over runs (`--stat=min` for the best case)
+   and marks deltas within the repeat spread as `~`. Treat `~` as noise.
+   Report a win only when it's outside the noise on the view or metric you
+   targeted. Check that `draws` and `prims` moved the way you expected.
+5. **Refactors that shouldn't change the scene.** Run
+   `tools/bench.sh fp --level=<id>` before and after, on every level you
+   touched. Equal `set_hash` means the same transforms and MultiMesh
+   instances. `main_ready_ms` in the same run is the level build time.
+6. **Look at it.** If `tools/shots.sh` exists, render stills before and
+   after. Or pass `-- --bench-shots=<dir>` to views mode, which saves each
+   view as a PNG. Check that a speed-up didn't cost visible quality, and
+   check dusk and night as well as day.
+
+Modes: `views` (paused world, fixed cameras: the level's `views` entry, or
+its card shot plus orbit views, plus `fps`), `bot` (a real play-through:
+p50 / p99 / 1% low / hitches / spikes / first appearance of each enemy type
+/ pipeline compiles), `restart` (reload time and the first frame after it),
+`fp` (fingerprint, headless).
+
+## Measurement pitfalls (each one has cost a past thread hours)
+
+- **Metal GPU timestamps read 0** on this Mac. `gpu_*` fields are
+  meaningless here. Use frame times (`frame_med`, `frame_p95`) and
+  `cpu_med`.
+- **Windowed mode is capped at the display refresh.** bench.sh runs
+  fullscreen (`--bench-fs`) with vsync off and `Engine.max_fps = 0`.
+  `--windowed` is for debugging only.
+- **Occluded windows stall.** Don't cover the bench window. Keep runs short.
+- **Other Godot renders skew GPU timings.** bench.sh takes
+  `/tmp/hailo-gpu.lock` (atomic `mkdir`, stale-PID takeover). It then waits
+  for other Godot game windows to exit, and marks a run `contended` when one
+  overlapped it. `bench_compare` shows this in the runs table. Re-run
+  contended results.
+- **Screens.** On the user's Mac, `--screen=0` is the 4K display and
+  `--screen=1` the 3440x1440 ultrawide. Compare results from the same
+  screen only. `meta.res` records the resolution.
+- **Shader cache.** The first run in a new user dir (`build/bench/home/<tree>`)
+  is preceded by an untimed warm-up. `--cold` gives every run an empty cache,
+  for measuring first-launch hitches.
+- **`--fixed-fps` decouples game time from wall time.** Never pass it to a
+  bench.
+- **Settings.** `--preset` sets the preset, and `--set` overrides individual
+  keys after load. The JSON records preset, tod, set, exp, sha, screen and
+  resolution. Read them before trusting a comparison.
+- **Godot hangs on parse errors.** bench.sh runs each run under `gtimeout`
+  and fails on `SCRIPT ERROR`, `Parse Error` or `BENCH FATAL`. Per-run logs
+  are in `build/bench/runs/<label>/`.
