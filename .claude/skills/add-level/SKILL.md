@@ -16,9 +16,9 @@ tools/setup_worktree.sh        # assets cloned from the main checkout + import, 
 ```
 
 Read: `scripts/arena.gd` (base class: `_layout()`, `_terrain()`, `_box()`,
-`_armory()`, `_ammo_cache()`, `_tower()`, `_occupy()/_is_free()`),
-`scripts/levels/desert.gd` (a compact example), `scripts/levels.gd`, and
-the README "Levels" section.
+`_armory()`, `_ammo_cache()`, `_tower()`, `_occupy()/_is_free()`, and the
+"buildings" section), `scripts/levels/desert.gd` (a compact example),
+`scripts/levels.gd`, and the README "Levels" section.
 
 ## 1. Registry entry first
 
@@ -41,12 +41,34 @@ Never hand-edit or reformat `assets/manifest.json`; the tool appends in place.
 
 ## 3. Write `scripts/levels/<id>.gd`
 
+Build the outpost with the kit in `arena.gd` rather than hand-placed boxes:
+one dictionary describes the building, then
+
+```gdscript
+var z := -3.0
+var b := {"z": z, "hx": 8.0, "hz": 5.5, "mat": mats.concrete}
+var top := _shell(b)                  # walls, doorways, headers, roof slab; returns the roof top
+_parapet(b, top, 3.4, 6.6)            # roof wall, open over the ramp (x 3.5..6.5 plus 0.1 m)
+_roof_ramp(b, 5.0, top, mats.metal)   # up the back wall, footprint occupied
+_armory(z - 5.5 + 0.25)               # inner face of the back wall: z - hz + t / 2
+_ammo_cache("human", Vector3(6.4, 0.12, z + 3.2), PI / 2)
+_awning(b, mats.canvas, Color(1.0, 0.8, 0.55), 1.0)
+```
+
+Also there: `_comms_desk()`, `_crate_stacks()`, `_lamp_posts()`,
+`_container()`, `_radio_mast()`, `_dish()`, `_rod()`. The `_shell()` defaults
+(`DOOR_W` 4 m doors, headers `DOOR_CLEAR` 3.1 m up) meet the bulwark rule
+below; narrow a door only where the bulwark has another way round, and say so
+in a comment. Add to the kit when a new structure would repeat; don't copy
+and tweak another level's.
+
 Rules that past levels broke:
 
 - **Room for the bulwark (2.7 m tall, 1.7 m wide).** It paths on its own
   navmesh, baked for a 1 m x 2.75 m agent (`arena._bake_nav()`), so a door
   or gap on the only way to a spawn, the player spawn or a cache must be
-  about 4 m wide with its header at least 3.1 m up. 3 m wide, or a header
+  about 4 m wide with its header at least 3.1 m up (`_shell()`'s defaults).
+  3 m wide, or a header
   at 2.9 m, leaves no path on that navmesh, and navtest fails "spawn N
   reaches the human cache" on the `nav r 1.00 x 2.75 m` map. Narrower side
   doors are fine; the other enemies use them. Low doors and ramp undersides

@@ -749,20 +749,11 @@ func _precinct() -> void:
 	var z0 := PZ - hz
 	var z1 := PZ + hz
 	_occupy(Vector2(-1.5, PZ), Vector2(12, 8))
-	# ground floor: back and west walls solid, a 3 m front door, a 2.4 m east door
-	_box(Vector3(hx * 2 + t, h, t), Vector3(0, y0 + h / 2, z0), c)
-	_box(Vector3(t, h, hz * 2), Vector3(-hx, y0 + h / 2, PZ), c)
-	for s in [-1.0, 1.0]:
-		_box(Vector3(hx - 1.5, h, t), Vector3(s * (1.5 + (hx - 1.5) / 2), y0 + h / 2, z1), c)
-	_box(Vector3(3.0, 1.0, t), Vector3(0, y0 + h - 0.5, z1), c)
-	var seg := (hz * 2 - 2.4) / 2
-	_box(Vector3(t, h, seg), Vector3(hx, y0 + h / 2, PZ - 1.2 - seg / 2), c)
-	_box(Vector3(t, h, seg), Vector3(hx, y0 + h / 2, PZ + 1.2 + seg / 2), c)
-	_box(Vector3(t, 1.0, 2.4), Vector3(hx, y0 + h - 0.5, PZ), c)
-	# floor and roof
+	# ground floor: back and west walls solid, a 3 m front door and a 2.4 m east
+	# door, narrower than DOOR_W: only the smaller enemies path through them
+	var b := {"z": PZ, "hx": hx, "hz": hz, "y0": y0, "h": h, "t": t, "mat": c, "door": 3.0, "west_door": 0.0, "east_door": 2.4, "header": 1.0}
+	var top := _shell(b)
 	_box(Vector3(hx * 2, 0.02, hz * 2), Vector3(0, PAVE + 0.012, PZ), mats.metal_dark, Vector3.ZERO, false)
-	var top := y0 + h + 0.4
-	_box(Vector3(hx * 2 + t + 0.4, 0.4, hz * 2 + t + 0.4), Vector3(0, y0 + h + 0.2, PZ), c)
 	var ex := hx + 0.45
 	# blue police band and the name over the door
 	for s in [-1.0, 1.0]:

@@ -93,6 +93,13 @@ admin-merge around a red or missing check.
   Unfixed problems go in `KNOWN` at the top of `tests/leveltest.gd`
   (they print KNOWN, not FAIL). Don't add new entries to dodge a failure; fix
   the geometry, and delete entries when you fix them.
+- Build outposts with the kit in `arena.gd` ("buildings"): `_shell()`,
+  `_parapet()`, `_roof_ramp()`, `_awning()`, `_comms_desk()`, plus
+  `_crate_stacks()`, `_lamp_posts()`, `_container()`, `_radio_mast()`.
+  `_shell()`'s defaults meet the door rule above (`DOOR_W`, `DOOR_CLEAR`).
+  Changing a kit helper changes every level that uses it: prove it with
+  `tools/bench.sh fp` (same `set_hash`) on every level, or make the change
+  opt-in.
 - The bulwark map logs `Navigation region synchronization had N edge
   error(s)` (a WARNING) on arctic and desert: near-coincident edges in the
   1 m-agent bake. It's harmless; the tests path through those areas.

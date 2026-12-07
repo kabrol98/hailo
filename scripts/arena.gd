@@ -443,6 +443,107 @@ func _ammo_cache(family: String, pos: Vector3, yaw := 0.0) -> Node3D:
 	return cache
 
 
+## A crate at each point, a second beside it 60 % of the time and, with
+## `tall`, a smaller third on top 40 % of the time; each turned at random.
+## `occupy` keeps trees and rocks off them. Draws from `rng`, so swapping an
+## inline loop for this keeps the layout only if the call stays in place.
+func _crate_stacks(points: Array, tall := false, occupy := true) -> void:
+	for p in points:
+		_box(Vector3(1.3, 1.3, 1.3), p + Vector3.UP * 0.65, mats.crate, Vector3(0, rng.randf() * 1.5, 0))
+		if rng.randf() < 0.6:
+			_box(Vector3(1.3, 1.3, 1.3), p + Vector3(0.7, 0.65, 0.9), mats.crate, Vector3(0, rng.randf() * 1.5, 0))
+		if tall and rng.randf() < 0.4:
+			_box(Vector3(1.2, 1.2, 1.2), p + Vector3(0.2, 1.9, 0.2), mats.crate, Vector3(0, rng.randf() * 1.5, 0))
+		if occupy:
+			_occupy(Vector2(p.x, p.z), Vector2(2.5, 2.5))
+
+
+## A 4 m lamp post at each point, its lamp casting shadows.
+func _lamp_posts(points: Array, color: Color) -> void:
+	for lp in points:
+		_cyl(0.08, 4.0, lp + Vector3.UP * 2.0, mats.metal_dark, true)
+		_light(lp + Vector3(0, 4.05, 0), color, 1.4, 12.0, true)
+
+
+## 20-foot shipping container: one collider, corrugated sides and door bars.
+func _container(pos: Vector3, yaw: float, mat: Material) -> void:
+	var size := Vector3(6.1, 2.6, 2.45)
+	var body := _box(size, pos + Vector3.UP * size.y * 0.5, mat, Vector3(0, yaw, 0))
+	for i in 12:
+		var x := -2.75 + i * 0.5
+		for s in [-1.0, 1.0]:
+			_box(Vector3(0.18, 2.3, 0.06), Vector3(x, 0, s * (size.z * 0.5 + 0.02)), mat, Vector3.ZERO, false, body)
+	for k in 4:
+		_box(Vector3(0.05, 2.2, 0.06), Vector3(size.x * 0.5 + 0.03, 0, -0.9 + k * 0.6), mats.metal_dark, Vector3.ZERO, false, body)
+	_occupy(Vector2(pos.x, pos.z), Vector2(3.4, 3.4))
+
+
+## A thin cylinder from `a` to `b` (decoration only). Ship and city override
+## it to batch their rods into MultiMeshes.
+func _rod(a: Vector3, b: Vector3, r: float, mat: Material) -> void:
+	var y := b - a
+	var length := y.length()
+	y /= length
+	var ref := Vector3.FORWARD if absf(y.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT
+	var x := y.cross(ref).normalized()
+	var z := x.cross(y)
+	var mi := _deco_mesh(m_cyl, mat, (a + b) * 0.5, Vector3.ONE, Vector3.ZERO, null, false)
+	mi.basis = Basis(x * r, y * length, z * r)
+
+
+## Lattice radio mast `hgt` metres tall with a red beacon (mats.beacon) at the
+## top. `guys` adds three guy wires down to the terrain; `band` paints every
+## other rung.
+func _radio_mast(base: Vector3, hgt := 14.0, guys := false, band: Material = null) -> void:
+	var r := 0.45
+	var legs: Array = []
+	for i in 3:
+		var a := TAU * i / 3.0
+		legs.append(Vector3(sin(a) * r, 0, cos(a) * r))
+	for l in legs:
+		_rod(base + l, base + l * 0.3 + Vector3.UP * hgt, 0.05, mats.metal_dark)
+	var rungs := int(hgt / 2.0)
+	for k in range(1, rungs):
+		var y := k * hgt / rungs
+		var f := 1.0 - 0.7 * y / hgt
+		for i in 3:
+			_rod(base + legs[i] * f + Vector3.UP * y, base + legs[(i + 1) % 3] * f + Vector3.UP * y, 0.025,
+				band if band != null and k % 2 == 0 else mats.metal_dark)
+	_box(Vector3(1.2, 0.5, 1.2), base + Vector3.UP * 0.25, mats.metal_dark)
+	if guys:
+		for i in 3:
+			var a := TAU * i / 3.0 + 0.5
+			var anchor := base + Vector3(sin(a), 0, cos(a)) * hgt * 0.55
+			anchor.y = height_at(anchor.x, anchor.z)
+			_rod(base + Vector3.UP * hgt * 0.8, anchor, 0.012, mats.metal_dark)
+	var tip := base + Vector3.UP * (hgt + 0.15)
+	_deco_mesh(m_sph, mats.beacon, tip, Vector3.ONE * 0.16, Vector3.ZERO, null, false)
+	var l := OmniLight3D.new()
+	l.light_color = Color(1.0, 0.2, 0.1)
+	l.light_energy = 1.5
+	l.omni_range = 7.0
+	l.position = tip
+	l.add_to_group("lamp")
+	l.set_meta("base_energy", 1.5)
+	deco.add_child(l)
+
+
+## Satellite dish on a post, tipped towards the sky, scaled by `sc`
+## (needs mats.dish).
+func _dish(base: Vector3, sc := 1.0, segments := 24) -> void:
+	_box(Vector3(0.5, 1.4, 0.5) * sc, base + Vector3.UP * 0.7 * sc, mats.metal_dark)
+	var dish := CylinderMesh.new()
+	dish.top_radius = 1.7
+	dish.bottom_radius = 0.25
+	dish.height = 0.55
+	dish.radial_segments = segments
+	dish.cap_top = false
+	var rot := Vector3(-0.85, 0.6, 0)
+	var mi := _deco_mesh(dish, mats.dish, base + Vector3.UP * 1.9 * sc, Vector3.ONE * sc, rot)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+	_rod(base + Vector3.UP * 1.9 * sc, base + Vector3.UP * 1.9 * sc + Basis.from_euler(rot) * Vector3.UP * 1.4 * sc, 0.03 * sc, mats.metal_dark)
+
+
 func _tower(base: Vector3, ramp_dir: Vector3) -> void:
 	var ph := 5.0
 	var s := 2.6
@@ -548,6 +649,140 @@ func _wreck_fire(fire_pos: Vector3) -> void:
 	em.position = fire_pos
 	deco.add_child(em)
 	_light(fire_pos + Vector3.UP * 0.3, Color(1.0, 0.5, 0.15), 2.5, 10.0)
+
+
+# ---------------------------------------------------------------- buildings
+#
+# The outpost building every level defends (bunker, relay station, command
+# post, precinct) is the same kit: a _shell() with doorways, a _parapet() round
+# the roof, a _roof_ramp() up the back wall, and inside the _armory(), an
+# _ammo_cache() and furniture such as _comms_desk(). Build a level's with these
+# so the doorway rule below holds by default:
+#
+#   var b := {"z": -3.0, "hx": 8.0, "hz": 5.5, "mat": mats.concrete}
+#   var top := _shell(b)
+#   _parapet(b, top, 3.4, 6.6)                  # gap over the ramp
+#   _roof_ramp(b, 5.0, top, mats.metal)         # x 3.5..6.5
+#   _armory(b.z - b.hz + 0.25)                  # back wall's inner face
+#   _ammo_cache("human", Vector3(6.4, 0.12, b.z + 3.2), PI / 2)
+
+## Doorway rule. A door on the only way to a spawn, the player spawn or a cache
+## must be at least DOOR_W wide with its header DOOR_CLEAR above the floor.
+## The bulwark (2.7 m tall, 1.7 m wide) paths on its own navmesh, baked for a
+## 1.0 m-radius, 2.75 m-tall agent (_bake_nav()); at 3.0 m wide or 2.9 m clear,
+## voxel rounding leaves no path through and navtest fails on its map.
+## Narrower doors (the 2.4 m side doors of the arctic station and the ship's
+## command post) are fine as extra ways in for the smaller enemies.
+const DOOR_W := 4.0
+const DOOR_CLEAR := 3.1
+
+
+## Builds a flat-roofed building facing +z and returns the height of its roof
+## top. It has a solid back wall at z - hz, a front wall at z + hz with a doorway
+## centred on x, side walls at x -/+ hx with a doorway centred on z, a header
+## over every doorway, and a 0.4 m roof slab. The floor is left to the level.
+## Keys of `b` (defaults in brackets):
+##   z, hx, hz    centre z and half-sizes, measured to the wall centre lines
+##   mat          wall material
+##   x [0]        centre x
+##   y0 [0]       height of the floor the walls stand on
+##   h [3.4]      wall height
+##   t [0.5]      wall thickness
+##   door [DOOR_W]        front doorway width
+##   side_door [DOOR_W]   both side doorways; "west_door" / "east_door" set
+##                        one (-x / +x), and 0 makes that wall solid
+##   header [h - DOOR_CLEAR]  depth of the door headers (their undersides are
+##                            h - header up)
+##   roof_mat [mat], roof_overhang [0.2] past the walls' outer faces
+## The defaults meet the doorway rule above. Pass narrower doors or deeper
+## headers only for doors the bulwark doesn't need, and say so in a comment.
+func _shell(b: Dictionary) -> float:
+	var mat: Material = b.mat
+	var x: float = b.get("x", 0.0)
+	var z: float = b.z
+	var hx: float = b.hx
+	var hz: float = b.hz
+	var y0: float = b.get("y0", 0.0)
+	var h: float = b.get("h", 3.4)
+	var t: float = b.get("t", 0.5)
+	var door: float = b.get("door", DOOR_W)
+	var side_door: float = b.get("side_door", DOOR_W)
+	var header: float = b.get("header", h - DOOR_CLEAR)
+	var z0 := z - hz
+	var z1 := z + hz
+	_box(Vector3(hx * 2 + t, h, t), Vector3(x, y0 + h / 2, z0), mat)
+	for s in [-1.0, 1.0]:
+		# front wall either side of the doorway
+		_box(Vector3(hx - door / 2, h, t), Vector3(x + s * (door / 2 + (hx - door / 2) / 2), y0 + h / 2, z1), mat)
+		# side wall either side of its doorway, or solid
+		var sd: float = b.get("west_door" if s < 0.0 else "east_door", side_door)
+		if sd <= 0.0:
+			_box(Vector3(t, h, hz * 2), Vector3(x + s * hx, y0 + h / 2, z), mat)
+			continue
+		var seg := (hz * 2 - sd) / 2
+		_box(Vector3(t, h, seg), Vector3(x + s * hx, y0 + h / 2, z - sd / 2 - seg / 2), mat)
+		_box(Vector3(t, h, seg), Vector3(x + s * hx, y0 + h / 2, z + sd / 2 + seg / 2), mat)
+		_box(Vector3(t, header, sd), Vector3(x + s * hx, y0 + h - header / 2, z), mat)
+	_box(Vector3(door, header, t), Vector3(x, y0 + h - header / 2, z1), mat)
+	var over: float = b.get("roof_overhang", 0.2)
+	_box(Vector3(hx * 2 + t + over * 2, 0.4, hz * 2 + t + over * 2), Vector3(x, y0 + h + 0.2, z), b.get("roof_mat", mat))
+	return y0 + h + 0.4
+
+
+## A 0.9 m parapet round the roof of a _shell() building whose roof top is at
+## `top`, open on the back edge between x + gap0 and x + gap1, where a
+## _roof_ramp() arrives (its width plus 0.1 m each side). Optional keys of `b`:
+## parapet_t [0.35] thickness, parapet_off [0.2] how far its centre line sits
+## outside the wall's, parapet_margin [0.45] how far it runs past the walls'
+## centre lines at the corners.
+func _parapet(b: Dictionary, top: float, gap0: float, gap1: float) -> void:
+	var mat: Material = b.mat
+	var x: float = b.get("x", 0.0)
+	var z: float = b.z
+	var hx: float = b.hx
+	var hz: float = b.hz
+	var pt: float = b.get("parapet_t", 0.35)
+	var off: float = b.get("parapet_off", 0.2)
+	var margin: float = b.get("parapet_margin", 0.45)
+	var z0 := z - hz
+	var z1 := z + hz
+	var ex := hx + margin
+	var y := top + 0.45
+	_box(Vector3(ex * 2, 0.9, pt), Vector3(x, y, z1 + off), mat)
+	for s in [-1.0, 1.0]:
+		_box(Vector3(pt, 0.9, hz * 2 + margin * 2), Vector3(x + s * (hx + off), y, z), mat)
+	_box(Vector3(gap0 + ex, 0.9, pt), Vector3(x + (gap0 - ex) / 2, y, z0 - off), mat)
+	_box(Vector3(ex - gap1, 0.9, pt), Vector3(x + (gap1 + ex) / 2, y, z0 - off), mat)
+
+
+## A ramp `width` wide and `run` long climbing the back wall of a _shell()
+## building to its roof at `top`, centred on x = `ramp_x`, ending 0.3 m short
+## of the wall. Keeps trees and props off its footprint.
+func _roof_ramp(b: Dictionary, ramp_x: float, top: float, mat: Material, width := 3.0, run := 10.0) -> void:
+	var y0: float = b.get("y0", 0.0)
+	var z0: float = b.z - b.hz
+	_ramp(Vector3(ramp_x, y0, z0 - 0.3 - run), Vector3(0, 0, 1), run, top - y0, width, mat)
+	_occupy(Vector2(ramp_x, z0 - (run * 0.5 + 0.5)), Vector2(width / 2 + 1.0, run * 0.5 + 1.0))
+
+
+## A sloping canvas awning on two posts over the front door of a _shell()
+## building, with a lamp under it.
+func _awning(b: Dictionary, cloth: Material, lamp: Color, energy: float) -> void:
+	var x: float = b.get("x", 0.0)
+	var y0: float = b.get("y0", 0.0)
+	var z1: float = b.z + b.hz
+	for s in [-1.0, 1.0]:
+		_cyl(0.07, 2.6, Vector3(x + s * 2.4, y0 + 1.3, z1 + 2.4), mats.metal_dark, true)
+	_deco_mesh(m_box, cloth, Vector3(x, y0 + 2.75, z1 + 1.25), Vector3(5.4, 0.04, 2.6), Vector3(-0.22, 0, 0), null, true)
+	_light(Vector3(x, y0 + 2.5, z1 + 0.7), lamp, energy, 9.0)
+
+
+## A steel desk on the ground centred on (x, z), with three screens tilted up
+## along its +z edge.
+func _comms_desk(x: float, z: float, screen: Material) -> void:
+	_box(Vector3(3.2, 0.85, 0.9), Vector3(x, 0.43, z), mats.metal_dark)
+	for i in 3:
+		_deco_mesh(m_box, screen, Vector3(x - 1.0 + i * 1.0, 1.15, z + 0.3), Vector3(0.8, 0.5, 0.05), Vector3(-0.2, 0, 0), null, false)
 
 
 # ---------------------------------------------------------------- batching

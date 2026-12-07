@@ -217,106 +217,31 @@ func _station() -> void:
 	var hx := 8.0
 	var hz := 5.5
 	var z0 := STATION_Z - hz
-	var z1 := STATION_Z + hz
+	# a 3 m front door and 2.4 m side doors, narrower than DOOR_W: only the
+	# smaller enemies path through them
+	var b := {"z": STATION_Z, "hx": hx, "hz": hz, "h": h, "t": t, "mat": c, "door": 3.0, "side_door": 2.4, "header": 0.4}
 	_occupy(Vector2(0, STATION_Z), Vector2(10, 8))
-	_box(Vector3(hx * 2 + t, h, t), Vector3(0, h / 2, z0), c)
-	for s in [-1.0, 1.0]:
-		# front wall either side of a 3 m doorway
-		_box(Vector3(hx - 1.5, h, t), Vector3(s * (1.5 + (hx - 1.5) / 2), h / 2, z1), c)
-		# side walls either side of a 2.4 m doorway
-		var seg := (hz * 2 - 2.4) / 2
-		_box(Vector3(t, h, seg), Vector3(s * hx, h / 2, STATION_Z - 1.2 - seg / 2), c)
-		_box(Vector3(t, h, seg), Vector3(s * hx, h / 2, STATION_Z + 1.2 + seg / 2), c)
-		_box(Vector3(t, 0.4, 2.4), Vector3(s * hx, h - 0.2, STATION_Z), c)
-	# door headers start at 3.0 m so a bulwark (2.7 m tall) fits through
-	_box(Vector3(3.0, 0.4, t), Vector3(0, h - 0.2, z1), c)
+	var top := _shell(b)
 	_box(Vector3(hx * 2, 0.12, hz * 2), Vector3(0, 0.06, STATION_Z), c, Vector3.ZERO, false)
-	_box(Vector3(hx * 2 + t + 0.4, 0.4, hz * 2 + t + 0.4), Vector3(0, h + 0.2, STATION_Z), c)
-	var top := h + 0.4
-	var ex := hx + 0.45
-	_box(Vector3(ex * 2, 0.9, 0.35), Vector3(0, top + 0.45, z1 + 0.2), c)
-	for s in [-1.0, 1.0]:
-		_box(Vector3(0.35, 0.9, hz * 2 + 0.9), Vector3(s * (hx + 0.2), top + 0.45, STATION_Z), c)
 	# back parapet leaves a gap where the ramp arrives
-	_box(Vector3(3.4 + ex, 0.9, 0.35), Vector3((3.4 - ex) / 2, top + 0.45, z0 - 0.2), c)
-	_box(Vector3(ex - 6.6, 0.9, 0.35), Vector3((6.6 + ex) / 2, top + 0.45, z0 - 0.2), c)
-	_ramp(Vector3(5.0, 0, z0 - 0.3 - 10.0), Vector3(0, 0, 1), 10.0, top, 3.0, mats.metal)
-	_occupy(Vector2(5, z0 - 5.5), Vector2(2.5, 6))
+	_parapet(b, top, 3.4, 6.6)
+	_roof_ramp(b, 5.0, top, mats.metal)
 	# inside: weapons rack, ammo cache, radio desks
 	_armory(z0 + t / 2)
 	_ammo_cache("human", Vector3(6.4, 0.12, STATION_Z + 3.2), PI / 2)
-	_box(Vector3(3.2, 0.85, 0.9), Vector3(-5.6, 0.43, STATION_Z + 3.4), mats.metal_dark)
+	_comms_desk(-5.6, STATION_Z + 3.4, mats.glass)
 	_box(Vector3(0.9, 0.85, 2.6), Vector3(-7.0, 0.43, STATION_Z - 3.8), mats.metal_dark)
-	for i in 3:
-		_deco_mesh(m_box, mats.glass, Vector3(-6.6 + i * 1.0, 1.15, STATION_Z + 3.7), Vector3(0.8, 0.5, 0.05), Vector3(-0.2, 0, 0), null, false)
 	_light(Vector3(0, h - 0.3, STATION_Z), Color(1.0, 0.88, 0.68), 1.6, 11.0, true)
 	_light(Vector3(-5.6, h - 0.3, STATION_Z + 3.2), Color(0.6, 0.85, 1.0), 0.7, 5.0)
 	# canvas awning over the front door
-	for s in [-1.0, 1.0]:
-		_cyl(0.07, 2.6, Vector3(s * 2.4, 1.3, z1 + 2.4), mats.metal_dark, true)
-	_deco_mesh(m_box, mats.canvas, Vector3(0, 2.75, z1 + 1.25), Vector3(5.4, 0.04, 2.6), Vector3(-0.22, 0, 0), null, true)
-	_light(Vector3(0, 2.5, z1 + 0.7), Color(1.0, 0.75, 0.45), 1.1, 9.0)
+	_awning(b, mats.canvas, Color(1.0, 0.75, 0.45), 1.1)
 	# roof: radio mast, dish and solar panels
-	_mast(Vector3(-5.8, top, z0 + 1.6))
-	_dish(Vector3(-1.5, top, STATION_Z + 2.6))
+	_radio_mast(Vector3(-5.8, top, z0 + 1.6))
+	_dish(Vector3(-1.5, top, STATION_Z + 2.6), 1.0, 20)
 	for i in 4:
 		var pz := STATION_Z - 2.6 + i * 1.5
 		_box(Vector3(3.2, 0.06, 1.2), Vector3(4.2, top + 0.85, pz), mats.solar, Vector3(-0.45, 0, 0))
 		_box(Vector3(0.1, 0.6, 0.1), Vector3(4.2, top + 0.3, pz + 0.2), mats.metal_dark, Vector3.ZERO, false)
-
-
-## Lattice radio mast with guy wires and a red beacon.
-func _mast(base: Vector3) -> void:
-	var hgt := 14.0
-	var r := 0.45
-	var legs: Array = []
-	for i in 3:
-		var a := TAU * i / 3.0
-		legs.append(Vector3(sin(a) * r, 0, cos(a) * r))
-	for l in legs:
-		_rod(base + l, base + l * 0.3 + Vector3.UP * hgt, 0.05, mats.metal_dark)
-	for k in range(1, 7):
-		var y := k * hgt / 7.0
-		var f := 1.0 - 0.7 * y / hgt
-		for i in 3:
-			_rod(base + legs[i] * f + Vector3.UP * y, base + legs[(i + 1) % 3] * f + Vector3.UP * y, 0.025, mats.metal_dark)
-	_box(Vector3(1.2, 0.5, 1.2), base + Vector3.UP * 0.25, mats.metal_dark)
-	var tip := base + Vector3.UP * (hgt + 0.15)
-	_deco_mesh(m_sph, mats.beacon, tip, Vector3.ONE * 0.16, Vector3.ZERO, null, false)
-	var l := OmniLight3D.new()
-	l.light_color = Color(1.0, 0.2, 0.1)
-	l.light_energy = 1.5
-	l.omni_range = 7.0
-	l.position = tip
-	l.add_to_group("lamp")
-	l.set_meta("base_energy", 1.5)
-	deco.add_child(l)
-
-
-## Satellite dish on a short post, tipped towards the sky.
-func _dish(base: Vector3) -> void:
-	_box(Vector3(0.5, 1.4, 0.5), base + Vector3.UP * 0.7, mats.metal_dark)
-	var dish := CylinderMesh.new()
-	dish.top_radius = 1.7
-	dish.bottom_radius = 0.25
-	dish.height = 0.55
-	dish.radial_segments = 20
-	dish.cap_top = false
-	var mi := _deco_mesh(dish, mats.dish, base + Vector3.UP * 1.9, Vector3.ONE, Vector3(-0.85, 0.6, 0))
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
-	_rod(base + Vector3.UP * 1.9, base + Vector3.UP * 1.9 + Basis.from_euler(Vector3(-0.85, 0.6, 0)) * Vector3.UP * 1.4, 0.03, mats.metal_dark)
-
-
-## A thin cylinder from `a` to `b` (decoration only).
-func _rod(a: Vector3, b: Vector3, r: float, mat: Material) -> void:
-	var y := b - a
-	var length := y.length()
-	y /= length
-	var ref := Vector3.FORWARD if absf(y.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT
-	var x := y.cross(ref).normalized()
-	var z := x.cross(y)
-	var mi := _deco_mesh(m_cyl, mat, (a + b) * 0.5, Vector3.ONE, Vector3.ZERO, null, false)
-	mi.basis = Basis(x * r, y * length, z * r)
 
 
 func _towers() -> void:
@@ -342,11 +267,7 @@ func _yard() -> void:
 	_barrier(Vector3(21, 0, -4), Vector3(22, 0, 2))
 	_barrier(Vector3(-4, 0, -18), Vector3(4, 0, -19))
 	_sandbag_arc(Vector3(0, 0, 13), 6.5, -0.9, 0.9, 7)
-	for p in [Vector3(-9, 0, 11), Vector3(10, 0, 4), Vector3(-6, 0, -15), Vector3(12, 0, -16), Vector3(-21, 0, 8)]:
-		_box(Vector3(1.3, 1.3, 1.3), p + Vector3.UP * 0.65, mats.crate, Vector3(0, rng.randf() * 1.5, 0))
-		if rng.randf() < 0.6:
-			_box(Vector3(1.3, 1.3, 1.3), p + Vector3(0.7, 0.65, 0.9), mats.crate, Vector3(0, rng.randf() * 1.5, 0))
-		_occupy(Vector2(p.x, p.z), Vector2(2.5, 2.5))
+	_crate_stacks([Vector3(-9, 0, 11), Vector3(10, 0, 4), Vector3(-6, 0, -15), Vector3(12, 0, -16), Vector3(-21, 0, 8)])
 	# fuel tanks and generator by the east wall
 	for i in 2:
 		_cyl(1.1, 4.0, Vector3(-11.5 + i * 2.6, 1.15, -7.5), mats.olive, true, Vector3(PI / 2, 0, 0))
@@ -354,22 +275,7 @@ func _yard() -> void:
 	_box(Vector3(2.0, 1.5, 1.3), Vector3(11.5, 0.75, -6), mats.metal_dark)
 	_light(Vector3(11.5, 1.75, -6), Color(0.6, 1.0, 0.6), 0.6, 4.0)
 	_occupy(Vector2(11.5, -6), Vector2(1.5, 1.2))
-	for lp in [Vector3(-11, 0, 16), Vector3(12, 0, 14), Vector3(-12, 0, -16), Vector3(13, 0, -19)]:
-		_cyl(0.08, 4.0, lp + Vector3.UP * 2.0, mats.metal_dark, true)
-		_light(lp + Vector3(0, 4.05, 0), Color(1.0, 0.8, 0.55), 1.4, 12.0, true)
-
-
-## 20-foot shipping container: one collider, corrugated sides and door bars.
-func _container(pos: Vector3, yaw: float, mat: Material) -> void:
-	var size := Vector3(6.1, 2.6, 2.45)
-	var body := _box(size, pos + Vector3.UP * size.y * 0.5, mat, Vector3(0, yaw, 0))
-	for i in 12:
-		var x := -2.75 + i * 0.5
-		for s in [-1.0, 1.0]:
-			_box(Vector3(0.18, 2.3, 0.06), Vector3(x, 0, s * (size.z * 0.5 + 0.02)), mat, Vector3.ZERO, false, body)
-	for k in 4:
-		_box(Vector3(0.05, 2.2, 0.06), Vector3(size.x * 0.5 + 0.03, 0, -0.9 + k * 0.6), mats.metal_dark, Vector3.ZERO, false, body)
-	_occupy(Vector2(pos.x, pos.z), Vector2(3.4, 3.4))
+	_lamp_posts([Vector3(-11, 0, 16), Vector3(12, 0, 14), Vector3(-12, 0, -16), Vector3(13, 0, -19)], Color(1.0, 0.8, 0.55))
 
 
 ## Stalled cargo truck: cab, flatbed with a canvas cover, six wheels.
