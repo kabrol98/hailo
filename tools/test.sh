@@ -1,0 +1,169 @@
+#!/usr/bin/env bash
+# Run the project's test suites the same way CI does, in parallel, and print
+# one summary. Every Godot run goes through tools/ci/godot_run.sh, so a run
+# fails on a FAIL line, an error in the log, a timeout or a missing DONE line.
+#
+# Usage:
+#   tools/test.sh [quick|full] [--level=<id>[,<id>]] [--only=<regex>] [-j N] [--list]
+#
+#   quick (default)  script check, weapontest, padtest, and per level: navtest,
+#                    leveltest (when tests/leveltest.gd exists) and a bot run.
+#                    About 30 s on an M-series Mac.
+#   full             quick + per level: a nightmare late-wave run and an easy
+#                    night run, and longer bot runs.
+#   --level=a,b      only these levels (default: every id in Levels.ORDER)
+#   --only=REGEX     only jobs whose name matches (e.g. --only=navtest)
+#   -j N             parallel Godot processes (default 4)
+#   --list           print the jobs and exit
+#
+# Env: GODOT (binary; default: `godot` on PATH, else /Applications/Godot.app),
+#      LOG_DIR (default build/test-logs).
+#
+# Bot runs use `--fixed-fps 60`: each frame advances exactly 1/60 s of game
+# time and headless frames aren't paced, so 120 game-seconds take ~6 s.
+# Each Godot process gets its own throwaway HOME, so tests never touch your
+# saved settings / best scores and parallel runs don't share a user dir.
+#
+# Bash 3.2 compatible (macOS /bin/bash).
+set -uo pipefail
+cd "$(dirname "$0")/.." || exit 1
+ROOT=$PWD
+
+if [ -z "${GODOT:-}" ]; then
+	if command -v godot >/dev/null 2>&1; then GODOT=$(command -v godot)
+	elif [ -x /Applications/Godot.app/Contents/MacOS/Godot ]; then GODOT=/Applications/Godot.app/Contents/MacOS/Godot
+	else echo "test.sh: no Godot found; set GODOT=/path/to/godot" >&2; exit 2
+	fi
+fi
+export GODOT
+LOG_DIR="${LOG_DIR:-build/test-logs}"
+export LOG_DIR
+
+# --- one job (called back through xargs) -----------------------------------
+if [ "${1:-}" = "--job" ]; then
+	# $2 = line number in the job spec file $3:
+	#   name <TAB> timeout <TAB> expect regex <TAB> godot args (space separated)
+	IFS=$'\t' read -r name limit expect args <<EOF
+$(sed -n "${2}p" "$3")
+EOF
+	home="$ROOT/build/test-home/$name"
+	mkdir -p "$home"
+	# shellcheck disable=SC2086  # godot args are a space-separated list on purpose
+	HOME="$home" tools/ci/godot_run.sh --name="$name" --timeout="$limit" --expect="$expect" -- $args \
+		> "$LOG_DIR/$name.out" 2>&1
+	code=$?
+	echo "$code" > "$LOG_DIR/$name.rc"
+	tail -1 "$LOG_DIR/$name.out" | sed "s/^/  $([ $code -eq 0 ] && echo '✓' || echo '✗') /"
+	exit 0
+fi
+
+suite=quick
+levels=""
+only=""
+jobs=4
+list=0
+while [ $# -gt 0 ]; do
+	case "$1" in
+		quick|full) suite=$1 ;;
+		--level=*) levels=$(echo "${1#*=}" | tr ',' ' ') ;;
+		--only=*) only=${1#*=} ;;
+		-j) shift; jobs=$1 ;;
+		-j*) jobs=${1#-j} ;;
+		--list) list=1 ;;
+		-h|--help) sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+		*) echo "test.sh: unknown argument $1 (see --help)" >&2; exit 2 ;;
+	esac
+	shift
+done
+if [ -z "$levels" ]; then
+	levels=$(sed -n 's/^const ORDER := \[\(.*\)\]/\1/p' scripts/levels.gd | tr -d '"' | tr ',' ' ')
+fi
+[ -n "$levels" ] || { echo "test.sh: couldn't read Levels.ORDER from scripts/levels.gd" >&2; exit 2; }
+
+# --- job list: name <TAB> timeout <TAB> expect <TAB> godot args -------------
+spec=$(mktemp "${TMPDIR:-/tmp}/hailo-tests.XXXXXX")
+trap 'rm -f "$spec"' EXIT
+add() { printf '%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" >> "$spec"; }
+
+BOT='--headless --fixed-fps 60 --audio-driver Dummy --'
+add weapontest 300 'WEAPONTEST DONE: 0 failure' '--headless -- --weapontest'
+add padtest 300 'PADTEST DONE: 0 failure' '--headless -- --padtest'
+for l in $levels; do
+	add "navtest-$l" 180 'NAVTEST DONE: 0 failure' "--headless -- --navtest --level=$l"
+	if [ -f tests/leveltest.gd ]; then
+		add "leveltest-$l" 180 'LEVELTEST DONE: 0 failure' "--headless -- --test=leveltest --level=$l"
+	fi
+	if [ "$suite" = full ]; then
+		add "bot-$l" 300 'AUTOTEST DONE: .*kills=[1-9]' "$BOT --autotest --godmode --level=$l --seconds=300"
+		add "bot-nightmare-$l" 300 'AUTOTEST DONE' "$BOT --autotest --difficulty=nightmare --wave=6 --level=$l --seconds=120"
+		add "bot-easy-night-$l" 300 'AUTOTEST DONE' "$BOT --autotest --godmode --difficulty=easy --tod=night --level=$l --seconds=90"
+	else
+		add "bot-$l" 300 'AUTOTEST DONE: .*kills=[1-9]' "$BOT --autotest --godmode --level=$l --seconds=120"
+	fi
+done
+if [ -n "$only" ]; then
+	grep -E "^[^	]*($only)" "$spec" > "$spec.f"; mv "$spec.f" "$spec"
+fi
+n=$(wc -l < "$spec" | tr -d ' ')
+
+if [ $list -eq 1 ]; then
+	cut -f1,4 "$spec" | sed 's/	/   godot /'
+	echo "+ scripts (tools/ci/check_scripts.sh)"
+	exit 0
+fi
+
+mkdir -p "$LOG_DIR" build && touch build/.gdignore
+rm -f "$LOG_DIR"/*.rc "$LOG_DIR"/*.out
+# fresh user dirs every run, so no saved run / settings carry over between runs
+rm -rf build/test-home
+start=$(date +%s)
+echo "Godot: $GODOT"
+echo "Levels: $levels   suite: $suite   jobs: $n (+ script check)   parallel: $jobs"
+[ -d assets/third_party ] || echo "note: no assets/third_party — testing the procedural fallback (run tools/setup_worktree.sh for the asset packs)"
+
+# Import first (fast when nothing changed); a broken import fails everything after it.
+if ! HOME="$ROOT/build/test-home/import" tools/ci/godot_run.sh --name=import --timeout=900 -- --headless --import > "$LOG_DIR/import.out" 2>&1; then
+	echo "✗ import failed:"; grep -E '^FAIL|ERROR' "$LOG_DIR/import.out" | head -20
+	exit 1
+fi
+
+# Script check runs alongside the Godot jobs.
+fail=0
+ran_scripts=0
+if [ -z "$only" ] || echo scripts | grep -qE "$only"; then
+	mkdir -p "$ROOT/build/test-home/scripts"
+	( HOME="$ROOT/build/test-home/scripts" tools/ci/check_scripts.sh > "$LOG_DIR/scripts.out" 2>&1; echo $? > "$LOG_DIR/scripts.rc" ) &
+	scripts_pid=$!
+	ran_scripts=1
+fi
+
+seq 1 "$n" | xargs -P "$jobs" -I{} "$0" --job {} "$spec"
+
+if [ -n "${scripts_pid:-}" ]; then
+	wait "$scripts_pid"
+	tail -1 "$LOG_DIR/scripts.out" | sed "s/^/  $([ "$(cat "$LOG_DIR/scripts.rc")" = 0 ] && echo '✓' || echo '✗') scripts: /"
+fi
+
+failed=""
+for rc in "$LOG_DIR"/*.rc; do
+	[ "$(cat "$rc")" = 0 ] && continue
+	fail=1
+	failed="$failed $(basename "$rc" .rc)"
+done
+for name in $failed; do
+	echo
+	[ -n "${GITHUB_ACTIONS:-}" ] && echo "::group::$name (failed)"
+	echo "── $name ── log: $LOG_DIR/$name.log"
+	if [ -n "${GITHUB_ACTIONS:-}" ]; then
+		cat "$LOG_DIR/$name.out"   # carries the ::error annotations
+		echo "::endgroup::"
+	else
+		grep -E '^FAIL|✗|ERROR|STUCK|timed out|expected output' "$LOG_DIR/$name.out" | head -25
+	fi
+done
+echo
+echo "$([ $fail -eq 0 ] && echo "ALL PASSED" || echo "FAILED:$failed") — $((n + ran_scripts)) jobs in $(( $(date +%s) - start ))s (logs: $LOG_DIR)"
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+	echo "- $([ $fail -eq 0 ] && echo ✅ || echo ❌) tools/test.sh $suite: $((n + ran_scripts)) jobs$([ $fail -eq 0 ] || echo ", failed:$failed")" >> "$GITHUB_STEP_SUMMARY"
+fi
+exit $fail

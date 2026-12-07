@@ -3,3 +3,4 @@ dist/
 assets/third_party/
 assets/.cache/
 build/
+.claude/worktrees/
