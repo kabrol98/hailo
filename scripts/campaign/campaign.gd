@@ -33,6 +33,7 @@ const SiteScript = preload("res://scripts/campaign/site.gd")
 const Progression = preload("res://scripts/campaign/progression.gd")
 const GadgetsScript = preload("res://scripts/campaign/gadgets.gd")
 const TutorialScript = preload("res://scripts/campaign/tutorial.gd")
+const ApexScript = preload("res://scripts/campaign/apex.gd")
 const EnemyScript = preload("res://scripts/enemy.gd")
 const AmmoCache = preload("res://scripts/ammo_cache.gd")
 const Difficulty = preload("res://scripts/difficulty.gd")
@@ -224,6 +225,8 @@ func _build_objectives() -> void:
 		lists.uplink = arena.uplinks()
 	if arena.has_method("sites"):
 		lists.site = arena.sites()
+	if arena.has_method("apex") and not arena.apex().is_empty():
+		lists["apex"] = [arena.apex()]
 	for k in lists:
 		for spec in lists[k]:
 			var o: Node
@@ -235,6 +238,8 @@ func _build_objectives() -> void:
 					o.waves = waves
 				"uplink":
 					o = UplinkScript.new()
+				"apex":
+					o = ApexScript.new()
 				_:
 					o = SiteScript.new()
 			var s := (spec as Dictionary).duplicate()
@@ -264,6 +269,8 @@ func _build_objectives() -> void:
 					holdouts.append(o)
 				"uplink":
 					uplinks.append(o)
+				"apex":
+					pass
 				_:
 					sites.append(o)
 
@@ -348,8 +355,8 @@ func _drive_bot() -> void:
 	if _respawning:
 		return
 	var dry: bool = player.weapons.all(func(st): return Weapons.is_empty(st))
-	# don't start a holdout low (there is no cache in the ring)
-	var low: bool = goal != null and goal.kind == "holdout" and goal.state == "dormant" and _ammo_frac() < 0.6
+	# don't start a holdout or an apex fight low (no cache, no fast travel)
+	var low: bool = goal != null and goal.kind in ["holdout", "apex"] and goal.state == "dormant" and _ammo_frac() < 0.6
 	if not dry and not low:
 		return
 	var pp := player.global_position
@@ -365,9 +372,10 @@ func _drive_bot() -> void:
 		pts.sort_custom(func(a, b): return _flat(a.at, pp) < _flat(b.at, pp))
 		print("CAMPAIGN bot out of ammo: travelling to %s" % pts[0].id)
 		travel(pts[0].id)
-	elif goal == null or not goal.blocks_travel():
+	elif goal == null or not goal.blocks_travel() or goal.kind == "apex":
 		# enemies close and nothing to shoot them with: walk back to an
-		# outpost and restock there (the bot stops fighting while dry)
+		# outpost and restock there (the bot stops fighting while dry; out
+		# of an apex arena, which resets the boss and frees fast travel)
 		var home := {}
 		for o in outposts:
 			if o.captured and (home.is_empty() or _flat(o.at, pp) < _flat(home.at, pp)):
@@ -641,7 +649,7 @@ func travel_blocked() -> String:
 		return "You're down"
 	for o in objectives:
 		if o.blocks_travel():
-			return "A holdout is running"
+			return "A boss fight is on" if o.kind == "apex" else "A holdout is running"
 	var pp := player.global_position
 	for e in get_tree().get_nodes_in_group("enemy"):
 		if not is_instance_valid(e) or not e.alive:

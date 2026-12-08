@@ -4,8 +4,9 @@ extends RefCounted
 ## head), strafes, fires when on target, aims at range, melees up close,
 ## throws the odd grenade, reloads and swaps away from empty or overheated
 ## weapons. With no enemy in sight it shoots a hive growth it can see (campaign
-## zones), else walks toward the nearest one, else back toward the middle of
-## the map. In a campaign it walks the navmesh to player.bot_goal (the tracked
+## zones: hearts, pods, a boss's egg sacs and, once they're burst, the boss
+## itself; all in the "hive_part" group), else walks toward the nearest one,
+## else back toward the middle of the map. In a campaign it walks the navmesh to player.bot_goal (the tracked
 ## objective) instead.
 
 const Weapons = preload("res://scripts/weapons.gd")
@@ -77,7 +78,8 @@ func drive(delta: float) -> void:
 				near_d = d
 				wander = gp
 			if d < g_d and d < reach:
-				var q := PhysicsRayQueryParameters3D.create(camera.global_position, gp, 1, [g.get_rid()])
+				# enemies' layer too: a boss's egg sac behind her body is hidden
+				var q := PhysicsRayQueryParameters3D.create(camera.global_position, gp, 1 | 4, [g.get_rid()])
 				if space.intersect_ray(q).is_empty():
 					g_best = g
 					g_d = d

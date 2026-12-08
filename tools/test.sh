@@ -9,7 +9,7 @@
 #   quick (default)  script check, weapontest, padtest, gamerules, stucktest, and per level:
 #                    navtest, leveltest (when tests/leveltest.gd exists) and a
 #                    bot run from wave 3 (bulwarks and lancers); per campaign
-#                    zone: zonetest, awaretest, objtest, savetest and bot runs
+#                    zone: zonetest, awaretest, objtest, savetest, apextest and bot runs
 #                    at its hive, through its holdout and from the start
 #                    (campaign-bot). About 40 s on an M-series Mac.
 #   full             quick + per level: a nightmare late-wave run and an easy
@@ -132,6 +132,11 @@ for z in $zones; do
 	add "objtest-$z" 300 'OBJTEST DONE: 0 failure' "$BOT --test=objtest --zone=$z --at=landing"
 	add "savetest-$z" 300 'SAVETEST DONE: 0 failure' "$BOT --test=savetest --zone=$z"
 	add "progtest-$z" 300 'PROGTEST DONE: 0 failure' "$BOT --test=progtest --zone=$z --at=landing"
+	if grep -q '^func apex()' "scripts/campaign/zones/$z.gd"; then
+		# the zone's boss fight: start, leash and death resets, weak points,
+		# phases, payout and save; the signature weapon's sticky spores
+		add "apextest-$z" 300 'APEXTEST DONE: 0 failure' "$BOT --test=apextest --zone=$z --at=landing"
+	fi
 	add "bot-hive-$z" 300 'AUTOTEST DONE: .*kills=[1-9]' "$BOT --autotest --godmode --zone=$z --at=hive_approach --track=hive.ruins --seconds=240"
 	# the campaign from the start: the bot follows the tracked objective
 	add "campaign-bot-$z" 300 'AUTOTEST DONE: .*objectives=[1-9]' "$BOT --autotest --godmode --zone=$z --seconds=300"

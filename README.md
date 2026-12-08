@@ -572,6 +572,8 @@ scripts/campaign/hive.gd, hive_part.gd  hive: garrison, heart, spawner pods, cle
 scripts/campaign/holdout.gd   holdout: beacon, barrier ring, waves through breaches
 scripts/campaign/uplink.gd    uplink: hold the ring 60 s through light waves; reveals, fast travel
 scripts/campaign/site.gd      minor sites: lancer nest, seed pod, supply cache, intel log
+scripts/campaign/apex.gd      apex hunt: a boss in its arena; starts on entry, resets past 80 m or on death; key, unlock, cores
+scripts/campaign/bosses/*.gd  one script per boss (brood_mother.gd: egg sacs, brood, charge and acid phases)
 scripts/campaign/clock.gd     40-minute day/night clock (drives atmosphere.apply_clock)
 scripts/campaign/save.gd      campaign save (user://campaign.cfg + .bak, versioned)
 scripts/campaign/campaign_hud.gd  compass, clock, prompts, radio lines, fades
@@ -583,6 +585,7 @@ tests/awaretest.gd   enemy awareness, squads, holdout, hive (godot --headless --
 tests/objtest.gd     every objective type: start, complete, reset on death; outposts, fast travel, clock
 tests/savetest.gd    campaign save round trip, the v1 fixture (tests/fixtures/), backup fallback
 tests/progtest.gd    catalogue, buying, upgrades on and off, mods, gadgets, rewards, salvage case, economy save
+tests/apextest.gd    apex hunt: start, leash and death resets, weak points, brood, phases, payout, save; sticky spores
 tests/views.gd       fixed-camera stills, every view x time of day (godot -- --autotest --godmode --views --shots=<dir> --level=<id>)
 ```
 
@@ -854,7 +857,17 @@ past 170 m; survivors keep their health. A holdout's beacon asks for a second
 press before the barriers trap you. A zone build prints per-chunk costs
 (`Zone chunks:`) and zonetest times one chunk's navmesh bake (`CHUNK nav`).
 `AUTOTEST` runs in a zone add `CAMPAIGN` lines (squads active, enemy states)
-and `HIVE` / `HOLDOUT` lines. Wave mode is unchanged: its enemies start in
+and `HIVE` / `HOLDOUT` / `APEX` lines.
+Apex hunt: the jungle's boss, the Brood Mother, sleeps in a clearing in the
+south-west (`--at=apex_approach` starts outside it, `--at=apex` inside); the
+Temple Recorder reveals it. Walking in starts the fight (the boss bar shows at
+the bottom of the screen and fast travel is off); walking 80 m out or dying
+resets her. Her four egg sacs birth stalker pairs and keep her armoured (the
+body takes a tenth of the damage) until they burst; at 50% she charges, at
+25% she spits acid pools. The kill pays the jungle key, 10 cores and the Brood
+Launcher (an alien battery weapon whose spores stick to what they hit and
+burst 1.5 s later), dropped on the spot. `tools/test.sh` runs `apextest-<zone>`
+for every zone with an `apex()`. Wave mode is unchanged: its enemies start in
 combat and always know where you are.
 
 `--test=<name>[,<name>...]` runs tests/<name>.gd (one after another); `--test=leveltest [--level=<id>]` checks each level's registry entry, layout, navmesh bakes and that the biggest enemies fit along every spawn path on the navmesh they use.

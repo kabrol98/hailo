@@ -239,7 +239,8 @@ func _fire(w: Dictionary, charged := false) -> void:
 					var c: Object = hit.collider
 					if c != null and c.has_method("take_damage"):
 						player.register_hit(c.take_damage(dmg, "ballistic", player.global_position, end))
-					if not (c is Node and (c as Node).is_in_group("enemy")):
+					# no bullet holes on enemies or a (moving) campaign boss
+					if not (c is Node and ((c as Node).is_in_group("enemy") or (c as Node).is_in_group("boss"))):
 						Decals.bullet_hole(player, end, hit.normal)
 					if i < 4:
 						Effects.impact(player, end, hit.normal, Color(1.0, 0.7, 0.3))
@@ -274,7 +275,7 @@ func _fire(w: Dictionary, charged := false) -> void:
 			player.get_parent().add_child(p)
 			p.global_position = _clear_spawn(mz)
 			Gamepad.rumble(0.25, 0.3 if charged else 0.05, 0.12 if charged else 0.07)
-		"lob":
+		"lob", "sticky_lob":
 			var b := camera.global_transform.basis
 			var dir := (-b.z + b.y * 0.12).normalized()
 			var p := ProjectileScript.new()
@@ -291,6 +292,10 @@ func _fire(w: Dictionary, charged := false) -> void:
 			p.from_player = true
 			p.shooter = player
 			p.source_pos = player.global_position
+			if w.mode == "sticky_lob":
+				p.sticky = true
+				p.fuse = float(w.fuse)
+				p.stretch = 1.0
 			player.get_parent().add_child(p)
 			p.global_position = _clear_spawn(mz)
 			Gamepad.rumble(0.3, 0.5, 0.15)
