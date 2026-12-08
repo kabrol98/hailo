@@ -57,6 +57,9 @@ const RETAKE_CORES := 1
 const FN_SALVAGE := 300
 const FN_CORES := 2
 const FN_COUNTDOWN := 5.0
+## After a lost First Night the player respawns inside its ring: this long to
+## restock before it can start again (it re-arms only while they're alive).
+const FN_REARM := 30.0
 const POD_WINDOW := 300.0
 const POD_HP := 300.0
 const POD_CORES := 2
@@ -118,6 +121,7 @@ var _pending_patrols: Array = []
 ## The event holdout running (First Night or a counterattack), or null.
 var _holdout: Node = null
 var _fn_t := 0.0
+var _fn_rearm := 0.0
 var _serial := 0
 var _t := 0.0
 var _no_first_night := false
@@ -263,6 +267,11 @@ func _tick_first_night(dt: float) -> void:
 		_fn_t = 0.0
 		return
 	var spec: Dictionary = cfg.first_night
+	if _fn_rearm > 0.0:
+		if _alive():
+			_fn_rearm -= dt
+		_fn_t = 0.0
+		return
 	if _alive() and _flat(player.global_position, fn_center()) <= float(spec.radius) - 3.0:
 		if _fn_t == 0.0:
 			player.notify("HOLD THE COURTYARD  ·  barriers rise in %d s" % int(FN_COUNTDOWN))
@@ -552,7 +561,11 @@ func _on_player_died() -> void:
 	if first_night == "running":
 		_abort_holdout()
 		first_night = "pending"
+		_fn_rearm = FN_REARM
 		print("EVENT first night reset")
+		get_tree().create_timer(2.0).timeout.connect(func():
+			if first_night == "pending" and is_instance_valid(player):
+				player.notify("THE THORN REGROUP  ·  restock: they come again in %d s" % int(FN_REARM)))
 	elif ca.get("state", "") == "running":
 		_abort_holdout()
 		_ca_fail("lost")

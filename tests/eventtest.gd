@@ -166,6 +166,19 @@ func _first_night() -> void:
 	_check("standing in the courtyard raises the barriers", t >= ev.FN_COUNTDOWN - 1.0 and ev._holdout != null
 		and ev._holdout.walls.any(func(w): return w is StaticBody3D), "%.1f s" % t)
 	_check("fast travel is blocked while it runs", camp.travel_blocked() != "", camp.travel_blocked())
+	# lose it: the respawn is inside its ring, so it waits FN_REARM before
+	# rising again (it used to restart 5 s after every respawn)
+	player.godmode = false
+	player.take_damage(1e6, "ballistic", player.global_position + Vector3.FORWARD)
+	await _secs(0.5)
+	main.restart()
+	await _secs(1.0)
+	player.godmode = true
+	await _teleport(ev.fn_center() + Vector3(0, 0, 7))
+	_check("dying resets it to pending", ev.first_night == "pending" and ev._holdout == null, ev.first_night)
+	t = await _until(func(): return ev.first_night == "running", ev.FN_REARM + ev.FN_COUNTDOWN + 8.0)
+	_check("after a respawn it gives time to restock before rising again", t >= ev.FN_REARM,
+		"%.1f s" % t)
 	_cleared = 0
 	t = await _until(func():
 		_kill_waves()
