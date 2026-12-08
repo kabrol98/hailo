@@ -9,12 +9,14 @@ extends RefCounted
 ##   player     zone, position, health, shield, grenades, weapons
 ##   zone.<id>  objectives {id: state}, squads {id: roster}, tracked, visited
 ##   log        intel [ids], flags {}
+##   bank       salvage, carried, cores, keys [zone ids]          (v2)
+##   unlocks    catalogue item id -> level owned                   (v2)
 ## `migrate()` brings any older version up to VERSION; tests/fixtures holds a
 ## v1 file that every later version must keep loading (savetest).
 ##
 ## --campaign-save=<path> points it at another file (tests, bug reports).
 
-const VERSION := 1
+const VERSION := 2
 const DEFAULT_PATH := "user://campaign.cfg"
 
 static var path := DEFAULT_PATH
@@ -82,7 +84,12 @@ static func migrate(d: Dictionary) -> Dictionary:
 	var v := int(meta.get("version", 1))
 	if v > VERSION:
 		push_warning("Campaign save is version %d, newer than this build's %d" % [v, VERSION])
-	# (version steps go here: `if v < 2: ...; v = 2`)
+	if v < 2:
+		# v2: the economy (Phase 2). A v1 campaign starts it at zero.
+		d["bank"] = {"salvage": 0, "carried": 0, "cores": 0, "keys": []}
+		d["unlocks"] = {}
+		v = 2
+	# (later version steps go here: `if v < 3: ...; v = 3`)
 	meta["version"] = VERSION
 	for k in ["difficulty", "play_time", "clock", "day", "created"]:
 		if not meta.has(k):
@@ -92,6 +99,10 @@ static func migrate(d: Dictionary) -> Dictionary:
 		d["player"] = {}
 	if not d.has("log"):
 		d["log"] = {}
+	if not d.has("bank"):
+		d["bank"] = {"salvage": 0, "carried": 0, "cores": 0, "keys": []}
+	if not d.has("unlocks"):
+		d["unlocks"] = {}
 	var lg: Dictionary = d["log"]
 	if not lg.has("intel"):
 		lg["intel"] = []

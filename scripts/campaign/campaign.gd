@@ -20,6 +20,8 @@ extends Node
 
 signal objective_changed(o: Node)
 signal tracked_changed
+## Salvage, cores, keys or unlocks changed (HUD, terminal).
+signal economy_changed
 
 const Save = preload("res://scripts/campaign/save.gd")
 const ClockScript = preload("res://scripts/campaign/clock.gd")
@@ -84,6 +86,16 @@ var _death_pos := Vector3.ZERO
 var _cache_nodes: Array = []
 ## Times the player went down this session.
 var deaths := 0
+## Currencies (design doc "Progression"): salvage earned since the last
+## outpost visit is carried (dropped on death); visiting an outpost banks it.
+## Cores and keys are banked when earned and never lost.
+var salvage_carried := 0
+var salvage_banked := 0
+var cores := 0
+## Apex keys, by zone id.
+var keys: Array = []
+## Catalogue item id -> level owned (progression.gd applies them).
+var unlocks := {}
 
 
 func setup() -> void:
@@ -330,6 +342,7 @@ func _visit(o: Dictionary) -> void:
 	player.restock_all()
 	player.notify("%s  ·  resupplied%s  ·  progress saved" % [o.name.to_upper(), ", healed" if low else ""])
 	print("CAMPAIGN visit %s" % o.id)
+	bank_salvage()
 	save()
 
 
@@ -413,6 +426,50 @@ func play_intel(site: Node) -> void:
 		radio.append([parts[0].strip_edges(), parts[1].strip_edges()] if parts.size() == 2 else ["", str(line)])
 	radio_t = INTEL_LINE_TIME
 	Sfx.play_ui(self, "pickup", -4.0)
+
+
+# ---------------------------------------------------------------- economy
+
+## Reward the player: salvage is carried until the next outpost visit, cores
+## are banked at once. `why` goes on the notification ("Hive cleared").
+func pay(salvage: int, cores_n := 0, why := "") -> void:
+	if salvage <= 0 and cores_n <= 0:
+		return
+	salvage_carried += salvage
+	cores += cores_n
+	var bits: Array = []
+	if salvage > 0:
+		bits.append("+%d SALVAGE" % salvage)
+	if cores_n > 0:
+		bits.append("+%d CORE%s" % [cores_n, "" if cores_n == 1 else "S"])
+	if why != "" and player != null and is_instance_valid(player):
+		player.notify("%s  ·  %s" % [why.to_upper(), "  ".join(PackedStringArray(bits))])
+	if why != "":
+		print("CAMPAIGN pay %d salvage %d cores (%s)" % [salvage, cores_n, why])
+	economy_changed.emit()
+
+
+func grant_key(zone_id: String) -> void:
+	if not keys.has(zone_id):
+		keys.append(zone_id)
+		print("CAMPAIGN key %s" % zone_id)
+		economy_changed.emit()
+
+
+## Give a catalogue item outright (boss drops, objective rewards).
+func unlock(item: String, level := 1) -> void:
+	if int(unlocks.get(item, 0)) >= level:
+		return
+	unlocks[item] = level
+	print("CAMPAIGN unlock %s %d" % [item, level])
+	economy_changed.emit()
+
+
+func bank_salvage() -> void:
+	if salvage_carried > 0:
+		salvage_banked += salvage_carried
+		salvage_carried = 0
+		economy_changed.emit()
 
 
 # ---------------------------------------------------------------- outposts
@@ -591,6 +648,8 @@ func state_dict() -> Dictionary:
 			"weapons": weapons, "outpost": _at_outpost},
 		"zone." + zone: {"objectives": objs, "squads": sqs, "tracked": tracked.id if tracked != null else ""},
 		"log": {"intel": intel_read, "flags": flags},
+		"bank": {"salvage": salvage_banked, "carried": salvage_carried, "cores": cores, "keys": keys},
+		"unlocks": unlocks,
 	}
 
 
@@ -612,6 +671,12 @@ func _load(d: Dictionary) -> void:
 			o.load_state(objs[o.id])
 			if o.is_complete() and not o.outpost.is_empty():
 				outpost(o.id).captured = true
+	var bank: Dictionary = d.get("bank", {})
+	salvage_banked = int(bank.get("salvage", 0))
+	salvage_carried = int(bank.get("carried", 0))
+	cores = int(bank.get("cores", 0))
+	keys = bank.get("keys", [])
+	unlocks = d.get("unlocks", {})
 	var lg: Dictionary = d.get("log", {})
 	intel_read = lg.get("intel", [])
 	flags = lg.get("flags", {})

@@ -120,8 +120,19 @@ func _report() -> void:
 		player.global_position.snapped(Vector3.ONE)])
 
 
+## Salvage per kill (design doc "Currencies"); elites pay ELITE_MULT times.
+const KILL_SALVAGE := {"stalker": 5, "trooper": 10, "lancer": 20, "bulwark": 30}
+const ELITE_MULT := 3
+
+
 func _on_enemy_died(e: Node) -> void:
 	kills += 1
+	var camp := get_parent()
+	if camp != null and camp.has_method("pay"):
+		var s: int = KILL_SALVAGE.get(e.type, 5)
+		if str(e.get("elite")) not in ["", "<null>"]:
+			s *= ELITE_MULT
+		camp.pay(s)
 	if player != null and is_instance_valid(player):
 		player.add_score(int(e.score_value * (1.5 if e.headshot_kill else 1.0)), e.headshot_kill)
 
