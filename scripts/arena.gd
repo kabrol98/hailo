@@ -875,9 +875,19 @@ func _bake_nav() -> void:
 			NavigationServer3D.map_set_up(map, Vector3.UP)
 			NavigationServer3D.map_set_cell_size(map, nm.cell_size)
 			NavigationServer3D.map_set_cell_height(map, nm.cell_height)
-			NavigationServer3D.map_set_edge_connection_margin(map, NavigationServer3D.map_get_edge_connection_margin(world_map))
-			NavigationServer3D.map_set_link_connection_radius(map, NavigationServer3D.map_get_link_connection_radius(world_map))
-			NavigationServer3D.map_set_merge_rasterizer_cell_scale(map, NavigationServer3D.map_get_merge_rasterizer_cell_scale(world_map))
+			# Take these from the project settings, not from world_map: the
+			# world map's own setters are queued until the next server sync, so
+			# at build time its getters still return Godot's defaults. With
+			# the default merge scale (0.1), every setter on this new map
+			# matched NavMap3D's defaults, returned early, and left its merge
+			# cell at the unscaled 0.25 m. That's 100x coarser than the
+			# default map's 2.5 mm (0.25 m cell x the 0.01 scale), so sliver
+			# triangles collapsed and Godot logged "Navigation region
+			# synchronization had N edge error(s)" on arctic and desert.
+			# tools/ci/godot_run.sh fails on that warning now.
+			NavigationServer3D.map_set_edge_connection_margin(map, ProjectSettings.get_setting("navigation/3d/default_edge_connection_margin"))
+			NavigationServer3D.map_set_link_connection_radius(map, ProjectSettings.get_setting("navigation/3d/default_link_connection_radius"))
+			NavigationServer3D.map_set_merge_rasterizer_cell_scale(map, ProjectSettings.get_setting("navigation/3d/merge_rasterizer_cell_scale"))
 			NavigationServer3D.map_set_active(map, true)
 			region = NavigationRegion3D.new()
 			region.name = "Nav%d" % i

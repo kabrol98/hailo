@@ -37,8 +37,11 @@ done
 
 # Known engine noise that isn't a bug in this project. Keep it short and specific.
 ALLOWED='Parameter "m" is null'
-# Lines that mean something went wrong.
-BAD='^(SCRIPT |SHADER |USER )?ERROR:|Program crashed|Parse Error'
+# Lines that mean something went wrong. Navmesh edge errors are a WARNING, but
+# every level syncs without them since the bulwark map takes its merge cell
+# scale from the project settings (arena._bake_nav()), so one now means a
+# broken navigation map setup.
+BAD='^(SCRIPT |SHADER |USER )?ERROR:|Program crashed|Parse Error|^WARNING: Navigation (region|map) synchronization had [0-9]+ edge error'
 
 mkdir -p "$LOG_DIR"
 [ -d build ] && touch build/.gdignore
