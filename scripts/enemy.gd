@@ -90,6 +90,14 @@ var knock := Vector3.ZERO
 var vocal_cd := 0.0
 var stuck_t := 0.0
 var _last_pos := Vector3.ZERO
+## Net-progress window (see _unstick): where it was and how long ago.
+var _prog_pos := Vector3.ZERO
+var _prog_t := 0.0
+const PROGRESS_WINDOW := 3.0
+const PROGRESS_MIN := 1.5
+const PROGRESS_GOAL := 7.0
+const COMMIT_AHEAD := 6.0
+const COMMIT_TIME := 2.5
 # asset-pack model (ModelKit); empty when using the procedural body
 var model := {}
 var anim: AnimationPlayer
@@ -674,6 +682,23 @@ func _unstick(delta: float, move_dir: Vector3) -> void:
 		stuck_t += delta
 	else:
 		stuck_t = maxf(stuck_t - delta * 2.0, 0.0)
+	# dithering: Godot's navmesh A* scores polygons by their entry points, so
+	# near a big polygon's edge it can return a long detour from one spot and
+	# the short way from a step further on. With a repath every 0.3 s the
+	# enemy turns back and forth between the two at full speed and never gets
+	# anywhere (the city yard's barrier corner did this to bulwarks). Heading
+	# somewhere far but no further from where it was a few seconds ago: stop
+	# repathing and follow the route it's on out of there.
+	var far := Vector2(goal.x - global_position.x, goal.z - global_position.z).length() > PROGRESS_GOAL
+	_prog_t += delta
+	if not far or leaping or slam_t > 0.0 or charge_t > 0.0:
+		_prog_t = 0.0
+		_prog_pos = global_position
+	elif _prog_t >= PROGRESS_WINDOW:
+		if Vector2(global_position.x - _prog_pos.x, global_position.z - _prog_pos.z).length() < PROGRESS_MIN:
+			_commit_ahead()
+		_prog_t = 0.0
+		_prog_pos = global_position
 	if stuck_t > 1.2:
 		stuck_t = 0.0
 		var a := randf() * TAU
@@ -686,6 +711,30 @@ func _unstick(delta: float, move_dir: Vector3) -> void:
 			# wedged off the ground (e.g. against a door frame): push sideways
 			# and down instead of hopping further into it
 			velocity = Vector3(cos(a) * speed, minf(velocity.y, -2.0), sin(a) * speed)
+
+
+## Heads for the point COMMIT_AHEAD metres further along the current path and
+## holds that target for COMMIT_TIME seconds, so a flip-flopping route can't
+## turn the enemy around again. Without a path, the random stall hop instead.
+func _commit_ahead() -> void:
+	var path := agent.get_current_navigation_path()
+	var i := agent.get_current_navigation_path_index()
+	if i < 0 or i >= path.size():
+		stuck_t = 1.3
+		return
+	var from := global_position
+	var left := COMMIT_AHEAD
+	var target := path[path.size() - 1]
+	while i < path.size():
+		var d := from.distance_to(path[i])
+		if d >= left:
+			target = from.lerp(path[i], left / d)
+			break
+		left -= d
+		from = path[i]
+		i += 1
+	agent.target_position = target
+	repath_t = COMMIT_TIME
 
 
 func _timers(delta: float) -> void:

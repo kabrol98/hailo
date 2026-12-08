@@ -1,0 +1,212 @@
+extends Node
+## Stuck-detector test: checks scripts/stuck_watch.gd (the STUCK / STALL lines
+## of bot runs) against scripted enemies, so a change to the detector can't
+## quietly stop catching stuck enemies or start flagging healthy ones. Run
+## headless:
+##   godot --headless -- --test=stucktest
+## Prints PASS / FAIL per check, then "STUCKTEST DONE: N failure(s)", and
+## exits with the number of failures.
+##
+## The game sits paused on the home screen, so real enemies are placed and
+## moved by hand here and the watcher is stepped one sample at a time:
+## 100 game-seconds take a few milliseconds.
+##
+## With --level=city it also runs the AI for real at a spot where bulwarks
+## used to dither forever (run it with --fixed-fps 60, as tools/test.sh does).
+
+const EnemyScript = preload("res://scripts/enemy.gd")
+const StuckWatch = preload("res://scripts/stuck_watch.gd")
+const Weapons = preload("res://scripts/weapons.gd")
+
+var main: Node
+var fails := 0
+var watch: Node
+var player: Node3D
+var _base: Vector3
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_run.call_deferred()
+
+
+func _check(name: String, ok: bool, detail := "") -> void:
+	print("%s  %s%s" % ["PASS" if ok else "FAIL", name, ("  (" + detail + ")") if detail != "" else ""])
+	if not ok:
+		fails += 1
+
+
+func _run() -> void:
+	var arena: Node3D = main.arena
+	player = main.player
+	# navigation maps take their navmesh in on a background iteration; the
+	# watcher's notes (offnav, path to player) query them
+	for m in arena.nav_maps:
+		var waited := 0
+		while waited < 600 and (NavigationServer3D.map_get_iteration_id(m.map) == 0
+				or NavigationServer3D.map_get_closest_point(m.map, arena.player_spawn) == Vector3.ZERO):
+			await get_tree().physics_frame
+			waited += 1
+	_base = player.global_position
+	_new_watch()
+	_enemies()
+	_new_watch()
+	_stall()
+	if main.Levels.current == "city":
+		await _city_corner()
+	print("STUCKTEST DONE: %d failure(s)" % fails)
+	main.test_finished(fails)
+
+
+## A fresh watcher, stepped by hand (see _step).
+func _new_watch() -> void:
+	if watch:
+		watch.free()
+	watch = StuckWatch.new()
+	watch.player = player
+	watch.arena = main.arena
+	watch.set_physics_process(false)
+	add_child(watch)
+
+
+## An enemy at `offset` from the player, standing on the terrain, frozen (the
+## tree is paused) so only this test moves it.
+func _enemy(type: String, offset: Vector3) -> Node3D:
+	var e: Node3D = EnemyScript.new()
+	e.setup(type, 6)
+	e.player = player
+	main.world.add_child(e)
+	var p := _base + offset
+	p.y = main.arena.height_at(p.x, p.z)
+	e.global_position = p
+	e.goal = _base
+	return e
+
+
+## Steps the watcher `secs` game-seconds, calling move(t) before each sample.
+func _step(secs: float, move: Callable) -> void:
+	var t := 0.0
+	while t < secs:
+		move.call(t)
+		watch._physics_process(StuckWatch.SAMPLE)
+		t += StuckWatch.SAMPLE
+
+
+func _why(e: Node) -> String:
+	var r: String = watch.reported.get(e.get_instance_id(), "")
+	return r.get_slice("(", r.get_slice_count("(") - 1).trim_suffix(")") if r != "" else "not reported"
+
+
+func _enemies() -> void:
+	# should be caught
+	var still := _enemy("trooper", Vector3(30, 0, 0))   # out of sight, going nowhere
+	var jitter := _enemy("trooper", Vector3(-30, 0, 0))  # wobbling 1.6 m back and forth
+	var wedged := _enemy("bulwark", Vector3(0, 0, 20))   # wedged, but sees the player and is in range
+	wedged.los = true
+	var fell := _enemy("stalker", Vector3(0, 0, -30))
+	fell.global_position.y -= 10.0                       # under the terrain
+	# should not be caught
+	var sniper := _enemy("lancer", Vector3(25, 0, 25))  # holding a perch, in range, goal underfoot
+	sniper.los = true
+	sniper.goal = sniper.global_position
+	var melee := _enemy("trooper", Vector3(2.5, 0, 0))  # up against the player
+	var walker := _enemy("stalker", Vector3(-25, 0, -25))
+	var walker0 := walker.global_position
+	var jitter0 := jitter.global_position
+	_step(35.0, func(t: float) -> void:
+		jitter.global_position = jitter0 + Vector3(0.8 if int(t) % 2 == 0 else -0.8, 0, 0)
+		walker.global_position = walker0 + Vector3(cos(t * 0.4), 0, sin(t * 0.4)) * 8.0
+	)
+	_check("enemy standing still out of sight is STUCK (still)", _why(still) == "still", _why(still))
+	var note: String = watch._nav_note(still)
+	_check("STUCK lines say whether the enemy can still path to the player", note.ends_with("path to player ok"), note)
+	_check("enemy wobbling 1.6 m in place is STUCK (jitter)", _why(jitter) == "jitter", _why(jitter))
+	_check("enemy wedged while it can see and shoot the player is STUCK (wedged)", _why(wedged) == "wedged", _why(wedged))
+	_check("enemy under the terrain is STUCK (fell)", _why(fell) == "fell", _why(fell))
+	_check("lancer holding a perch in range is not STUCK", _why(sniper) == "not reported", _why(sniper))
+	_check("enemy in melee range is not STUCK", _why(melee) == "not reported", _why(melee))
+	_check("enemy walking a long loop is not STUCK", _why(walker) == "not reported", _why(walker))
+	for e in [still, jitter, wedged, fell, sniper, melee, walker]:
+		main.world.remove_child(e)
+		e.free()
+
+
+## The east end of the city precinct yard's barrier row: Godot's navmesh A*
+## sends a bulwark standing there with the player to the south-west round a
+## 63 m detour, and one step west sends it the 57 m way, so it used to turn
+## back and forth on the spot until it died (enemy._commit_ahead).
+func _city_corner() -> void:
+	main.start_game()
+	main.waves.set_physics_process(false)   # no wave spawns
+	player.godmode = true
+	player.set_physics_process(false)       # stays where it's put
+	var spot := Vector3(15.4, 0.0, 14.5)
+	var target := Vector3(-15.8, 0.0, -3.5)
+	target.y = main.arena.height_at(target.x, target.z) + 0.5
+	player.global_position = target
+	var e: Node3D = EnemyScript.new()
+	e.setup("bulwark", 10)
+	e.player = player
+	main.world.add_child(e)
+	e.global_position = spot + Vector3.UP * (main.arena.height_at(spot.x, spot.z) + 0.3)
+	var d0 := _flat(e.global_position - target)
+	for f in 20 * 60:
+		e.fire_cd = 99.0   # no mortars: this is about walking
+		await get_tree().physics_frame
+	var gained := d0 - _flat(e.global_position - target)
+	_check("bulwark at the city yard's barrier corner walks clear toward the player", gained > 15.0,
+		"%.1f m closer in 20 s, at %s" % [gained, e.global_position.snapped(Vector3.ONE * 0.1)])
+	e.queue_free()
+	await get_tree().physics_frame
+
+
+func _flat(v: Vector3) -> float:
+	return Vector2(v.x, v.z).length()
+
+
+func _stall() -> void:
+	var e := _enemy("trooper", Vector3(30, 0, 0))
+	var kills0: int = player.kills
+	_step(60.0, func(_t: float) -> void: pass)
+	_check("60 s without a kill is not a STALL", watch.stalls == 0, "stalls=%d" % watch.stalls)
+	player.kills += 1
+	_step(60.0, func(_t: float) -> void: pass)
+	_check("a kill restarts the STALL clock", watch.stalls == 0, "stalls=%d" % watch.stalls)
+	_step(40.0, func(_t: float) -> void: pass)
+	_check("90 s without a kill or an enemy in range of the player is a STALL", watch.stalls == 1, "stalls=%d" % watch.stalls)
+	_step(60.0, func(_t: float) -> void: pass)
+	_check("one STALL is counted once", watch.stalls == 1, "stalls=%d" % watch.stalls)
+	# losing the fight isn't a stall: an enemy in sight and in range engages
+	_new_watch()
+	e.los = true
+	e.global_position = _base + Vector3(12, 0, 0)
+	_step(150.0, func(_t: float) -> void: pass)
+	_check("no kill for 150 s while an enemy fights the player is not a STALL", watch.stalls == 0, "stalls=%d" % watch.stalls)
+	# ... unless it's the wave's last enemy and the player has ammo
+	_new_watch()
+	watch.waves = main.waves   # nothing left to spawn: the game hasn't started
+	var more: Array = [_enemy("trooper", Vector3(-12, 0, 0)), _enemy("trooper", Vector3(0, 0, -12))]
+	for o in more:
+		o.los = true
+	_step(150.0, func(_t: float) -> void: pass)
+	_check("three enemies fighting the player for 150 s is not a STALL", watch.stalls == 0, "stalls=%d" % watch.stalls)
+	for o in more:
+		main.world.remove_child(o)
+		o.free()
+	_new_watch()
+	watch.waves = main.waves
+	_step(115.0, func(_t: float) -> void: pass)
+	_check("the last enemy fighting an armed player for 115 s is not a STALL yet", watch.stalls == 0, "stalls=%d" % watch.stalls)
+	_step(10.0, func(_t: float) -> void: pass)
+	_check("the last enemy outliving 120 s against an armed player is a STALL", watch.stalls == 1, "stalls=%d" % watch.stalls)
+	_new_watch()
+	watch.waves = main.waves
+	var guns: Array = player.weapons
+	player.weapons = [Weapons.new_state(Weapons.START[0], 0.0)]
+	player.weapons[0].ammo = 0
+	_step(150.0, func(_t: float) -> void: pass)
+	_check("the last enemy outliving a player with empty guns is not a STALL", watch.stalls == 0, "stalls=%d" % watch.stalls)
+	player.weapons = guns
+	player.kills = kills0
+	main.world.remove_child(e)
+	e.free()

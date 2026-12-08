@@ -112,8 +112,9 @@ func process_autotest(delta: float) -> void:
 				print("   %s pos=%s vel=%s state=%s los=%s navfin=%s goal=%s next=%s floor=%s" % [e.type, e.global_position.snapped(Vector3.ONE * 0.1), e.velocity.snapped(Vector3.ONE * 0.1), e.state, e.los, e.agent.is_navigation_finished(), e.goal.snapped(Vector3.ONE * 0.1), e.agent.get_next_path_position().snapped(Vector3.ONE * 0.1), e.is_on_floor()])
 			print("   player=%s" % player.global_position.snapped(Vector3.ONE * 0.1))
 	if main.autotest_time >= main.autotest_limit or (main.state == "dead" and main.autotest_time > 3.0 and not player.godmode):
-		print("AUTOTEST DONE: wave=%d kills=%d score=%d alive=%s nodes=%d stuck=%d" % [waves.wave, player.kills, player.score, player.alive,
-			main.get_tree().get_node_count(), main.stuck_watch.reported.size() if main.stuck_watch else 0])
+		print("AUTOTEST DONE: wave=%d kills=%d score=%d alive=%s nodes=%d stuck=%d stalls=%d" % [waves.wave, player.kills, player.score, player.alive,
+			main.get_tree().get_node_count(), main.stuck_watch.reported.size() if main.stuck_watch else 0,
+			main.stuck_watch.stalls if main.stuck_watch else 0])
 		main.get_tree().quit()
 
 

@@ -22,7 +22,7 @@ Before pushing, run `tools/test.sh full` (what CI runs, ~30 s locally).
 | Change | Also run / look at |
 |---|---|
 | Weapons, ammo, caches, pickups | `tools/test.sh --only='weapontest|gamerules'`; add a check to `tests/weapontest.gd` for the case you changed (e.g. partial magazines, not only full ones) |
-| Enemy AI, waves, difficulty | `tools/test.sh --only=gamerules` (wave composition and the Difficulty table: when you change a rule on purpose, update `SPEC` in `tests/gamerules.gd` and the README table together), then bot runs at the waves that matter: `$GODOT --headless --fixed-fps 60 -- --autotest --godmode --wave=8 --difficulty=nightmare --seconds=300 --level=<id>`, then compare `kills=` / `stuck=` with main. `STUCK` lines name the spot |
+| Enemy AI, waves, difficulty | `tools/test.sh --only=gamerules` (wave composition and the Difficulty table: when you change a rule on purpose, update `SPEC` in `tests/gamerules.gd` and the README table together), then bot runs at the waves that matter: `$GODOT --headless --fixed-fps 60 -- --autotest --godmode --wave=8 --difficulty=nightmare --seconds=300 --level=<id>`, then compare `kills=` / `stuck=` / `stalls=` with main (both must be 0). `STUCK` / `STALL` lines name the spot |
 | Level geometry / new props | `tools/test.sh --level=<id>` (leveltest names the box in the way), then `tools/shots.sh <id>` |
 | Shared level code (arena.gd, atmosphere.gd, shaders.gd) | `tools/test.sh full` (every level), plus `tools/shots.sh <id>` for **each** level, compared with main's sheets |
 | Visuals, shaders, lighting, fog | `tools/shots.sh <id> --tod=day,dusk,night`; read the sheet and the L/S/C numbers (see README "Visual QA tools"). The CI `render` job only catches shader compile errors |

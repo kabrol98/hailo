@@ -6,7 +6,7 @@
 # Usage:
 #   tools/test.sh [quick|full] [--level=<id>[,<id>]] [--only=<regex>] [-j N] [--list]
 #
-#   quick (default)  script check, weapontest, padtest, gamerules, and per level:
+#   quick (default)  script check, weapontest, padtest, gamerules, stucktest, and per level:
 #                    navtest, leveltest (when tests/leveltest.gd exists) and a
 #                    bot run from wave 3 (bulwarks and lancers).
 #                    About 30 s on an M-series Mac.
@@ -53,15 +53,20 @@ EOF
 	HOME="$home" tools/ci/godot_run.sh --name="$name" --timeout="$limit" --expect="$expect" -- $args \
 		> "$LOG_DIR/$name.out" 2>&1
 	code=$?
-	echo "$code" > "$LOG_DIR/$name.rc"
-	tail -1 "$LOG_DIR/$name.out" | sed "s/^/  $([ $code -eq 0 ] && echo '✓' || echo '✗') /"
-	# bot runs: enemies that stopped moving (scripts/stuck_watch.gd) don't fail
-	# the job, but they usually mean geometry an enemy wedges on, so say so
+	# bot runs: an enemy that stopped getting anywhere (STUCK) or a wave nobody
+	# died in for 90 s (STALL) fails the job (scripts/stuck_watch.gd); both
+	# usually mean geometry an enemy wedges on or a navmesh island
 	stuck=$(sed -n 's/^AUTOTEST DONE:.* stuck=\([0-9]*\).*/\1/p' "$LOG_DIR/$name.log" 2>/dev/null | tail -1)
-	if [ -n "$stuck" ] && [ "$stuck" != 0 ]; then
-		echo "    ⚠ $name: $stuck stuck enemies:"
-		grep '^STUCK' "$LOG_DIR/$name.log" | head -5 | sed 's/^/      /'
+	stalls=$(sed -n 's/^AUTOTEST DONE:.* stalls=\([0-9]*\).*/\1/p' "$LOG_DIR/$name.log" 2>/dev/null | tail -1)
+	last=$(tail -1 "$LOG_DIR/$name.out")
+	if [ "${stuck:-0}" != 0 ] || [ "${stalls:-0}" != 0 ]; then
+		code=1
+		last="FAIL $name: ${stuck:-0} stuck enemies, ${stalls:-0} stalled waves (see STUCK / STALL lines)"
+		[ -n "${GITHUB_ACTIONS:-}" ] && echo "::error title=$name::${stuck:-0} stuck enemies, ${stalls:-0} stalled waves" >> "$LOG_DIR/$name.out"
+		{ echo "$last"; grep -E '^(STUCK|STALL)' "$LOG_DIR/$name.log" | head -8; } >> "$LOG_DIR/$name.out"
 	fi
+	echo "$code" > "$LOG_DIR/$name.rc"
+	echo "  $([ $code -eq 0 ] && echo '✓' || echo '✗') $last"
 	exit 0
 fi
 
@@ -97,6 +102,7 @@ BOT='--headless --fixed-fps 60 --audio-driver Dummy --'
 add weapontest 300 'WEAPONTEST DONE: 0 failure' '--headless -- --weapontest'
 add padtest 300 'PADTEST DONE: 0 failure' '--headless -- --padtest'
 add gamerules 300 'GAMERULES DONE: 0 failure' '--headless --audio-driver Dummy -- --test=gamerules'
+add stucktest 180 'STUCKTEST DONE: 0 failure' '--headless --fixed-fps 60 --audio-driver Dummy -- --test=stucktest --level=city'
 for l in $levels; do
 	add "navtest-$l" 180 'NAVTEST DONE: 0 failure' "--headless -- --navtest --level=$l"
 	if [ -f tests/leveltest.gd ]; then
@@ -178,7 +184,7 @@ for name in $failed; do
 		cat "$LOG_DIR/$name.out"   # carries the ::error annotations
 		echo "::endgroup::"
 	else
-		grep -E '^FAIL|✗|ERROR|STUCK|timed out|expected output' "$LOG_DIR/$name.out" | head -25
+		grep -E '^FAIL|✗|ERROR|STUCK|STALL|timed out|expected output' "$LOG_DIR/$name.out" | head -25
 	fi
 done
 echo

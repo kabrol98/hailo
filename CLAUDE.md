@@ -115,9 +115,23 @@ admin-merge around a red or missing check.
   collapse. Give a new navigation map its settings from `ProjectSettings`, as
   `_bake_nav()` does. Godot clamps `navigation/3d/merge_rasterizer_cell_scale`
   to at least 0.01, so don't set it lower.
-- `tools/test.sh` runs leveltest, navtest and a bot run on every level, and
-  `STUCK <type> at (x, y, z)` lines in a bot log mark enemies that stopped
-  moving.
+- `tools/test.sh` runs leveltest, navtest and a bot run on every level. A bot
+  run fails on `stuck=N` or `stalls=M` above 0: `STUCK <type> at (x, y, z)
+  (still|jitter|wedged|fell: …)` lines mark enemies that stopped getting
+  anywhere, `STALL wave N: …` a wave where for 90 s nobody died and no
+  enemy engaged the player, or whose last 1-2 enemies lived 120 s against an
+  armed player (README "Automated test mode"). Fix the spot the
+  line names; don't loosen `scripts/stuck_watch.gd` to pass
+  (`--test=stucktest` holds it to scripted cases). Long kill-less gaps on
+  nightmare are the bot losing (empty carbine, sidearm vs shields), not stuck
+  enemies, and don't count.
+- Godot's navmesh A* isn't shortest-path: it scores polygons by entry points,
+  so from one spot it can return a 63 m detour and from a step further the
+  57 m way. Repathing every 0.3 s, an enemy then turns back and forth on the
+  spot (a STUCK line; the city yard's barrier corner did it to
+  bulwarks). `enemy._commit_ahead()` catches it: no net progress for 3 s
+  toward a goal over 7 m away, and it follows its current path 6 m on
+  without repathing. Moving props or capping `edge_max_length` didn't help.
 - Parallel level branches always conflict in the same places: the README
   "There are N levels" line and map sections, `Levels.ORDER`/`LEVELS` in
   `scripts/levels.gd`, `assets/manifest.json` (Poly Haven textures) and
