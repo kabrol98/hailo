@@ -33,6 +33,36 @@ const ZONES := {
 }
 
 
+## Dropship routes (design doc "World structure"): what opens a flight to each
+## zone. keys: apex keys needed; capstones: zones whose main installation
+## must be captured. Once open, flights go both ways. Zones not registered in
+## ZONES yet are listed so the terminal can show what's ahead.
+const ROUTES := {
+	"jungle": {"name": "Jungle", "keys": [], "capstones": []},
+	"desert": {"name": "Desert", "keys": ["jungle"], "capstones": []},
+	"frost": {"name": "Frost", "keys": ["jungle"], "capstones": []},
+	"meridian": {"name": "Meridian", "keys": [], "capstones": ["desert", "frost"]},
+	"hulk": {"name": "The Hulk", "keys": ["jungle", "desert", "frost", "meridian"], "capstones": []},
+}
+
+
+## Why a flight to `id` isn't open, or "" when it is. `keys`: apex keys held;
+## `capstones`: zones whose capstone is captured.
+static func route_block(id: String, keys: Array, capstones: Array) -> String:
+	var r: Dictionary = ROUTES.get(id, {})
+	if r.is_empty():
+		return "Unknown zone"
+	for k in r.keys:
+		if not keys.has(k):
+			return "Defeat the %s apex" % str(ROUTES[k].name)
+	for c in r.capstones:
+		if not capstones.has(c):
+			return "Capture the %s's main installation" % str(ROUTES[c].name)
+	if not ZONES.has(id):
+		return "Not built yet"
+	return ""
+
+
 static func has(id: String) -> bool:
 	return ZONES.has(id)
 

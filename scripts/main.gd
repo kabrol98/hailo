@@ -487,6 +487,18 @@ func start_campaign(new: bool, diff: String) -> void:
 	get_tree().reload_current_scene()
 
 
+## Campaign: the dropship to another zone (campaign.fly() saved first).
+func fly_to(dest: String) -> void:
+	Zones.current = dest
+	state = "loading"
+	ui.show_loading("Dropship to " + Zones.info().name)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	SettingsScript.quick_start = true
+	get_tree().paused = false
+	get_tree().reload_current_scene()
+
+
 ## Campaign: an outpost terminal (loadout, upgrades, wait).
 func open_terminal() -> void:
 	if state != "playing" or not campaign:

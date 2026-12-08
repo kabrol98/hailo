@@ -50,6 +50,7 @@ func _run() -> void:
 	_death_case(player)
 	await _save_load(player)
 	_tutorial()
+	_flights()
 	Save.delete()
 	print("PROGTEST DONE: %d failure(s)" % fails)
 	main.test_finished(fails)
@@ -334,3 +335,28 @@ func _tutorial() -> void:
 	_check("tutorial: the first upgrade is explained", bool(camp.flags.get("tut_upgrade", false)) and camp.radio.size() == n + 1)
 	camp.unlocks = kept
 	T.force = false
+
+
+func _flights() -> void:
+	var Z = preload("res://scripts/campaign/zones.gd")
+	_check("flights: the desert opens with the jungle key", Z.route_block("desert", [], []) == "Defeat the Jungle apex"
+		and Z.route_block("desert", ["jungle"], []).begins_with("Not built") or Z.route_block("desert", ["jungle"], []) == "")
+	_check("flights: Meridian needs both capstones", Z.route_block("meridian", ["jungle"], ["desert"]).contains("Frost"))
+	_check("flights: the Hulk needs all four keys", Z.route_block("hulk", ["jungle", "desert", "frost"], ["desert", "frost"]).contains("Meridian"))
+	_check("the landing zone has a dropship pad", camp.outpost("landing").get("pad", false))
+	# another zone's section survives this zone's saves
+	camp._other_zones["zone.desert"] = {"objectives": {"desert.hive.x": {"state": "complete", "revealed": true}}}
+	var d: Dictionary = camp.state_dict()
+	_check("other zones' sections are saved back", d.has("zone.desert") and d.has("zone.jungle"))
+	Save.write(d)
+	var c := CampaignScript.new()
+	c.main = main
+	c.arena = main.arena
+	c.player = main.player
+	c.waves = main.waves
+	main.world.add_child(c)
+	c.setup()
+	c.director.disable()
+	_check("other zones' sections load and stay", c._other_zones.has("zone.desert") and c.state_dict().has("zone.desert"))
+	c.queue_free()
+	camp._other_zones.clear()

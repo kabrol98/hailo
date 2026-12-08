@@ -335,4 +335,4 @@ func hollows() -> Array:
 
 func outposts() -> Array:
 	return [{"id": "home", "name": "Jungle Outpost", "at": Vector3(0, 0, 8)},
-		{"id": "landing", "name": "Landing Zone", "at": LANDING + Vector3(0, 0, -4)}]
+		{"id": "landing", "name": "Landing Zone", "at": LANDING + Vector3(0, 0, -4), "pad": true}]

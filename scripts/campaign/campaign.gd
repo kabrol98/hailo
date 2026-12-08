@@ -126,6 +126,10 @@ var death_case := {}
 var _case_node: Node3D
 ## Terminal posts at captured outposts: [{id: outpost id, at: Vector3}]
 var _terminals: Array = []
+## The save's sections for other zones ("zone.<id>"), written back unchanged.
+var _other_zones := {}
+## Zones whose capstone holdout is captured (opens flights, adaptation).
+var capstones: Array = []
 
 
 func setup() -> void:
@@ -262,10 +266,12 @@ func _build_objectives() -> void:
 func _build_outposts() -> void:
 	if arena.has_method("outposts"):
 		for spec in arena.outposts():
-			outposts.append({"id": spec.id, "name": spec.name, "at": _ground(spec.at), "captured": true, "from": ""})
+			outposts.append({"id": spec.id, "name": spec.name, "at": _ground(spec.at), "captured": true, "from": "",
+				"pad": bool(spec.get("pad", false))})
 	for o in objectives:
 		if not o.outpost.is_empty():
-			outposts.append({"id": o.id, "name": o.outpost.name, "at": _ground(o.outpost.at), "captured": false, "from": o.id})
+			outposts.append({"id": o.id, "name": o.outpost.name, "at": _ground(o.outpost.at), "captured": false, "from": o.id,
+				"pad": bool(o.outpost.get("pad", false))})
 
 
 func _ground(p: Vector3) -> Vector3:
@@ -519,6 +525,9 @@ func _reward(o: Node, lines: Array) -> void:
 	var r: Array = REWARDS.get(o.kind, [0, 0])
 	if o.kind == "holdout" and o.get("capstone") == true:
 		r = CAPSTONE_REWARD
+		if not capstones.has(zone):
+			capstones.append(zone)
+			lines.append("Dropship routes updated")
 	var t: int = maxi(o.tier, 1)
 	var salvage: int = int(r[0]) * t
 	var cores_n: int = int(r[1]) * t
@@ -694,6 +703,48 @@ func buy(id: String) -> bool:
 		player.restock_all()
 	economy_changed.emit()
 	save()
+	return true
+
+
+## Zones the dropship can fly to from here, with why each is closed:
+## [{id, name, block}] (the terminal's Fly tab).
+func flights() -> Array:
+	var out: Array = []
+	for id in main.Zones.ROUTES:
+		if id == zone:
+			continue
+		out.append({"id": id, "name": main.Zones.ROUTES[id].name, "block": main.Zones.route_block(id, keys, capstones)})
+	return out
+
+
+## Is the player at an outpost with a dropship pad?
+func at_pad() -> bool:
+	for o in outposts:
+		if o.captured and o.get("pad", false) and _flat(o.at, player.global_position) <= OUTPOST_RADIUS:
+			return true
+	return false
+
+
+## Board the dropship: save with the player bound for `dest`'s landing zone,
+## then main.gd builds that zone behind the loading screen.
+func fly(dest: String) -> bool:
+	var why: String = main.Zones.route_block(dest, keys, capstones)
+	if why == "" and not at_pad():
+		why = "Board at an outpost with a dropship pad"
+	if why == "":
+		why = travel_blocked()
+	if why != "":
+		player.notify("CAN'T FLY: " + why.to_upper())
+		return false
+	print("CAMPAIGN fly %s -> %s" % [zone, dest])
+	bank_salvage()
+	var d := state_dict()
+	d.player.zone = dest
+	d.player.outpost = "landing"
+	d.player.erase("position")
+	if not main.autotest:
+		Save.write(d)
+	main.fly_to(dest)
 	return true
 
 
@@ -883,7 +934,7 @@ func state_dict() -> Dictionary:
 			if st.has(k):
 				w[k] = st[k]
 		weapons.append(w)
-	return {
+	var out := {
 		"meta": {"version": Save.VERSION, "difficulty": difficulty, "play_time": play_time, "clock": clock.t,
 			"day": clock.day, "completion": completion(), "created": flags.get("created", Time.get_datetime_string_from_system())},
 		"player": {"zone": zone, "position": player.global_position, "health": player.health, "grenades": player.grenades,
@@ -894,6 +945,10 @@ func state_dict() -> Dictionary:
 			"loadout": loadout, "zones": zones_reached, "death_case": death_case, "injectors": player.injectors},
 		"unlocks": unlocks,
 	}
+	out.bank["capstones"] = capstones
+	for k in _other_zones:
+		out[k] = _other_zones[k]
+	return out
 
 
 func _load(d: Dictionary) -> void:
@@ -928,6 +983,10 @@ func _load(d: Dictionary) -> void:
 		loadout = Progression.START_LOADOUT.duplicate(true)
 		loadout.merge(lo, true)
 	zones_reached = bank.get("zones", [])
+	capstones = bank.get("capstones", [])
+	for k in d:
+		if str(k).begins_with("zone.") and str(k) != "zone." + zone:
+			_other_zones[k] = d[k]
 	var dc = bank.get("death_case", {})
 	death_case = dc if dc is Dictionary and (dc as Dictionary).has("position") else {}
 	player.injectors = int(bank.get("injectors", 0))
@@ -949,6 +1008,11 @@ func _load(d: Dictionary) -> void:
 			player.velocity = Vector3.ZERO
 		elif op != "" and not outpost(op).is_empty():
 			_place_player(outpost(op).at)
+	elif str(pl.get("zone", zone)) != zone and not _has_arg("--at=") and not outpost("landing").is_empty():
+		# off the dropship
+		_place_player(outpost("landing").at)
+		_at_outpost = "landing"
+		_left_outpost = false
 	player.health = clampf(float(pl.get("health", player.max_health)), 1.0, player.max_health)
 	player.grenades = int(pl.get("grenades", player.grenades))
 	var ws: Array = pl.get("weapons", [])

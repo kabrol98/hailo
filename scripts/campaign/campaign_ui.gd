@@ -293,7 +293,7 @@ func build_terminal() -> Control:
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 10)
 	vb.add_child(tabs)
-	for t in [["LOADOUT", "loadout"], ["UPGRADES", "upgrades"], ["WAIT", "wait"]]:
+	for t in [["LOADOUT", "loadout"], ["UPGRADES", "upgrades"], ["WAIT", "wait"], ["FLY", "fly"]]:
 		var tab: String = t[1]
 		tabs.add_child(ui._button(t[0], func(): _term_show(tab), 20))
 	tabs.add_child(ui._button("CLOSE", func(): main.resume_game(), 20))
@@ -336,6 +336,8 @@ func _term_show(tab: String) -> void:
 			_term_upgrades(c)
 		"wait":
 			_term_wait(c)
+		"fly":
+			_term_fly(c)
 
 
 func _row_button(text: String, cb: Callable, disabled := false, sz := 18) -> Button:
@@ -440,6 +442,20 @@ func _term_wait(c: Node) -> void:
 			else:
 				term_note.text = "Can't wait now."
 		, not can_wait or not c.at_outpost())
+
+
+func _term_fly(c: Node) -> void:
+	var pad: bool = c.at_pad()
+	term_note.text = "Dropship flights leave from outposts with a pad (the landing zone)." + ("" if pad else "  You're not at one.")
+	for f in c.flights():
+		var id := str(f.id)
+		var block := str(f.block)
+		_row_button("FLY TO %s%s" % [str(f.name).to_upper(), ("   [%s]" % block) if block != "" else ""], func():
+			if c.fly(id):
+				pass
+			else:
+				term_note.text = "Can't fly now."
+		, block != "" or not pad)
 
 
 # ---------------------------------------------------------------- campaign log
