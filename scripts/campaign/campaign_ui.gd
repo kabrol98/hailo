@@ -219,6 +219,8 @@ class MapView extends Control:
 		var r := _map_rect()
 		draw_texture_rect(tex, r, false)
 		draw_rect(r, Color(0.6, 0.8, 0.5, 0.4), false, 2.0)
+		if campaign.get("blight") != null:
+			campaign.blight.draw_map(self, r, _to_map)
 		for o in campaign.outposts:
 			if not o.captured:
 				continue

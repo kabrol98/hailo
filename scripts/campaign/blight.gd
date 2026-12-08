@@ -1,0 +1,301 @@
+extends Node3D
+## Blight (design doc "Blight"): the Thorn's hold on each pocket of a zone.
+## The zone script's blight_pockets() lists the pockets (polygons on the
+## ground plane) and the objective that owns each ("hive.ruins"). Every
+## pocket starts at 100%; completing its owner makes it recede to 0 over
+## RECEDE_TIME s. reduce() takes a share off (blight nodes, later).
+##
+## Effects: Thorn shields recharge SHIELD_BONUS times faster inside blight
+## (director.gd sets enemy.shield_boost from shield_mult()). Visible as
+## glowing veins on the ground (one mesh per pocket, faded with its level) and
+## spores in the air around the player instead of fireflies. The map screen
+## draws each pocket's level (draw_map()). Saved per pocket in
+## zone.<id>.blight.
+
+const SHIELD_BONUS := 1.25
+const RECEDE_TIME := 5.0
+## Veins per pocket, at most, and the share drawn round the owner's centre.
+const VEINS := 320
+const VEIN_SQM := 180.0
+const NEAR_SHARE := 0.6
+const VEIN_COL := Color(0.95, 0.25, 0.8)
+const SPORE_COL := Color(1.6, 0.6, 1.5, 0.8)
+
+var campaign: Node
+var arena: Node
+var main: Node
+## [{id, name, owner (objective id), poly: PackedVector2Array, level, target, mesh, mat}]
+var pockets: Array = []
+var spores: CPUParticles3D
+var _spore_mat: StandardMaterial3D
+var _here := 0.0
+
+
+func setup() -> void:
+	main = campaign.main
+	arena = campaign.arena
+	process_priority = 10   # after the clock's atmosphere update, so the fireflies stay hidden
+	if not arena.has_method("blight_pockets"):
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4242
+	for spec in arena.blight_pockets():
+		var pk := {"id": str(spec.id), "name": str(spec.get("name", spec.id)),
+			"owner": "%s.%s" % [campaign.zone, spec.hive], "poly": PackedVector2Array(spec.poly), "level": 1.0, "target": 1.0}
+		var o = campaign.by_id.get(pk.owner)
+		if o != null and o.is_complete():
+			pk.level = 0.0
+			pk.target = 0.0
+		pk["label"] = o.center if o != null else Vector3(spec.poly[0].x, 0, spec.poly[0].y)
+		_veins(pk, o.center if o != null else Vector3.INF, rng)
+		pockets.append(pk)
+		_show(pk)
+	_spores()
+	campaign.objective_changed.connect(_on_objective_changed)
+
+
+func _on_objective_changed(o: Node) -> void:
+	if not o.is_complete():
+		return
+	for pk in pockets:
+		if pk.owner == o.id and pk.target > 0.0:
+			pk.target = 0.0
+			print("BLIGHT %s receding (%s cleared)" % [pk.id, o.id])
+
+
+## Take `amount` (0..1) off a pocket's blight (blight nodes).
+func reduce(id: String, amount: float) -> void:
+	for pk in pockets:
+		if pk.id == id:
+			pk.target = maxf(float(pk.target) - amount, 0.0)
+
+
+func pocket_at(p: Vector3) -> Dictionary:
+	var q := Vector2(p.x, p.z)
+	for pk in pockets:
+		if Geometry2D.is_point_in_polygon(q, pk.poly):
+			return pk
+	return {}
+
+
+## Blight 0..1 where `p` stands.
+func level_at(p: Vector3) -> float:
+	var pk := pocket_at(p)
+	return float(pk.level) if not pk.is_empty() else 0.0
+
+
+## Shield recharge multiplier for a Thorn enemy at `p`.
+func shield_mult(p: Vector3) -> float:
+	return SHIELD_BONUS if level_at(p) > 0.001 else 1.0
+
+
+## The zone's blight, 0..1: the mean of its pockets.
+func zone_level() -> float:
+	if pockets.is_empty():
+		return 0.0
+	var s := 0.0
+	for pk in pockets:
+		s += float(pk.level)
+	return s / pockets.size()
+
+
+func _process(delta: float) -> void:
+	for pk in pockets:
+		if pk.level != pk.target:
+			pk.level = move_toward(float(pk.level), float(pk.target), delta / RECEDE_TIME)
+			_show(pk)
+			if pk.level == pk.target and pk.target == 0.0:
+				print("BLIGHT %s gone" % pk.id)
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or spores == null:
+		return
+	var cp := cam.global_position
+	_here = level_at(cp)
+	spores.global_position = Vector3(cp.x, cp.y - 0.3, cp.z)
+	var on := _here > 0.02
+	if spores.visible != on:
+		spores.visible = on
+		spores.emitting = on
+	if on:
+		_spore_mat.albedo_color = Color(1, 1, 1, _here)
+	var at: Node = main.atmosphere if main != null else null
+	if at != null and at.get("fireflies") != null and _here > 0.3:
+		at.fireflies.visible = false
+
+
+func _show(pk: Dictionary) -> void:
+	var mi: MeshInstance3D = pk.get("mesh")
+	if mi == null:
+		return
+	var lv := float(pk.level)
+	mi.visible = lv > 0.005
+	(pk.mat as StandardMaterial3D).albedo_color = Color(VEIN_COL.r, VEIN_COL.g, VEIN_COL.b, 0.9 * lv)
+
+
+## Glowing veins over a pocket's ground: short crooked strips that follow the
+## terrain, most of them spreading from the owner (its hive), the rest
+## anywhere in the pocket. One mesh, one draw call.
+func _veins(pk: Dictionary, near: Vector3, rng: RandomNumberGenerator) -> void:
+	var poly: PackedVector2Array = pk.poly
+	var lo := Vector2(1e9, 1e9)
+	var hi := Vector2(-1e9, -1e9)
+	for v in poly:
+		lo = Vector2(minf(lo.x, v.x), minf(lo.y, v.y))
+		hi = Vector2(maxf(hi.x, v.x), maxf(hi.y, v.y))
+	var area := absf(_area(poly))
+	var count := mini(VEINS, int(area / VEIN_SQM))
+	var verts := PackedVector3Array()
+	var cols := PackedColorArray()
+	var made := 0
+	var tries := 0
+	while made < count and tries < count * 6:
+		tries += 1
+		var p: Vector2
+		if near != Vector3.INF and rng.randf() < NEAR_SHARE:
+			var a := rng.randf() * TAU
+			var r := sqrt(rng.randf()) * 60.0
+			p = Vector2(near.x, near.z) + Vector2(cos(a), sin(a)) * r
+		else:
+			p = Vector2(rng.randf_range(lo.x, hi.x), rng.randf_range(lo.y, hi.y))
+		if absf(p.x) > arena.half - 2.0 or absf(p.y) > arena.half - 2.0 or not Geometry2D.is_point_in_polygon(p, poly):
+			continue
+		if arena.height_at(p.x, p.y) < -0.4:
+			continue   # not in the creek's water
+		_vein(p, rng, verts, cols)
+		made += 1
+	if verts.is_empty():
+		return
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_COLOR] = cols
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.vertex_color_use_as_albedo = true
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mi := MeshInstance3D.new()
+	mi.name = "Blight_" + str(pk.id)
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	pk["mesh"] = mi
+	pk["mat"] = mat
+
+
+## One vein: 3-5 segments wandering from `p`, tapering, 6 cm over the ground.
+func _vein(p: Vector2, rng: RandomNumberGenerator, verts: PackedVector3Array, cols: PackedColorArray) -> void:
+	var dir := rng.randf() * TAU
+	var w := rng.randf_range(0.1, 0.22)
+	var n := rng.randi_range(3, 5)
+	var a := p
+	for i in n:
+		dir += rng.randf_range(-0.6, 0.6)
+		var b := a + Vector2(cos(dir), sin(dir)) * rng.randf_range(0.7, 1.4)
+		var side := Vector2(-sin(dir), cos(dir))
+		var wa := w * (1.0 - float(i) / n)
+		var wb := w * (1.0 - float(i + 1) / n)
+		var pa := [a + side * wa, a - side * wa]
+		var pb := [b + side * wb, b - side * wb]
+		var q := [_on_ground(pa[0]), _on_ground(pa[1]), _on_ground(pb[0]), _on_ground(pb[1])]
+		var ca := Color(1, 1, 1, 1.0 - 0.6 * float(i) / n)
+		var cb := Color(1, 1, 1, 1.0 - 0.6 * float(i + 1) / n)
+		for k in [0, 1, 2, 1, 3, 2]:
+			verts.append(q[k])
+			cols.append(ca if k < 2 else cb)
+		a = b
+
+
+func _on_ground(p: Vector2) -> Vector3:
+	return Vector3(p.x, arena.height_at(p.x, p.y) + 0.06, p.y)
+
+
+static func _area(poly: PackedVector2Array) -> float:
+	var s := 0.0
+	for i in poly.size():
+		var a := poly[i]
+		var b := poly[(i + 1) % poly.size()]
+		s += a.x * b.y - b.x * a.y
+	return s * 0.5
+
+
+## Spores drifting round the camera while it's in blight (instead of the
+## atmosphere's fireflies), as thick as the blight there.
+func _spores() -> void:
+	var p := CPUParticles3D.new()
+	p.name = "Spores"
+	p.amount = 90
+	p.lifetime = 7.0
+	p.preprocess = 7.0
+	p.local_coords = false
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(18, 4, 18)
+	p.direction = Vector3.UP
+	p.spread = 180.0
+	p.initial_velocity_min = 0.05
+	p.initial_velocity_max = 0.3
+	p.gravity = Vector3(0.05, 0.08, 0.02)
+	var m := SphereMesh.new()
+	m.radius = 0.04
+	m.height = 0.08
+	m.radial_segments = 6
+	m.rings = 3
+	_spore_mat = StandardMaterial3D.new()
+	_spore_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_spore_mat.vertex_color_use_as_albedo = true
+	_spore_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.material = _spore_mat
+	p.mesh = m
+	var g := Gradient.new()
+	g.set_color(0, Color(SPORE_COL.r, SPORE_COL.g, SPORE_COL.b, 0.0))
+	g.set_color(1, Color(SPORE_COL.r, SPORE_COL.g, SPORE_COL.b, 0.0))
+	g.add_point(0.3, SPORE_COL)
+	g.add_point(0.7, SPORE_COL)
+	p.color_ramp = g
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.visible = false
+	p.emitting = false
+	add_child(p)
+	spores = p
+
+
+# ---------------------------------------------------------------- map and save
+
+## The map screen's overlay (campaign_ui.gd MapView): each blighted pocket
+## tinted by its level, with a label. `to_map` maps a world point into `r`.
+func draw_map(canvas: CanvasItem, r: Rect2, to_map: Callable) -> void:
+	var font := ThemeDB.fallback_font
+	for pk in pockets:
+		var lv := float(pk.level)
+		if lv <= 0.005:
+			continue
+		var pts := PackedVector2Array()
+		for v in pk.poly:
+			pts.append(to_map.call(Vector3(v.x, 0, v.y), r))
+		# under the owner's marker
+		var mid: Vector2 = to_map.call(pk.label, r) + Vector2(0, 26)
+		canvas.draw_colored_polygon(pts, Color(0.8, 0.15, 0.65, 0.22 * lv))
+		var loop := pts.duplicate()
+		loop.append(pts[0])
+		canvas.draw_polyline(loop, Color(0.95, 0.3, 0.8, 0.5 * lv), 1.5)
+		var t := "BLIGHT %d%%" % int(round(lv * 100.0))
+		canvas.draw_string(font, mid + Vector2(-36, 1), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0, 0, 0, 0.7))
+		canvas.draw_string(font, mid + Vector2(-37, 0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.55, 0.9, 0.9))
+
+
+func save_state() -> Dictionary:
+	var d := {}
+	for pk in pockets:
+		d[pk.id] = float(pk.target)
+	return d
+
+
+func load_state(d: Dictionary) -> void:
+	for pk in pockets:
+		if d.has(pk.id):
+			pk.target = minf(float(pk.target), clampf(float(d[pk.id]), 0.0, 1.0))
+			pk.level = pk.target
+			_show(pk)

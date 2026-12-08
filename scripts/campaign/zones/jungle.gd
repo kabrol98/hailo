@@ -336,3 +336,39 @@ func hollows() -> Array:
 func outposts() -> Array:
 	return [{"id": "home", "name": "Jungle Outpost", "at": Vector3(0, 0, 8)},
 		{"id": "landing", "name": "Landing Zone", "at": LANDING + Vector3(0, 0, -4)}]
+
+
+# ---------------------------------------------------------------- world events
+# Data for campaign/events.gd, blight.gd and hazards.gd.
+
+## Blight pockets (campaign/blight.gd): polygons on the ground plane (x, z),
+## each owned by the objective whose completion clears it ("hive.ruins").
+## The ridges split them: the temple hive holds the north-west and the west
+## pocket, the crash hive the north-east and the east, and the creek pod the
+## low ground south of home. Home's own pocket was never blighted.
+func blight_pockets() -> Array:
+	return [
+		{"id": "temple", "name": "Temple", "hive": "hive.ruins", "poly": [Vector2(-200, -200), Vector2(0, -200),
+			Vector2(0, -58), Vector2(-68, -58), Vector2(-68, 200), Vector2(-200, 200)]},
+		{"id": "crash", "name": "Crash site", "hive": "hive.crash", "poly": [Vector2(0, -200), Vector2(200, -200),
+			Vector2(200, 200), Vector2(70, 200), Vector2(70, -58), Vector2(0, -58)]},
+		{"id": "creek", "name": "Creek", "hive": "pod.creek", "poly": [Vector2(-68, 40), Vector2(70, 40),
+			Vector2(70, 200), Vector2(-68, 200)]},
+	]
+
+
+## Spore fog (the jungle's hazard, campaign/hazards.gd): patches of low fog in
+## the creek bed and the hollows, [centre, radius]. Inside one, below its top
+## (3 m over the ground at its centre), sight ranges halve for both sides.
+func spore_fog() -> Array:
+	return [[Vector3(-150, 0, 66), 18.0], [Vector3(-98, 0, 75), 15.0], [Vector3(-40, 0, 66), 17.0],
+		[Vector3(52, 0, 68), 16.0], [Vector3(108, 0, 70), 17.0], [Vector3(165, 0, 74), 15.0],
+		[Vector3(64, 0, 131), 11.0]]
+
+
+## Scripted events (campaign/events.gd). First Night: the first dusk brings a
+## 3-wave holdout to the Jungle Outpost's courtyard (the wave map), inside
+## barriers between the bunker and the towers.
+func world_events() -> Dictionary:
+	return {"first_night": {"outpost": "home", "title": "First Night", "center": Vector3(0, 0, 3), "radius": 25.0,
+		"waves": 3, "breaches": 4}}

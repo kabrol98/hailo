@@ -20,6 +20,8 @@ const KIND_COLORS := {
 	"hive": Color(1.0, 0.3, 0.6), "holdout": Color(1.0, 0.6, 0.2), "uplink": Color(0.35, 0.85, 1.0),
 	"nest": Color(1.0, 0.45, 0.3), "pod": Color(0.6, 1.0, 0.3), "cache": Color(1.0, 0.8, 0.35),
 	"intel": Color(0.95, 0.95, 0.9), "outpost": Color(0.45, 1.0, 0.55),
+	# world events (events.gd alerts())
+	"alert": Color(1.0, 0.25, 0.2), "fallen": Color(1.0, 0.35, 0.3), "hunt": Color(1.0, 0.7, 0.2),
 }
 
 var campaign: Node
@@ -91,6 +93,9 @@ func _draw_compass() -> void:
 	for o in campaign.objectives:
 		if o.revealed and not o.is_complete():
 			_marker(o.center, o.kind, o == campaign.tracked, pp, h, cx, y)
+	if campaign.get("events") != null:
+		for a in campaign.events.alerts():
+			_alert(a, pp, h, cx, y)
 	# clock beside the compass
 	_text(Vector2(cx + COMPASS_W * 0.5 + 26, y + 19), campaign.clock.text(), 15, C_DIM)
 
@@ -114,6 +119,31 @@ func _marker(at: Vector3, kind: String, is_tracked: bool, pp: Vector3, h: float,
 	if is_tracked:
 		draw_arc(c, 10.0, 0, TAU, 20, C_TRACK, 2.0, true)
 		_text(Vector2(px - 40, y + 44), "%d m" % int(d), 14, C_TRACK, HORIZONTAL_ALIGNMENT_CENTER, 80)
+
+
+## A world event on the compass (events.gd alerts()): pulsing ones (a
+## counterattack, the First Night, a fresh pod) show at any range, clamped to
+## the strip's edge, with their countdown under them.
+func _alert(a: Dictionary, pp: Vector3, h: float, cx: float, y: float) -> void:
+	var at: Vector3 = a.at
+	var d := Vector2(at.x - pp.x, at.z - pp.z).length()
+	var pulse: bool = a.get("pulse", false)
+	if d > MARKER_RANGE and not pulse:
+		return
+	var dx := wrapf(bearing(pp, at) - h, -PI, PI)
+	if absf(dx) > COMPASS_FOV * 0.5 and not pulse:
+		return
+	dx = clampf(dx, -COMPASS_FOV * 0.5, COMPASS_FOV * 0.5)
+	var c := Vector2(cx + dx / (COMPASS_FOV * 0.5) * COMPASS_W * 0.5, y + 13)
+	var col: Color = KIND_COLORS.get(str(a.kind), C_ACCENT)
+	var s := 1.0
+	if pulse:
+		var beat := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008)
+		s = 1.0 + 0.35 * beat
+		draw_arc(c, 9.0 + 6.0 * beat, 0, TAU, 20, Color(col.r, col.g, col.b, 0.9 - 0.6 * beat), 2.0, true)
+	draw_colored_polygon(PackedVector2Array([c + Vector2(0, -7) * s, c + Vector2(6, 5) * s, c + Vector2(-6, 5) * s]), col)
+	if pulse:
+		_text(Vector2(c.x - 50, y + 44), "%s  %d m" % [str(a.get("text", "")), int(d)], 13, col, HORIZONTAL_ALIGNMENT_CENTER, 100)
 
 
 func _draw_prompt() -> void:

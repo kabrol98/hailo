@@ -140,6 +140,10 @@ var alert_in := -1.0
 var alert_pos := Vector3.ZERO
 ## Set by the director 90-150 m out: calm enemies update at 2 Hz.
 var think_slow := false
+## Campaign hazards, set by campaign/director.gd (1.0 in wave mode): sight
+## range (spore fog) and shield recharge (blight) multipliers.
+var sight_mult := 1.0
+var shield_boost := 1.0
 var _slow_acc := 0.0
 var _pause_t := 0.0
 var _sweep_t := 0.0
@@ -841,7 +845,7 @@ func _timers(delta: float) -> void:
 	vocal_cd -= delta
 	shield_delay -= delta
 	if shield_delay <= 0.0 and shield < max_shield:
-		shield = minf(max_shield, shield + shield_rate * delta)
+		shield = minf(max_shield, shield + shield_rate * shield_boost * delta)
 	if flash_t > 0.0:
 		flash_t -= delta
 	skin_mat.set_shader_parameter("flash", 1.0 if flash_t > 0.0 else 0.0)
@@ -888,7 +892,7 @@ func sight_range() -> float:
 		r *= 1.4 if lit else 0.6
 	if awareness == "dormant":
 		r *= 0.35
-	return r
+	return r * sight_mult
 
 
 ## Whether the player is inside its sight range and view cone (the ray test

@@ -30,6 +30,9 @@ const HiveScript = preload("res://scripts/campaign/hive.gd")
 const HoldoutScript = preload("res://scripts/campaign/holdout.gd")
 const UplinkScript = preload("res://scripts/campaign/uplink.gd")
 const SiteScript = preload("res://scripts/campaign/site.gd")
+const EventsScript = preload("res://scripts/campaign/events.gd")
+const BlightScript = preload("res://scripts/campaign/blight.gd")
+const HazardsScript = preload("res://scripts/campaign/hazards.gd")
 const EnemyScript = preload("res://scripts/enemy.gd")
 const AmmoCache = preload("res://scripts/ammo_cache.gd")
 const Difficulty = preload("res://scripts/difficulty.gd")
@@ -54,6 +57,10 @@ var zone := ""
 var tier := 1
 var clock: Node
 var director: Node
+## World events, blight and the zone's hazard (events.gd, blight.gd, hazards.gd).
+var events: Node
+var blight: Node
+var hazards: Node
 var objectives: Array = []
 var by_id := {}
 var hives: Array = []
@@ -128,6 +135,7 @@ func setup() -> void:
 	for o in outposts:
 		if o.captured and o.from != "":
 			_build_outpost(o)
+	_setup_world(d)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--track="):
 			# debug / tests: track (and reveal) an objective, "hive.ruins"
@@ -140,6 +148,30 @@ func setup() -> void:
 	_auto_track()
 	print("Campaign: zone %s, %d objectives (%d revealed), %d outposts, clock %.2f %s" % [zone, objectives.size(),
 		objectives.filter(func(o): return o.revealed).size(), outposts.size(), clock.t, clock.phase])
+
+
+## World events, blight and hazards, with their saved state from `d`.
+func _setup_world(d: Dictionary) -> void:
+	var zd: Dictionary = d.get("zone." + zone, {})
+	hazards = HazardsScript.new()
+	hazards.name = "Hazards"
+	hazards.campaign = self
+	add_child(hazards)
+	hazards.setup()
+	blight = BlightScript.new()
+	blight.name = "Blight"
+	blight.campaign = self
+	add_child(blight)
+	blight.setup()
+	blight.load_state(zd.get("blight", {}))
+	events = EventsScript.new()
+	events.name = "Events"
+	events.campaign = self
+	add_child(events)
+	events.setup()
+	events.load_state(zd.get("events", {}))
+	director.blight = blight
+	director.hazards = hazards
 
 
 func _build_objectives() -> void:
@@ -268,6 +300,8 @@ func _drive_bot() -> void:
 		if o.blocks_travel():
 			goal = o
 	player.bot_goal = goal.center if goal != null else null
+	if events != null and events.drive_bot(player):
+		return   # defending a counterattack or the First Night nearby
 	if _respawning:
 		return
 	var dry: bool = player.weapons.all(func(st): return Weapons.is_empty(st))
@@ -510,6 +544,8 @@ func travel_blocked() -> String:
 	for o in objectives:
 		if o.blocks_travel():
 			return "A holdout is running"
+	if events != null and events.travel_blocked() != "":
+		return events.travel_blocked()
 	var pp := player.global_position
 	for e in get_tree().get_nodes_in_group("enemy"):
 		if not is_instance_valid(e) or not e.alive:
@@ -610,6 +646,55 @@ func respawn() -> void:
 	_respawning = false
 
 
+# ---------------------------------------------------------------- waiting
+
+## The outpost terminal's Wait (design doc "The clock"): skip the clock to the
+## next start of `phase` (dawn, dusk or night), stepping through the phases
+## between so pods grow and patrols return at a skipped dawn. Only at a
+## captured outpost, out of combat and with no counterattack pending; an event
+## that starts on the way (the First Night) stops the wait there. Returns
+## whether the clock moved.
+func wait_until(phase: String) -> bool:
+	var why := wait_blocked()
+	if why == "" and not phase in ["dawn", "dusk", "night", "day"]:
+		why = "No such time"
+	if why != "":
+		player.notify("CAN'T WAIT: " + why.to_upper())
+		return false
+	events.skipping = true
+	for i in ClockScript.PHASES.size():
+		var nxt: String = clock.next_phase()[1]
+		var start := 0.0
+		for ph in ClockScript.PHASES:
+			if ph[1] == nxt:
+				start = float(ph[0])
+		if start <= clock.t:
+			clock.day += 1   # past midnight
+		clock.set_time(start)
+		if nxt == phase or events.wait_blocked() != "":
+			break
+	events.skipping = false
+	print("CAMPAIGN waited until %s (clock %.3f, day %d)" % [clock.phase, clock.t, clock.day])
+	player.notify("WAITED UNTIL %s" % clock.phase.to_upper())
+	save()
+	return true
+
+
+## Why the player can't wait here and now, or "".
+func wait_blocked() -> String:
+	if player == null or not player.is_alive():
+		return "You're down"
+	var at := ""
+	for o in outposts:
+		if o.captured and _flat(o.at, player.global_position) <= OUTPOST_RADIUS:
+			at = o.id
+	if at == "":
+		return "Only at an outpost"
+	if events != null and events.wait_blocked() != "":
+		return events.wait_blocked()
+	return travel_blocked()
+
+
 func _on_phase_changed(ph: String) -> void:
 	if main.settings.get_v("flashlight_auto"):
 		player.set_flashlight(ph == "night")
@@ -646,7 +731,8 @@ func state_dict() -> Dictionary:
 			"day": clock.day, "completion": completion(), "created": flags.get("created", Time.get_datetime_string_from_system())},
 		"player": {"zone": zone, "position": player.global_position, "health": player.health, "grenades": player.grenades,
 			"weapons": weapons, "outpost": _at_outpost},
-		"zone." + zone: {"objectives": objs, "squads": sqs, "tracked": tracked.id if tracked != null else ""},
+		"zone." + zone: {"objectives": objs, "squads": sqs, "tracked": tracked.id if tracked != null else "",
+			"events": events.save_state() if events != null else {}, "blight": blight.save_state() if blight != null else {}},
 		"log": {"intel": intel_read, "flags": flags},
 		"bank": {"salvage": salvage_banked, "carried": salvage_carried, "cores": cores, "keys": keys},
 		"unlocks": unlocks,
