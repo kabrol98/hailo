@@ -21,6 +21,7 @@ extends Node
 ## [{"name": "n", "pos": [x,y,z], "target": [x,y,z], "fov": 62}, ...].
 
 const Levels = preload("res://scripts/levels.gd")
+const Zones = preload("res://scripts/campaign/zones.gd")
 
 var main: Node
 
@@ -106,10 +107,12 @@ func _run() -> void:
 			push_error("views: unknown time of day '%s' (day, dusk, night)" % t)
 			get_tree().quit(2)
 			return
-	var views: Array = custom if not custom.is_empty() else default_views(Levels.current)
+	var views: Array = custom
+	if views.is_empty():
+		views = zone_views(Zones.current, main.arena) if Zones.current != "" else default_views(Levels.current)
 	if not only.is_empty():
 		views = views.filter(func(v): return only.has(v[0]))
-	print("views: level '%s', %d view(s) x %d time(s) of day -> %s" % [Levels.current, views.size(), tods.size(), dir])
+	print("views: level '%s'%s, %d view(s) x %d time(s) of day -> %s" % [Levels.current, (" zone '%s'" % Zones.current) if Zones.current != "" else "", views.size(), tods.size(), dir])
 
 	main.hooks.shot_dir = ""   # disable the timed screenshot helper
 	main.autotest_limit = 1e9
@@ -157,6 +160,18 @@ static func default_views(level: String) -> Array:
 	var h: float = float(orbit.height) * 0.7
 	for side in [["north", Vector3(0, 0, -1)], ["east", Vector3(1, 0, 0)], ["south", Vector3(0, 0, 1)], ["west", Vector3(-1, 0, 0)]]:
 		out.append(["orbit_" + side[0], c + side[1] * r + Vector3.UP * h, c, DEFAULT_FOV])
+	return out
+
+
+## A campaign zone's views (scripts/campaign/zones.gd), whose heights are
+## above the ground under each point.
+static func zone_views(zone: String, arena: Node) -> Array:
+	var out: Array = [["fps", Vector3.ZERO, Vector3.ZERO, 0.0]]
+	for v in Zones.info(zone).get("views", []):
+		var p: Vector3 = v[1]
+		var t: Vector3 = v[2]
+		out.append([v[0], p + Vector3.UP * float(arena.height_at(p.x, p.z)), t + Vector3.UP * float(arena.height_at(t.x, t.z)),
+			float(v[3]) if v.size() > 3 else DEFAULT_FOV])
 	return out
 
 
