@@ -47,6 +47,7 @@ extends Node
 ## trust. vsync is forced off; Engine.max_fps is forced to 0.
 
 const Levels = preload("res://scripts/levels.gd")
+const Zones = preload("res://scripts/campaign/zones.gd")
 
 const VERSION := 2
 
@@ -412,6 +413,13 @@ func _apply_exps() -> void:
 func _view_list() -> Array:
 	var info: Dictionary = Levels.LEVELS.get(Levels.current, {})
 	var vs: Array = [["fps", null, null, 0.0]]
+	if Zones.current != "":
+		# a campaign zone (--zone=<id>): its views' heights are above the ground
+		var arena: Node = _get_or(main, "arena")
+		for v: Array in Zones.info().get("views", []):
+			var at := func(p: Vector3) -> Vector3: return p + Vector3.UP * float(arena.height_at(p.x, p.z))
+			vs.append([v[0], at.call(v[1]), at.call(v[2]), float(v[3]) if v.size() > 3 else 62.0])
+		return vs
 	if info.has("views"):
 		for v: Array in info["views"]:
 			vs.append([v[0], v[1], v[2], float(v[3]) if v.size() > 3 else 62.0])
@@ -589,6 +597,7 @@ func _meta() -> Dictionary:
 		"label": _arg("bench-label", ""),
 		"sha": _arg("bench-sha", OS.get_environment("BENCH_SHA")),
 		"level": Levels.current,
+		"zone": Zones.current,
 		"preset": gv.call("preset"),
 		"tod": gv.call("time_of_day"),
 		"materials": gv.call("materials"),
