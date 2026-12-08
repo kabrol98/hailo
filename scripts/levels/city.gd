@@ -1178,8 +1178,9 @@ func _park_tree(p: Vector2, ground: float, sc: float) -> void:
 		_kit_add("CommonTree_%d" % rng.randi_range(1, 5), Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * sc), body.position - Vector3.UP * 0.1), "tree")
 	else:
 		_deco_mesh(m_trunk, mats.bark, Vector3(0, 1.8 * sc, 0), Vector3(0.3, 3.6, 0.3) * sc, Vector3.ZERO, body)
-		_deco_mesh(m_sph, mats.leaf_city, Vector3(0, 4.6 * sc, 0), Vector3(2.4, 2.0, 2.4) * sc, Vector3(0, rng.randf() * TAU, 0), body)
-		_deco_mesh(m_sph, mats.leaf_city, Vector3(0.8, 3.8 * sc, 0.4), Vector3(1.6, 1.4, 1.6) * sc, Vector3.ZERO, body)
+		# crowns lifted so their undersides clear the bulwark (2.7 m) at sc >= 0.9
+		_deco_mesh(m_sph, mats.leaf_city, Vector3(0, 4.6 * sc + 0.8, 0), Vector3(2.4, 2.0, 2.4) * sc, Vector3(0, rng.randf() * TAU, 0), body)
+		_deco_mesh(m_sph, mats.leaf_city, Vector3(0.8, 3.8 * sc + 0.8, 0.4), Vector3(1.6, 1.4, 1.6) * sc, Vector3.ZERO, body)
 
 
 ## Mercer Park: lawn, trees, a bandstand, benches and a fallen tree.

@@ -525,10 +525,29 @@ func _cacti() -> void:
 				var up := rng.randf_range(0.7, 1.4)
 				var ar := r * 0.75
 				var a := Basis(Vector3.UP, k * 1.9)
-				# elbow out, then up
-				_deco_mesh(m_cap, mats.cactus, a * Vector3(side * (r + 0.3), y, 0), Vector3(ar * 2.0, 0.35, ar * 2.0), a.get_euler() + Vector3(0, 0, PI / 2), body)
-				_deco_mesh(m_cap, mats.cactus, a * Vector3(side * (r + 0.55), y + up * 0.5, 0), Vector3(ar * 2.0, up * 0.5, ar * 2.0), a.get_euler(), body)
+				# elbow out, then up; each with a matching collider, so enemies
+				# (and the navmesh) go round the arms instead of through them
+				var elbow_pos := a * Vector3(side * (r + 0.3), y, 0)
+				var elbow_rot := a.get_euler() + Vector3(0, 0, PI / 2)
+				var arm_pos := a * Vector3(side * (r + 0.55), y + up * 0.5, 0)
+				_deco_mesh(m_cap, mats.cactus, elbow_pos, Vector3(ar * 2.0, 0.35, ar * 2.0), elbow_rot, body)
+				_deco_mesh(m_cap, mats.cactus, arm_pos, Vector3(ar * 2.0, up * 0.5, ar * 2.0), a.get_euler(), body)
+				_cactus_arm_collider(body, elbow_pos, elbow_rot, ar, 0.7)
+				_cactus_arm_collider(body, arm_pos, a.get_euler(), ar, up)
 		_occupy(p, Vector2(0.8, 0.8))
+
+
+## A capsule collider matching one cactus arm mesh (m_cap scaled to radius
+## `radius`, total height `length`).
+func _cactus_arm_collider(body: StaticBody3D, pos: Vector3, rot: Vector3, radius: float, length: float) -> void:
+	var shape := CapsuleShape3D.new()
+	shape.radius = radius
+	shape.height = maxf(length, radius * 2.0)
+	var col := CollisionShape3D.new()
+	col.shape = shape
+	col.position = pos
+	col.rotation = rot
+	body.add_child(col)
 
 
 ## Dry bushes and tufts of straw-coloured grass.
