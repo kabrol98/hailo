@@ -47,7 +47,9 @@ extends Node
 ## trust. vsync is forced off; Engine.max_fps is forced to 0.
 
 const Levels = preload("res://scripts/levels.gd")
-const Zones = preload("res://scripts/campaign/zones.gd")
+## Campaign zones, when the benched tree has them (--ref trees from before
+## the campaign don't, and a preload would fail to parse there).
+const ZONES_PATH := "res://scripts/campaign/zones.gd"
 
 const VERSION := 2
 
@@ -409,14 +411,20 @@ func _apply_exps() -> void:
 
 # ---------------------------------------------------------------- views
 
+func _zones() -> Script:
+	return load(ZONES_PATH) if ResourceLoader.exists(ZONES_PATH) else null
+
+
 ## [name, position-or-null, target, fov]; null position = the player camera.
 func _view_list() -> Array:
 	var info: Dictionary = Levels.LEVELS.get(Levels.current, {})
 	var vs: Array = [["fps", null, null, 0.0]]
-	if Zones.current != "":
+	var zones: Script = _zones()
+	if zones != null and str(zones.get("current")) != "":
 		# a campaign zone (--zone=<id>): its views' heights are above the ground
 		var arena: Node = _get_or(main, "arena")
-		for v: Array in Zones.info().get("views", []):
+		var zinfo: Dictionary = zones.call("info")
+		for v: Array in zinfo.get("views", []):
 			var at := func(p: Vector3) -> Vector3: return p + Vector3.UP * float(arena.height_at(p.x, p.z))
 			vs.append([v[0], at.call(v[1]), at.call(v[2]), float(v[3]) if v.size() > 3 else 62.0])
 		return vs
@@ -597,7 +605,7 @@ func _meta() -> Dictionary:
 		"label": _arg("bench-label", ""),
 		"sha": _arg("bench-sha", OS.get_environment("BENCH_SHA")),
 		"level": Levels.current,
-		"zone": Zones.current,
+		"zone": str(_zones().get("current")) if _zones() != null else "",
 		"preset": gv.call("preset"),
 		"tod": gv.call("time_of_day"),
 		"materials": gv.call("materials"),
