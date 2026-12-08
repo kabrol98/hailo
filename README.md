@@ -307,11 +307,22 @@ spawn afterwards.
 | Enemy damage | 60% | 100% | 140% | 175% |
 | Enemy health + shields | 80% | 100% | 125% | 150% |
 | Enemy accuracy / fire rate | lower / slower | — | higher / faster | highest / fastest |
-| Wave size (stalkers + troopers; bulwarks and lancers don't scale) | 75% | 100% | 130% | 150% |
+| Wave size (stalkers + troopers) | 75% | 100% | 130% | 150% |
+| Pace of extra bulwarks + lancers (see below) | 75% | 100% | 115% | 130% |
 | Cache refills | 4 | 3 | 2 | 1 |
 | Drop chance (ammo / frags / health) | higher | — | lower | lowest |
 | Your shield recharge delay | 4.5 s | 4.5 s | 4.5 s | 6.3 s |
 | Health for clearing a wave | +30 | +30 | +30 | +15 |
+
+Every difficulty meets one bulwark on wave 3 and one lancer on wave 4. After
+that, Normal adds a bulwark every 3 waves and a lancer every 2; the other
+difficulties add them at the pace in the table, rounded down. Wave 6 brings
+Easy 1 bulwark + 1 lancer, the others 2 + 2; by wave 20 it's Easy 5 + 7,
+Normal 6 + 9, Hard 7 + 10 and Nightmare 8 + 11. The pace is gentler than the
+wave size: each heavy is worth several stalkers or troopers and already gets
+the health and damage scaling. Bulwarks and lancers make up about the same
+share of an Easy wave as of a Normal one, and a slightly smaller share on
+Hard and Nightmare.
 
 Best wave and score are kept per level and difficulty. They're saved when you
 die and also when you quit or leave a run from the pause menu. Changing

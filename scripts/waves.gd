@@ -27,6 +27,17 @@ static func is_swarm(n: int) -> bool:
 	return n % 5 == 0
 
 
+## Bulwarks or lancers in wave n: one on the type's first wave on every
+## difficulty, then one more every `every` waves on Normal. The difficulty's
+## `heavy` multiplier sets the pace of those extras (Easy adds them slower,
+## Hard and Nightmare faster), so the first heavies never change.
+static func heavies(n: int, first: int, every: int) -> int:
+	if n < first:
+		return 0
+	# the epsilon keeps float error from dropping an exact step (1.15 * 60 / 3)
+	return 1 + int(floor(float(n - first) * Difficulty.v("heavy") / float(every) + 0.0001))
+
+
 func remaining() -> int:
 	return alive_count + to_spawn.size()
 
@@ -71,8 +82,8 @@ func _composition(n: int) -> Array:
 	var size := Difficulty.v("wave")
 	var stalkers := maxi(1, int(round((2 + n) * size)))
 	var troopers := maxi(1, int(round((1 + int(n * 1.2)) * size)))
-	var bulwarks := 0 if n < 3 else 1 + int((n - 3) / 3)
-	var lancers := 0 if n < 4 else 1 + int((n - 4) / 2)
+	var bulwarks := heavies(n, 3, 3)
+	var lancers := heavies(n, 4, 2)
 	if is_swarm(n):
 		stalkers *= 2
 	for i in stalkers:
