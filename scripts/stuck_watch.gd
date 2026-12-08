@@ -102,7 +102,8 @@ func _physics_process(delta: float) -> void:
 		# wedged only counts while the enemy is trying to get somewhere: near
 		# the player, or with its goal at its feet (a sniper on a perch), it
 		# is where it wants to be
-		var settled := not _alive_player() or _flat_dist(e) < CONTACT or _flat(e.goal - pos) < 2.0
+		var settled: bool = not _alive_player() or _flat_dist(e) < CONTACT or _flat(e.goal - pos) < 2.0 \
+			or (e.aware and e.think_slow)   # campaign: 2 Hz updates far from the player
 		for i in TIERS.size():
 			var tier: Array = TIERS[i]
 			var a: Array = _track[id][i]
@@ -115,7 +116,8 @@ func _physics_process(delta: float) -> void:
 	for id in _track.keys():
 		if not seen.has(id):
 			_track.erase(id)
-	_watch_stall(enemies)
+	# campaign squads aren't part of any wave
+	_watch_stall(enemies.filter(func(e): return not e.aware))
 
 
 func _report(e: Node, why: String, moved: float, secs: float) -> void:
@@ -203,7 +205,9 @@ func _crowd(e: Node) -> String:
 
 
 func _fell(pos: Vector3) -> bool:
-	if absf(pos.x) > EDGE or absf(pos.z) > EDGE:
+	# a campaign zone is bigger than a wave arena (arena.half)
+	var edge := EDGE if arena == null else maxf(EDGE, float(arena.get("half")) + 1.0)
+	if absf(pos.x) > edge or absf(pos.z) > edge:
 		return true
 	return arena != null and pos.y < arena.height_at(pos.x, pos.z) - FALL_DEPTH
 
@@ -230,6 +234,10 @@ func _busy(e: Node) -> bool:
 	if not _alive_player():
 		return true
 	if e.slam_t > 0.0 or e.charge_t > 0.0 or e.burst_left > 0 or e.leaping:
+		return true
+	# campaign: standing guard, at a patrol stop, waiting where the player was
+	# last seen, or updating at 2 Hz far from the player
+	if e.aware and (e.think_slow or ((e.awareness != "combat" or not e.los) and e.agent.is_navigation_finished())):
 		return true
 	var d := _flat_dist(e)
 	if d < CONTACT:

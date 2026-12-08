@@ -305,6 +305,8 @@ func _fire(w: Dictionary, charged := false) -> void:
 			Effects.tracer(player, mz, end, w.color, 0.12)
 			Effects.flash(player, mz, w.color, 3.0, 4.0, 0.15)
 			Gamepad.rumble(0.4, 0.6, 0.2)
+	# campaign: enemies within earshot come looking (enemy.hear())
+	player.get_tree().call_group("aware", "hear", player.global_position, noise_radius(w))
 	_kick(float(w.recoil) * (2.5 if charged else 1.0))
 	player.muzzle_light.light_color = w.flash
 	player.muzzle_light.light_energy = 3.0 if w.mode == "hitscan" else 2.5
@@ -390,6 +392,16 @@ func _drop(st: Dictionary) -> void:
 
 # ---------------------------------------------------------------- grenades / melee
 
+## How far a shot from `w` is heard: ballistic 60 m, plasma 40 m, a lobbed
+## round 25 m (its blast is heard on its own), or the weapon's "noise".
+static func noise_radius(w: Dictionary) -> float:
+	if w.has("noise"):
+		return float(w.noise)
+	if w.mode == "lob":
+		return 25.0
+	return 60.0 if w.kind == "ballistic" else 40.0
+
+
 func _throw_grenade() -> void:
 	player.grenades -= 1
 	grenade_cd = 0.9
@@ -419,6 +431,7 @@ func _melee() -> void:
 	if hit_any:
 		player.velocity += fwd * 3.0
 		player.add_shake(0.25)
+	player.get_tree().call_group("aware", "hear", player.global_position, 8.0)
 	Sfx.play_ui(player, "melee", -2.0 if hit_any else -10.0, 1.0 if hit_any else 1.6)
 
 

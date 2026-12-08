@@ -63,6 +63,8 @@ func _physics_process(delta: float) -> void:
 	# stragglers stop sniping from the treeline and close in
 	if to_spawn.is_empty() and alive_count <= 2:
 		for e in get_tree().get_nodes_in_group("enemy"):
+			if e.aware:
+				continue   # campaign squads aren't part of the wave
 			e.min_range = minf(e.min_range, 5.0)
 			e.max_range = minf(e.max_range, 14.0)
 	if to_spawn.is_empty() and alive_count <= 0:

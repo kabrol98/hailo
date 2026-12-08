@@ -562,6 +562,14 @@ tests/navtest.gd     navmesh reachability per level (godot --headless -- --navte
 tests/leveltest.gd   registry, layout and enemy clearance per level (godot --headless -- --test=leveltest [--level=<id>])
 scripts/stuck_watch.gd  autotest: reports enemies that stop making progress and waves that stall (STUCK / STALL lines, stuck=N stalls=M)
 tests/stucktest.gd   the stuck detector against scripted enemies, plus a bulwark at a corner it used to dither at (godot --headless --fixed-fps 60 -- --test=stucktest --level=city)
+scripts/campaign/zones.gd     campaign zone registry (in development; --zone=<id>)
+scripts/campaign/zones/*.gd   zone builders (a level script at zone scale, plus its squads, hives, holdouts)
+scripts/campaign/director.gd  a zone's squads (activation rings), hives and holdouts
+scripts/campaign/squad.gd     a squad: home, leash, roster, shared alerts
+scripts/campaign/hive.gd, hive_part.gd  hive: garrison, heart, spawner pods, clear condition
+scripts/campaign/holdout.gd   holdout: beacon, barrier ring, waves through breaches
+tests/zonetest.gd    zone navmesh reach + edge check (godot --headless -- --test=zonetest --zone=<id>)
+tests/awaretest.gd   enemy awareness, squads, holdout, hive (godot --headless --fixed-fps 60 -- --test=awaretest --zone=<id> --at=landing)
 tests/views.gd       fixed-camera stills, every view x time of day (godot -- --autotest --godmode --views --shots=<dir> --level=<id>)
 ```
 
@@ -801,6 +809,19 @@ Weapon test: `godot --headless -- --weapontest` checks:
 - difficulty scaling
 
 Add `--difficulty=easy|normal|hard|nightmare` and `--level=<id>` to any run.
+
+Campaign zones (in development, no menu entry yet): `--zone=<id>` loads a
+zone from `scripts/campaign/zones.gd` instead of a level, `--at=<point>`
+starts the player at one of its points (`zone.pois()`; `_` for spaces, as in
+`--at=hive_approach`) and `--holdout` starts its first holdout straight away.
+Zone enemies have awareness: they guard and patrol, notice you by sight (a
+110° cone to 35 m, shorter at night unless your flashlight is on, slower
+against a crouching player), by noise (shots, blasts) and by damage, show a
+`?` / `!` marker, search when they lose you and walk back to their posts.
+Squads spawn within 150 m of the player and despawn past 170 m.
+`AUTOTEST` runs in a zone add `CAMPAIGN` lines (squads active, enemy states)
+and `HIVE` / `HOLDOUT` lines. Wave mode is unchanged: its enemies start in
+combat and always know where you are.
 
 `--test=<name>[,<name>...]` runs tests/<name>.gd (one after another); `--test=leveltest [--level=<id>]` checks each level's registry entry, layout, navmesh bakes and that the biggest enemies fit along every spawn path on the navmesh they use.
 

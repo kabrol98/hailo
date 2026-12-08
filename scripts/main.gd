@@ -23,6 +23,7 @@ const InputMapSetup = preload("res://scripts/input_map.gd")
 const SaveData = preload("res://scripts/save_data.gd")
 const TestHooks = preload("res://scripts/test_hooks.gd")
 const Zones = preload("res://scripts/campaign/zones.gd")
+const DirectorScript = preload("res://scripts/campaign/director.gd")
 
 var settings: Node
 var gamepad: Node
@@ -52,6 +53,8 @@ var autotest_limit := 90.0
 ## --test runner, autotest reporting, --shots / --showcase / --gallery / --card.
 var hooks: TestHooks
 ## Autotest only: reports enemies that stop making progress (STUCK lines).
+## Campaign zones only: squads, hives and holdouts (campaign/director.gd).
+var director: Node
 var stuck_watch: Node
 
 
@@ -131,6 +134,8 @@ func _ready() -> void:
 		print("Zone '%s' built in %d ms" % [Zones.current, Time.get_ticks_msec() - t0])
 	else:
 		print("Level '%s' built in %d ms" % [Levels.current, Time.get_ticks_msec() - t0])
+	if Zones.current != "":
+		_zone_spawn_point(args)
 	player = PlayerScript.new()
 	player.name = "Player"
 	world.add_child(player)
@@ -156,6 +161,16 @@ func _ready() -> void:
 	world.add_child(waves)
 	if stuck_watch:
 		stuck_watch.waves = waves
+	if Zones.current != "":
+		director = DirectorScript.new()
+		director.name = "Director"
+		director.main = self
+		director.arena = arena
+		director.player = player
+		director.waves = waves
+		director.tier = int(Zones.info().tier)
+		world.add_child(director)
+		director.setup()
 	menu_cam = Camera3D.new()
 	menu_cam.fov = 60.0
 	menu_cam.far = 450.0
@@ -197,6 +212,20 @@ func _ready() -> void:
 		start_game()
 	else:
 		go_home_screen()
+
+
+## --at=<poi>: start a zone at one of its points of interest (zone.pois();
+## underscores stand for spaces, as in --at=pass_0).
+func _zone_spawn_point(args: PackedStringArray) -> void:
+	for a in args:
+		if not a.begins_with("--at="):
+			continue
+		var at := a.get_slice("=", 1).replace("_", " ")
+		var pois: Dictionary = arena.pois()
+		if pois.has(at):
+			arena.player_spawn = pois[at]
+		else:
+			push_error("zone '%s' has no point '%s' (it has: %s)" % [Zones.current, at, ", ".join(pois.keys())])
 
 
 ## Called by a test (res://tests/<name>.gd) when it is done, with its failure

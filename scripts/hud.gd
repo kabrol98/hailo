@@ -286,6 +286,10 @@ func _draw_wave_info() -> void:
 	if waves.in_wave:
 		_text(r.position + Vector2(14, 32), "WAVE %d" % waves.wave, 28, C_ACCENT)
 		_text(r.position + Vector2(14, 58), "Hostiles remaining: %d" % waves.remaining(), 16, C_TEXT)
+	elif not waves.auto_start:
+		# campaign zone between holdouts: no wave is coming
+		_text(r.position + Vector2(14, 32), "CAMPAIGN", 28, C_DIM)
+		_text(r.position + Vector2(14, 58), "Phase 0 test zone", 16, C_TEXT)
 	else:
 		_text(r.position + Vector2(14, 32), "WAVE %d" % (waves.wave + 1), 28, C_DIM)
 		_text(r.position + Vector2(14, 58), "Incoming in %d s" % ceili(maxf(waves.intermission, 0.0)), 16, C_TEXT)

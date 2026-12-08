@@ -109,6 +109,60 @@ var weapon_id := ""
 var gun: Node3D
 var gun_muzzle: Node3D
 
+# ------------------------------------------------ awareness (campaign only)
+## Wave mode leaves `aware` off: every enemy is in combat from the start and
+## always knows where the player is. Campaign squads (campaign/squad.gd) turn
+## it on before adding the enemy: it then guards or patrols, notices the
+## player by sight, noise and damage, searches when it loses them and walks
+## back to its post. Combat is the wave-mode AI aimed at `known_pos`.
+var aware := false
+## dormant / guard / patrol / investigate / combat / search / return
+var awareness := "combat"
+## Where it stands guard (and returns to), and which way it faces there.
+var post := Vector3.ZERO
+var post_yaw := 0.0
+## Patrol posts, walked in a loop; empty means guard `post`.
+var route: Array = []
+var route_i := 0
+## Gives up the chase past leash + LEASH_SLACK m from `leash_home`.
+var leash_home := Vector3.ZERO
+var leash := 40.0
+## The squad.gd that owns it (squad alerts), or null.
+var squad = null
+## Detection meter, 0..1: Investigate at 0.5, Combat at 1.
+var detect := 0.0
+var known_pos := Vector3.ZERO
+var unseen_t := 0.0
+## Time spent in the current awareness state.
+var aware_t := 0.0
+## A squad alert arriving after a short delay (< 0 = none).
+var alert_in := -1.0
+var alert_pos := Vector3.ZERO
+## Set by the director 90-150 m out: calm enemies update at 2 Hz.
+var think_slow := false
+var _slow_acc := 0.0
+var _pause_t := 0.0
+var _sweep_t := 0.0
+## Debug marker over its head: "?" while detecting, "!" in combat.
+var marker: Label3D
+var _marker_key := ""
+
+const SIGHT := 35.0
+const SIGHT_LANCER := 60.0
+const SIGHT_CONE := 0.5736   # cos(55 deg): a 110 deg cone
+const LEASH_SLACK := 20.0
+const UNSEEN_SEARCH := 8.0
+const SEARCH_TIME := 8.0
+const INVESTIGATE_TIME := 10.0
+const SQUAD_ALERT_RANGE := 30.0
+const SQUAD_ALERT_DELAY := 0.5
+const CALM_SPEED := {"dormant": 0.0, "guard": 0.5, "patrol": 0.4, "investigate": 0.65, "search": 0.75, "return": 0.55}
+## Day/night for sight range; the campaign director sets it.
+static var night := false
+## Areas an enemy outside can't get into (a raised holdout's barrier ring):
+## [centre: Vector3, radius: float]. Goals inside one stop at its edge.
+static var exclusions: Array = []
+
 
 static func _ensure_meshes() -> void:
 	if M_BOX != null:
@@ -217,6 +271,10 @@ func _ready() -> void:
 	_build_visual()
 	_arm()
 	goal = global_position
+	if aware:
+		add_to_group("aware")
+		known_pos = global_position
+		_make_marker()
 	if type == "bulwark":
 		Sfx.play_at(self, "roar", global_position, 6.0, 0.9)
 
@@ -506,6 +564,10 @@ func take_damage(amount: float, kind: String, from: Vector3, hit_pos = null) -> 
 	# react: being shot pulls attention / makes troopers dodge
 	if state == "fight" and randf() < 0.3:
 		strafe_dir = -strafe_dir
+	# aware enemies turn on whoever hurt them (a kill in one shot stays quiet:
+	# the shot's own noise is what reaches the squad)
+	if aware and health > 0.0:
+		alert(from)
 	if health <= 0.0:
 		headshot_kill = headshot
 		_die(from)
@@ -532,6 +594,11 @@ func apply_knockback(v: Vector3) -> void:
 
 func _die(_from: Vector3) -> void:
 	alive = false
+	if marker != null:
+		marker.visible = false
+	remove_from_group("aware")
+	if squad != null:
+		squad.member_died(self)
 	remove_from_group("enemy")
 	remove_from_group("damageable")
 	collider.set_deferred("disabled", true)
@@ -611,6 +678,12 @@ func _physics_process(delta: float) -> void:
 		return
 	if player == null or not is_instance_valid(player):
 		return
+	if think_slow and aware and awareness in ["dormant", "guard", "patrol", "return"]:
+		_slow_acc += delta
+		if _slow_acc < 0.5:
+			return
+		delta = _slow_acc
+		_slow_acc = 0.0
 	_timers(delta)
 	var player_alive: bool = player.is_alive()
 	var to_p := player.global_position - global_position
@@ -619,10 +692,12 @@ func _physics_process(delta: float) -> void:
 	los_t -= delta
 	if los_t <= 0.0:
 		los_t = 0.2
-		los = _check_los()
-	if player_alive:
+		los = _check_los() if not aware or _could_see(dist, to_p) else false
+	if aware:
+		_aware(delta, dist, player_alive)
+	if player_alive and awareness == "combat":
 		_think(delta, dist, to_p)
-	else:
+	elif not aware or not player_alive:
 		goal = global_position
 	# steering
 	repath_t -= delta
@@ -640,6 +715,8 @@ func _physics_process(delta: float) -> void:
 	if move_dir.length() > 1.0:
 		move_dir = move_dir.normalized()
 	var spd := speed
+	if awareness != "combat":
+		spd *= float(CALM_SPEED[awareness])
 	if state == "retreat":
 		spd *= 1.25
 	if type == "lancer" and charge_t > 0.0:
@@ -660,12 +737,17 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	_unstick(delta, move_dir)
 	# facing
-	var face := to_p if (los or dist < 12.0) and player_alive else Vector3(velocity.x, 0, velocity.z)
-	if face.length_squared() > 0.01:
-		var yaw := atan2(-face.x, -face.z)
-		rotation.y = lerp_angle(rotation.y, yaw, 8.0 * delta)
-	if player_alive:
+	if awareness != "combat":
+		rotation.y = lerp_angle(rotation.y, _calm_yaw(), minf(4.0 * delta, 1.0))
+	else:
+		var face := to_p if (los or dist < 12.0) and player_alive else Vector3(velocity.x, 0, velocity.z)
+		if face.length_squared() > 0.01:
+			var yaw := atan2(-face.x, -face.z)
+			rotation.y = lerp_angle(rotation.y, yaw, 8.0 * delta)
+	if player_alive and awareness == "combat":
 		_combat(delta, dist)
+	if marker != null:
+		_update_marker()
 	_animate(delta)
 
 
@@ -781,10 +863,265 @@ static func nav_map_for(world: World3D, r: float, h: float) -> RID:
 	return maps[maps.size() - 1].map if not maps.is_empty() else world.navigation_map
 
 
+# ---------------------------------------------------------------- awareness
+
+## How far it can see the player right now: 35 m (lancers 60), 60% of that
+## at night unless the player's flashlight is on (then 140%).
+func sight_range() -> float:
+	var r := SIGHT_LANCER if type == "lancer" else SIGHT
+	if night:
+		var lit: bool = player.get("flashlight") != null and player.flashlight.visible
+		r *= 1.4 if lit else 0.6
+	if awareness == "dormant":
+		r *= 0.35
+	return r
+
+
+## Whether the player is inside its sight range and view cone (the ray test
+## comes after). In combat it tracks the player all round to twice its sight
+## range; investigating or searching it looks wider.
+func _could_see(dist: float, to_p: Vector3) -> bool:
+	if awareness == "combat":
+		return dist <= sight_range() * 2.0
+	if dist > sight_range():
+		return false
+	if dist < 3.0:
+		return true
+	var fwd := -global_transform.basis.z
+	var cone := SIGHT_CONE if awareness in ["dormant", "guard", "patrol", "return"] else 0.0
+	return Vector3(fwd.x, 0, fwd.z).normalized().dot(to_p / dist) >= cone
+
+
+## Detection gained per second while it sees the player: full in 0.4 s up
+## close, 2.5 s at the edge of sight, half as fast against a crouching player,
+## half again faster when it is already looking for them.
+func detect_rate(dist: float) -> float:
+	var rate := 1.0 / lerpf(0.4, 2.5, clampf(dist / sight_range(), 0.0, 1.0))
+	if player.get("crouching"):
+		rate *= 0.5
+	if awareness in ["investigate", "search"]:
+		rate *= 1.5
+	return rate
+
+
+func _aware(delta: float, dist: float, player_alive: bool) -> void:
+	aware_t += delta
+	if alert_in >= 0.0:
+		alert_in -= delta
+		if alert_in < 0.0:
+			alert(alert_pos)
+	if awareness == "combat":
+		if los and player_alive:
+			known_pos = player.global_position
+			unseen_t = 0.0
+		else:
+			unseen_t += delta
+		var far := global_position.distance_to(leash_home) > leash + LEASH_SLACK
+		if not player_alive:
+			_set_awareness("return")
+		elif far and unseen_t > 2.0:
+			_set_awareness("return")
+		elif unseen_t > UNSEEN_SEARCH:
+			_set_awareness("search")
+		return
+	if los and player_alive:
+		detect = minf(detect + detect_rate(dist) * delta, 1.0)
+		if detect >= 1.0:
+			alert(player.global_position)
+			return
+		if detect >= 0.5 and awareness in ["dormant", "guard", "patrol", "return"]:
+			investigate(player.global_position)
+	else:
+		detect = maxf(detect - 0.15 * delta, 0.0)
+	match awareness:
+		"dormant", "guard":
+			goal = post
+		"patrol":
+			var p: Vector3 = route[route_i]
+			goal = p
+			if _flat(global_position, p) < 1.6:
+				_pause_t += delta
+				if _pause_t > 2.0:
+					_pause_t = 0.0
+					route_i = (route_i + 1) % route.size()
+		"investigate":
+			goal = _reachable(known_pos)
+			if aware_t > INVESTIGATE_TIME:
+				_set_awareness("return")
+		"search":
+			_sweep_t -= delta
+			if _sweep_t <= 0.0:
+				_sweep_t = randf_range(2.0, 3.5)
+				var a := randf() * TAU
+				goal = _reachable(_nav_point(known_pos + Vector3(cos(a), 0, sin(a)) * randf_range(3.0, 9.0)))
+			if aware_t > SEARCH_TIME:
+				_set_awareness("return")
+		"return":
+			goal = post
+			if _flat(global_position, post) < 1.6:
+				_set_awareness("patrol" if not route.is_empty() else "guard")
+
+
+func _set_awareness(s: String) -> void:
+	if s == awareness:
+		return
+	awareness = s
+	aware_t = 0.0
+	_pause_t = 0.0
+	_sweep_t = 0.0
+	repath_t = 0.0
+	if s in ["guard", "patrol", "return"]:
+		detect = minf(detect, 0.45)
+	if s == "combat":
+		unseen_t = 0.0
+		state = "fight"
+	else:
+		# drop whatever attack was under way
+		burst_left = 0
+		charge_t = 0.0
+		slam_t = 0.0
+		if beam_root:
+			beam_root.visible = false
+
+
+## Straight into combat, aimed at `pos` (a sighting, the shooter, a noise up
+## close); the squad follows.
+func alert(pos: Vector3) -> void:
+	if not aware or not alive:
+		return
+	known_pos = pos
+	unseen_t = 0.0
+	detect = 1.0
+	alert_in = -1.0
+	if awareness != "combat":
+		_set_awareness("combat")
+		if squad != null:
+			squad.member_alerted(self, pos)
+
+
+## A squad mate went into combat: follow after a short delay.
+func alert_later(pos: Vector3, delay := SQUAD_ALERT_DELAY) -> void:
+	if not aware or not alive or awareness == "combat" or alert_in >= 0.0:
+		return
+	alert_pos = pos
+	alert_in = delay
+
+
+## Go and look at `pos` (a glimpse or a distant noise).
+func investigate(pos: Vector3) -> void:
+	if not aware or not alive or awareness == "combat":
+		return
+	known_pos = pos
+	detect = maxf(detect, 0.5)
+	if awareness != "investigate":
+		_set_awareness("investigate")
+	else:
+		aware_t = 0.0   # a fresh lead restarts the clock
+
+
+## A noise at `pos` audible to `radius` m (the campaign calls this on the
+## "aware" group: player_combat.gd for shots, effects.gd for explosions).
+## Inside a third of the radius it means combat; otherwise investigate.
+func hear(pos: Vector3, radius: float) -> void:
+	if not alive or not aware:
+		return
+	var d := global_position.distance_to(pos)
+	if awareness == "dormant":
+		radius *= 0.5
+	if d > radius:
+		return
+	if awareness == "combat":
+		if not los:
+			known_pos = pos
+			unseen_t = 0.0
+		return
+	if d < radius / 3.0:
+		alert(pos)
+	else:
+		investigate(pos)
+
+
+## Where to face when not fighting: along its walk, else around its guard
+## arc, else sweeping toward whatever it is looking into.
+func _calm_yaw() -> float:
+	var v := Vector2(velocity.x, velocity.z)
+	if v.length() > 0.6:
+		return atan2(-v.x, -v.y)
+	match awareness:
+		"investigate", "search":
+			var d := known_pos - global_position
+			return atan2(-d.x, -d.z) + sin(aware_t * 0.9) * 1.1
+		"guard", "dormant":
+			return post_yaw + sin(aware_t * 0.45 + float(get_instance_id() % 7)) * 0.8
+	return rotation.y
+
+
+## `p`, or the nearest point outside any raised barrier ring the enemy is not
+## already inside.
+func _reachable(p: Vector3) -> Vector3:
+	for ex in exclusions:
+		var c: Vector3 = ex[0]
+		var r: float = ex[1]
+		if _flat(p, c) < r + 2.0 and _flat(global_position, c) > r:
+			var d := Vector3(p.x - c.x, 0, p.z - c.z)
+			if d.length() < 0.1:
+				d = Vector3(global_position.x - c.x, 0, global_position.z - c.z)
+			p = c + d.normalized() * (r + 3.0)
+	return p
+
+
+static func _flat(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+func _make_marker() -> void:
+	marker = Label3D.new()
+	marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	marker.no_depth_test = true
+	marker.fixed_size = true
+	marker.pixel_size = 0.0018
+	marker.font_size = 64
+	marker.outline_size = 12
+	marker.position = Vector3.UP * (height + 0.6)
+	marker.visible = false
+	add_child(marker)
+
+
+## Debug detection feedback (the final HUD chevron comes later): a white "?"
+## that firms up as detection fills, yellow while investigating or searching,
+## red "!" in combat.
+func _update_marker() -> void:
+	var key := ""
+	if not alive:
+		key = ""
+	elif awareness == "combat":
+		key = "!"
+	elif awareness in ["investigate", "search"]:
+		key = "?y"
+	elif detect > 0.04:
+		key = "?%d" % int(detect * 5.0)
+	if key == _marker_key:
+		return
+	_marker_key = key
+	marker.visible = key != ""
+	if key == "!":
+		marker.text = "!"
+		marker.modulate = Color(1.0, 0.2, 0.15)
+	elif key == "?y":
+		marker.text = "?"
+		marker.modulate = Color(1.0, 0.8, 0.2)
+	elif key != "":
+		marker.text = "?"
+		marker.modulate = Color(1, 1, 1, 0.35 + 0.65 * detect)
+
+
 func _think(_delta: float, dist: float, to_p: Vector3) -> void:
 	var dir := to_p.normalized() if dist > 0.01 else Vector3.FORWARD
 	var perp := Vector3(-dir.z, 0, dir.x)
-	var ppos: Vector3 = player.global_position
+	# aware enemies chase where they last saw (or heard) the player
+	var ppos: Vector3 = player.global_position if not aware or los else known_pos
+	if aware:
+		ppos = _reachable(ppos)
 	match type:
 		"stalker":
 			goal = ppos

@@ -5,8 +5,8 @@ extends "res://scripts/levels/jungle.gd"
 ## craft to the south-east, a landing zone to the south, a creek across the
 ## south half. Built from the jungle level's own pieces, at zone scale.
 ##
-## Phase 0 greybox: terrain, set pieces and vegetation only. Squads and
-## objectives come with the campaign framework.
+## Phase 0 greybox: terrain, set pieces, vegetation, a hive at the ruins, a
+## holdout at the uplink and a few squads (campaign/director.gd runs them).
 
 const ZONE_HALF := 200.0
 const ZONE_GRID_HALF := 240
@@ -16,6 +16,10 @@ const RUINS := Vector3(-120, 0, -112)
 const CRASH := Vector3(118, 0, 118)
 const LANDING := Vector3(0, 0, 165)
 const UPLINK := Vector3(122, 0, -118)
+## The hive grown over the temple ruins: heart behind them, pods around.
+const HIVE_HEART := Vector3(-122, 0, -128)
+const HIVE_PODS := [Vector3(-100, 0, -108), Vector3(-140, 0, -100), Vector3(-112, 0, -138)]
+const HOLDOUT_R := 22.0
 
 ## Ridges as polylines [points], each with the passes cut through it.
 const RIDGE_H := 13.0
@@ -45,6 +49,7 @@ func _layout() -> void:
 	_ruins(RUINS)
 	_crash_site(CRASH, 0.55)
 	_landing_pad()
+	_objective_sites()
 	_creek()
 	_interior_trees()
 	_rocks()
@@ -57,7 +62,7 @@ func _define_zones() -> void:
 	flat_zones = [
 		[Vector2(HOME.x, HOME.z - 2), 26.0], [Vector2(-27, 22), 11.0], [Vector2(27, -22), 11.0],
 		[Vector2(RUINS.x, RUINS.z), 16.0], [Vector2(CRASH.x, CRASH.z), 16.0],
-		[Vector2(LANDING.x, LANDING.z), 14.0], [Vector2(UPLINK.x, UPLINK.z), 10.0],
+		[Vector2(LANDING.x, LANDING.z), 14.0], [Vector2(UPLINK.x, UPLINK.z), HOLDOUT_R + 2.0],
 	]
 	# north ridge with three passes, then two ridges running south from it,
 	# which leaves four pockets: north, west, centre (home) and east
@@ -120,7 +125,11 @@ func _raw_height(x: float, z: float) -> Array:
 	if edge > half + 2.0:
 		h += pow((edge - half - 2.0) / 18.0, 1.5) * 5.0
 	var dc := _creek_dist(p)
-	var bed := 1.0 - smoothstep(2.0, 5.5, dc)
+	# the creek runs in a shallow valley: with the wave map's banks, 5 m of
+	# hill noise dropped into the bed over 3.5 m, too steep for the bulwark's
+	# navmesh (42 deg) except at a few lucky spots
+	h *= lerpf(0.3, 1.0, smoothstep(4.0, 22.0, dc))
+	var bed := 1.0 - smoothstep(2.0, 7.0, dc)
 	h = lerpf(h, -0.9, bed)
 	var wet := 1.0 - smoothstep(3.0, 6.5, dc)
 	var path := 0.0
@@ -135,10 +144,12 @@ func _raw_height(x: float, z: float) -> Array:
 	return [h, clampf(path, 0.0, 1.0), wet]
 
 
-## Named places every enemy size must be able to walk between (tests/zonetest.gd).
+## Named places every enemy size must be able to walk between
+## (tests/zonetest.gd), and where --at=<name> can start the player.
 func pois() -> Dictionary:
 	var d := {"landing": LANDING, "home": player_spawn, "ruins": RUINS + Vector3(0, 1.2, 0), "crash": CRASH + Vector3(0, 0, 14),
-		"uplink": UPLINK}
+		"uplink": UPLINK, "hive heart": HIVE_HEART + Vector3(0, 0, 4), "hive approach": Vector3(-125, 0, -64),
+		"holdout": UPLINK + Vector3(0, 0, 4)}
 	for i in passes.size():
 		var c: Vector2 = passes[i][0]
 		d["pass %d" % i] = Vector3(c.x, 0, c.y)
@@ -153,3 +164,66 @@ func _landing_pad() -> void:
 	for s in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
 		_light(c + Vector3(s.x * 7.4, 0.35, s.y * 7.4), Color(1.0, 0.55, 0.2), 0.8, 6.0)
 	_sandbag_arc(c, 11.0, -0.6, 0.6, 5)
+
+
+## Keep trees and rocks off the hive's growths and out of the holdout ring.
+func _objective_sites() -> void:
+	_occupy(Vector2(HIVE_HEART.x, HIVE_HEART.z), Vector2(4, 4))
+	for p in HIVE_PODS:
+		_occupy(Vector2(p.x, p.z), Vector2(2.5, 2.5))
+	_occupy(Vector2(UPLINK.x, UPLINK.z), Vector2(HOLDOUT_R + 2.0, HOLDOUT_R + 2.0))
+
+
+## Squads for campaign/director.gd (see campaign/squad.gd for the format).
+## Facing: yaw 0 looks north (-z), PI south.
+func squads() -> Array:
+	var r := RUINS
+	return [
+		# the hive garrison: a gate guard facing the pass, a patrol circling the
+		# ruins, and the heart's guard
+		{"id": "hive_gate", "home": r + Vector3(0, 0, 12), "leash": 45.0, "members": [
+			_m("trooper", r + Vector3(6, 0, 14), PI), _m("trooper", r + Vector3(-6, 0, 14), PI),
+			_m("stalker", r + Vector3(0, 0, 16), PI), _m("stalker", r + Vector3(12, 0, 8), PI * 0.75)]},
+		{"id": "hive_patrol", "home": r, "leash": 45.0, "members": _patrol(["stalker", "trooper", "trooper"], [
+			r + Vector3(22, 0, 0), r + Vector3(0, 0, 22), r + Vector3(-22, 0, 0), r + Vector3(0, 0, -24)])},
+		{"id": "hive_core", "home": HIVE_HEART, "leash": 45.0, "members": [
+			_m("bulwark", HIVE_HEART + Vector3(0, 0, 6), PI), _m("trooper", HIVE_HEART + Vector3(6, 0, 3), PI * 0.8),
+			_m("trooper", HIVE_HEART + Vector3(-6, 0, 3), -PI * 0.8), _m("stalker", HIVE_HEART + Vector3(5, 0, -5), PI * 0.5),
+			_m("stalker", HIVE_HEART + Vector3(-5, 0, -5), -PI * 0.5)]},
+		# the crashed craft
+		{"id": "crash_guard", "home": CRASH, "leash": 40.0, "members": [
+			_m("trooper", CRASH + Vector3(-14, 0, 0), PI * 0.5), _m("trooper", CRASH + Vector3(0, 0, -14), 0.0),
+			_m("stalker", CRASH + Vector3(14, 0, 4), -PI * 0.5), _m("stalker", CRASH + Vector3(4, 0, 14), PI)]},
+		# patrols between objectives
+		{"id": "creek_patrol", "home": Vector3(0, 0, 56), "leash": 40.0, "members": _patrol(["stalker", "stalker", "trooper"], [
+			Vector3(-40, 0, 56), Vector3(0, 0, 52), Vector3(40, 0, 54)])},
+		{"id": "north_patrol", "home": Vector3(60, 0, -82), "leash": 40.0, "members": _patrol(["trooper", "trooper", "stalker"], [
+			Vector3(14, 0, -80), Vector3(60, 0, -84), Vector3(112, 0, -78)])},
+		{"id": "west_camp", "home": Vector3(-130, 0, 40), "leash": 40.0, "members": [
+			_m("trooper", Vector3(-130, 0, 36), PI), _m("stalker", Vector3(-125, 0, 42), PI * 0.6),
+			_m("stalker", Vector3(-135, 0, 42), -PI * 0.6)]},
+	]
+
+
+func _m(type: String, post: Vector3, yaw: float) -> Dictionary:
+	return {"type": type, "post": post, "yaw": yaw}
+
+
+## Members walking one route in file: each starts a few metres behind the last.
+func _patrol(types: Array, route: Array) -> Array:
+	var out: Array = []
+	var a: Vector3 = route[0]
+	var b: Vector3 = route[1]
+	var back := (a - b).normalized()
+	for i in types.size():
+		out.append({"type": types[i], "post": a + back * (2.5 * i), "yaw": 0.0, "route": route})
+	return out
+
+
+func hives() -> Array:
+	return [{"id": "ruins", "center": RUINS + Vector3(0, 0, -6), "radius": 34.0, "heart": HIVE_HEART,
+		"pods": HIVE_PODS, "squads": ["hive_gate", "hive_patrol", "hive_core"]}]
+
+
+func holdouts() -> Array:
+	return [{"id": "uplink", "center": UPLINK, "radius": HOLDOUT_R, "waves": 3, "breaches": 4}]
