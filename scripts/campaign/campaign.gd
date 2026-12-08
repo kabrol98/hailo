@@ -711,6 +711,17 @@ func buy(id: String) -> bool:
 	return true
 
 
+## The terminal's difficulty switch (design doc "Difficulty presets"):
+## applies to enemies that spawn afterwards.
+func set_difficulty(d: String) -> void:
+	easiest = Difficulty.easier(easiest if easiest != "" else difficulty, difficulty)
+	difficulty = d
+	Difficulty.level = d
+	easiest = Difficulty.easier(easiest, d)
+	print("CAMPAIGN difficulty %s (easiest %s)" % [d, easiest])
+	save()
+
+
 ## The campaign is won (the Hulk's finale): record it and show the ending.
 func finish() -> void:
 	flags["finished"] = Time.get_datetime_string_from_system()

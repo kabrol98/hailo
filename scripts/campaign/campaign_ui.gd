@@ -432,6 +432,10 @@ func _term_upgrades(c: Node) -> void:
 
 
 func _term_wait(c: Node) -> void:
+	var cur := str(c.difficulty)
+	_row_button("DIFFICULTY:  %s   (a completion is recorded at the easiest you play)" % cur.capitalize(), func():
+		c.set_difficulty(_cycle(Difficulty.ORDER, cur))
+		_term_show("wait"))
 	var can_wait: bool = c.has_method("wait_until")
 	term_note.text = "Skip ahead. Enemies keep to their posts while you wait." if can_wait else "Waiting isn't available yet."
 	for ph in ["dawn", "day", "dusk", "night"]:
