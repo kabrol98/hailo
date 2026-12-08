@@ -326,6 +326,13 @@ func sites() -> Array:
 
 
 ## Held from the start: the bunker and the landing pad.
+## Spots where the coarse zone navmesh floats ~1 m over the ground, each with
+## a post to walk to (tests/zonetest.gd): the creek bed and the slope below
+## the crash site, where enemies were found circling.
+func hollows() -> Array:
+	return [[Vector3(60.4, 0, 65.0), Vector3(48.5, 0, 55.7)], [Vector3(64.7, 0, 131.3), Vector3(52.0, 0, 131.5)]]
+
+
 func outposts() -> Array:
 	return [{"id": "home", "name": "Jungle Outpost", "at": Vector3(0, 0, 8)},
 		{"id": "landing", "name": "Landing Zone", "at": LANDING + Vector3(0, 0, -4)}]

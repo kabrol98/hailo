@@ -89,6 +89,9 @@ func drive(delta: float) -> void:
 		# growths are only targets here: the path decides where it walks
 		# (straight at a pod behind a ridge, it walks into the ridge)
 		wander = _follow(goal, delta)
+	var dry: bool = goal is Vector3 and p.weapons.all(func(st): return Weapons.is_empty(st))
+	if dry and (best == null or best.is_in_group("hive_part") or Vector2(goal.x - p.global_position.x, goal.z - p.global_position.z).length() > 20.0):
+		best = null   # dry: walk (campaign.gd points it at an outpost)
 	var roaming: bool = not growths.is_empty() or goal is Vector3
 	_strafe_t -= delta
 	if _strafe_t <= 0.0:
@@ -110,6 +113,8 @@ func drive(delta: float) -> void:
 			var to_w := wander - p.global_position
 			var local: Vector3 = p.global_transform.basis.inverse() * Vector3(to_w.x, 0.0, to_w.z).normalized()
 			p.in_move = Vector2(local.x + _strafe * 0.3, local.z).limit_length(1.0)
+		if dry:
+			p.in_move = Vector2(0, -1)   # at its goal (a holdout) and dry: close in and club it
 		if best_d < 2.5:
 			p.in_melee = true
 		if best_d < 22.0 and best_d > 8.0 and randf() < 0.004:

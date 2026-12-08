@@ -256,12 +256,46 @@ func _drive_bot() -> void:
 		if o.blocks_travel():
 			goal = o
 	player.bot_goal = goal.center if goal != null else null
-	if player.weapons.all(func(st): return Weapons.is_empty(st)) and travel_blocked() == "" and not _respawning:
+	if _respawning:
+		return
+	var dry: bool = player.weapons.all(func(st): return Weapons.is_empty(st))
+	# don't start a holdout low (there is no cache in the ring)
+	var low: bool = goal != null and goal.kind == "holdout" and goal.state == "dormant" and _ammo_frac() < 0.6
+	if not dry and not low:
+		return
+	var pp := player.global_position
+	if low:
+		if travel_blocked() == "":
+			print("CAMPAIGN bot low on ammo before %s: restocking" % goal.id)
+			var pts := travel_points()
+			pts.sort_custom(func(a, b): return _flat(a.at, pp) < _flat(b.at, pp))
+			travel(pts[0].id)
+		return
+	if travel_blocked() == "":
 		var pts := travel_points()
-		var pp := player.global_position
 		pts.sort_custom(func(a, b): return _flat(a.at, pp) < _flat(b.at, pp))
 		print("CAMPAIGN bot out of ammo: travelling to %s" % pts[0].id)
 		travel(pts[0].id)
+	elif goal == null or not goal.blocks_travel():
+		# enemies close and nothing to shoot them with: walk back to an
+		# outpost and restock there (the bot stops fighting while dry)
+		var home := {}
+		for o in outposts:
+			if o.captured and (home.is_empty() or _flat(o.at, pp) < _flat(home.at, pp)):
+				home = o
+		if not home.is_empty():
+			player.bot_goal = home.at
+
+
+## Mean fill of the player's weapons (magazine + reserve, or battery).
+func _ammo_frac() -> float:
+	var sum := 0.0
+	for st in player.weapons:
+		if Weapons.uses_mag(st):
+			sum += float(st.ammo + st.reserve) / float(maxi(st.mag + st.max_reserve, 1))
+		else:
+			sum += float(st.battery)
+	return sum / maxf(player.weapons.size(), 1.0)
 
 
 func _ammo_total() -> int:
@@ -430,7 +464,12 @@ func travel_blocked() -> String:
 
 
 ## Fade out, move to `id` (an outpost or uplink), refill, fade in, save.
+var _travelling := false
+
+
 func travel(id: String) -> bool:
+	if _travelling:
+		return false
 	var why := travel_blocked()
 	if why != "":
 		player.notify("CAN'T FAST TRAVEL: " + why.to_upper())
@@ -442,6 +481,7 @@ func travel(id: String) -> bool:
 	if dest.is_empty():
 		return false
 	print("CAMPAIGN travel %s" % id)
+	_travelling = true
 	await _fade_to(1.0, 0.35)
 	_place_player(dest.at)
 	player.health = player.max_health
@@ -451,6 +491,7 @@ func travel(id: String) -> bool:
 	_left_outpost = false
 	_at_outpost = id
 	save()
+	_travelling = false
 	await get_tree().create_timer(0.3).timeout
 	await _fade_to(0.0, 0.5)
 	player.notify("%s  ·  resupplied" % str(dest.name).to_upper())

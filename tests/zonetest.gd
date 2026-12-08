@@ -67,6 +67,7 @@ func _run() -> void:
 			_check(tag + "landing zone reaches %s" % name, path.size() > 1 and end.distance_to(goal) < 1.5,
 				"%d points, ends %.1f m away at %s, goal %s" % [path.size(), end.distance_to(goal), end.round(), goal.round()])
 	_chunk_bakes(arena)
+	await _hollows(arena)
 	print("ZONETEST DONE: %d failure(s)" % fails)
 	main.test_finished(fails)
 
@@ -141,3 +142,40 @@ func _chunk_bakes(arena: Node) -> void:
 			worst = maxf(worst, ms)
 			print("CHUNK nav r %.2f %s chunk (%d, %d): %.0f ms, %d polygons" % [base.agent_radius, name, x0, z0, ms, nm.get_polygon_count()])
 		print("CHUNK nav r %.2f: avg %.0f ms, max %.0f ms per %d m chunk (+%d m border)" % [base.agent_radius, total / spots.size(), worst, int(cs), int(border)])
+
+
+## The zone's navmesh is baked coarse (detail_sample_max_error 2 m) and floats
+## up to ~1 m over hollows. NavigationAgent3D counted a waypoint reached by 3D
+## distance (0.9 m), so an enemy standing under one never reached it and
+## circled there (STUCK in the creek bed and below the crash site).
+## zone.hollows(): [[start, post], ...], places like that; a trooper put at
+## each start has to walk to its post.
+func _hollows(arena: Node) -> void:
+	if not arena.has_method("hollows"):
+		return
+	var EnemyScript: GDScript = load("res://scripts/enemy.gd")
+	var was_paused := get_tree().paused
+	get_tree().paused = false
+	var walkers: Array = []
+	for h in arena.hollows():
+		var start: Vector3 = _ground(arena, h[0])
+		var e: Node = EnemyScript.new()
+		e.setup("trooper", 1)
+		e.player = main.player
+		e.aware = true
+		e.awareness = "guard"
+		var map: RID = EnemyScript.nav_map_for(arena.get_world_3d(), 0.5, 2.0)
+		e.post = NavigationServer3D.map_get_closest_point(map, _ground(arena, h[1]))
+		e.leash_home = e.post
+		main.world.add_child(e)
+		e.global_position = start + Vector3.UP * 0.1
+		walkers.append([e, start])
+	for i in 60 * 12:
+		await get_tree().physics_frame
+	for w in walkers:
+		var e: Node = w[0]
+		var d: float = Vector2(e.global_position.x - e.post.x, e.global_position.z - e.post.z).length()
+		_check("a trooper at %s walks out to its post" % (w[1] as Vector3).round(), d < 2.5,
+			"%.1f m short, at %s" % [d, e.global_position.snapped(Vector3.ONE * 0.1)])
+		e.queue_free()
+	get_tree().paused = was_paused

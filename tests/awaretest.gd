@@ -90,17 +90,27 @@ func _teleport(p: Vector3) -> void:
 
 ## A spot `dist` m from the player with a clear line of sight to them, tried
 ## around the compass.
-func _clear_spot(dist: float) -> Vector3:
-	var space: PhysicsDirectSpaceState3D = player.get_world_3d().direct_space_state
+## A spot `dist` m from the player on open ground with a clear line to them.
+## `beyond` > 0 also wants open ground that far further out (a second enemy).
+func _clear_spot(dist: float, beyond := 0.0) -> Vector3:
 	var pp: Vector3 = player.global_position
 	for i in 24:
 		var a := TAU * i / 24.0
-		var p := _ground(pp + Vector3(cos(a), 0, sin(a)) * dist)
-		var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 1.45, pp + Vector3.UP * 1.3, 1)
-		var q2 := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.5, p + Vector3.UP * 3.0, 1)
-		if space.intersect_ray(q).is_empty() and space.intersect_ray(q2).is_empty():
+		var out := Vector3(cos(a), 0, sin(a))
+		var p := _ground(pp + out * dist)
+		if _open(p, pp) and (beyond <= 0.0 or _open(_ground(pp + out * (dist + beyond)), pp)):
 			return p
 	return Vector3.INF
+
+
+func _open(p: Vector3, pp: Vector3) -> bool:
+	var space: PhysicsDirectSpaceState3D = player.get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 1.45, pp + Vector3.UP * 1.3, 1)
+	# down from above, so a rock or prop the spot is inside (whose top is
+	# above it) counts too
+	var q2 := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 6.0, p + Vector3.DOWN * 1.0, 1)
+	var floor_hit := space.intersect_ray(q2)
+	return space.intersect_ray(q).is_empty() and (floor_hit.is_empty() or floor_hit.position.y < p.y + 0.5)
 
 
 func _run() -> void:
@@ -291,12 +301,13 @@ func _squad() -> void:
 
 func _leash() -> void:
 	var pp: Vector3 = player.global_position
-	var p := _clear_spot(22.0)
+	var p := _clear_spot(22.0, 3.0)
 	if p == Vector3.INF:
 		_check("found a clear spot for the leash test", false)
 		return
 	var e := _spawn("trooper", p, _yaw_to(p, pp))
-	var tight := _spawn("trooper", p + (p - pp).normalized() * 3.0, _yaw_to(p, pp))
+	var tp := _ground(p + Vector3(p.x - pp.x, 0, p.z - pp.z).normalized() * 3.0)
+	var tight := _spawn("trooper", tp, _yaw_to(tp, pp))
 	tight.leash = 0.0
 	await _secs(0.2)
 	e.alert(pp)
