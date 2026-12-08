@@ -563,13 +563,23 @@ tests/leveltest.gd   registry, layout and enemy clearance per level (godot --hea
 scripts/stuck_watch.gd  autotest: reports enemies that stop making progress and waves that stall (STUCK / STALL lines, stuck=N stalls=M)
 tests/stucktest.gd   the stuck detector against scripted enemies, plus a bulwark at a corner it used to dither at (godot --headless --fixed-fps 60 -- --test=stucktest --level=city)
 scripts/campaign/zones.gd     campaign zone registry (in development; --zone=<id>)
-scripts/campaign/zones/*.gd   zone builders (a level script at zone scale, plus its squads, hives, holdouts)
-scripts/campaign/director.gd  a zone's squads (activation rings), hives and holdouts
+scripts/campaign/zones/*.gd   zone builders (a level script at zone scale, plus its squads, objectives, outposts)
+scripts/campaign/campaign.gd  campaign mode controller: objectives, outposts, fast travel, death, tracking, save
+scripts/campaign/director.gd  a zone's squads (activation rings) and its enemy budget
 scripts/campaign/squad.gd     a squad: home, leash, roster, shared alerts
+scripts/campaign/objective.gd objective base: id, state (dormant/active/complete), reveal, reset, save
 scripts/campaign/hive.gd, hive_part.gd  hive: garrison, heart, spawner pods, clear condition
 scripts/campaign/holdout.gd   holdout: beacon, barrier ring, waves through breaches
+scripts/campaign/uplink.gd    uplink: hold the ring 60 s through light waves; reveals, fast travel
+scripts/campaign/site.gd      minor sites: lancer nest, seed pod, supply cache, intel log
+scripts/campaign/clock.gd     40-minute day/night clock (drives atmosphere.apply_clock)
+scripts/campaign/save.gd      campaign save (user://campaign.cfg + .bak, versioned)
+scripts/campaign/campaign_hud.gd  compass, clock, prompts, radio lines, fades
+scripts/campaign/campaign_ui.gd   campaign menu and map screen (for ui.gd)
 tests/zonetest.gd    zone navmesh reach + edge check (godot --headless -- --test=zonetest --zone=<id>)
 tests/awaretest.gd   enemy awareness, squads, holdout, hive (godot --headless --fixed-fps 60 -- --test=awaretest --zone=<id> --at=landing)
+tests/objtest.gd     every objective type: start, complete, reset on death; outposts, fast travel, clock
+tests/savetest.gd    campaign save round trip, the v1 fixture (tests/fixtures/), backup fallback
 tests/views.gd       fixed-camera stills, every view x time of day (godot -- --autotest --godmode --views --shots=<dir> --level=<id>)
 ```
 
@@ -810,10 +820,23 @@ Weapon test: `godot --headless -- --weapontest` checks:
 
 Add `--difficulty=easy|normal|hard|nightmare` and `--level=<id>` to any run.
 
-Campaign zones (in development, no menu entry yet): `--zone=<id>` loads a
-zone from `scripts/campaign/zones.gd` instead of a level, `--at=<point>`
-starts the player at one of its points (`zone.pois()`; `_` for spaces, as in
-`--at=hive_approach`) and `--holdout` starts its first holdout straight away.
+Campaign (in development; the home screen's CAMPAIGN button appears with
+`--campaign-menu` until the jungle loop passes its playtest): `--zone=<id>`
+loads a zone from `scripts/campaign/zones.gd` instead of a level, with the
+campaign save if there is one, `--at=<point>` starts the player at one of its
+points (`zone.pois()`; `_` for spaces, as in `--at=hive_approach`),
+`--holdout` starts its first holdout straight away, `--track=<kind.id>`
+tracks (and reveals) an objective (`--track=hive.ruins`), `--clock=<0..1>`
+sets the time of day (0 day, 0.5 dusk, 0.6 night, 0.9 dawn),
+`--clock-scale=<n>` speeds the clock up and `--campaign-save=<path>` uses
+another save file. In a zone, M / View opens the map (fast travel, tracking)
+and N / D-pad down cycles the tracked objective. The campaign save is
+`user://campaign.cfg`, so keep `HOME` isolated for manual runs too.
+The bot (`--autotest`) follows the tracked objective along the navmesh,
+respawns when it dies, and the `AUTOTEST DONE` line adds `objectives=`,
+`deaths=` and `zone_done=` (the run ends early once every objective is done;
+`tools/test.sh full` runs the whole jungle loop as `campaign-loop-jungle`);
+`CAMPAIGN objectives=` lines report progress.
 Zone enemies have awareness: they guard and patrol, notice you by sight (a
 110° cone to 35 m, shorter at night unless your flashlight is on, slower
 against a crouching player and slower again in undergrowth), by noise (shots,

@@ -6,6 +6,11 @@ extends RefCounted
 
 ## The zone being played this session, or "" in wave mode.
 static var current := ""
+## The difficulty a campaign started from the menu plays on ("" = settings').
+static var difficulty := ""
+## The home screen's Campaign button stays hidden until Phase 1's gate (a
+## playtest of the jungle loop); --campaign-menu shows it.
+static var menu := false
 
 const ZONES := {
 	"jungle": {

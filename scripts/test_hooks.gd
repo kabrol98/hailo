@@ -111,10 +111,16 @@ func process_autotest(delta: float) -> void:
 			for e in main.get_tree().get_nodes_in_group("enemy"):
 				print("   %s pos=%s vel=%s state=%s los=%s navfin=%s goal=%s next=%s floor=%s" % [e.type, e.global_position.snapped(Vector3.ONE * 0.1), e.velocity.snapped(Vector3.ONE * 0.1), e.state, e.los, e.agent.is_navigation_finished(), e.goal.snapped(Vector3.ONE * 0.1), e.agent.get_next_path_position().snapped(Vector3.ONE * 0.1), e.is_on_floor()])
 			print("   player=%s" % player.global_position.snapped(Vector3.ONE * 0.1))
-	if main.autotest_time >= main.autotest_limit or (main.state == "dead" and main.autotest_time > 3.0 and not player.godmode):
-		print("AUTOTEST DONE: wave=%d kills=%d score=%d alive=%s nodes=%d stuck=%d stalls=%d" % [waves.wave, player.kills, player.score, player.alive,
+	var zone_done: bool = main.campaign != null and main.campaign.objectives.all(func(o): return o.is_complete())
+	if main.autotest_time >= main.autotest_limit or zone_done \
+			or (main.state == "dead" and main.campaign == null and main.autotest_time > 3.0 and not player.godmode):
+		var camp := ""
+		if main.campaign:
+			var n: int = main.campaign.objectives.filter(func(o): return o.is_complete()).size()
+			camp = " objectives=%d deaths=%d zone_done=%s" % [n, main.campaign.deaths, n == main.campaign.objectives.size()]
+		print("AUTOTEST DONE: wave=%d kills=%d score=%d alive=%s nodes=%d stuck=%d stalls=%d%s" % [waves.wave, player.kills, player.score, player.alive,
 			main.get_tree().get_node_count(), main.stuck_watch.reported.size() if main.stuck_watch else 0,
-			main.stuck_watch.stalls if main.stuck_watch else 0])
+			main.stuck_watch.stalls if main.stuck_watch else 0, camp])
 		main.get_tree().quit()
 
 

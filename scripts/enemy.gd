@@ -1072,6 +1072,10 @@ func _reachable(p: Vector3) -> Vector3:
 		var c: Vector3 = ex[0]
 		var r: float = ex[1]
 		if _flat(p, c) < r + 2.0 and _flat(global_position, c) > r:
+			if _flat(global_position, c) < r + 6.0:
+				# already at the barrier: wait here (a shared point on the
+				# ring had two of them shoving each other for it)
+				return global_position
 			var d := Vector3(p.x - c.x, 0, p.z - c.z)
 			if d.length() < 0.1:
 				d = Vector3(global_position.x - c.x, 0, global_position.z - c.z)

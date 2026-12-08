@@ -9,8 +9,9 @@
 #   quick (default)  script check, weapontest, padtest, gamerules, stucktest, and per level:
 #                    navtest, leveltest (when tests/leveltest.gd exists) and a
 #                    bot run from wave 3 (bulwarks and lancers); per campaign
-#                    zone: zonetest, awaretest and bot runs at its hive and its
-#                    holdout. About 30 s on an M-series Mac.
+#                    zone: zonetest, awaretest, objtest, savetest and bot runs
+#                    at its hive, through its holdout and from the start
+#                    (campaign-bot). About 40 s on an M-series Mac.
 #   full             quick + per level: a nightmare late-wave run and an easy
 #                    night run, and longer bot runs.
 #   --level=a,b      only these levels (default: every id in Levels.ORDER)
@@ -121,13 +122,23 @@ for l in $levels; do
 	fi
 done
 # campaign zones (scripts/campaign/zones.gd): navmesh reach and edge check,
-# awareness / squads / holdout / hive, and bot runs into the hive and through
-# the holdout (every zone has "hive approach" and "holdout" points)
+# awareness / squads / holdout / hive, objectives, the save, and bot runs into
+# the hive, through the holdout and from the start (every zone has "landing",
+# "hive approach" and "holdout" points and a hive with id "ruins")
 zones=$(sed -n 's/^	"\([a-z_]*\)": {$/\1/p' scripts/campaign/zones.gd)
 for z in $zones; do
 	add "zonetest-$z" 300 'ZONETEST DONE: 0 failure' "--headless -- --test=zonetest --zone=$z"
 	add "awaretest-$z" 300 'AWARETEST DONE: 0 failure' "$BOT --test=awaretest --zone=$z --at=landing"
-	add "bot-hive-$z" 300 'AUTOTEST DONE: .*kills=[1-9]' "$BOT --autotest --godmode --zone=$z --at=hive_approach --seconds=240"
+	add "objtest-$z" 300 'OBJTEST DONE: 0 failure' "$BOT --test=objtest --zone=$z --at=landing"
+	add "savetest-$z" 300 'SAVETEST DONE: 0 failure' "$BOT --test=savetest --zone=$z"
+	add "bot-hive-$z" 300 'AUTOTEST DONE: .*kills=[1-9]' "$BOT --autotest --godmode --zone=$z --at=hive_approach --track=hive.ruins --seconds=240"
+	# the campaign from the start: the bot follows the tracked objective
+	add "campaign-bot-$z" 300 'AUTOTEST DONE: .*objectives=[1-9]' "$BOT --autotest --godmode --zone=$z --seconds=300"
+	if [ "$suite" = full ]; then
+		# the whole zone: every objective done within 40 game-minutes (the
+		# run ends when they are; ~90 s here)
+		add "campaign-loop-$z" 600 'AUTOTEST DONE: .*zone_done=true' "$BOT --autotest --godmode --zone=$z --seconds=2400"
+	fi
 	add "bot-holdout-$z" 300 'HOLDOUT .* COMPLETE' "$BOT --autotest --godmode --zone=$z --at=holdout --holdout --seconds=360"
 done
 if [ -n "$only" ]; then

@@ -36,6 +36,9 @@ var members: Array = []
 var spawned := false
 ## Which hive (or other objective) this squad garrisons, or null.
 var owner_obj = null
+## The member specs as the zone script wrote them; roster entries carry their
+## index here as "i" (the save stores indices and health).
+var original: Array = []
 
 
 func _init(spec: Dictionary) -> void:
@@ -43,8 +46,50 @@ func _init(spec: Dictionary) -> void:
 	home = spec.home
 	leash = float(spec.get("leash", 40.0))
 	tier = int(spec.get("tier", 1))
-	for m in spec.members:
+	for i in spec.members.size():
+		var m: Dictionary = (spec.members[i] as Dictionary).duplicate()
+		m["i"] = i
+		original.append(m)
+	restore()
+
+
+## Everyone back at their posts at full health (a hive reset by the player's
+## death; patrols respawning).
+func restore() -> void:
+	despawn()
+	roster.clear()
+	for m in original:
 		roster.append((m as Dictionary).duplicate())
+
+
+## [{i, hp}] for each member still alive (hp only when hurt).
+func save_state() -> Array:
+	if spawned:
+		# survivors' health is on the live nodes
+		for e in members:
+			if is_instance_valid(e) and e.alive:
+				var m: Dictionary = e.get_meta(&"spec")
+				m["hp"] = e.health
+	var out: Array = []
+	for m in roster:
+		var d := {"i": int(m.i)}
+		if m.has("hp"):
+			d["hp"] = float(m.hp)
+		out.append(d)
+	return out
+
+
+func load_state(list: Array) -> void:
+	despawn()
+	roster.clear()
+	for d in list:
+		var i := int(d.get("i", -1))
+		if i < 0 or i >= original.size():
+			continue
+		var m: Dictionary = (original[i] as Dictionary).duplicate()
+		if d.has("hp"):
+			m["hp"] = float(d.hp)
+		roster.append(m)
 
 
 func size() -> int:

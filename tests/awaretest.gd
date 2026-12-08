@@ -320,11 +320,11 @@ func _leash() -> void:
 
 
 func _holdout() -> void:
-	var h: Node = main.director.holdouts[0]
+	var h: Node = main.campaign.holdouts[0]
 	await _teleport(arena.pois()["holdout"])
 	h.request_start()
 	await _secs(0.5)
-	_check("the holdout asks before raising the barriers", h.phase == "idle" and h.walls.is_empty())
+	_check("the holdout asks before raising the barriers", h.state == "dormant" and h.walls.is_empty())
 	h.activate()
 	await _secs(2.5)
 	var space: PhysicsDirectSpaceState3D = player.get_world_3d().direct_space_state
@@ -351,7 +351,7 @@ func _holdout() -> void:
 			# let them walk in a little before they go down
 			if e.global_position.distance_to(player.global_position) < 18.0 or randf() < 0.01:
 				e.take_damage(1e6, "ballistic", player.global_position, null)
-		return h.phase == "done", 300.0)
+		return h.state == "complete", 300.0)
 	_check("the holdout runs its waves and completes", done >= 0.0 and h.waves_done == h.wave_count,
 		"%d/%d waves, %.0f s" % [h.waves_done, h.wave_count, done])
 	_check("no wave enemy got outside the barriers", escaped == 0, "%d samples outside" % escaped)
@@ -361,7 +361,7 @@ func _holdout() -> void:
 
 
 func _hive() -> void:
-	var hive: Node = main.director.hives[0]
+	var hive: Node = main.campaign.hives[0]
 	await _teleport(arena.pois()["hive approach"])
 	for sq in hive.squads:
 		sq.spawn(main.world, player, arena)
@@ -399,4 +399,4 @@ func _hive() -> void:
 		return hive.done, 30.0)
 	_check("killing the garrison clears the hive", cleared >= 0.0 and hive.garrison_left() == 0)
 	await _secs(0.6)
-	_check("its pods break with it", get_tree().get_nodes_in_group("hive_part").is_empty())
+	_check("its pods break with it", hive.get_children().filter(func(c): return c.is_in_group("hive_part") and not c.is_queued_for_deletion()).is_empty())

@@ -5,8 +5,10 @@ extends "res://scripts/levels/jungle.gd"
 ## craft to the south-east, a landing zone to the south, a creek across the
 ## south half. Built from the jungle level's own pieces, at zone scale.
 ##
-## Phase 0 greybox: terrain, set pieces, vegetation, a hive at the ruins, a
-## holdout at the uplink and a few squads (campaign/director.gd runs them).
+## Objectives (campaign/campaign.gd builds them): hives at the temple ruins
+## and the crashed craft, a holdout at the relay station, uplinks in the west
+## and east pockets, and minor sites between them. The landing zone's
+## recorder starts the story and reveals the uplinks' surroundings.
 
 const ZONE_HALF := 200.0
 const ZONE_GRID_HALF := 240
@@ -15,11 +17,25 @@ const HOME := Vector3(0, 0, 0)
 const RUINS := Vector3(-120, 0, -112)
 const CRASH := Vector3(118, 0, 118)
 const LANDING := Vector3(0, 0, 165)
-const UPLINK := Vector3(122, 0, -118)
+const RELAY := Vector3(122, 0, -118)
 ## The hive grown over the temple ruins: heart behind them, pods around.
 const HIVE_HEART := Vector3(-122, 0, -128)
 const HIVE_PODS := [Vector3(-100, 0, -108), Vector3(-140, 0, -100), Vector3(-112, 0, -138)]
+## The hive grown out of the crashed craft.
+const CRASH_HEART := Vector3(114, 0, 100)
+const CRASH_PODS := [Vector3(138, 0, 112), Vector3(100, 0, 126), Vector3(128, 0, 138)]
 const HOLDOUT_R := 22.0
+## Uplink masts, each in a clearing.
+const UPLINK_W := Vector3(-128, 0, 8)
+const UPLINK_E := Vector3(130, 0, -14)
+## Minor sites.
+const POD_CREEK := Vector3(36, 0, 104)
+const NEST_N := Vector3(-42, 0, -96)
+const NEST_E := Vector3(106, 0, 50)
+const CACHE_W := Vector3(-160, 0, -22)
+const CACHE_NE := Vector3(166, 0, -162)
+const INTEL_LZ := Vector3(12, 0, 158)
+const INTEL_RUINS := Vector3(-104, 0, -100)
 
 ## Ridges as polylines [points], each with the passes cut through it.
 const RIDGE_H := 13.0
@@ -49,6 +65,7 @@ func _layout() -> void:
 	_ruins(RUINS)
 	_crash_site(CRASH, 0.55)
 	_landing_pad()
+	_uplink_masts()
 	_objective_sites()
 	_creek()
 	_interior_trees()
@@ -62,7 +79,9 @@ func _define_zones() -> void:
 	flat_zones = [
 		[Vector2(HOME.x, HOME.z - 2), 26.0], [Vector2(-27, 22), 11.0], [Vector2(27, -22), 11.0],
 		[Vector2(RUINS.x, RUINS.z), 16.0], [Vector2(CRASH.x, CRASH.z), 16.0],
-		[Vector2(LANDING.x, LANDING.z), 14.0], [Vector2(UPLINK.x, UPLINK.z), HOLDOUT_R + 2.0],
+		[Vector2(LANDING.x, LANDING.z), 14.0], [Vector2(RELAY.x, RELAY.z), HOLDOUT_R + 2.0],
+		[Vector2(UPLINK_W.x, UPLINK_W.z), 11.0], [Vector2(UPLINK_E.x, UPLINK_E.z), 11.0],
+		[Vector2(POD_CREEK.x, POD_CREEK.z), 7.0], [Vector2(NEST_N.x, NEST_N.z), 8.0], [Vector2(NEST_E.x, NEST_E.z), 8.0],
 	]
 	# north ridge with three passes, then two ridges running south from it,
 	# which leaves four pockets: north, west, centre (home) and east
@@ -78,7 +97,7 @@ func _define_zones() -> void:
 	]
 	trails = [
 		[Vector2(0, 6), Vector2(5, -58)], [Vector2(5, -58), Vector2(-125, -55)], [Vector2(-125, -55), Vector2(RUINS.x, RUINS.z)],
-		[Vector2(5, -58), Vector2(120, -57)], [Vector2(120, -57), Vector2(UPLINK.x, UPLINK.z)],
+		[Vector2(5, -58), Vector2(120, -57)], [Vector2(120, -57), Vector2(RELAY.x, RELAY.z)],
 		[Vector2(0, 6), Vector2(72, 10)], [Vector2(72, 10), Vector2(CRASH.x, CRASH.z)],
 		[Vector2(0, 6), Vector2(-70, 5)], [Vector2(-70, 5), Vector2(-130, 40)],
 		[Vector2(0, 6), Vector2(LANDING.x, LANDING.z)],
@@ -148,8 +167,11 @@ func _raw_height(x: float, z: float) -> Array:
 ## (tests/zonetest.gd), and where --at=<name> can start the player.
 func pois() -> Dictionary:
 	var d := {"landing": LANDING, "home": player_spawn, "ruins": RUINS + Vector3(0, 1.2, 0), "crash": CRASH + Vector3(0, 0, 14),
-		"uplink": UPLINK, "hive heart": HIVE_HEART + Vector3(0, 0, 4), "hive approach": Vector3(-125, 0, -64),
-		"holdout": UPLINK + Vector3(0, 0, 4)}
+		"relay": RELAY, "hive heart": HIVE_HEART + Vector3(0, 0, 4), "hive approach": Vector3(-125, 0, -64),
+		"holdout": RELAY + Vector3(0, 0, 4), "crash heart": CRASH_HEART + Vector3(0, 0, -4), "uplink west": UPLINK_W + Vector3(0, 0, 4),
+		"uplink east": UPLINK_E + Vector3(0, 0, 4), "creek pod": POD_CREEK + Vector3(0, 0, 4), "north nest": NEST_N,
+		"east nest": NEST_E, "west cache": CACHE_W + Vector3(0, 0, 2), "relay cache": CACHE_NE + Vector3(0, 0, 2),
+		"lz recorder": INTEL_LZ + Vector3(0, 0, 2), "ruins recorder": INTEL_RUINS + Vector3(0, 0, 2)}
 	for i in passes.size():
 		var c: Vector2 = passes[i][0]
 		d["pass %d" % i] = Vector3(c.x, 0, c.y)
@@ -166,12 +188,30 @@ func _landing_pad() -> void:
 	_sandbag_arc(c, 11.0, -0.6, 0.6, 5)
 
 
-## Keep trees and rocks off the hive's growths and out of the holdout ring.
+## Relay masts beside the uplink rings (built with the level so the navmesh
+## bakes round them).
+func _uplink_masts() -> void:
+	if not mats.has("beacon"):
+		var beacon := StandardMaterial3D.new()
+		beacon.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		beacon.albedo_color = Color(4.0, 0.4, 0.2)
+		mats["beacon"] = beacon
+	for u in [UPLINK_W, UPLINK_E]:
+		var base := Vector3(u.x - 3.5, height_at(u.x - 3.5, u.z - 3.5), u.z - 3.5)
+		_occupy(Vector2(u.x, u.z), Vector2(10, 10))
+		_radio_mast(base, 16.0, false)
+		_box(Vector3(1.6, 0.4, 1.6), base + Vector3.UP * 0.2, mats.concrete)
+
+
+## Keep trees and rocks off the hives' growths, the sites and the holdout ring.
 func _objective_sites() -> void:
 	_occupy(Vector2(HIVE_HEART.x, HIVE_HEART.z), Vector2(4, 4))
-	for p in HIVE_PODS:
+	_occupy(Vector2(CRASH_HEART.x, CRASH_HEART.z), Vector2(4, 4))
+	for p in HIVE_PODS + CRASH_PODS + [POD_CREEK]:
 		_occupy(Vector2(p.x, p.z), Vector2(2.5, 2.5))
-	_occupy(Vector2(UPLINK.x, UPLINK.z), Vector2(HOLDOUT_R + 2.0, HOLDOUT_R + 2.0))
+	for p in [CACHE_W, CACHE_NE, INTEL_LZ, INTEL_RUINS]:
+		_occupy(Vector2(p.x, p.z), Vector2(2.0, 2.0))
+	_occupy(Vector2(RELAY.x, RELAY.z), Vector2(HOLDOUT_R + 2.0, HOLDOUT_R + 2.0))
 
 
 ## Squads for campaign/director.gd (see campaign/squad.gd for the format).
@@ -202,6 +242,20 @@ func squads() -> Array:
 		{"id": "west_camp", "home": Vector3(-130, 0, 40), "leash": 40.0, "members": [
 			_m("trooper", Vector3(-130, 0, 36), PI), _m("stalker", Vector3(-125, 0, 42), PI * 0.6),
 			_m("stalker", Vector3(-135, 0, 42), -PI * 0.6)]},
+		# the crash hive's heart guard (crash_guard holds the craft itself)
+		{"id": "crash_core", "home": CRASH_HEART, "leash": 40.0, "members": [
+			_m("bulwark", CRASH_HEART + Vector3(0, 0, 6), PI), _m("trooper", CRASH_HEART + Vector3(6, 0, 2), PI * 0.7),
+			_m("trooper", CRASH_HEART + Vector3(-6, 0, 2), -PI * 0.7)]},
+		# minor sites
+		{"id": "pod_guard", "home": POD_CREEK, "leash": 35.0, "members": [
+			_m("stalker", POD_CREEK + Vector3(5, 0, -4), 0.0), _m("stalker", POD_CREEK + Vector3(-5, 0, -4), 0.0),
+			_m("trooper", POD_CREEK + Vector3(0, 0, 6), PI)]},
+		{"id": "nest_north", "home": NEST_N, "leash": 35.0, "members": [
+			_m("lancer", NEST_N + Vector3(3, 0, 0), PI), _m("lancer", NEST_N + Vector3(-3, 0, 2), PI * 0.8),
+			_m("trooper", NEST_N + Vector3(0, 0, 6), PI)]},
+		{"id": "nest_east", "home": NEST_E, "leash": 35.0, "members": [
+			_m("lancer", NEST_E + Vector3(0, 0, -3), PI * 0.5), _m("lancer", NEST_E + Vector3(3, 0, 3), PI),
+			_m("stalker", NEST_E + Vector3(-5, 0, 0), -PI * 0.5)]},
 	]
 
 
@@ -220,10 +274,58 @@ func _patrol(types: Array, route: Array) -> Array:
 	return out
 
 
+# ---------------------------------------------------------------- objectives
+# campaign.gd prefixes ids with "jungle.<kind>." ("ruins" -> jungle.hive.ruins),
+# and `reveals` entries with "jungle.".
+
 func hives() -> Array:
-	return [{"id": "ruins", "center": RUINS + Vector3(0, 0, -6), "radius": 34.0, "heart": HIVE_HEART,
-		"pods": HIVE_PODS, "squads": ["hive_gate", "hive_patrol", "hive_core"]}]
+	return [
+		{"id": "ruins", "title": "Temple Hive", "center": RUINS + Vector3(0, 0, -6), "radius": 34.0, "heart": HIVE_HEART,
+			"pods": HIVE_PODS, "squads": ["hive_gate", "hive_patrol", "hive_core"],
+			"outpost": {"name": "Temple Outpost", "at": RUINS + Vector3(0, 0, 16)}},
+		{"id": "crash", "title": "Crash Hive", "center": CRASH + Vector3(0, 0, 2), "radius": 32.0, "heart": CRASH_HEART,
+			"pods": CRASH_PODS, "squads": ["crash_guard", "crash_core"],
+			"outpost": {"name": "Crash Site Outpost", "at": CRASH + Vector3(0, 0, 14)}},
+	]
 
 
 func holdouts() -> Array:
-	return [{"id": "uplink", "center": UPLINK, "radius": HOLDOUT_R, "waves": 3, "breaches": 4}]
+	return [{"id": "relay", "title": "Relay Station", "center": RELAY, "radius": HOLDOUT_R, "waves": 3, "breaches": 4,
+		"outpost": {"name": "Relay Station", "at": RELAY + Vector3(0, 0, 6)}}]
+
+
+func uplinks() -> Array:
+	return [
+		{"id": "west", "title": "West Uplink", "center": UPLINK_W, "revealed": true,
+			"reveals": ["hive.ruins", "nest.north", "cache.west", "intel.ruins"],
+			"approaches": [UPLINK_W + Vector3(0, 0, 36), UPLINK_W + Vector3(-34, 0, -10), UPLINK_W + Vector3(30, 0, -20)]},
+		{"id": "east", "title": "East Uplink", "center": UPLINK_E, "revealed": true,
+			"reveals": ["hive.crash", "holdout.relay", "nest.east", "cache.relay"],
+			"approaches": [UPLINK_E + Vector3(0, 0, 38), UPLINK_E + Vector3(34, 0, -8), UPLINK_E + Vector3(-20, 0, -26)]},
+	]
+
+
+func sites() -> Array:
+	return [
+		{"id": "landing", "kind": "intel", "title": "Landing Zone Recorder", "center": INTEL_LZ, "revealed": true,
+			"reveals": ["pod.creek"], "text": [
+				"COMMAND: Verdant Hold, this is Command. The outpost is the last thing we hold in this jungle.",
+				"COMMAND: The Thorn have rooted two hives out there, at the temple and on the wreck of the Kestrel.",
+				"COMMAND: Get the relay uplinks back online, west and east. They'll show you what we're up against.",
+				"COMMAND: And a seed pod came down by the creek last night. Burn it before it takes."]},
+		{"id": "creek", "kind": "pod", "title": "Creek Seed Pod", "center": POD_CREEK, "squads": ["pod_guard"]},
+		{"id": "north", "kind": "nest", "title": "North Lancer Nest", "center": NEST_N, "squads": ["nest_north"]},
+		{"id": "east", "kind": "nest", "title": "Creek Lancer Nest", "center": NEST_E, "squads": ["nest_east"]},
+		{"id": "west", "kind": "cache", "title": "West Supply Cache", "center": CACHE_W},
+		{"id": "relay", "kind": "cache", "title": "Relay Supply Cache", "center": CACHE_NE},
+		{"id": "ruins", "kind": "intel", "title": "Temple Recorder", "center": INTEL_RUINS, "reveals": ["cache.relay"], "text": [
+			"SGT. OKAFOR: Third day at the temple. The growths in the old shrine are spreading.",
+			"SGT. OKAFOR: They don't sleep, but they're slow to notice. Keep low and they'll walk right past you.",
+			"SGT. OKAFOR: We stashed what we had left at the relay station, north-east. If anyone hears this, it's yours."]},
+	]
+
+
+## Held from the start: the bunker and the landing pad.
+func outposts() -> Array:
+	return [{"id": "home", "name": "Jungle Outpost", "at": Vector3(0, 0, 8)},
+		{"id": "landing", "name": "Landing Zone", "at": LANDING + Vector3(0, 0, -4)}]

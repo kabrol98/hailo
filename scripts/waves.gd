@@ -74,6 +74,19 @@ func _physics_process(delta: float) -> void:
 		wave_cleared.emit(wave)
 
 
+## Stop the wave now and remove its enemies (a campaign holdout reset when
+## the player dies). Wave mode never calls it.
+func abort() -> void:
+	for e in get_tree().get_nodes_in_group("enemy"):
+		if not e.aware:
+			e.remove_from_group("enemy")
+			e.queue_free()
+	to_spawn.clear()
+	alive_count = 0
+	in_wave = false
+	auto_start = false
+
+
 func _start_wave() -> void:
 	wave += 1
 	in_wave = true

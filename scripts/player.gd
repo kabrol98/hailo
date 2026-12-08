@@ -70,6 +70,8 @@ var combat: PlayerCombat
 var weapons: Array = []
 ## Nearest weapon on the ground / rack within reach, or null.
 var interact_target: Node = null
+## Campaign autotest: where the bot heads (the tracked objective), or null.
+var bot_goal = null
 var in_interact := false
 var _x_hold := 0.0
 var _x_used := false
@@ -571,3 +573,30 @@ func _die() -> void:
 	tw.tween_property(head, "position:y", 0.35, 0.8).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 	tw.tween_property(head, "rotation:z", 0.6, 0.8)
 	tw.tween_property(viewmodel, "position:y", -0.8, 0.5)
+
+
+## Campaign respawn: back on its feet with full health and shields, the death
+## tweens undone (campaign.gd moves it to an outpost).
+func revive() -> void:
+	alive = true
+	health = max_health
+	shield = max_shield
+	shield_delay = 0.0
+	shield_charging = false
+	knock = Vector3.ZERO
+	velocity = Vector3.ZERO
+	damage_dirs.clear()
+	reloading = 0.0
+	head.position.y = capsule.height - 0.18
+	head.rotation.z = 0.0
+
+
+## Every weapon full, grenades topped up to 3 (an outpost visit, fast travel).
+func restock_all() -> void:
+	for st in weapons:
+		if Weapons.uses_mag(st):
+			st.ammo = st.mag
+			st.reserve = st.max_reserve
+		else:
+			st.battery = 1.0
+	grenades = maxi(grenades, 3)

@@ -1,4 +1,4 @@
-extends Node3D
+extends "res://scripts/campaign/objective.gd"
 ## A hive (design doc "Hives"): a garrison of squads around a heart and
 ## spawner pods. Clear it by destroying the heart with no garrison left inside
 ## its radius.
@@ -9,10 +9,14 @@ extends Node3D
 ## and only a few enemies left, the stragglers come for the player. Breaking
 ## the heart before full alert is the unseen bonus (+50% salvage, later).
 ##
+## Active once the garrison fights or the player walks in; the player's death
+## resets an active hive (heart, pods and garrison back), but kills stand if
+## the player just leaves. A cleared hive becomes an outpost (campaign.gd).
+##
 ## Spec (from the zone script's hives()):
-##   {id, center: Vector3, radius, heart: Vector3, pods: [Vector3], squads: [squad spec ids]}
+##   {id, title, center: Vector3, radius, heart: Vector3, pods: [Vector3],
+##    squads: [squad spec ids], outpost: {name, at: Vector3}}
 
-signal cleared(hive: Node)
 ## A pod released `e` (the director counts its kill).
 signal released(e: Node)
 
@@ -24,11 +28,6 @@ const POD_INTERVAL := 20.0
 const POD_MAX := 4
 const STRAGGLERS := 3
 
-var id := ""
-var center := Vector3.ZERO
-var radius := 30.0
-var tier := 1
-var player: Node3D
 var squads: Array = []
 var heart: Node
 var pods: Array = []
@@ -37,34 +36,53 @@ var full_alert := false
 var heart_down := false
 var done := false
 var unseen := false
+var _heart_spec := Vector3.ZERO
+var _pod_specs: Array = []
 var _combat_t := 0.0
 var _pod_t := 0.0
 var _pod_i := 0
 
 
-func setup(spec: Dictionary, arena: Node) -> void:
-	id = spec.id
-	tier = int(spec.get("tier", 1))
-	radius = float(spec.get("radius", 30.0))
-	var c: Vector3 = spec.center
-	center = Vector3(c.x, arena.height_at(c.x, c.z), c.z)
-	heart = _part("heart", spec.heart, arena, 1.4, 600.0 * (1.0 + 0.5 * (tier - 1)), Color(0.9, 0.2, 0.6))
+func _init() -> void:
+	kind = "hive"
+	radius = 30.0
+
+
+func _build(spec: Dictionary) -> void:
+	_heart_spec = spec.heart
+	_pod_specs = spec.pods
+	_grow()
+
+
+## Heart and pods, at full health.
+func _grow() -> void:
+	for p in pods:
+		if is_instance_valid(p):
+			p.queue_free()
+	if heart != null and is_instance_valid(heart):
+		heart.queue_free()
+	pods.clear()
+	heart = _part("heart", _heart_spec, arena, 1.4, 600.0 * (1.0 + 0.5 * (tier - 1)), Color(0.9, 0.2, 0.6))
 	heart.destroyed.connect(_on_heart_destroyed)
-	for p in spec.pods:
-		var pod := _part("pod", p, arena, 0.8, 250.0, Color(0.5, 1.0, 0.3))
+	for i in _pod_specs.size():
+		var pod := _part("pod", _pod_specs[i], arena, 0.8, 250.0, Color(0.5, 1.0, 0.3))
+		pod.set_meta(&"i", i)
 		pod.destroyed.connect(func(n): pods.erase(n))
 		pods.append(pod)
+	heart_down = false
+	full_alert = false
+	_combat_t = 0.0
 
 
-func _part(kind: String, p: Vector3, arena: Node, size: float, hp: float, col: Color) -> Node:
+func _part(k: String, p: Vector3, a: Node, sz: float, hp: float, col: Color) -> Node:
 	var n := HivePart.new()
-	n.kind = kind
-	n.size = size
+	n.kind = k
+	n.size = sz
 	n.max_health = hp
 	n.color = col
-	n.name = "%s_%s" % [id, kind]
+	n.name = "%s_%s" % [id.replace(".", "_"), k]
 	add_child(n)
-	n.global_position = Vector3(p.x, arena.height_at(p.x, p.z) - 0.2, p.z)
+	n.global_position = Vector3(p.x, a.height_at(p.x, p.z) - 0.2, p.z)
 	return n
 
 
@@ -89,16 +107,18 @@ func _flat(p: Vector3) -> float:
 	return Vector2(p.x - center.x, p.z - center.z).length()
 
 
-## Called by the director twice a second.
+## Called by the campaign twice a second.
 func tick(dt: float) -> void:
 	if done:
 		return
 	pod_enemies = pod_enemies.filter(func(e): return is_instance_valid(e) and e.alive)
+	var fighting := false
+	for sq in squads:
+		if sq.in_combat():
+			fighting = true
+	if state == "dormant" and (fighting or heart_down or (player != null and flat_dist(player.global_position) < radius)):
+		set_state("active")
 	if not full_alert:
-		var fighting := false
-		for sq in squads:
-			if sq.in_combat():
-				fighting = true
 		_combat_t = _combat_t + dt if fighting else 0.0
 		if _combat_t >= FULL_ALERT_TIME:
 			_go_full_alert()
@@ -116,7 +136,7 @@ func tick(dt: float) -> void:
 				if is_instance_valid(p):
 					p.take_damage(1e9, "explosive", center)
 			print("HIVE %s CLEARED  unseen=%s" % [id, unseen])
-			cleared.emit(self)
+			complete()
 		elif left <= STRAGGLERS and player != null:
 			# the last few come for the player, as in waves.gd
 			for sq in squads:
@@ -162,3 +182,75 @@ func _on_heart_destroyed(_n: Node) -> void:
 	heart_down = true
 	unseen = not full_alert
 	print("HIVE %s HEART DESTROYED  unseen=%s" % [id, unseen])
+	changed.emit(self)
+
+
+func step_text() -> String:
+	if state == "complete":
+		return "Cleared"
+	if not heart_down:
+		var s := "Destroy the hive heart"
+		if full_alert and not pods.is_empty():
+			s += "  ·  pods %d" % pods.size()
+		return s
+	return "Kill the garrison: %d left" % garrison_left()
+
+
+func _on_complete(loading: bool) -> void:
+	done = true
+	if loading:
+		for p in pods:
+			if is_instance_valid(p):
+				p.queue_free()
+		pods.clear()
+		if heart != null and is_instance_valid(heart):
+			heart.queue_free()
+		heart = null
+		heart_down = true
+		for sq in squads:
+			sq.despawn()
+			sq.roster.clear()
+
+
+func _reset() -> void:
+	for e in pod_enemies:
+		if is_instance_valid(e):
+			e.remove_from_group("enemy")
+			e.remove_from_group("aware")
+			e.queue_free()
+	pod_enemies.clear()
+	for sq in squads:
+		sq.restore()
+	_grow()
+	unseen = false
+	print("HIVE %s RESET" % id)
+
+
+func save_state() -> Dictionary:
+	var d := super.save_state()
+	if state != "complete":
+		# an engaged hive is saved as the player left it: heart and pods
+		d["state"] = "dormant"
+		d["heart"] = heart.health if heart != null and is_instance_valid(heart) and not heart_down else 0.0
+		var alive: Array = []
+		for i in _pod_specs.size():
+			alive.append(false)
+		for p in pods:
+			if is_instance_valid(p):
+				alive[int(p.get_meta(&"i", 0))] = true
+		d["pods"] = alive
+	return d
+
+
+func load_state(d: Dictionary) -> void:
+	super.load_state(d)
+	if state == "complete":
+		return
+	if d.has("heart") and float(d.heart) > 0.0 and heart != null:
+		heart.health = minf(float(d.heart), heart.max_health)
+	var alive: Array = d.get("pods", [])
+	for p in pods.duplicate():
+		var i := int(p.get_meta(&"i", 0))
+		if i < alive.size() and not bool(alive[i]):
+			pods.erase(p)
+			p.queue_free()
