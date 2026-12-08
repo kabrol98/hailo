@@ -39,6 +39,16 @@ const CACHE_W := Vector3(-160, 0, -22)
 const CACHE_NE := Vector3(166, 0, -162)
 const INTEL_LZ := Vector3(12, 0, 158)
 const INTEL_RUINS := Vector3(-104, 0, -100)
+## The third hive, grown over a spring in the north pocket.
+const SPRING := Vector3(30, 0, -160)
+const SPRING_HEART := Vector3(34, 0, -174)
+const SPRING_PODS := [Vector3(50, 0, -150), Vector3(12, 0, -150), Vector3(46, 0, -180)]
+const SPRING_ALARMS := [Vector3(18, 0, -166), Vector3(44, 0, -162)]
+## More recorders: the Kestrel's flight recorder by the wreck, the relay
+## crew's logbook, and a scout's recorder looking down on the spring.
+const INTEL_CRASH := Vector3(94, 0, 142)
+const INTEL_RELAY := Vector3(118, 0, -90)
+const INTEL_SPRING := Vector3(4, 0, -122)
 ## The apex arena: the Brood Mother's nest, a flat clearing ringed by the
 ## pillars of an older temple in the south-west pocket (campaign/apex.gd).
 const APEX := Vector3(-138, 0, 146)
@@ -85,6 +95,7 @@ func _layout() -> void:
 
 func _define_zones() -> void:
 	flat_zones = [
+		[Vector2(SPRING.x, SPRING.z), 17.0],
 		[Vector2(HOME.x, HOME.z - 2), 26.0], [Vector2(-27, 22), 11.0], [Vector2(27, -22), 11.0],
 		[Vector2(RUINS.x, RUINS.z), 16.0], [Vector2(CRASH.x, CRASH.z), 16.0],
 		[Vector2(LANDING.x, LANDING.z), 14.0], [Vector2(RELAY.x, RELAY.z), HOLDOUT_R + 2.0],
@@ -110,6 +121,7 @@ func _define_zones() -> void:
 		[Vector2(0, 6), Vector2(72, 10)], [Vector2(72, 10), Vector2(CRASH.x, CRASH.z)],
 		[Vector2(0, 6), Vector2(-70, 5)], [Vector2(-70, 5), Vector2(-130, 40)],
 		[Vector2(0, 6), Vector2(LANDING.x, LANDING.z)],
+		[Vector2(5, -58), Vector2(SPRING.x - 4, SPRING.z + 18)],
 		[Vector2(-66, 115), Vector2(APEX.x + 24, APEX.z - 8)],
 	]
 	# a few far-edge entrances, for wave spawns in tests until squads exist
@@ -182,12 +194,17 @@ func pois() -> Dictionary:
 		"uplink east": UPLINK_E + Vector3(0, 0, 4), "creek pod": POD_CREEK + Vector3(0, 0, 4), "north nest": NEST_N,
 		"east nest": NEST_E, "west cache": CACHE_W + Vector3(0, 0, 2), "relay cache": CACHE_NE + Vector3(0, 0, 2),
 		"lz recorder": INTEL_LZ + Vector3(0, 0, 2), "ruins recorder": INTEL_RUINS + Vector3(0, 0, 2),
-		"apex": APEX + Vector3(8, 0, 8), "apex approach": APEX + Vector3(50, 0, -16)}
+		"apex": APEX + Vector3(8, 0, 8), "apex approach": APEX + Vector3(50, 0, -16),
+		"spring": SPRING + Vector3(0, 0, 14), "spring heart": SPRING_HEART + Vector3(0, 0, 4),
+		"crash recorder": INTEL_CRASH + Vector3(0, 0, 2), "relay recorder": INTEL_RELAY + Vector3(0, 0, 2),
+		"spring recorder": INTEL_SPRING + Vector3(0, 0, 2)}
 	# howlers run to the alarm spores
 	for i in HIVE_ALARMS.size():
 		d["ruins alarm %d" % i] = HIVE_ALARMS[i] + Vector3(0, 0, 1.5)
 	for i in CRASH_ALARMS.size():
 		d["crash alarm %d" % i] = CRASH_ALARMS[i] + Vector3(0, 0, 1.5)
+	for i in SPRING_ALARMS.size():
+		d["spring alarm %d" % i] = SPRING_ALARMS[i] + Vector3(0, 0, 1.5)
 	for i in passes.size():
 		var c: Vector2 = passes[i][0]
 		d["pass %d" % i] = Vector3(c.x, 0, c.y)
@@ -223,9 +240,10 @@ func _uplink_masts() -> void:
 func _objective_sites() -> void:
 	_occupy(Vector2(HIVE_HEART.x, HIVE_HEART.z), Vector2(4, 4))
 	_occupy(Vector2(CRASH_HEART.x, CRASH_HEART.z), Vector2(4, 4))
-	for p in HIVE_PODS + CRASH_PODS + [POD_CREEK]:
+	_occupy(Vector2(SPRING_HEART.x, SPRING_HEART.z), Vector2(4, 4))
+	for p in HIVE_PODS + CRASH_PODS + SPRING_PODS + SPRING_ALARMS + [POD_CREEK]:
 		_occupy(Vector2(p.x, p.z), Vector2(2.5, 2.5))
-	for p in [CACHE_W, CACHE_NE, INTEL_LZ, INTEL_RUINS]:
+	for p in [CACHE_W, CACHE_NE, INTEL_LZ, INTEL_RUINS, INTEL_CRASH, INTEL_RELAY, INTEL_SPRING]:
 		_occupy(Vector2(p.x, p.z), Vector2(2.0, 2.0))
 	_occupy(Vector2(RELAY.x, RELAY.z), Vector2(HOLDOUT_R + 2.0, HOLDOUT_R + 2.0))
 
@@ -341,6 +359,16 @@ func squads() -> Array:
 		{"id": "crash_core", "home": CRASH_HEART, "leash": 40.0, "members": [
 			_m("bulwark", CRASH_HEART + Vector3(0, 0, 6), PI), _m("trooper", CRASH_HEART + Vector3(6, 0, 2), PI * 0.7),
 			_m("trooper", CRASH_HEART + Vector3(-6, 0, 2), -PI * 0.7)]},
+		# the spring hive: a gate on the trail up from the middle pass, two
+		# sentries, a howler, and the heart's guard
+		{"id": "spring_gate", "home": SPRING + Vector3(-4, 0, 16), "leash": 40.0, "members": [
+			_m("trooper", SPRING + Vector3(-10, 0, 18), PI * 0.9), _m("trooper", SPRING + Vector3(2, 0, 20), PI),
+			_m("stalker", SPRING + Vector3(-4, 0, 24), PI), _m("howler", SPRING + Vector3(8, 0, 8), PI * 0.8)]},
+		{"id": "spring_sentries", "home": SPRING + Vector3(0, 0, 8), "leash": 40.0, "members": [
+			_m("sentry", SPRING + Vector3(-16, 0, 10), PI * 0.85), _m("sentry", SPRING + Vector3(14, 0, 12), PI * 1.1)]},
+		{"id": "spring_core", "home": SPRING_HEART, "leash": 40.0, "members": [
+			_m("bulwark", SPRING_HEART + Vector3(0, 0, 7), PI), _m("trooper", SPRING_HEART + Vector3(7, 0, 3), PI * 0.8),
+			_m("lancer", SPRING_HEART + Vector3(-8, 0, 2), -PI * 0.8)]},
 		# minor sites
 		{"id": "pod_guard", "home": POD_CREEK, "leash": 35.0, "members": [
 			_m("stalker", POD_CREEK + Vector3(5, 0, -4), 0.0), _m("stalker", POD_CREEK + Vector3(-5, 0, -4), 0.0),
@@ -381,6 +409,9 @@ func hives() -> Array:
 		{"id": "crash", "title": "Crash Hive", "center": CRASH + Vector3(0, 0, 2), "radius": 32.0, "heart": CRASH_HEART,
 			"pods": CRASH_PODS, "alarms": CRASH_ALARMS, "squads": ["crash_guard", "crash_sentries", "crash_core"],
 			"outpost": {"name": "Crash Site Outpost", "at": CRASH + Vector3(0, 0, 14)}},
+		{"id": "spring", "title": "Spring Hive", "center": SPRING + Vector3(2, 0, -4), "radius": 30.0, "heart": SPRING_HEART,
+			"pods": SPRING_PODS, "alarms": SPRING_ALARMS, "squads": ["spring_gate", "spring_sentries", "spring_core"],
+			"outpost": {"name": "Spring Outpost", "at": SPRING + Vector3(-4, 0, 14)}},
 	]
 
 
@@ -392,10 +423,10 @@ func holdouts() -> Array:
 func uplinks() -> Array:
 	return [
 		{"id": "west", "title": "West Uplink", "center": UPLINK_W, "revealed": true,
-			"reveals": ["hive.ruins", "nest.north", "cache.west", "intel.ruins"],
+			"reveals": ["hive.ruins", "nest.north", "cache.west", "intel.ruins", "intel.spring"],
 			"approaches": [UPLINK_W + Vector3(0, 0, 36), UPLINK_W + Vector3(-34, 0, -10), UPLINK_W + Vector3(30, 0, -20)]},
 		{"id": "east", "title": "East Uplink", "center": UPLINK_E, "revealed": true,
-			"reveals": ["hive.crash", "holdout.relay", "nest.east", "cache.relay"],
+			"reveals": ["hive.crash", "holdout.relay", "nest.east", "cache.relay", "intel.crash", "intel.relay"],
 			"approaches": [UPLINK_E + Vector3(0, 0, 38), UPLINK_E + Vector3(34, 0, -8), UPLINK_E + Vector3(-20, 0, -26)]},
 	]
 
@@ -417,6 +448,18 @@ func sites() -> Array:
 			"SGT. OKAFOR: Third day at the temple. The growths in the old shrine are spreading.",
 			"SGT. OKAFOR: They don't sleep, but they're slow to notice. Keep low and they'll walk right past you.",
 			"SGT. OKAFOR: We stashed what we had left at the relay station, north-east. If anyone hears this, it's yours."]},
+		{"id": "crash", "kind": "intel", "title": "Kestrel Flight Recorder", "center": INTEL_CRASH, "text": [
+			"PILOT: Kestrel to Verdant Hold, we're hit, going down short of the outpost. Something came up out of the canopy at us.",
+			"PILOT: It's in the hull. It's growing in the hull. The cargo bay is full of it.",
+			"PILOT: If anyone finds this: the seed stock we were carrying. Don't let them have the seed stock."]},
+		{"id": "relay", "kind": "intel", "title": "Relay Logbook", "center": INTEL_RELAY, "reveals": ["hive.spring"], "text": [
+			"CPL. VANCE: Day nine at the relay. Readings from the spring up north are off the scale. The water's gone milky.",
+			"CPL. VANCE: The growths there feed the others. Cut it out and the whole north side starves.",
+			"CPL. VANCE: We're pulling back to the outpost tonight. Leaving the beacon up so someone can hold this place again."]},
+		{"id": "spring", "kind": "intel", "title": "Scout's Recorder", "center": INTEL_SPRING, "reveals": ["hive.spring"], "text": [
+			"SCOUT REYES: Eyes on the spring. The Thorn are packed in round it like it's a well.",
+			"SCOUT REYES: There's a big one in the south-west they all answer to. The old temple crew called it the Brood Mother.",
+			"SCOUT REYES: Kill her and they'll stop coming. That's the word, anyway. Command wants her key for the dropship routes."]},
 	]
 
 
@@ -450,10 +493,12 @@ func outposts() -> Array:
 ## low ground south of home. Home's own pocket was never blighted.
 func blight_pockets() -> Array:
 	return [
-		{"id": "temple", "name": "Temple", "hive": "hive.ruins", "poly": [Vector2(-200, -200), Vector2(0, -200),
-			Vector2(0, -58), Vector2(-68, -58), Vector2(-68, 200), Vector2(-200, 200)]},
-		{"id": "crash", "name": "Crash site", "hive": "hive.crash", "poly": [Vector2(0, -200), Vector2(200, -200),
-			Vector2(200, 200), Vector2(70, 200), Vector2(70, -58), Vector2(0, -58)]},
+		{"id": "temple", "name": "Temple", "hive": "hive.ruins", "poly": [Vector2(-200, -200), Vector2(-68, -200),
+			Vector2(-68, 200), Vector2(-200, 200)]},
+		{"id": "spring", "name": "Spring", "hive": "hive.spring", "poly": [Vector2(-68, -200), Vector2(70, -200),
+			Vector2(70, -58), Vector2(-68, -58)]},
+		{"id": "crash", "name": "Crash site", "hive": "hive.crash", "poly": [Vector2(70, -200), Vector2(200, -200),
+			Vector2(200, 200), Vector2(70, 200)]},
 		{"id": "creek", "name": "Creek", "hive": "pod.creek", "poly": [Vector2(-68, 40), Vector2(70, 40),
 			Vector2(70, 200), Vector2(-68, 200)]},
 	]

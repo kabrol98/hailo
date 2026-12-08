@@ -220,9 +220,17 @@ func _counterattack() -> void:
 	await _secs(3.0)
 
 
+## A blight pocket by id (pockets are kept in zone order).
+func _pk(b: Node, id: String) -> Dictionary:
+	for pk in b.pockets:
+		if pk.id == id:
+			return pk
+	return {}
+
+
 func _blight() -> void:
 	var b: Node = camp.blight
-	_check("three blight pockets, all at 100% at first landing", b.pockets.size() == 3
+	_check("four blight pockets, all at 100% at first landing", b.pockets.size() == 4
 		and b.pockets.all(func(pk): return float(pk.level) == 1.0) and absf(b.zone_level() - 1.0) < 0.001)
 	_check("home's ground isn't blighted", b.level_at(Vector3(0, 0, 10)) == 0.0)
 	var crash := Vector3(118, 0, 150)
@@ -243,12 +251,12 @@ func _blight() -> void:
 	var hive: Node = camp.by_id["jungle.hive.crash"]
 	hive.complete()
 	await _secs(1.0)
-	_check("clearing a hive starts its pocket's blight receding", float(b.pockets[1].level) < 1.0 and float(b.pockets[1].level) > 0.0)
+	_check("clearing a hive starts its pocket's blight receding", float(_pk(b, "crash").level) < 1.0 and float(_pk(b, "crash").level) > 0.0)
 	await _secs(5.0)
-	_check("in 5 s it's gone, and only there", float(b.pockets[1].level) == 0.0 and float(b.pockets[0].level) == 1.0,
-		"%.2f %.2f" % [b.pockets[0].level, b.pockets[1].level])
+	_check("in 5 s it's gone, and only there", float(_pk(b, "crash").level) == 0.0 and float(_pk(b, "temple").level) == 1.0,
+		"%.2f %.2f" % [_pk(b, "temple").level, _pk(b, "crash").level])
 	_check("the shield bonus goes with it", e_c.shield_boost == 1.0 and e_t.shield_boost == 1.25)
-	_check("its veins fade out", b.pockets[1].mesh == null or not b.pockets[1].mesh.visible)
+	_check("its veins fade out", _pk(b, "crash").mesh == null or not _pk(b, "crash").mesh.visible)
 	_clear()
 
 
@@ -486,7 +494,7 @@ func _save_load() -> void:
 		and absf(e2.pods[0].node.health - (e2.pods[0].node.max_health - 60.0)) < 0.5 and absf(float(e2.pods[0].age) - float(ev.pods[0].age)) < 1.0)
 	_check("loaded: the grown hive", e2.grown.size() == 1 and e2.grown[0].squad.size() == 2 and e2.grown[0].heart != null)
 	_check("loaded: the hunt", not e2.hunt.is_empty() and e2.hunt.squad.size() == ev.hunt.squad.size())
-	_check("loaded: the crash pocket stays clean", float(c2.blight.pockets[1].level) == 0.0)
+	_check("loaded: the crash pocket stays clean", float(_pk(c2.blight, "crash").level) == 0.0)
 	# and the First Night doesn't come back at the loaded campaign's next dusk
 	e2.force = true
 	e2.ca = {}
