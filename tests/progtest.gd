@@ -49,6 +49,7 @@ func _run() -> void:
 	_rewards()
 	_death_case(player)
 	await _save_load(player)
+	_tutorial()
 	Save.delete()
 	print("PROGTEST DONE: %d failure(s)" % fails)
 	main.test_finished(fails)
@@ -310,3 +311,26 @@ func _save_load(player: Node) -> void:
 	_check("v1 saves migrate to an empty bank", int(fx.meta.version) == Save.VERSION and int(fx.bank.salvage) == 0
 		and (fx.unlocks as Dictionary).is_empty())
 	Save.path = "user://progtest.cfg"
+
+
+func _tutorial() -> void:
+	var T = preload("res://scripts/campaign/tutorial.gd")
+	T.force = true
+	for k in camp.flags.keys():
+		if str(k).begins_with("tut_"):
+			camp.flags.erase(k)
+	camp.radio.clear()
+	camp.salvage_carried = 0
+	var kept: Dictionary = camp.unlocks
+	camp.unlocks = Progression.START_UNLOCKS.duplicate()
+	camp.pay(10, 0)
+	_check("tutorial: first salvage explains carrying and the case", bool(camp.flags.get("tut_salvage", false))
+		and camp.radio.size() == 2 and str(camp.radio[0][0]) == "COMMAND")
+	var n: int = camp.radio.size()
+	camp.pay(10, 0)
+	_check("tutorial: each step plays once", camp.radio.size() == n)
+	camp.unlocks["reflex"] = 1
+	camp.economy_changed.emit()
+	_check("tutorial: the first upgrade is explained", bool(camp.flags.get("tut_upgrade", false)) and camp.radio.size() == n + 1)
+	camp.unlocks = kept
+	T.force = false

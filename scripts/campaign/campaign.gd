@@ -32,6 +32,7 @@ const UplinkScript = preload("res://scripts/campaign/uplink.gd")
 const SiteScript = preload("res://scripts/campaign/site.gd")
 const Progression = preload("res://scripts/campaign/progression.gd")
 const GadgetsScript = preload("res://scripts/campaign/gadgets.gd")
+const TutorialScript = preload("res://scripts/campaign/tutorial.gd")
 const EnemyScript = preload("res://scripts/enemy.gd")
 const AmmoCache = preload("res://scripts/ammo_cache.gd")
 const Difficulty = preload("res://scripts/difficulty.gd")
@@ -182,6 +183,14 @@ func setup() -> void:
 			_build_outpost(o)
 	if not death_case.is_empty():
 		_drop_case_node()
+	if loaded and play_time > 300.0:
+		# a campaign started before the guided opening existed
+		for k in ["start", "spotted"]:
+			flags["tut_" + k] = true
+	var tut := TutorialScript.new()
+	tut.name = "Tutorial"
+	tut.campaign = self
+	add_child(tut)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--track="):
 			# debug / tests: track (and reveal) an objective, "hive.ruins"
@@ -480,6 +489,15 @@ func completion() -> int:
 	if objectives.is_empty():
 		return 0
 	return int(round(100.0 * objectives.filter(func(o): return o.is_complete()).size() / objectives.size()))
+
+
+## Queue radio lines ("SPEAKER: text") after any already playing.
+func say(lines: Array) -> void:
+	if radio.is_empty():
+		radio_t = INTEL_LINE_TIME
+	for line in lines:
+		var parts := str(line).split(":", true, 1)
+		radio.append([parts[0].strip_edges(), parts[1].strip_edges()] if parts.size() == 2 else ["", str(line)])
 
 
 func play_intel(site: Node) -> void:
