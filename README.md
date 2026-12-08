@@ -578,7 +578,8 @@ merge. The jobs:
 Godot exits 0 even when a script throws, so the Godot steps run through
 `tools/ci/godot_run.sh`. The step fails on a non-zero exit, a timeout, a
 `FAIL` check, an expected line that never shows up, or any `ERROR` /
-`SCRIPT ERROR` / `SHADER ERROR` in the log. A few known engine messages are
+`SCRIPT ERROR` / `SHADER ERROR` in the log, or a navmesh edge-error
+warning. A few known engine messages are
 allow-listed in the script. Each log is uploaded as an artifact.
 
 Run the same checks locally with one command. It runs the jobs in parallel and

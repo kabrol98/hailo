@@ -100,9 +100,15 @@ admin-merge around a red or missing check.
   Changing a kit helper changes every level that uses it: prove it with
   `tools/bench.sh fp` (same `set_hash`) on every level, or make the change
   opt-in.
-- The bulwark map logs `Navigation region synchronization had N edge
-  error(s)` (a WARNING) on arctic and desert: near-coincident edges in the
-  1 m-agent bake. It's harmless; the tests path through those areas.
+- `Navigation region synchronization had N edge error(s)` is a WARNING, but
+  `godot_run.sh` fails on it. The bulwark map used to log it on arctic and
+  desert. The bake was fine. The map was set up wrong: `NavigationServer3D`
+  setters are queued until the next sync, so copying settings from the world
+  map at build time reads Godot's defaults. A new map whose settings all equal
+  those defaults keeps an unscaled 0.25 m merge cell, so sliver triangles
+  collapse. Give a new navigation map its settings from `ProjectSettings`, as
+  `_bake_nav()` does. Godot clamps `navigation/3d/merge_rasterizer_cell_scale`
+  to at least 0.01, so don't set it lower.
 - `tools/test.sh` runs leveltest, navtest and a bot run on every level, and
   `STUCK <type> at (x, y, z)` lines in a bot log mark enemies that stopped
   moving.
