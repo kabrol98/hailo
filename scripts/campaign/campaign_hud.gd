@@ -1,9 +1,10 @@
 extends Control
 ## The campaign's HUD layer, drawn over hud.gd (design doc "HUD"): the compass
 ## under the shield and health bars with the clock beside it, objective and
-## outpost markers on it, the interaction prompt, intel radio lines and the
-## fast-travel / respawn fade. The objective tracker lives in hud.gd's top-left
-## panel (it's the wave readout during holdouts).
+## outpost markers on it, the interaction prompt, intel radio lines, the boss
+## bar during an apex fight and the fast-travel / respawn fade. The objective
+## tracker lives in hud.gd's top-left panel (it's the wave readout during
+## holdouts).
 
 const Gamepad = preload("res://scripts/gamepad.gd")
 
@@ -19,8 +20,11 @@ const MARKER_RANGE := 260.0
 const KIND_COLORS := {
 	"hive": Color(1.0, 0.3, 0.6), "holdout": Color(1.0, 0.6, 0.2), "uplink": Color(0.35, 0.85, 1.0),
 	"nest": Color(1.0, 0.45, 0.3), "pod": Color(0.6, 1.0, 0.3), "cache": Color(1.0, 0.8, 0.35),
-	"intel": Color(0.95, 0.95, 0.9), "outpost": Color(0.45, 1.0, 0.55),
+	"intel": Color(0.95, 0.95, 0.9), "outpost": Color(0.45, 1.0, 0.55), "apex": Color(1.0, 0.2, 0.25),
 }
+const C_BOSS := Color(0.95, 0.22, 0.4)
+const C_BOSS_ARMOUR := Color(0.62, 0.6, 0.56)
+const BOSS_BAR_W := 560.0
 
 var campaign: Node
 var player: Node3D
@@ -51,6 +55,7 @@ func _draw() -> void:
 		_draw_compass()
 		_draw_prompt()
 		_draw_radio()
+		_draw_boss_bar()
 	if campaign.fade > 0.001:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, campaign.fade))
 
@@ -127,6 +132,47 @@ func _draw_prompt() -> void:
 	if campaign.prompt_fill > 0.0:
 		draw_rect(Rect2(r.position + Vector2(0, r.size.y - 4), Vector2(r.size.x * campaign.prompt_fill, 4)), C_ACCENT)
 	_text(Vector2(0, y), t, 19, C_TEXT, HORIZONTAL_ALIGNMENT_CENTER, size.x)
+
+
+## The apex whose fight is running, or null.
+func boss_fight() -> Node:
+	for o in campaign.objectives:
+		if o.kind == "apex" and o.fighting():
+			return o
+	return null
+
+
+## Bottom centre while an apex fight runs: the boss's name, its health with
+## markers where its phases start, and what to do about it (grey and
+## "ARMOURED" while its weak points stand).
+func _draw_boss_bar() -> void:
+	var o := boss_fight()
+	if o == null:
+		return
+	var boss: Node = o.boss
+	var w := minf(BOSS_BAR_W, size.x - 40.0)
+	var x0 := (size.x - w) * 0.5
+	var y := size.y - 64.0
+	var armour: bool = boss.armoured()
+	_text(Vector2(0, y - 12), str(boss.boss_name), 18, C_TEXT, HORIZONTAL_ALIGNMENT_CENTER, size.x)
+	draw_rect(Rect2(x0 - 2, y - 2, w + 4, 18), Color(0.02, 0.03, 0.03, 0.7))
+	var f: float = boss.health_frac()
+	draw_rect(Rect2(x0, y, w * f, 14), C_BOSS_ARMOUR if armour else C_BOSS)
+	if armour:
+		# plate segments over the bar while the armour holds
+		for i in range(1, 12):
+			var px := x0 + w * i / 12.0
+			if px < x0 + w * f:
+				draw_line(Vector2(px, y), Vector2(px, y + 14), Color(0.1, 0.1, 0.1, 0.6), 2.0)
+	for m in boss.PHASES:
+		var px := x0 + w * float(m)
+		var passed := f <= float(m)
+		draw_line(Vector2(px, y - 5), Vector2(px, y + 19), C_ACCENT if not passed else Color(C_ACCENT.r, C_ACCENT.g, C_ACCENT.b, 0.35), 2.0)
+		_text(Vector2(px - 20, y + 32), "%d%%" % int(float(m) * 100.0), 12, C_DIM, HORIZONTAL_ALIGNMENT_CENTER, 40)
+	draw_rect(Rect2(x0 - 2, y - 2, w + 4, 18), Color(0.8, 0.85, 0.75, 0.35), false, 1.0)
+	var st: String = boss.status_text()
+	if st != "":
+		_text(Vector2(0, y + 48), st, 14, C_ACCENT if armour else C_TEXT, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 
 
 func _draw_radio() -> void:

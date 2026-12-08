@@ -14,7 +14,9 @@ extends RefCounted
 ##
 ## Fire modes: hitscan (pellets > 1 = shotgun), bolt (projectile),
 ## charge_bolt (tap for bolts, hold to charge a heavy shot), lob (arcing
-## explosive), beam (hold to charge, then a hitscan beam).
+## explosive), beam (hold to charge, then a hitscan beam), sticky_lob (a lob
+## that sticks to what it hits and bursts after "fuse" s; the campaign's
+## Brood Launcher, which wave mode never hands out).
 
 const Shaders = preload("res://scripts/shaders.gd")
 const ModelKit = preload("res://scripts/model_kit.gd")
@@ -88,6 +90,14 @@ const DEFS := {
 		"sfx": "lancer_fire", "color": Color(1.0, 0.25, 0.15), "flash": Color(1.0, 0.3, 0.2),
 		"glow": Color(1.0, 0.15, 0.1), "skin": Color(0.18, 0.14, 0.2),
 		"blurb": "Lancer beam rifle. Hold to charge, release for a long-range beam."},
+	# ---------------------------------------------------------------- signature (campaign boss drops)
+	"brood_launcher": {"name": "BROOD LAUNCHER", "short": "BROOD LAUNCHER", "family": "alien", "mode": "sticky_lob",
+		"kind": "explosive", "auto": false, "rate": 0.7, "damage": 95.0, "speed": 26.0, "grav": 12.0,
+		"blast": 3.8, "fuse": 1.5, "drain": 0.08, "noise": 25.0, "signature": true,
+		"spread": 0.0, "aim_spread": 0.0, "recoil": 0.045, "zoom": 62.0,
+		"sfx": "mortar", "sfx_pitch": 1.3, "color": Color(0.75, 1.0, 0.25), "flash": Color(0.7, 1.0, 0.35),
+		"glow": Color(0.75, 1.0, 0.25), "skin": Color(0.3, 0.15, 0.2),
+		"blurb": "The Brood Mother's gift. Spores stick to whatever they hit and burst 1.5 s later."},
 }
 
 const START := ["carbine", "sidearm"]
@@ -311,6 +321,17 @@ static func _alien(id: String) -> Node3D:
 			_part(r, "box", glow, Vector3(0, 0.02, -0.3), Vector3(0.008, 0.008, 0.4))
 			_part(r, "cap", dark, Vector3(0, -0.09, 0.0), Vector3(0.045, 0.065, 0.045), Vector3(0.3, 0, 0))
 			muzzle = Vector3(0, 0, -0.75)
+		"brood_launcher":
+			# a swollen brood sac with three eggs on top and a fleshy throat
+			_part(r, "sph", skin, Vector3(0, 0, -0.12), Vector3(0.2, 0.18, 0.34))
+			for i in 3:
+				_part(r, "sph", glow, Vector3(-0.05 + i * 0.05, 0.1, -0.2 + i * 0.07), Vector3(0.06, 0.07, 0.06))
+			_part(r, "cyl", dark, Vector3(0, 0.01, -0.34), Vector3(0.1, 0.16, 0.1), Vector3(PI / 2, 0, 0))
+			_part(r, "tor", glow, Vector3(0, 0.01, -0.42), Vector3.ONE * 0.07, Vector3(PI / 2, 0, 0))
+			for s in [-1.0, 1.0]:
+				_part(r, "cone", dark, Vector3(0.09 * s, 0.05, -0.02), Vector3(0.025, 0.12, 0.025), Vector3(0.9, 0, 0.4 * s))
+			_part(r, "cap", dark, Vector3(0, -0.12, 0.04), Vector3(0.055, 0.07, 0.055), Vector3(0.3, 0, 0))
+			muzzle = Vector3(0, 0.01, -0.45)
 	r.set_meta("muzzle", muzzle)
 	r.set_meta("glow_mat", glow)
 	return r

@@ -19,6 +19,14 @@ var source_pos := Vector3.ZERO
 ## Optional: steer toward this node (charged Spitter seed). `homing` = turn rate.
 var homing_target: Node3D = null
 var homing := 0.0
+## Optional: stick to whatever it hits (world or enemy, riding along with
+## it) and burst `fuse` s later (the Brood Launcher's spores).
+var sticky := false
+var fuse := 1.5
+var stuck := false
+var _stuck_to: Node3D = null
+var _stuck_xf := Transform3D.IDENTITY
+var _light: OmniLight3D
 
 
 func _ready() -> void:
@@ -39,11 +47,15 @@ func _ready() -> void:
 		l.light_energy = 1.6
 		l.omni_range = 3.5
 		add_child(l)
+		_light = l
 	if vel.length_squared() > 0.01:
 		Effects.safe_look_at(self, global_position + vel)
 
 
 func _physics_process(delta: float) -> void:
+	if stuck:
+		_stuck_tick(delta)
+		return
 	life -= delta
 	if life <= 0.0:
 		if blast_radius > 0.0:
@@ -77,6 +89,9 @@ func _source() -> Node:
 func _impact(hit: Dictionary) -> void:
 	var pos: Vector3 = hit.position
 	var normal: Vector3 = hit.normal
+	if sticky:
+		_stick(hit)
+		return
 	if blast_radius > 0.0:
 		Effects.explode(self, pos + normal * 0.2, blast_radius, damage, kind, _source())
 	else:
@@ -87,3 +102,31 @@ func _impact(hit: Dictionary) -> void:
 				shooter.register_hit(res)
 		Effects.impact(self, pos, normal, color)
 	queue_free()
+
+
+## Sticky: glue to the surface hit (and ride along if it moves).
+func _stick(hit: Dictionary) -> void:
+	stuck = true
+	var pos: Vector3 = hit.position
+	var normal: Vector3 = hit.normal
+	global_position = pos + normal * size * 0.6
+	var c: Object = hit.collider
+	if c is Node3D and is_instance_valid(c):
+		_stuck_to = c
+		_stuck_xf = _stuck_to.global_transform.affine_inverse() * global_transform
+	Effects.burst(self, pos, normal, color, 6, 2.5, 0.25, 0.04)
+
+
+func _stuck_tick(delta: float) -> void:
+	if _stuck_to != null:
+		if is_instance_valid(_stuck_to) and _stuck_to.is_inside_tree():
+			global_transform = _stuck_to.global_transform * _stuck_xf
+		else:
+			_stuck_to = null
+	fuse -= delta
+	if _light != null:
+		# blinks faster as it ripens
+		_light.light_energy = 2.4 if fmod(fuse * (6.0 if fuse > 0.5 else 14.0), 1.0) < 0.45 else 0.3
+	if fuse <= 0.0:
+		Effects.explode(self, global_position, blast_radius, damage, kind, _source())
+		queue_free()

@@ -36,6 +36,10 @@ const CACHE_W := Vector3(-160, 0, -22)
 const CACHE_NE := Vector3(166, 0, -162)
 const INTEL_LZ := Vector3(12, 0, 158)
 const INTEL_RUINS := Vector3(-104, 0, -100)
+## The apex arena: the Brood Mother's nest, a flat clearing ringed by the
+## pillars of an older temple in the south-west pocket (campaign/apex.gd).
+const APEX := Vector3(-138, 0, 146)
+const APEX_R := 26.0
 
 ## Ridges as polylines [points], each with the passes cut through it.
 const RIDGE_H := 13.0
@@ -67,6 +71,7 @@ func _layout() -> void:
 	_landing_pad()
 	_uplink_masts()
 	_objective_sites()
+	_apex_arena()
 	_creek()
 	_interior_trees()
 	_rocks()
@@ -82,6 +87,7 @@ func _define_zones() -> void:
 		[Vector2(LANDING.x, LANDING.z), 14.0], [Vector2(RELAY.x, RELAY.z), HOLDOUT_R + 2.0],
 		[Vector2(UPLINK_W.x, UPLINK_W.z), 11.0], [Vector2(UPLINK_E.x, UPLINK_E.z), 11.0],
 		[Vector2(POD_CREEK.x, POD_CREEK.z), 7.0], [Vector2(NEST_N.x, NEST_N.z), 8.0], [Vector2(NEST_E.x, NEST_E.z), 8.0],
+		[Vector2(APEX.x, APEX.z), APEX_R + 6.0],
 	]
 	# north ridge with three passes, then two ridges running south from it,
 	# which leaves four pockets: north, west, centre (home) and east
@@ -101,6 +107,7 @@ func _define_zones() -> void:
 		[Vector2(0, 6), Vector2(72, 10)], [Vector2(72, 10), Vector2(CRASH.x, CRASH.z)],
 		[Vector2(0, 6), Vector2(-70, 5)], [Vector2(-70, 5), Vector2(-130, 40)],
 		[Vector2(0, 6), Vector2(LANDING.x, LANDING.z)],
+		[Vector2(-66, 115), Vector2(APEX.x + 24, APEX.z - 8)],
 	]
 	# a few far-edge entrances, for wave spawns in tests until squads exist
 	for p in [Vector3(0, 0, -190), Vector3(190, 0, 0), Vector3(-190, 0, 0), Vector3(0, 0, 190)]:
@@ -171,7 +178,8 @@ func pois() -> Dictionary:
 		"holdout": RELAY + Vector3(0, 0, 4), "crash heart": CRASH_HEART + Vector3(0, 0, -4), "uplink west": UPLINK_W + Vector3(0, 0, 4),
 		"uplink east": UPLINK_E + Vector3(0, 0, 4), "creek pod": POD_CREEK + Vector3(0, 0, 4), "north nest": NEST_N,
 		"east nest": NEST_E, "west cache": CACHE_W + Vector3(0, 0, 2), "relay cache": CACHE_NE + Vector3(0, 0, 2),
-		"lz recorder": INTEL_LZ + Vector3(0, 0, 2), "ruins recorder": INTEL_RUINS + Vector3(0, 0, 2)}
+		"lz recorder": INTEL_LZ + Vector3(0, 0, 2), "ruins recorder": INTEL_RUINS + Vector3(0, 0, 2),
+		"apex": APEX + Vector3(8, 0, 8), "apex approach": APEX + Vector3(50, 0, -16)}
 	for i in passes.size():
 		var c: Vector2 = passes[i][0]
 		d["pass %d" % i] = Vector3(c.x, 0, c.y)
@@ -212,6 +220,72 @@ func _objective_sites() -> void:
 	for p in [CACHE_W, CACHE_NE, INTEL_LZ, INTEL_RUINS]:
 		_occupy(Vector2(p.x, p.z), Vector2(2.0, 2.0))
 	_occupy(Vector2(RELAY.x, RELAY.z), Vector2(HOLDOUT_R + 2.0, HOLDOUT_R + 2.0))
+
+
+## The Brood Mother's nest: a flat, open floor for her to move on (bosses
+## don't use the navmesh), a membrane where she sleeps with egg clusters round
+## it, and broken temple pillars on the rim, outside her reach. Its own random
+## stream, so the rest of the zone's scatter doesn't depend on it.
+func _apex_arena() -> void:
+	var c := APEX
+	var ar := RandomNumberGenerator.new()
+	ar.seed = 4417
+	_occupy(Vector2(c.x, c.z), Vector2(APEX_R + 8.0, APEX_R + 8.0))
+	if not mats.has("membrane"):
+		mats["membrane"] = Shaders.enemy_skin(Color(0.16, 0.07, 0.1), Color(1.0, 0.3, 0.6), 0.45)
+		var egg := StandardMaterial3D.new()
+		egg.albedo_color = Color(0.3, 0.38, 0.08)
+		egg.emission_enabled = true
+		egg.emission = Color(0.7, 1.0, 0.25)
+		egg.emission_energy_multiplier = 1.2
+		egg.roughness = 0.2
+		mats["egg"] = egg
+	var gy := height_at(c.x, c.z)
+	# the nest: a membrane sheet with a raised rim (no collider; it's flat)
+	_deco_mesh(m_cyl, mats.membrane, Vector3(c.x, gy + 0.03, c.z), Vector3(9.0, 0.04, 9.0), Vector3.ZERO, null, false)
+	for i in 14:
+		var a := TAU * i / 14.0 + ar.randf_range(-0.1, 0.1)
+		var r := 8.6 + ar.randf_range(-0.4, 0.4)
+		var p := c + Vector3(cos(a) * r, 0, sin(a) * r)
+		_deco_mesh(m_sph, mats.membrane, Vector3(p.x, gy + 0.05, p.z), Vector3(ar.randf_range(1.0, 1.5), 0.16, 0.7), Vector3(0, -a, 0))
+	# egg clusters on the nest's edge, knee high
+	for k in 6:
+		var a := TAU * k / 6.0 + 0.4
+		var p := c + Vector3(cos(a) * 10.5, 0, sin(a) * 10.5)
+		for e in 6:
+			var off := Vector3(ar.randf_range(-0.7, 0.7), 0, ar.randf_range(-0.7, 0.7))
+			var sz := ar.randf_range(0.16, 0.24)
+			_deco_mesh(m_sph, mats.egg, Vector3(p.x + off.x, gy + sz * 1.1, p.z + off.z), Vector3(sz, sz * 1.4, sz), Vector3.ZERO, null, false)
+	for a in [0.4, 0.4 + PI]:
+		var l := OmniLight3D.new()
+		l.light_color = Color(0.7, 1.0, 0.3)
+		l.light_energy = 1.4
+		l.omni_range = 10.0
+		l.omni_attenuation = 1.4
+		l.position = c + Vector3(cos(a) * 10.5, gy + 1.2, sin(a) * 10.5)
+		deco.add_child(l)
+	# the old temple's pillars on the rim, some fallen; a gap to the east,
+	# where the trail from the pass comes in
+	for i in 16:
+		var a := TAU * i / 16.0
+		if absf(angle_difference(a, -0.3)) < 0.35:
+			continue
+		var r := APEX_R + 5.0 + ar.randf_range(-0.6, 0.8)
+		var p := c + Vector3(cos(a) * r, 0, sin(a) * r)
+		var py := height_at(p.x, p.z)
+		if ar.randf() < 0.3:
+			# toppled: a drum lying on the ground, cover for the player
+			_box(Vector3(1.1, 1.1, ar.randf_range(3.0, 4.5)), Vector3(p.x, py + 0.5, p.z), mats.stone, Vector3(0, -a + ar.randf_range(-0.4, 0.4), 0))
+			continue
+		var h := ar.randf_range(2.5, 7.0)
+		_box(Vector3(1.3, 0.5, 1.3), Vector3(p.x, py + 0.25, p.z), mats.stone)
+		_box(Vector3(1.0, h, 1.0), Vector3(p.x, py + 0.5 + h / 2, p.z), mats.stone, Vector3(0, ar.randf() * 0.4, 0))
+		if h > 4.0:
+			_box(Vector3(1.4, 0.3, 1.4), Vector3(p.x, py + 0.5 + h + 0.15, p.z), mats.stone)
+			_deco_mesh(canopies[i % 3], fern_mat, Vector3(p.x, py + 0.8 + h, p.z), Vector3(0.8, 0.35, 0.8))
+		for v in ar.randi_range(1, 2):
+			var vl := ar.randf_range(1.0, h * 0.8)
+			_deco_mesh(m_cyl, mats.vine, Vector3(p.x + ar.randf_range(-0.5, 0.5), py + 0.5 + h - vl * 0.5, p.z + 0.52), Vector3(0.03, vl, 0.03), Vector3.ZERO, null, false)
 
 
 ## Squads for campaign/director.gd (see campaign/squad.gd for the format).
@@ -318,11 +392,18 @@ func sites() -> Array:
 		{"id": "east", "kind": "nest", "title": "Creek Lancer Nest", "center": NEST_E, "squads": ["nest_east"]},
 		{"id": "west", "kind": "cache", "title": "West Supply Cache", "center": CACHE_W},
 		{"id": "relay", "kind": "cache", "title": "Relay Supply Cache", "center": CACHE_NE},
-		{"id": "ruins", "kind": "intel", "title": "Temple Recorder", "center": INTEL_RUINS, "reveals": ["cache.relay"], "text": [
+		{"id": "ruins", "kind": "intel", "title": "Temple Recorder", "center": INTEL_RUINS, "reveals": ["cache.relay", "apex.brood"], "text": [
 			"SGT. OKAFOR: Third day at the temple. The growths in the old shrine are spreading.",
 			"SGT. OKAFOR: They don't sleep, but they're slow to notice. Keep low and they'll walk right past you.",
 			"SGT. OKAFOR: We stashed what we had left at the relay station, north-east. If anyone hears this, it's yours."]},
 	]
+
+
+## The jungle's apex hunt: the Brood Mother in her nest (campaign/apex.gd,
+## campaign/bosses/brood_mother.gd). Hidden until the Temple Recorder plays.
+func apex() -> Dictionary:
+	return {"id": "brood", "title": "The Brood Mother", "center": APEX, "radius": APEX_R, "boss": "brood_mother",
+		"yaw": atan2(-1.0, 0.35), "unlock": "brood_launcher", "cores": 10}
 
 
 ## Held from the start: the bunker and the landing pad.
