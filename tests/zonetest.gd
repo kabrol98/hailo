@@ -66,6 +66,7 @@ func _run() -> void:
 			var end: Vector3 = path[path.size() - 1] if path.size() > 0 else from
 			_check(tag + "landing zone reaches %s" % name, path.size() > 1 and end.distance_to(goal) < 1.5,
 				"%d points, ends %.1f m away at %s, goal %s" % [path.size(), end.distance_to(goal), end.round(), goal.round()])
+	_chunk_bakes(arena)
 	print("ZONETEST DONE: %d failure(s)" % fails)
 	main.test_finished(fails)
 
@@ -110,3 +111,33 @@ func _edge_errors(nm: NavigationMesh, tag: String) -> int:
 	if bad > 0:
 		_check(tag + "no edge shared by 3+ polygons", false, "%d edges" % bad)
 	return bad
+
+
+## For the option A (streaming) decision: what one chunk's navmesh costs to
+## bake on its own, from the zone's parsed geometry, for a few kinds of ground
+## (flat home, ridge, creek, ruins, dense jungle), on each agent size.
+func _chunk_bakes(arena: Node) -> void:
+	if arena.nav_source == null or arena.chunk_size <= 0.0:
+		return
+	var cs: float = arena.chunk_size
+	var border := 8.0
+	var spots := {"home": Vector2(0, 0), "ridge": Vector2(-70, 40), "creek": Vector2(0, 70), "ruins": Vector2(-120, -112),
+		"jungle": Vector2(150, 40)}
+	for m in arena.nav_maps:
+		var base: NavigationMesh = m.mesh
+		var total := 0.0
+		var worst := 0.0
+		for name in spots:
+			var c: Vector2 = spots[name]
+			var x0 := floorf(c.x / cs) * cs
+			var z0 := floorf(c.y / cs) * cs
+			var nm: NavigationMesh = base.duplicate()
+			nm.filter_baking_aabb = AABB(Vector3(x0 - border, arena.nav_y.x, z0 - border),
+				Vector3(cs + border * 2.0, arena.nav_y.y - arena.nav_y.x, cs + border * 2.0))
+			var t := Time.get_ticks_usec()
+			NavigationServer3D.bake_from_source_geometry_data(nm, arena.nav_source)
+			var ms := (Time.get_ticks_usec() - t) / 1000.0
+			total += ms
+			worst = maxf(worst, ms)
+			print("CHUNK nav r %.2f %s chunk (%d, %d): %.0f ms, %d polygons" % [base.agent_radius, name, x0, z0, ms, nm.get_polygon_count()])
+		print("CHUNK nav r %.2f: avg %.0f ms, max %.0f ms per %d m chunk (+%d m border)" % [base.agent_radius, total / spots.size(), worst, int(cs), int(border)])

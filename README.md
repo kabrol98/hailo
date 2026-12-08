@@ -816,9 +816,12 @@ starts the player at one of its points (`zone.pois()`; `_` for spaces, as in
 `--at=hive_approach`) and `--holdout` starts its first holdout straight away.
 Zone enemies have awareness: they guard and patrol, notice you by sight (a
 110° cone to 35 m, shorter at night unless your flashlight is on, slower
-against a crouching player), by noise (shots, blasts) and by damage, show a
-`?` / `!` marker, search when they lose you and walk back to their posts.
-Squads spawn within 150 m of the player and despawn past 170 m.
+against a crouching player and slower again in undergrowth), by noise (shots,
+blasts) and by damage, show a `?` / `!` marker, search when they lose you and
+walk back to their posts. Squads spawn within 150 m of the player and despawn
+past 170 m; survivors keep their health. A holdout's beacon asks for a second
+press before the barriers trap you. A zone build prints per-chunk costs
+(`Zone chunks:`) and zonetest times one chunk's navmesh bake (`CHUNK nav`).
 `AUTOTEST` runs in a zone add `CAMPAIGN` lines (squads active, enemy states)
 and `HIVE` / `HOLDOUT` lines. Wave mode is unchanged: its enemies start in
 combat and always know where you are.

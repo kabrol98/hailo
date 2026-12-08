@@ -200,6 +200,22 @@ func _night_and_crouch() -> void:
 	var crouch: float = e.detect_rate(20.0)
 	player.crouching = false
 	_check("crouching halves the detection rate", is_equal_approx(crouch, stand * 0.5), "%.2f vs %.2f" % [crouch, stand])
+	# undergrowth: the nearest cover cell to the player
+	var home: Vector3 = player.global_position
+	var cell := Vector2i.ZERO
+	var best := 1e9
+	for c: Vector2i in arena.cover_cells:
+		var d := Vector2(c.x * arena.COVER_CELL - home.x, c.y * arena.COVER_CELL - home.z).length()
+		if d < best:
+			best = d
+			cell = c
+	_check("the zone has undergrowth cover", not arena.cover_cells.is_empty(), "%d cells" % arena.cover_cells.size())
+	var inside := Vector3((cell.x + 0.5) * arena.COVER_CELL, home.y, (cell.y + 0.5) * arena.COVER_CELL)
+	player.global_position = inside
+	var hidden: float = e.detect_rate(20.0)
+	player.global_position = home
+	_check("standing in undergrowth halves it again", arena.in_foliage(inside) and is_equal_approx(hidden, stand * 0.5),
+		"%.2f vs %.2f" % [hidden, stand])
 	var lancer := _spawn("lancer", player.global_position + Vector3(0, 0, 25), PI)
 	await _secs(0.1)
 	_check("lancers see to 60 m", is_equal_approx(lancer.sight_range(), 60.0))
@@ -244,6 +260,7 @@ func _squad() -> void:
 	var a: Node = sq.members[0]
 	var b: Node = sq.members[1]
 	var c: Node = sq.members[2]
+	c.health = 20.0
 	a.alert(pp)
 	await _secs(0.2)
 	_check("a squad mate doesn't react instantly", b.awareness != "combat")
@@ -257,6 +274,19 @@ func _squad() -> void:
 	await _secs(0.1)
 	_check("despawn removes the enemies, the roster remembers", sq.size() == 2 and get_tree().get_nodes_in_group("aware").is_empty())
 	spawned.clear()
+	await _secs(0.1)
+	sq.spawn(main.world, player, arena)
+	spawned.append_array(sq.members)
+	await _secs(0.1)
+	var hurt: Node = null
+	for m in sq.members:
+		if m.type == "stalker":
+			hurt = m
+	_check("a survivor comes back with the health it had", hurt != null and is_equal_approx(hurt.health, 20.0),
+		"%.0f" % (hurt.health if hurt != null else -1.0))
+	sq.despawn()
+	spawned.clear()
+	await _secs(0.1)
 
 
 func _leash() -> void:
@@ -292,6 +322,9 @@ func _leash() -> void:
 func _holdout() -> void:
 	var h: Node = main.director.holdouts[0]
 	await _teleport(arena.pois()["holdout"])
+	h.request_start()
+	await _secs(0.5)
+	_check("the holdout asks before raising the barriers", h.phase == "idle" and h.walls.is_empty())
 	h.activate()
 	await _secs(2.5)
 	var space: PhysicsDirectSpaceState3D = player.get_world_3d().direct_space_state

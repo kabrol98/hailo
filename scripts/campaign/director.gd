@@ -34,6 +34,7 @@ var _ready_nav := false
 
 func setup() -> void:
 	EnemyScript.exclusions.clear()
+	EnemyScript.cover = arena
 	var by_id := {}
 	if arena.has_method("squads"):
 		for spec in arena.squads():
@@ -148,7 +149,8 @@ func _report() -> void:
 			if is_instance_valid(e) and e.alive:
 				states[e.awareness] = int(states.get(e.awareness, 0)) + 1
 	var spawned := squads.filter(func(s): return s.spawned).size()
-	print("CAMPAIGN squads=%d/%d active=%d %s kills=%d" % [spawned, squads.size(), active_count(), states, kills])
+	print("CAMPAIGN squads=%d/%d active=%d %s kills=%d player=%s" % [spawned, squads.size(), active_count(), states, kills,
+		player.global_position.snapped(Vector3.ONE)])
 
 
 func _on_enemy_died(e: Node) -> void:

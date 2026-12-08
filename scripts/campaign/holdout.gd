@@ -1,6 +1,8 @@
 extends Node3D
 ## A holdout (design doc "Holdouts"): hold the beacon's interact button for
-## HOLD_TIME s and membrane barriers rise in a ring around it; the wave
+## HOLD_TIME s, then press it again within CONFIRM_TIME s to confirm (the
+## barriers trap you until the holdout ends), and membrane barriers rise in a
+## ring around it; the wave
 ## director (waves.gd) then runs `wave_count` waves whose enemies come in
 ## through breaches in the ring. Survive them all and the barriers drop.
 ##
@@ -17,6 +19,7 @@ const EnemyScript = preload("res://scripts/enemy.gd")
 const Sfx = preload("res://scripts/sfx.gd")
 
 const HOLD_TIME := 1.5
+const CONFIRM_TIME := 5.0
 const RISE_TIME := 2.0
 const WALL_H := 4.5       # above the ground
 const WALL_DEPTH := 2.5   # below it, so slopes leave no gap
@@ -38,6 +41,9 @@ var walls: Array = []
 var breaches: Array = []
 var _hold := 0.0
 var _near := false
+## > 0 while waiting for the confirming press
+var _confirm_t := 0.0
+var _was_down := false
 var _saved_spawns: Array = []
 var _exclusion: Array = []
 
@@ -105,12 +111,34 @@ func _physics_process(delta: float) -> void:
 	if near and not _near:
 		player.notify("HOLD E / X: START HOLDOUT (%d WAVES)" % wave_count)
 	_near = near
-	if near and (Input.is_action_pressed("interact") or Input.is_action_pressed("pad_x")):
+	var down := near and (Input.is_action_pressed("interact") or Input.is_action_pressed("pad_x"))
+	var pressed := down and not _was_down
+	_was_down = down
+	if _confirm_t > 0.0:
+		_confirm_t -= delta
+		if not near:
+			_confirm_t = 0.0
+			player.notify("HOLDOUT CANCELLED")
+		elif pressed:
+			_confirm_t = 0.0
+			activate()
+		elif _confirm_t <= 0.0:
+			player.notify("HOLDOUT CANCELLED")
+		return
+	if down:
 		_hold += delta
 		if _hold >= HOLD_TIME:
-			activate()
+			_hold = 0.0
+			_was_down = true   # the confirming press must be a new one
+			request_start()
 	else:
 		_hold = 0.0
+
+
+## Ask before raising the barriers: they trap the player until the end.
+func request_start() -> void:
+	_confirm_t = CONFIRM_TIME
+	player.notify("BARRIERS WILL TRAP YOU: PRESS E / X AGAIN TO START, WALK AWAY TO CANCEL")
 
 
 ## Raise the barriers and start the first wave.

@@ -5,7 +5,9 @@ extends RefCounted
 ## near (activation rings, run by director.gd): they spawn when the player
 ## comes within ACTIVATE m of home and despawn past DEACTIVATE m, or past
 ## COMBAT_KEEP m while any of them is fighting. Kills stand: an enemy killed
-## stays dead when the squad despawns and respawns. Within FULL m of the
+## stays dead when the squad despawns and respawns, and a survivor comes back
+## where it was with the health it had (shields recharge, health doesn't), and
+## walks back to its post. Within FULL m of the
 ## player they're fully processed; further out, calm ones update at 2 Hz.
 ##
 ## Spec (from the zone script's squads()):
@@ -83,9 +85,16 @@ func spawn(parent: Node, player: Node3D, arena: Node) -> void:
 		for r in route:
 			e.route.append(Vector3(r.x, arena.height_at(r.x, r.z), r.z))
 		e.awareness = "patrol" if not e.route.is_empty() else "guard"
+		var at: Vector3 = e.post
+		if m.has("hp"):
+			e.health = minf(float(m.hp), e.max_health)
+		if m.has("at"):
+			at = m.at
+			if Vector2(at.x - e.post.x, at.z - e.post.z).length() > 2.0:
+				e.awareness = "return"
 		e.set_meta(&"spec", m)
 		parent.add_child(e)
-		e.global_position = e.post + Vector3.UP * 0.3
+		e.global_position = at + Vector3.UP * 0.3
 		e.rotation.y = e.post_yaw
 		members.append(e)
 
@@ -97,6 +106,10 @@ func despawn() -> void:
 	spawned = false
 	for e in members:
 		if is_instance_valid(e):
+			if e.alive:
+				var m: Dictionary = e.get_meta(&"spec")
+				m["hp"] = e.health
+				m["at"] = e.global_position
 			e.squad = null
 			e.remove_from_group("enemy")
 			e.remove_from_group("aware")

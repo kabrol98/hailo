@@ -57,6 +57,15 @@ var grass_mms: Array = []
 var grass_scale := 1.0
 const OCC_CELL := 8.0
 var _occ_cells := {}
+## Zones only: COVER_CELL m cells holding a fern, big plant or bush, where the
+## player is harder to spot (in_foliage(), enemy.detect_rate()).
+const COVER_CELL := 1.5
+var cover_cells := {}
+## Zones only: per-chunk build costs for the option A (streaming) decision:
+## {chunks, heights_ms, mesh_ms: [per chunk]}; tests/zonetest.gd adds per-chunk
+## navmesh bakes from `nav_source` (the parsed geometry, kept for zones).
+var chunk_stats := {}
+var nav_source: NavigationMeshSourceGeometryData3D
 
 var nav_region: NavigationRegion3D
 var deco: Node3D
@@ -143,6 +152,11 @@ func build() -> void:
 	if chunk_size > 0.0:
 		print("Zone build: layout %d ms, asset batches %d ms, draw ranges %d ms, navmesh %d ms" % [
 			t1 - t0, t2 - t1, t3 - t2, Time.get_ticks_msec() - t3])
+		var ms: Array = chunk_stats.mesh_ms
+		var c: int = chunk_stats.chunks
+		print("Zone chunks: %d of %d m; terrain heights %.0f ms (%.1f ms/chunk), terrain mesh avg %.1f ms max %.1f ms, layout %.0f ms/chunk" % [
+			c, int(chunk_size), chunk_stats.heights_ms, chunk_stats.heights_ms / c,
+			ms.reduce(func(a, b): return a + b, 0.0) / c, ms.max(), float(t1 - t0) / c])
 
 
 ## Zones only (chunk_size > 0): small things stop drawing at a distance that
@@ -273,6 +287,17 @@ func _is_free(p: Vector2, margin := 0.0) -> bool:
 		if (r as Rect2).grow(margin).has_point(p):
 			return false
 	return true
+
+
+## Mark undergrowth at `p` as cover (zones only; wave levels skip it).
+func _mark_cover(p: Vector2) -> void:
+	if chunk_size > 0.0:
+		cover_cells[Vector2i(floori(p.x / COVER_CELL), floori(p.y / COVER_CELL))] = true
+
+
+## Whether `pos` stands in undergrowth (always false on a wave level).
+func in_foliage(pos: Vector3) -> bool:
+	return cover_cells.has(Vector2i(floori(pos.x / COVER_CELL), floori(pos.z / COVER_CELL)))
 
 
 ## `n` scaled by the playable area relative to a wave level's, for scatter
@@ -414,6 +439,7 @@ func _terrain() -> void:
 	heights.resize(n * n)
 	path_mask.resize(n * n)
 	wet_mask.resize(n * n)
+	var t0 := Time.get_ticks_usec()
 	for iz in n:
 		for ix in n:
 			var r := _raw_height(ix - grid_half, iz - grid_half)
@@ -425,12 +451,18 @@ func _terrain() -> void:
 	# one mesh for a wave level; one per cell for a zone, so cells off-screen
 	# are culled
 	var step := n - 1 if chunk_size <= 0.0 else maxi(int(chunk_size), 1)
+	var heights_us := Time.get_ticks_usec() - t0
+	var mesh_ms: Array = []
 	for iz0 in range(0, n - 1, step):
 		for ix0 in range(0, n - 1, step):
+			var t1 := Time.get_ticks_usec()
 			var mi := MeshInstance3D.new()
 			mi.mesh = _terrain_mesh(ix0, iz0, mini(ix0 + step, n - 1), mini(iz0 + step, n - 1))
 			mi.material_override = mat
 			deco.add_child(mi)
+			mesh_ms.append((Time.get_ticks_usec() - t1) / 1000.0)
+	if chunk_size > 0.0:
+		chunk_stats = {"chunks": mesh_ms.size(), "heights_ms": heights_us / 1000.0, "mesh_ms": mesh_ms}
 	var body := StaticBody3D.new()
 	var cs := CollisionShape3D.new()
 	var hm := HeightMapShape3D.new()
@@ -1020,6 +1052,8 @@ func _bake_nav() -> void:
 			# same parse settings for every mesh (the collision mask and type
 			# live on the mesh), so the geometry is parsed once
 			NavigationServer3D.parse_source_geometry_data(nm, src, nav_region)
+			if chunk_size > 0.0:
+				nav_source = src
 		NavigationServer3D.bake_from_source_geometry_data(nm, src)
 		var region := nav_region
 		var map := world_map

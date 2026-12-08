@@ -446,6 +446,7 @@ func _ferns() -> void:
 				continue
 			var s := rng.randf_range(0.7, 1.5)
 			ferns.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s, s)), Vector3(p.x, height_at(p.x, p.y) + 0.05, p.y)))
+			_mark_cover(p)
 	_multimesh(Shaders.fern_mesh(), fern_mat, ferns, [], true, 2)
 
 
@@ -523,6 +524,8 @@ func _undergrowth_kit() -> void:
 			if not _is_free(p, 0.5) or _mask_at(path_mask, p.x, p.y) > 0.4 or absf(p.x) > half or absf(p.y) > half:
 				continue
 			var r := rng.randf()
+			if r < 0.8:
+				_mark_cover(p)
 			if r < 0.35:
 				_kit_add("Fern_1", _ground_xf(p, rng.randf_range(1.0, 1.8), 0.05), "plant")
 			elif r < 0.55:

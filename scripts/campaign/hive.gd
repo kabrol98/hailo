@@ -144,10 +144,15 @@ func _release(pod: Node) -> void:
 	e.aware = true
 	e.leash = radius
 	e.leash_home = center
-	e.post = pod.global_position
 	e.awareness = "combat"
+	# out of the pod's collider, on the hive side; that's also where it
+	# returns to (the pod itself is solid)
+	var out: Vector3 = center - pod.global_position
+	out.y = 0.0
+	var at: Vector3 = pod.global_position + out.normalized() * 3.0 + Vector3(randf_range(-1.0, 1.0), 0.0, randf_range(-1.0, 1.0))
+	e.post = at
 	get_parent().add_child(e)
-	e.global_position = pod.global_position + Vector3(randf_range(-1.5, 1.5), 0.3, randf_range(-1.5, 1.5)) + (center - pod.global_position).normalized() * 2.0
+	e.global_position = at + Vector3.UP * 0.5
 	e.known_pos = player.global_position
 	pod_enemies.append(e)
 	released.emit(e)

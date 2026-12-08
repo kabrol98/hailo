@@ -162,6 +162,8 @@ static var night := false
 ## Areas an enemy outside can't get into (a raised holdout's barrier ring):
 ## [centre: Vector3, radius: float]. Goals inside one stop at its edge.
 static var exclusions: Array = []
+## The zone's arena, for arena.in_foliage() (null in wave mode).
+static var cover: Node = null
 
 
 static func _ensure_meshes() -> void:
@@ -678,12 +680,9 @@ func _physics_process(delta: float) -> void:
 		return
 	if player == null or not is_instance_valid(player):
 		return
-	if think_slow and aware and awareness in ["dormant", "guard", "patrol", "return"]:
-		_slow_acc += delta
-		if _slow_acc < 0.5:
-			return
-		delta = _slow_acc
-		_slow_acc = 0.0
+	# campaign, 90-150 m from the player and calm: think at 2 Hz, repath every
+	# 2 s, no sight checks or crowd separation (it still walks its route)
+	var slow := think_slow and aware and awareness in ["dormant", "guard", "patrol", "return"]
 	_timers(delta)
 	var player_alive: bool = player.is_alive()
 	var to_p := player.global_position - global_position
@@ -692,8 +691,14 @@ func _physics_process(delta: float) -> void:
 	los_t -= delta
 	if los_t <= 0.0:
 		los_t = 0.2
-		los = _check_los() if not aware or _could_see(dist, to_p) else false
-	if aware:
+		los = _check_los() if not aware or (not slow and _could_see(dist, to_p)) else false
+	if slow:
+		_slow_acc += delta
+		if _slow_acc >= 0.5:
+			_aware(_slow_acc, dist, player_alive)
+			_slow_acc = 0.0
+	elif aware:
+		_slow_acc = 0.0
 		_aware(delta, dist, player_alive)
 	if player_alive and awareness == "combat":
 		_think(delta, dist, to_p)
@@ -702,7 +707,7 @@ func _physics_process(delta: float) -> void:
 	# steering
 	repath_t -= delta
 	if repath_t <= 0.0:
-		repath_t = 0.3
+		repath_t = 2.0 if slow else 0.3
 		agent.target_position = goal
 	var move_dir := Vector3.ZERO
 	if not agent.is_navigation_finished():
@@ -711,7 +716,8 @@ func _physics_process(delta: float) -> void:
 		move_dir.y = 0.0
 		if move_dir.length_squared() > 0.0001:
 			move_dir = move_dir.normalized()
-	move_dir += _separation() * 0.8
+	if not slow:
+		move_dir += _separation() * 0.8
 	if move_dir.length() > 1.0:
 		move_dir = move_dir.normalized()
 	var spd := speed
@@ -894,10 +900,13 @@ func _could_see(dist: float, to_p: Vector3) -> bool:
 
 ## Detection gained per second while it sees the player: full in 0.4 s up
 ## close, 2.5 s at the edge of sight, half as fast against a crouching player,
-## half again faster when it is already looking for them.
+## half again for one standing in undergrowth, half again faster when it is
+## already looking for them.
 func detect_rate(dist: float) -> float:
 	var rate := 1.0 / lerpf(0.4, 2.5, clampf(dist / sight_range(), 0.0, 1.0))
 	if player.get("crouching"):
+		rate *= 0.5
+	if is_instance_valid(cover) and cover.in_foliage(player.global_position):
 		rate *= 0.5
 	if awareness in ["investigate", "search"]:
 		rate *= 1.5
