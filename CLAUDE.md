@@ -6,8 +6,9 @@ game, the level framework ("To add a level") and every CLI flag ("Automated
 test mode").
 
 Project skills (`.claude/skills/`): **add-level** (building a map end to end),
-**verify-change** (which checks to run for which change, and landing) and
-**perf-investigation** (benchmarking with `tools/bench.sh`).
+**verify-change** (which checks to run for which change, and landing),
+**perf-investigation** (benchmarking with `tools/bench.sh`) and **add-zone**
+(building a campaign zone).
 
 ## First thing in a fresh worktree
 
