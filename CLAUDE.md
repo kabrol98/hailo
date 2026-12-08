@@ -125,6 +125,13 @@ admin-merge around a red or missing check.
   (`--test=stucktest` holds it to scripted cases). Long kill-less gaps on
   nightmare are the bot losing (empty carbine, sidearm vs shields), not stuck
   enemies, and don't count.
+- Godot's navmesh A* isn't shortest-path: it scores polygons by entry points,
+  so from one spot it can return a 63 m detour and from a step further the
+  57 m way. Repathing every 0.3 s, an enemy then turns back and forth on the
+  spot (a STUCK line; the city yard's barrier corner did it to
+  bulwarks). `enemy._commit_ahead()` catches it: no net progress for 3 s
+  toward a goal over 7 m away, and it follows its current path 6 m on
+  without repathing. Moving props or capping `edge_max_length` didn't help.
 - Parallel level branches always conflict in the same places: the README
   "There are N levels" line and map sections, `Levels.ORDER`/`LEVELS` in
   `scripts/levels.gd`, `assets/manifest.json` (Poly Haven textures) and

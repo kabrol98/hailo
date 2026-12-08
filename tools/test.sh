@@ -102,7 +102,7 @@ BOT='--headless --fixed-fps 60 --audio-driver Dummy --'
 add weapontest 300 'WEAPONTEST DONE: 0 failure' '--headless -- --weapontest'
 add padtest 300 'PADTEST DONE: 0 failure' '--headless -- --padtest'
 add gamerules 300 'GAMERULES DONE: 0 failure' '--headless --audio-driver Dummy -- --test=gamerules'
-add stucktest 180 'STUCKTEST DONE: 0 failure' '--headless --audio-driver Dummy -- --test=stucktest'
+add stucktest 180 'STUCKTEST DONE: 0 failure' '--headless --fixed-fps 60 --audio-driver Dummy -- --test=stucktest --level=city'
 for l in $levels; do
 	add "navtest-$l" 180 'NAVTEST DONE: 0 failure' "--headless -- --navtest --level=$l"
 	if [ -f tests/leveltest.gd ]; then

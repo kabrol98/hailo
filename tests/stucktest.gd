@@ -10,6 +10,9 @@ extends Node
 ## The game sits paused on the home screen, so real enemies are placed and
 ## moved by hand here and the watcher is stepped one sample at a time:
 ## 100 game-seconds take a few milliseconds.
+##
+## With --level=city it also runs the AI for real at a spot where bulwarks
+## used to dither forever (run it with --fixed-fps 60, as tools/test.sh does).
 
 const EnemyScript = preload("res://scripts/enemy.gd")
 const StuckWatch = preload("res://scripts/stuck_watch.gd")
@@ -49,6 +52,8 @@ func _run() -> void:
 	_enemies()
 	_new_watch()
 	_stall()
+	if main.Levels.current == "city":
+		await _city_corner()
 	print("STUCKTEST DONE: %d failure(s)" % fails)
 	main.test_finished(fails)
 
@@ -124,6 +129,39 @@ func _enemies() -> void:
 	for e in [still, jitter, wedged, fell, sniper, melee, walker]:
 		main.world.remove_child(e)
 		e.free()
+
+
+## The east end of the city precinct yard's barrier row: Godot's navmesh A*
+## sends a bulwark standing there with the player to the south-west round a
+## 63 m detour, and one step west sends it the 57 m way, so it used to turn
+## back and forth on the spot until it died (enemy._commit_ahead).
+func _city_corner() -> void:
+	main.start_game()
+	main.waves.set_physics_process(false)   # no wave spawns
+	player.godmode = true
+	player.set_physics_process(false)       # stays where it's put
+	var spot := Vector3(15.4, 0.0, 14.5)
+	var target := Vector3(-15.8, 0.0, -3.5)
+	target.y = main.arena.height_at(target.x, target.z) + 0.5
+	player.global_position = target
+	var e: Node3D = EnemyScript.new()
+	e.setup("bulwark", 10)
+	e.player = player
+	main.world.add_child(e)
+	e.global_position = spot + Vector3.UP * (main.arena.height_at(spot.x, spot.z) + 0.3)
+	var d0 := _flat(e.global_position - target)
+	for f in 20 * 60:
+		e.fire_cd = 99.0   # no mortars: this is about walking
+		await get_tree().physics_frame
+	var gained := d0 - _flat(e.global_position - target)
+	_check("bulwark at the city yard's barrier corner walks clear toward the player", gained > 15.0,
+		"%.1f m closer in 20 s, at %s" % [gained, e.global_position.snapped(Vector3.ONE * 0.1)])
+	e.queue_free()
+	await get_tree().physics_frame
+
+
+func _flat(v: Vector3) -> float:
+	return Vector2(v.x, v.z).length()
 
 
 func _stall() -> void:

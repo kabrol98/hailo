@@ -561,7 +561,7 @@ tests/gamerules.gd   game rules: waves, difficulty table, cache refills, best sc
 tests/navtest.gd     navmesh reachability per level (godot --headless -- --navtest --level=<id>)
 tests/leveltest.gd   registry, layout and enemy clearance per level (godot --headless -- --test=leveltest [--level=<id>])
 scripts/stuck_watch.gd  autotest: reports enemies that stop making progress and waves that stall (STUCK / STALL lines, stuck=N stalls=M)
-tests/stucktest.gd   the stuck detector against scripted enemies (godot --headless -- --test=stucktest)
+tests/stucktest.gd   the stuck detector against scripted enemies, plus a bulwark at a corner it used to dither at (godot --headless --fixed-fps 60 -- --test=stucktest --level=city)
 tests/views.gd       fixed-camera stills, every view x time of day (godot -- --autotest --godmode --views --shots=<dir> --level=<id>)
 ```
 
@@ -732,7 +732,8 @@ the enemy's distance from its navmesh (`offnav=`) and `path to player ok` or
 `NONE` (a navmesh island). `tools/test.sh` fails a bot run with stuck=N or
 stalls=M above 0. `--test=stucktest` checks the detector itself against
 scripted enemies (still, wobbling, wedged, fallen, sniping from a perch, in
-melee, walking).
+melee, walking); with `--level=city` it also walks a bulwark out of the
+precinct yard corner where it used to dither.
 `--gallery` lines up one of each enemy in front of a
 frozen player and steps through hip fire and aiming on both guns. Add
 `--live` and the enemies attack, then the bot fights back.
