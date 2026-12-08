@@ -121,7 +121,7 @@ func _report() -> void:
 
 
 ## Salvage per kill (design doc "Currencies"); elites pay ELITE_MULT times.
-const KILL_SALVAGE := {"stalker": 5, "trooper": 10, "lancer": 20, "bulwark": 30}
+const KILL_SALVAGE := {"stalker": 5, "trooper": 10, "lancer": 20, "bulwark": 30, "howler": 10, "sentry": 20}
 const ELITE_MULT := 3
 
 

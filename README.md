@@ -586,6 +586,7 @@ tests/objtest.gd     every objective type: start, complete, reset on death; outp
 tests/savetest.gd    campaign save round trip, the v1 fixture (tests/fixtures/), backup fallback
 tests/progtest.gd    catalogue, buying, upgrades on and off, mods, gadgets, rewards, salvage case, economy save
 tests/apextest.gd    apex hunt: start, leash and death resets, weak points, brood, phases, payout, save; sticky spores
+tests/elitetest.gd   elite modifiers, howlers and alarm spores, sentries, elite chance by tier (godot --headless --fixed-fps 60 -- --test=elitetest --zone=<id> --at=landing)
 tests/views.gd       fixed-camera stills, every view x time of day (godot -- --autotest --godmode --views --shots=<dir> --level=<id>)
 ```
 
@@ -869,6 +870,21 @@ Launcher (an alien battery weapon whose spores stick to what they hit and
 burst 1.5 s later), dropped on the spot. `tools/test.sh` runs `apextest-<zone>`
 for every zone with an `apex()`. Wave mode is unchanged: its enemies start in
 combat and always know where you are.
+Zones also have elites, howlers and sentries (`scripts/enemy.gd`). An elite
+is an ordinary enemy with one modifier (regenerating, warden, splitter,
+cloaked, volatile or reflective), gold veins and a name tag, worth 3x score
+and salvage. Squads roll them from the threat tier (none at tier 1, 3% at 2,
+6% at 3, 10% at 4, 14% at 5), a squad member spec can force one
+(`"elite": "warden"`), a hive from tier 3 always has one, and the choice is
+kept on the roster, so it survives despawns and the save. A howler is
+unarmed and fast: when it spots you it runs for its hive's nearest alarm
+spore (the hive spec's `alarms`), and reaching one puts the hive on full
+alert (`HIVE <id> ALARM raised by howler`). A hive with alarm spores goes on
+full alert no other way, so killing its howlers first, or breaking the
+spores, keeps it split into squads. A sentry (`"type": "sentry"` in a squad)
+is a rooted growth that spits bolts across the 180° in front of it, has 300
+HP and a weak point on its back that takes 3x damage. The `elitetest-<zone>`
+job (`tools/test.sh`) runs the scripted cases.
 
 `--test=<name>[,<name>...]` runs tests/<name>.gd (one after another); `--test=leveltest [--level=<id>]` checks each level's registry entry, layout, navmesh bakes and that the biggest enemies fit along every spawn path on the navmesh they use.
 

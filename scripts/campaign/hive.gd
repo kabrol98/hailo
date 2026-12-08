@@ -13,9 +13,18 @@ extends "res://scripts/campaign/objective.gd"
 ## resets an active hive (heart, pods and garrison back), but kills stand if
 ## the player just leaves. A cleared hive becomes an outpost (campaign.gd).
 ##
+## Alarm spores (design doc "New enemy types"): a hive with `alarms` goes on
+## full alert only when one of its howlers reaches a live spore (enemy.gd
+## calls raise_alarm()); fighting alone doesn't do it, so killing the howlers
+## first (or breaking the spores) keeps the hive split into squads. A hive
+## without spores uses the FULL_ALERT_TIME rule.
+##
+## Elites: from tier 3 a hive makes sure its garrison has at least one.
+##
 ## Spec (from the zone script's hives()):
 ##   {id, title, center: Vector3, radius, heart: Vector3, pods: [Vector3],
-##    squads: [squad spec ids], outpost: {name, at: Vector3}}
+##    alarms: [Vector3] (optional), squads: [squad spec ids],
+##    outpost: {name, at: Vector3}}
 
 ## A pod released `e` (the director counts its kill).
 signal released(e: Node)
@@ -27,17 +36,27 @@ const FULL_ALERT_TIME := 5.0
 const POD_INTERVAL := 20.0
 const POD_MAX := 4
 const STRAGGLERS := 3
+const ALARM_HP := 120.0
+const ALARM_COLOR := Color(0.25, 1.0, 0.85)
+## From this tier a hive's garrison always has an elite.
+const ELITE_TIER := 3
 
 var squads: Array = []
 var heart: Node
 var pods: Array = []
+var alarms: Array = []
 var pod_enemies: Array = []
 var full_alert := false
+## Full alert comes only from a howler at an alarm spore (the hive has some).
+var alarm_only := false
+## Who raised the alarm ("" = none yet, else the howler's type, "test", ...).
+var alarm_by := ""
 var heart_down := false
 var done := false
 var unseen := false
 var _heart_spec := Vector3.ZERO
 var _pod_specs: Array = []
+var _alarm_specs: Array = []
 var _combat_t := 0.0
 var _pod_t := 0.0
 var _pod_i := 0
@@ -51,17 +70,64 @@ func _init() -> void:
 func _build(spec: Dictionary) -> void:
 	_heart_spec = spec.heart
 	_pod_specs = spec.pods
+	_alarm_specs = spec.get("alarms", [])
+	alarm_only = not _alarm_specs.is_empty()
 	_grow()
+	if tier >= ELITE_TIER:
+		_ensure_elite()
 
 
-## Heart and pods, at full health.
+## From ELITE_TIER: if no garrison member rolled an elite, make one (picked
+## the same way every load: seeded by the hive's id).
+func _ensure_elite() -> void:
+	var picks: Array = []
+	for sq in squads:
+		if not sq.elites().is_empty():
+			return
+		for m in sq.original:
+			if not EnemyScript.elite_mods_for(str(m.type)).is_empty():
+				picks.append([sq, m])
+	if picks.is_empty():
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(id + "#elite")
+	var pick: Array = picks[rng.randi() % picks.size()]
+	var m: Dictionary = pick[1]
+	var mods := EnemyScript.elite_mods_for(str(m.type))
+	pick[0].force_elite(int(m.i), str(mods[rng.randi() % mods.size()]))
+
+
+## Alarm spores still standing.
+func live_alarms() -> Array:
+	return alarms.filter(func(a): return is_instance_valid(a) and a.alive)
+
+
+## A howler reached a live spore (or a test calls it): full alert, unless the
+## hive is done or already roused.
+func raise_alarm(by: Node = null) -> void:
+	if done or full_alert:
+		return
+	alarm_by = str(by.get("type")) if by != null else "?"
+	print("HIVE %s ALARM raised by %s" % [id, alarm_by])
+	_go_full_alert()
+
+
+## Heart, pods and alarm spores, at full health.
 func _grow() -> void:
-	for p in pods:
+	for p in pods + alarms:
 		if is_instance_valid(p):
 			p.queue_free()
 	if heart != null and is_instance_valid(heart):
 		heart.queue_free()
 	pods.clear()
+	alarms.clear()
+	for i in _alarm_specs.size():
+		var a := _part("alarm", _alarm_specs[i], arena, 0.55, ALARM_HP, ALARM_COLOR)
+		a.name = "%s_alarm%d" % [id.replace(".", "_"), i]
+		a.set_meta(&"i", i)
+		a.destroyed.connect(func(n): alarms.erase(n))
+		alarms.append(a)
+	alarm_by = ""
 	heart = _part("heart", _heart_spec, arena, 1.4, 600.0 * (1.0 + 0.5 * (tier - 1)), Color(0.9, 0.2, 0.6))
 	heart.destroyed.connect(_on_heart_destroyed)
 	for i in _pod_specs.size():
@@ -120,7 +186,7 @@ func tick(dt: float) -> void:
 		set_state("active")
 	if not full_alert:
 		_combat_t = _combat_t + dt if fighting else 0.0
-		if _combat_t >= FULL_ALERT_TIME:
+		if _combat_t >= FULL_ALERT_TIME and not alarm_only:
 			_go_full_alert()
 	elif not pods.is_empty() and player != null and _flat(player.global_position) < radius + 60.0:
 		_pod_t -= dt
@@ -129,10 +195,11 @@ func tick(dt: float) -> void:
 			_release(pods[_pod_i % pods.size()])
 			_pod_i += 1
 	if heart_down:
+		_wither_sentries()
 		var left := garrison_left()
 		if left == 0:
 			done = true
-			for p in pods.duplicate():
+			for p in pods + alarms:
 				if is_instance_valid(p):
 					p.take_damage(1e9, "explosive", center)
 			print("HIVE %s CLEARED  unseen=%s" % [id, unseen])
@@ -146,6 +213,19 @@ func tick(dt: float) -> void:
 						e.alert(player.global_position)
 			for e in pod_enemies:
 				e.leash = 1000.0
+
+
+## The hive's sentries grow from it: with the heart gone they wither and die
+## (rooted, they could never come for the player as the stragglers do). A
+## despawned squad's sentries die in its roster.
+func _wither_sentries() -> void:
+	for sq in squads:
+		if not sq.spawned:
+			sq.roster = sq.roster.filter(func(m): return str(m.type) != "sentry")
+			continue
+		for e in sq.members.duplicate():
+			if is_instance_valid(e) and e.alive and e.type == "sentry":
+				e.take_damage(e.health + 1.0, "explosive", e.global_position, null)
 
 
 func _go_full_alert() -> void:
@@ -199,10 +279,11 @@ func step_text() -> String:
 func _on_complete(loading: bool) -> void:
 	done = true
 	if loading:
-		for p in pods:
+		for p in pods + alarms:
 			if is_instance_valid(p):
 				p.queue_free()
 		pods.clear()
+		alarms.clear()
 		if heart != null and is_instance_valid(heart):
 			heart.queue_free()
 		heart = null
@@ -239,6 +320,13 @@ func save_state() -> Dictionary:
 			if is_instance_valid(p):
 				alive[int(p.get_meta(&"i", 0))] = true
 		d["pods"] = alive
+		if not _alarm_specs.is_empty():
+			var up: Array = []
+			for i in _alarm_specs.size():
+				up.append(false)
+			for a in live_alarms():
+				up[int(a.get_meta(&"i", 0))] = true
+			d["alarms"] = up
 	return d
 
 
@@ -254,3 +342,9 @@ func load_state(d: Dictionary) -> void:
 		if i < alive.size() and not bool(alive[i]):
 			pods.erase(p)
 			p.queue_free()
+	var up: Array = d.get("alarms", [])
+	for a in alarms.duplicate():
+		var i := int(a.get_meta(&"i", 0))
+		if i < up.size() and not bool(up[i]):
+			alarms.erase(a)
+			a.queue_free()

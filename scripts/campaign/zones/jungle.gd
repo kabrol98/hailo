@@ -24,6 +24,9 @@ const HIVE_PODS := [Vector3(-100, 0, -108), Vector3(-140, 0, -100), Vector3(-112
 ## The hive grown out of the crashed craft.
 const CRASH_HEART := Vector3(114, 0, 100)
 const CRASH_PODS := [Vector3(138, 0, 112), Vector3(100, 0, 126), Vector3(128, 0, 138)]
+## Alarm spores: a howler that reaches one puts its hive on full alert.
+const HIVE_ALARMS := [Vector3(-134, 0, -116), Vector3(-112, 0, -126)]
+const CRASH_ALARMS := [Vector3(134, 0, 104), Vector3(100, 0, 110)]
 const HOLDOUT_R := 22.0
 ## Uplink masts, each in a clearing.
 const UPLINK_W := Vector3(-128, 0, 8)
@@ -180,6 +183,11 @@ func pois() -> Dictionary:
 		"east nest": NEST_E, "west cache": CACHE_W + Vector3(0, 0, 2), "relay cache": CACHE_NE + Vector3(0, 0, 2),
 		"lz recorder": INTEL_LZ + Vector3(0, 0, 2), "ruins recorder": INTEL_RUINS + Vector3(0, 0, 2),
 		"apex": APEX + Vector3(8, 0, 8), "apex approach": APEX + Vector3(50, 0, -16)}
+	# howlers run to the alarm spores
+	for i in HIVE_ALARMS.size():
+		d["ruins alarm %d" % i] = HIVE_ALARMS[i] + Vector3(0, 0, 1.5)
+	for i in CRASH_ALARMS.size():
+		d["crash alarm %d" % i] = CRASH_ALARMS[i] + Vector3(0, 0, 1.5)
 	for i in passes.size():
 		var c: Vector2 = passes[i][0]
 		d["pass %d" % i] = Vector3(c.x, 0, c.y)
@@ -293,21 +301,34 @@ func _apex_arena() -> void:
 func squads() -> Array:
 	var r := RUINS
 	return [
-		# the hive garrison: a gate guard facing the pass, a patrol circling the
-		# ruins, and the heart's guard
+		# the hive garrison: a gate guard facing the pass (with a howler, who
+		# runs for an alarm spore when it sees you), two sentries flanking the
+		# way in, a patrol circling the ruins, and the heart's guard (its
+		# warden elite tethers the bulwark and troopers round the heart)
 		{"id": "hive_gate", "home": r + Vector3(0, 0, 12), "leash": 45.0, "members": [
 			_m("trooper", r + Vector3(6, 0, 14), PI), _m("trooper", r + Vector3(-6, 0, 14), PI),
-			_m("stalker", r + Vector3(0, 0, 16), PI), _m("stalker", r + Vector3(12, 0, 8), PI * 0.75)]},
+			_m("stalker", r + Vector3(0, 0, 16), PI), _m("stalker", r + Vector3(12, 0, 8), PI * 0.75),
+			_m("howler", r + Vector3(4, 0, 18), PI)]},
+		{"id": "hive_sentries", "home": r + Vector3(0, 0, 18), "leash": 45.0, "members": [
+			_m("sentry", r + Vector3(-10, 0, 18), PI), _m("sentry", r + Vector3(10, 0, 18), PI)]},
 		{"id": "hive_patrol", "home": r, "leash": 45.0, "members": _patrol(["stalker", "trooper", "trooper"], [
 			r + Vector3(22, 0, 0), r + Vector3(0, 0, 22), r + Vector3(-22, 0, 0), r + Vector3(0, 0, -24)])},
 		{"id": "hive_core", "home": HIVE_HEART, "leash": 45.0, "members": [
-			_m("bulwark", HIVE_HEART + Vector3(0, 0, 6), PI), _m("trooper", HIVE_HEART + Vector3(6, 0, 3), PI * 0.8),
+			_m("bulwark", HIVE_HEART + Vector3(0, 0, 6), PI),
+			_m("trooper", HIVE_HEART + Vector3(6, 0, 3), PI * 0.8).merged({"elite": "warden"}),
 			_m("trooper", HIVE_HEART + Vector3(-6, 0, 3), -PI * 0.8), _m("stalker", HIVE_HEART + Vector3(5, 0, -5), PI * 0.5),
 			_m("stalker", HIVE_HEART + Vector3(-5, 0, -5), -PI * 0.5)]},
-		# the crashed craft
+		# the crashed craft: its guard (a howler among them, and a splitter
+		# elite), and two sentries covering the trail in from the north-west
 		{"id": "crash_guard", "home": CRASH, "leash": 40.0, "members": [
 			_m("trooper", CRASH + Vector3(-14, 0, 0), PI * 0.5), _m("trooper", CRASH + Vector3(0, 0, -14), 0.0),
-			_m("stalker", CRASH + Vector3(14, 0, 4), -PI * 0.5), _m("stalker", CRASH + Vector3(4, 0, 14), PI)]},
+			_m("stalker", CRASH + Vector3(14, 0, 4), -PI * 0.5).merged({"elite": "splitter"}),
+			_m("stalker", CRASH + Vector3(4, 0, 14), PI), _m("howler", CRASH + Vector3(-10, 0, -10), PI * 0.25)]},
+		{"id": "crash_sentries", "home": CRASH + Vector3(-12, 0, -30), "leash": 40.0, "members": [
+			_m("sentry", CRASH + Vector3(-20, 0, -26), 0.4), _m("sentry", CRASH + Vector3(-4, 0, -34), 0.4)]},
+		# sentries on the east uplink's approach from the pass
+		{"id": "uplink_east_sentries", "home": UPLINK_E + Vector3(-22, 0, -1), "leash": 30.0, "members": [
+			_m("sentry", UPLINK_E + Vector3(-24, 0, 8), 1.8), _m("sentry", UPLINK_E + Vector3(-20, 0, -10), 1.8)]},
 		# patrols between objectives
 		{"id": "creek_patrol", "home": Vector3(0, 0, 56), "leash": 40.0, "members": _patrol(["stalker", "stalker", "trooper"], [
 			Vector3(-40, 0, 56), Vector3(0, 0, 52), Vector3(40, 0, 54)])},
@@ -355,10 +376,10 @@ func _patrol(types: Array, route: Array) -> Array:
 func hives() -> Array:
 	return [
 		{"id": "ruins", "title": "Temple Hive", "center": RUINS + Vector3(0, 0, -6), "radius": 34.0, "heart": HIVE_HEART,
-			"pods": HIVE_PODS, "squads": ["hive_gate", "hive_patrol", "hive_core"],
+			"pods": HIVE_PODS, "alarms": HIVE_ALARMS, "squads": ["hive_gate", "hive_sentries", "hive_patrol", "hive_core"],
 			"outpost": {"name": "Temple Outpost", "at": RUINS + Vector3(0, 0, 16)}},
 		{"id": "crash", "title": "Crash Hive", "center": CRASH + Vector3(0, 0, 2), "radius": 32.0, "heart": CRASH_HEART,
-			"pods": CRASH_PODS, "squads": ["crash_guard", "crash_core"],
+			"pods": CRASH_PODS, "alarms": CRASH_ALARMS, "squads": ["crash_guard", "crash_sentries", "crash_core"],
 			"outpost": {"name": "Crash Site Outpost", "at": CRASH + Vector3(0, 0, 14)}},
 	]
 
