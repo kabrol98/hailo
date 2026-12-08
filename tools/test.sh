@@ -8,8 +8,9 @@
 #
 #   quick (default)  script check, weapontest, padtest, gamerules, stucktest, and per level:
 #                    navtest, leveltest (when tests/leveltest.gd exists) and a
-#                    bot run from wave 3 (bulwarks and lancers).
-#                    About 30 s on an M-series Mac.
+#                    bot run from wave 3 (bulwarks and lancers); per campaign
+#                    zone: zonetest, awaretest and bot runs at its hive and its
+#                    holdout. About 30 s on an M-series Mac.
 #   full             quick + per level: a nightmare late-wave run and an easy
 #                    night run, and longer bot runs.
 #   --level=a,b      only these levels (default: every id in Levels.ORDER)
@@ -118,6 +119,16 @@ for l in $levels; do
 		# are covered by the full suite's run from wave 1
 		add "bot-$l" 300 'AUTOTEST DONE: .*kills=[1-9]' "$BOT --autotest --godmode --wave=3 --level=$l --seconds=120"
 	fi
+done
+# campaign zones (scripts/campaign/zones.gd): navmesh reach and edge check,
+# awareness / squads / holdout / hive, and bot runs into the hive and through
+# the holdout (every zone has "hive approach" and "holdout" points)
+zones=$(sed -n 's/^	"\([a-z_]*\)": {$/\1/p' scripts/campaign/zones.gd)
+for z in $zones; do
+	add "zonetest-$z" 300 'ZONETEST DONE: 0 failure' "--headless -- --test=zonetest --zone=$z"
+	add "awaretest-$z" 300 'AWARETEST DONE: 0 failure' "$BOT --test=awaretest --zone=$z --at=landing"
+	add "bot-hive-$z" 300 'AUTOTEST DONE: .*kills=[1-9]' "$BOT --autotest --godmode --zone=$z --at=hive_approach --seconds=240"
+	add "bot-holdout-$z" 300 'HOLDOUT .* COMPLETE' "$BOT --autotest --godmode --zone=$z --at=holdout --holdout --seconds=360"
 done
 if [ -n "$only" ]; then
 	grep -E "^[^	]*($only)" "$spec" > "$spec.f"; mv "$spec.f" "$spec"

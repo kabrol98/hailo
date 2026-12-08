@@ -3,13 +3,18 @@ extends RefCounted
 ## the keyboard / controller. It turns to the nearest enemy in sight (body or
 ## head), strafes, fires when on target, aims at range, melees up close,
 ## throws the odd grenade, reloads and swaps away from empty or overheated
-## weapons. With no enemy in sight it walks back toward the middle of the map.
+## weapons. With no enemy in sight it shoots a hive growth it can see (campaign
+## zones), else walks toward the nearest one, else back toward the middle of
+## the map.
 
 const Weapons = preload("res://scripts/weapons.gd")
 
 var player: CharacterBody3D
 var _strafe := 1.0
 var _strafe_t := 0.0
+## Campaign wander: time spent pressing on without moving (a wall, a ledge).
+var _stall_t := 0.0
+var _detour_t := 0.0
 
 
 func _init(p: CharacterBody3D) -> void:
@@ -49,6 +54,30 @@ func drive(delta: float) -> void:
 					best_d = d
 					best_aim = aim
 					break
+	# campaign: hive hearts and pods when nothing is close and shooting back
+	# (pods keep releasing enemies, so it has to break them to stop that)
+	var growths: Array = p.get_tree().get_nodes_in_group("hive_part")
+	var wander := Vector3(0, 0, 8)
+	if (best == null or best_d > 12.0) and not growths.is_empty():
+		var near_d := 1e9
+		var reach := 70.0 if best == null else 40.0
+		var g_best: Node3D = null
+		var g_d := 1e9
+		for g in growths:
+			var gp: Vector3 = (g as Node3D).global_position + Vector3.UP * float(g.size)
+			var d := p.global_position.distance_to(gp)
+			if d < near_d:
+				near_d = d
+				wander = gp
+			if d < g_d and d < reach:
+				var q := PhysicsRayQueryParameters3D.create(camera.global_position, gp, 1, [g.get_rid()])
+				if space.intersect_ray(q).is_empty():
+					g_best = g
+					g_d = d
+					best_aim = gp
+		if g_best != null:
+			best = g_best
+			best_d = g_d
 	_strafe_t -= delta
 	if _strafe_t <= 0.0:
 		_strafe_t = randf_range(1.0, 2.5)
@@ -64,15 +93,33 @@ func drive(delta: float) -> void:
 		p.in_fire = err < 0.08
 		p.in_aim = best_d > 20.0
 		p.in_move = Vector2(_strafe, 0.3 if best_d > 15.0 else -0.3)
+		if not growths.is_empty() and not best.is_in_group("hive_part") and best_d > 12.0:
+			# keep pushing toward the hive while trading shots at range
+			var to_w := wander - p.global_position
+			var local: Vector3 = p.global_transform.basis.inverse() * Vector3(to_w.x, 0.0, to_w.z).normalized()
+			p.in_move = Vector2(local.x + _strafe * 0.3, local.z).limit_length(1.0)
 		if best_d < 2.5:
 			p.in_melee = true
 		if best_d < 22.0 and best_d > 8.0 and randf() < 0.004:
 			p.in_grenade = true
 	else:
-		var to_c := Vector3(0, 0, 8) - p.global_position
+		var to_c := wander - p.global_position
+		if not growths.is_empty():
+			to_c.y = 0.0
 		if to_c.length() > 4.0:
 			p.rotation.y = lerp_angle(p.rotation.y, atan2(-to_c.x, -to_c.z), minf(4.0 * delta, 1.0))
 			p.in_move = Vector2(0, -1)
+			if not growths.is_empty():
+				# walking at a hive across rough ground: hop and side-step round
+				# whatever stops it
+				_stall_t = _stall_t + delta if Vector2(p.velocity.x, p.velocity.z).length() < 1.5 else 0.0
+				if _stall_t > 0.8:
+					_stall_t = 0.0
+					_detour_t = 1.5
+					p.in_jump = true
+				if _detour_t > 0.0:
+					_detour_t -= delta
+					p.in_move = Vector2(_strafe, -0.4)
 	p.in_fire_just = p.in_fire
 	var w: Dictionary = p.weapons[p.current]
 	var other: int = 1 - p.current

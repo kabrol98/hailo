@@ -22,6 +22,8 @@ const WeaponPickup = preload("res://scripts/weapon_pickup.gd")
 const InputMapSetup = preload("res://scripts/input_map.gd")
 const SaveData = preload("res://scripts/save_data.gd")
 const TestHooks = preload("res://scripts/test_hooks.gd")
+const Zones = preload("res://scripts/campaign/zones.gd")
+const DirectorScript = preload("res://scripts/campaign/director.gd")
 
 var settings: Node
 var gamepad: Node
@@ -51,6 +53,8 @@ var autotest_limit := 90.0
 ## --test runner, autotest reporting, --shots / --showcase / --gallery / --card.
 var hooks: TestHooks
 ## Autotest only: reports enemies that stop making progress (STUCK lines).
+## Campaign zones only: squads, hives and holdouts (campaign/director.gd).
+var director: Node
 var stuck_watch: Node
 
 
@@ -85,6 +89,9 @@ func _ready() -> void:
 			settings.values["difficulty"] = a.get_slice("=", 1)
 		elif a.begins_with("--level="):
 			settings.values["level"] = a.get_slice("=", 1)
+		elif a.begins_with("--zone="):
+			# campaign zone (Phase 0: straight in, no menus or save yet)
+			Zones.current = a.get_slice("=", 1)
 		elif a.begins_with("--preset="):
 			var pn := a.get_slice("=", 1)
 			settings.values["preset"] = pn
@@ -97,6 +104,11 @@ func _ready() -> void:
 	if not Levels.has(str(settings.get_v("level"))):
 		settings.values["level"] = "jungle"
 	Levels.current = settings.get_v("level")
+	if Zones.current != "":
+		if not Zones.has(Zones.current):
+			push_error("unknown zone '%s'" % Zones.current)
+			Zones.current = "jungle"
+		Levels.current = Zones.info().level
 	WeaponPickup.current_wave = 0
 	_load_stats()
 	Sfx.preload_all()
@@ -111,14 +123,19 @@ func _ready() -> void:
 	atmosphere.overrides = Levels.info().atmosphere
 	world.add_child(atmosphere)
 	var t0 := Time.get_ticks_msec()
-	arena = load(Levels.info().script).new()
+	arena = load(Zones.info().script if Zones.current != "" else Levels.info().script).new()
 	arena.name = "Arena"
 	arena.vegetation_style = settings.get_v("vegetation")
 	ModelKit.enabled = settings.get_v("models") == "kit" and ModelKit.available()
 	Shaders.use_hd = settings.get_v("materials") == "hd" and Shaders.hd_available()
 	world.add_child(arena)
 	arena.build()
-	print("Level '%s' built in %d ms" % [Levels.current, Time.get_ticks_msec() - t0])
+	if Zones.current != "":
+		print("Zone '%s' built in %d ms" % [Zones.current, Time.get_ticks_msec() - t0])
+	else:
+		print("Level '%s' built in %d ms" % [Levels.current, Time.get_ticks_msec() - t0])
+	if Zones.current != "":
+		_zone_spawn_point(args)
 	player = PlayerScript.new()
 	player.name = "Player"
 	world.add_child(player)
@@ -135,6 +152,8 @@ func _ready() -> void:
 	waves.name = "Waves"
 	waves.spawn_points = arena.spawn_points
 	waves.player = player
+	# campaign: holdouts start waves when they're triggered
+	waves.auto_start = Zones.current == ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--wave="):
 			# debug: start later in the escalation so every enemy type appears
@@ -142,6 +161,16 @@ func _ready() -> void:
 	world.add_child(waves)
 	if stuck_watch:
 		stuck_watch.waves = waves
+	if Zones.current != "":
+		director = DirectorScript.new()
+		director.name = "Director"
+		director.main = self
+		director.arena = arena
+		director.player = player
+		director.waves = waves
+		director.tier = int(Zones.info().tier)
+		world.add_child(director)
+		director.setup()
 	menu_cam = Camera3D.new()
 	menu_cam.fov = 60.0
 	menu_cam.far = 450.0
@@ -183,6 +212,20 @@ func _ready() -> void:
 		start_game()
 	else:
 		go_home_screen()
+
+
+## --at=<poi>: start a zone at one of its points of interest (zone.pois();
+## underscores stand for spaces, as in --at=pass_0).
+func _zone_spawn_point(args: PackedStringArray) -> void:
+	for a in args:
+		if not a.begins_with("--at="):
+			continue
+		var at := a.get_slice("=", 1).replace("_", " ")
+		var pois: Dictionary = arena.pois()
+		if pois.has(at):
+			arena.player_spawn = pois[at]
+		else:
+			push_error("zone '%s' has no point '%s' (it has: %s)" % [Zones.current, at, ", ".join(pois.keys())])
 
 
 ## Called by a test (res://tests/<name>.gd) when it is done, with its failure
@@ -462,7 +505,7 @@ func _load_stats() -> void:
 ## the run's difficulty. Called once per run: on death, and when leaving or
 ## quitting mid-run. Returns true for a new best.
 func _record_run() -> bool:
-	if not game_started or _run_recorded or autotest or waves == null or waves.wave <= 0:
+	if not game_started or _run_recorded or autotest or waves == null or waves.wave <= 0 or Zones.current != "":
 		return false
 	_run_recorded = true
 	var diff := run_difficulty if run_difficulty != "" else Difficulty.level
