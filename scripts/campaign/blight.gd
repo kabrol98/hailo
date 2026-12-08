@@ -12,6 +12,8 @@ extends Node3D
 ## draws each pocket's level (draw_map()). Saved per pocket in
 ## zone.<id>.blight.
 
+const HazardsScript = preload("res://scripts/campaign/hazards.gd")
+
 const SHIELD_BONUS := 1.25
 const RECEDE_TIME := 5.0
 ## Veins per pocket, at most, and the share drawn round the owner's centre.
@@ -47,11 +49,11 @@ func setup() -> void:
 			pk.level = 0.0
 			pk.target = 0.0
 		pk["label"] = o.center if o != null else Vector3(spec.poly[0].x, 0, spec.poly[0].y)
-		if not OS.get_cmdline_user_args().has("--no-world-fx"):
+		if not HazardsScript.fx_off("veins"):
 			_veins(pk, o.center if o != null else Vector3.INF, rng)
 		pockets.append(pk)
 		_show(pk)
-	if not OS.get_cmdline_user_args().has("--no-world-fx"):
+	if not HazardsScript.fx_off("spores"):
 		_spores()
 	campaign.objective_changed.connect(_on_objective_changed)
 

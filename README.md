@@ -854,7 +854,9 @@ patrols respawn at dawn. Blight covers each pocket until its hive is cleared
 (Thorn shields recharge 25% faster in it; veins, spores, a map overlay), and
 spore fog in the creek bed halves sight for both sides. Dev flags:
 `--threat=<n>` overrides the threat level, `--event-odds=<0..1>` sets the
-chance of every random event roll, `--no-first-night` skips the First Night.
+chance of every random event roll, `--no-first-night` skips the First Night,
+`--no-world-fx[=haze,fogvol,veins,spores]` leaves out the fog and blight
+visuals (all, or the named ones) for perf A/B.
 `EVENT` lines log them (`BLIGHT` lines the blight). `campaign.wait_until(phase)`
 skips the clock to the next dawn, dusk or night at an outpost.
 Zone enemies have awareness: they guard and patrol, notice you by sight (a

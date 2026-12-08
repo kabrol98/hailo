@@ -9,12 +9,13 @@ extends Node3D
 ## Visible as slow, low banks of drifting spore haze (a few large soft
 ## billboards per patch, drawn within VIS_RANGE m) and, with volumetric fog
 ## on, a fog volume. Entering it the first time tells the player what it does.
-## --no-world-fx leaves out the visuals (here and in blight.gd), for perf A/B.
+## --no-world-fx[=haze,fogvol,veins,spores] leaves out those visuals (all by
+## default; here and in blight.gd), for perf A/B.
 
 const TOP := 3.0
 const SIGHT := 0.5
 const VIS_RANGE := 170.0
-const HAZE_COL := Color(0.62, 0.7, 0.42, 0.16)
+const HAZE_COL := Color(0.62, 0.7, 0.42, 0.55)
 
 var campaign: Node
 var arena: Node
@@ -34,8 +35,7 @@ func setup() -> void:
 		var at := Vector3(c.x, arena.height_at(c.x, c.z), c.z)
 		var pt := {"at": at, "r": float(spec[1]), "top": at.y + TOP}
 		patches.append(pt)
-		if not OS.get_cmdline_user_args().has("--no-world-fx"):
-			_haze(pt)
+		_haze(pt)
 
 
 func in_fog(p: Vector3) -> bool:
@@ -68,6 +68,9 @@ func _physics_process(delta: float) -> void:
 ## A patch's haze: big soft quads drifting low over the ground.
 func _haze(pt: Dictionary) -> void:
 	var r: float = pt.r
+	if fx_off("haze"):
+		_fog_volume(pt)
+		return
 	var p := CPUParticles3D.new()
 	p.name = "SporeFog"
 	p.amount = clampi(int(r * 1.4), 12, 30)
@@ -85,7 +88,7 @@ func _haze(pt: Dictionary) -> void:
 	p.scale_amount_min = 0.7
 	p.scale_amount_max = 1.3
 	var q := QuadMesh.new()
-	q.size = Vector2(9.0, 4.5)
+	q.size = Vector2(14.0, 6.0)
 	var mat := StandardMaterial3D.new()
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	# lit, so it darkens at night, with a faint glow of its own
@@ -113,14 +116,23 @@ func _haze(pt: Dictionary) -> void:
 	p.visibility_range_end = VIS_RANGE
 	p.visibility_range_end_margin = 20.0
 	p.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	# placed before it enters the tree: its preprocess (world-space particles)
+	# runs then, and at the origin it left a bank of haze over home
+	p.position = pt.at + Vector3.UP * 1.3
 	add_child(p)
-	p.global_position = pt.at + Vector3.UP * 1.3
+	_fog_volume(pt)
+
+
+func _fog_volume(pt: Dictionary) -> void:
+	if fx_off("fogvol"):
+		return
+	var r: float = pt.r
 	var fv := FogVolume.new()
 	fv.name = "SporeFogVolume"
 	fv.shape = RenderingServer.FOG_VOLUME_SHAPE_ELLIPSOID
 	fv.size = Vector3(r * 2.0, TOP * 2.0, r * 2.0)
 	var fm := FogMaterial.new()
-	fm.density = 0.05
+	fm.density = 0.12
 	fm.albedo = Color(0.7, 0.78, 0.5)
 	fm.edge_fade = 0.6
 	fv.material = fm
@@ -129,6 +141,16 @@ func _haze(pt: Dictionary) -> void:
 
 
 static var _tex: Texture2D
+
+
+## --no-world-fx (everything) or --no-world-fx=a,b names `what`.
+static func fx_off(what: String) -> bool:
+	for a in OS.get_cmdline_user_args():
+		if a == "--no-world-fx":
+			return true
+		if a.begins_with("--no-world-fx="):
+			return what in a.get_slice("=", 1).split(",")
+	return false
 
 
 ## A round soft-edged blob, shared by every patch.
