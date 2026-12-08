@@ -88,13 +88,13 @@ Rules that past levels broke:
 
 ```bash
 tools/test.sh --level=<id>                 # navtest, leveltest, bot run for this level (~10 s)
-grep -E 'FAIL|STUCK' build/test-logs/*<id>*.log
+grep -E 'FAIL|STUCK|STALL' build/test-logs/*<id>*.log
 ```
 
 leveltest names the exact spot and the box in the way (`too low at (x, y, z)
 … under box …`). Fix the geometry; don't add the level to `KNOWN` in
 `tests/leveltest.gd`. `STUCK <type> at …` lines in the bot log are where
-enemies stop moving.
+enemies stop getting anywhere (they fail the bot run, as do `STALL` lines).
 
 ## 5. Look at it
 

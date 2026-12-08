@@ -47,7 +47,7 @@ func _physics_process(delta: float) -> void:
 	life -= delta
 	if life <= 0.0:
 		if blast_radius > 0.0:
-			Effects.explode(self, global_position, blast_radius, damage, kind, shooter)
+			Effects.explode(self, global_position, blast_radius, damage, kind, _source())
 		queue_free()
 		return
 	vel.y -= grav * delta
@@ -68,11 +68,17 @@ func _physics_process(delta: float) -> void:
 		Effects.safe_look_at(self, to + vel)
 
 
+## The shooter, or null once it's gone: a bulwark can die and be freed while
+## its mortar is still in the air, and a freed node can't be passed on.
+func _source() -> Node:
+	return shooter if is_instance_valid(shooter) else null
+
+
 func _impact(hit: Dictionary) -> void:
 	var pos: Vector3 = hit.position
 	var normal: Vector3 = hit.normal
 	if blast_radius > 0.0:
-		Effects.explode(self, pos + normal * 0.2, blast_radius, damage, kind, shooter)
+		Effects.explode(self, pos + normal * 0.2, blast_radius, damage, kind, _source())
 	else:
 		var c: Object = hit.collider
 		if c != null and c.has_method("take_damage"):

@@ -127,6 +127,7 @@ func _ready() -> void:
 	if autotest:
 		stuck_watch = load("res://scripts/stuck_watch.gd").new()
 		stuck_watch.player = player
+		stuck_watch.arena = arena
 		world.add_child(stuck_watch)
 	player.godmode = args.has("--godmode")
 	player.died.connect(_on_player_died)
@@ -139,6 +140,8 @@ func _ready() -> void:
 			# debug: start later in the escalation so every enemy type appears
 			waves.wave = maxi(int(a.get_slice("=", 1)) - 1, 0)
 	world.add_child(waves)
+	if stuck_watch:
+		stuck_watch.waves = waves
 	menu_cam = Camera3D.new()
 	menu_cam.fov = 60.0
 	menu_cam.far = 450.0

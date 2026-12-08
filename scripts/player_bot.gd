@@ -1,9 +1,9 @@
 extends RefCounted
 ## The autotest bot (--autotest): fills the player's input intents instead of
-## the keyboard / controller. It turns to the nearest enemy in sight, strafes,
-## fires when on target, aims at range, melees up close, throws the odd
-## grenade, reloads and swaps away from empty or overheated weapons. With no
-## enemy in sight it walks back toward the middle of the map.
+## the keyboard / controller. It turns to the nearest enemy in sight (body or
+## head), strafes, fires when on target, aims at range, melees up close,
+## throws the odd grenade, reloads and swaps away from empty or overheated
+## weapons. With no enemy in sight it walks back toward the middle of the map.
 
 const Weapons = preload("res://scripts/weapons.gd")
 
@@ -34,20 +34,27 @@ func drive(delta: float) -> void:
 	p.in_melee = false
 	var best: Node3D = null
 	var best_d := 1e9
+	var best_aim := Vector3.ZERO
 	var space := p.get_world_3d().direct_space_state
 	for e in p.get_tree().get_nodes_in_group("enemy"):
 		var d := p.global_position.distance_to((e as Node3D).global_position)
 		if d < best_d and d < 70.0:
-			var q := PhysicsRayQueryParameters3D.create(camera.global_position, (e as Node3D).global_position + Vector3.UP * 1.0, 1)
-			if space.intersect_ray(q).is_empty():
-				best = e
-				best_d = d
+			# the body, else the head: an enemy firing over a wall or through a
+			# window shows only its head, and the bot has to answer it
+			for y in [1.0, float(e.head_y)]:
+				var aim: Vector3 = (e as Node3D).global_position + Vector3.UP * y
+				var q := PhysicsRayQueryParameters3D.create(camera.global_position, aim, 1)
+				if space.intersect_ray(q).is_empty():
+					best = e
+					best_d = d
+					best_aim = aim
+					break
 	_strafe_t -= delta
 	if _strafe_t <= 0.0:
 		_strafe_t = randf_range(1.0, 2.5)
 		_strafe = -_strafe
 	if best != null:
-		var tgt := best.global_position + Vector3.UP * 1.0
+		var tgt := best_aim
 		var to := tgt - camera.global_position
 		var yaw := atan2(-to.x, -to.z)
 		var pitch := atan2(to.y, Vector2(to.x, to.z).length())

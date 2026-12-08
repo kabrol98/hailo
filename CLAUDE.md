@@ -115,9 +115,16 @@ admin-merge around a red or missing check.
   collapse. Give a new navigation map its settings from `ProjectSettings`, as
   `_bake_nav()` does. Godot clamps `navigation/3d/merge_rasterizer_cell_scale`
   to at least 0.01, so don't set it lower.
-- `tools/test.sh` runs leveltest, navtest and a bot run on every level, and
-  `STUCK <type> at (x, y, z)` lines in a bot log mark enemies that stopped
-  moving.
+- `tools/test.sh` runs leveltest, navtest and a bot run on every level. A bot
+  run fails on `stuck=N` or `stalls=M` above 0: `STUCK <type> at (x, y, z)
+  (still|jitter|wedged|fell: …)` lines mark enemies that stopped getting
+  anywhere, `STALL wave N: …` a wave where for 90 s nobody died and no
+  enemy engaged the player, or whose last 1-2 enemies lived 120 s against an
+  armed player (README "Automated test mode"). Fix the spot the
+  line names; don't loosen `scripts/stuck_watch.gd` to pass
+  (`--test=stucktest` holds it to scripted cases). Long kill-less gaps on
+  nightmare are the bot losing (empty carbine, sidearm vs shields), not stuck
+  enemies, and don't count.
 - Parallel level branches always conflict in the same places: the README
   "There are N levels" line and map sections, `Levels.ORDER`/`LEVELS` in
   `scripts/levels.gd`, `assets/manifest.json` (Poly Haven textures) and

@@ -560,7 +560,8 @@ tests/padtest.gd     simulated-controller test (godot --headless -- --padtest)
 tests/gamerules.gd   game rules: waves, difficulty table, cache refills, best scores (godot --headless -- --test=gamerules)
 tests/navtest.gd     navmesh reachability per level (godot --headless -- --navtest --level=<id>)
 tests/leveltest.gd   registry, layout and enemy clearance per level (godot --headless -- --test=leveltest [--level=<id>])
-scripts/stuck_watch.gd  autotest: reports enemies that stop making progress (STUCK lines, stuck=N)
+scripts/stuck_watch.gd  autotest: reports enemies that stop making progress and waves that stall (STUCK / STALL lines, stuck=N stalls=M)
+tests/stucktest.gd   the stuck detector against scripted enemies (godot --headless -- --test=stucktest)
 tests/views.gd       fixed-camera stills, every view x time of day (godot -- --autotest --godmode --views --shots=<dir> --level=<id>)
 ```
 
@@ -708,7 +709,30 @@ Extra flags: `--tod=day|dusk|night`, `--preset=low|medium|high|ultra`,
 `--shots=<dir>` (saves screenshots; needs a real renderer, not `--headless`),
 `--veg=kit|procedural`, `--models=kit|procedural`, `--wave=N` (start at wave
 N), `--shot-times=a,b,c` (when to take screenshots) and `--debug` (prints
-straggler enemy state). `stuck=N` on the `AUTOTEST DONE:` line counts enemies that went 10 s without moving 1 m while not attacking (each printed as `STUCK <type> at (x, y, z)`). `tools/test.sh` flags bot runs with stuck enemies (⚠) without failing them.
+straggler enemy state). `stuck=N` on the `AUTOTEST DONE:` line counts enemies
+that stopped getting anywhere, each printed once as `STUCK <type> at (x, y, z)
+(<why>: …)`, where `<why>` is one of:
+- `still`: moved under 1 m in 10 s while not attacking or holding in range of
+  a player it can see;
+- `jitter`: stayed within 3 m for 20 s, not attacking (wobbling in place);
+- `wedged`: stayed within 2 m for 30 s while heading for a goal over 2 m
+  away, more than 4 m from the player, even while attacking (wedged in a
+  doorway it can shoot through);
+- `fell`: outside the arena walls or over 3 m under the terrain.
+
+`stalls=M` counts waves where, for 90 s, nobody died and no enemy engaged the
+player (in sight and in its range, or within 4 m): a wave that can't be
+finished; or where the wave's last one or two enemies (nothing left to
+spawn) outlived 120 s without a kill while the player had ammo, even if they
+were shooting at it. `STALL wave N: …` lists every enemy left, its distance, state and
+goal, and whether it can still path to the player. A bot that is only losing
+the fight (on nightmare it runs out of carbine ammo, and its sidearm can't
+beat the troopers' shields) isn't a stall. Each line also gives
+the enemy's distance from its navmesh (`offnav=`) and `path to player ok` or
+`NONE` (a navmesh island). `tools/test.sh` fails a bot run with stuck=N or
+stalls=M above 0. `--test=stucktest` checks the detector itself against
+scripted enemies (still, wobbling, wedged, fallen, sniping from a perch, in
+melee, walking).
 `--gallery` lines up one of each enemy in front of a
 frozen player and steps through hip fire and aiming on both guns. Add
 `--live` and the enemies attack, then the bot fights back.
