@@ -93,6 +93,12 @@ admin-merge around a red or missing check.
   Unfixed problems go in `KNOWN` at the top of `tests/leveltest.gd`
   (they print KNOWN, not FAIL). Don't add new entries to dodge a failure; fix
   the geometry, and delete entries when you fix them.
+- Meshes with no collider (`_deco_mesh`, `_box(..., false)`, batches) over
+  the navmesh must hang above the tallest enemy using it (bulwark 2.7 m, the
+  rest 2.0 m), or enemies walk through them with their heads showing.
+  leveltest's overhang check fails on any that covers ~1 m² of reachable
+  navmesh. Raise them (an awning or porch to `DOOR_CLEAR`), or give them a
+  collider only where cutting the navmesh under them is what you want.
 - Build outposts with the kit in `arena.gd` ("buildings"): `_shell()`,
   `_parapet()`, `_roof_ramp()`, `_awning()`, `_comms_desk()`, plus
   `_crate_stacks()`, `_lamp_posts()`, `_container()`, `_radio_mast()`.

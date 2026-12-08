@@ -1312,7 +1312,10 @@ func _site() -> void:
 		for zz in [4.4, 5.6]:
 			_rod(Vector3(-49.5, yy, zz), Vector3(-40.0, yy, zz), 0.03, mats.pole)
 	_box(Vector3(9.6, 0.08, 1.3), Vector3(-44.75, s1 - 0.03, 5.0), mats.wood)
-	_box(Vector3(9.6, 0.08, 1.3), Vector3(-44.75, 1.95, 5.0), mats.wood, Vector3.ZERO, false)
+	# the lower board collides like the upper one: without a collider enemies
+	# walked through the scaffold with it at chest height. Under 2 m, it keeps
+	# every enemy's navmesh out from under it
+	_box(Vector3(9.6, 0.08, 1.3), Vector3(-44.75, 1.95, 5.0), mats.wood)
 	_deco_mesh(m_box, mats.netting, Vector3(-44.75, s1 + 1.2, 5.75), Vector3(9.6, 2.6, 0.02))
 	# tower crane
 	_crane(Vector3(-36.0, 0, 9.0))
