@@ -51,6 +51,7 @@ func _run() -> void:
 	await _save_load(player)
 	_tutorial()
 	_flights()
+	_ending()
 	Save.delete()
 	print("PROGTEST DONE: %d failure(s)" % fails)
 	main.test_finished(fails)
@@ -360,3 +361,13 @@ func _flights() -> void:
 	_check("other zones' sections load and stay", c._other_zones.has("zone.desert") and c.state_dict().has("zone.desert"))
 	c.queue_free()
 	camp._other_zones.clear()
+
+
+func _ending() -> void:
+	var lines: Array = camp.ending_lines()
+	_check("the ending summary has play time, completion, difficulty and kills", lines.size() == 4
+		and str(lines[0]).begins_with("Play time") and str(lines[1]).contains("%") and str(lines[3]).begins_with("Kills"))
+	camp.easiest = "hard"
+	camp.difficulty = "normal"
+	_check("the easiest difficulty played is recorded", str(camp.state_dict().meta.easiest_difficulty) == "normal")
+	camp.difficulty = "normal"

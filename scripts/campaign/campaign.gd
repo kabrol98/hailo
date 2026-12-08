@@ -113,6 +113,11 @@ var salvage_banked := 0
 var cores := 0
 ## Apex keys, by zone id.
 var keys: Array = []
+## The easiest difficulty this campaign has been played on (design doc
+## "Difficulty presets": a completion is recorded at it).
+var easiest := ""
+## Kills in earlier sessions (the save's meta.kills); director.kills counts this one.
+var kills_before := 0
 ## Catalogue item id -> level owned (progression.gd applies them).
 var unlocks := {}
 ## Two weapons from the stash, a gadget, a grenade type and a mod per weapon.
@@ -706,6 +711,32 @@ func buy(id: String) -> bool:
 	return true
 
 
+## The campaign is won (the Hulk's finale): record it and show the ending.
+func finish() -> void:
+	flags["finished"] = Time.get_datetime_string_from_system()
+	flags["finished_difficulty"] = Difficulty.easier(easiest, difficulty)
+	print("CAMPAIGN FINISHED in %d min at %s" % [int(play_time / 60.0), flags.finished_difficulty])
+	save()
+	main.show_campaign_ending()
+
+
+## The ending screen's lines: play time, completion, difficulty, kills.
+func ending_lines() -> Array:
+	var mins := int(play_time / 60.0)
+	var total := 0
+	var done := 0
+	for k in _other_zones:
+		var objs: Dictionary = _other_zones[k].get("objectives", {})
+		total += objs.size()
+		done += objs.values().filter(func(v): return str(v.get("state", "")) == "complete").size()
+	total += objectives.size()
+	done += objectives.filter(func(o): return o.is_complete()).size()
+	var pct := int(round(100.0 * done / maxf(total, 1.0)))
+	return ["Play time  %dh %02dm" % [mins / 60, mins % 60], "Completion  %d%%  (%d of %d objectives)" % [pct, done, total],
+		"Difficulty  %s" % str(Difficulty.easier(easiest, difficulty)).capitalize(),
+		"Kills  %d" % (kills_before + director.kills)]
+
+
 ## Zones the dropship can fly to from here, with why each is closed:
 ## [{id, name, block}] (the terminal's Fly tab).
 func flights() -> Array:
@@ -935,7 +966,8 @@ func state_dict() -> Dictionary:
 				w[k] = st[k]
 		weapons.append(w)
 	var out := {
-		"meta": {"version": Save.VERSION, "difficulty": difficulty, "play_time": play_time, "clock": clock.t,
+		"meta": {"version": Save.VERSION, "difficulty": difficulty, "easiest_difficulty": Difficulty.easier(easiest, difficulty),
+			"play_time": play_time, "clock": clock.t, "kills": kills_before + director.kills,
 			"day": clock.day, "completion": completion(), "created": flags.get("created", Time.get_datetime_string_from_system())},
 		"player": {"zone": zone, "position": player.global_position, "health": player.health, "grenades": player.grenades,
 			"weapons": weapons, "outpost": _at_outpost},
@@ -954,6 +986,8 @@ func state_dict() -> Dictionary:
 func _load(d: Dictionary) -> void:
 	var meta: Dictionary = d.meta
 	difficulty = str(meta.get("difficulty", difficulty))
+	easiest = str(meta.get("easiest_difficulty", difficulty))
+	kills_before = int(meta.get("kills", 0))
 	play_time = float(meta.get("play_time", 0.0))
 	clock.day = int(meta.get("day", 0))
 	if not _has_arg("--clock="):

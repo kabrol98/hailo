@@ -487,6 +487,14 @@ func start_campaign(new: bool, diff: String) -> void:
 	get_tree().reload_current_scene()
 
 
+## Campaign won: the ending summary (campaign.finish()).
+func show_campaign_ending() -> void:
+	state = "ending"
+	get_tree().paused = true
+	Input.mouse_mode = _menu_mouse_mode()
+	ui.show_screen("ending")
+
+
 ## Campaign: the dropship to another zone (campaign.fly() saved first).
 func fly_to(dest: String) -> void:
 	Zones.current = dest

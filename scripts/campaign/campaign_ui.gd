@@ -517,3 +517,37 @@ func _log_line(t: String, sz: int, col: Color) -> void:
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size.x = 780
 	log_body.add_child(l)
+
+
+# ---------------------------------------------------------------- ending
+# design doc "Menus": a summary with play time, completion, difficulty, kills.
+
+var ending_body: VBoxContainer
+
+
+func build_ending() -> Control:
+	var r: Array = ui._center_panel(Vector2(720, 0))
+	var vb: VBoxContainer = r[1]
+	var t: Label = ui._label("THE HULK HAS FALLEN", 40, ui.ACCENT)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(t)
+	var sub: Label = ui._label("The Thorn Colossus is dead and the reactor heart is dark. The world is ours again.", 18, ui.TEXT)
+	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(sub)
+	ending_body = VBoxContainer.new()
+	vb.add_child(ending_body)
+	vb.add_child(ui._button("KEEP PLAYING", func(): main.resume_game()))
+	vb.add_child(ui._button("HOME", func(): main.go_home()))
+	return r[0]
+
+
+func refresh_ending() -> void:
+	for n in ending_body.get_children():
+		n.queue_free()
+	if main.campaign == null:
+		return
+	for line in main.campaign.ending_lines():
+		var l: Label = ui._label(str(line), 22, ui.TEXT)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		ending_body.add_child(l)

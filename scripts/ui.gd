@@ -72,6 +72,7 @@ func _ready() -> void:
 	screens["map"] = cui.build_map()
 	screens["terminal"] = cui.build_terminal()
 	screens["log"] = cui.build_log()
+	screens["ending"] = cui.build_ending()
 	for k in screens:
 		add_child(screens[k])
 		screens[k].visible = false
@@ -149,6 +150,8 @@ func show_screen(name: String) -> void:
 		cui.refresh_terminal()
 	elif name == "log":
 		cui.refresh_log()
+	elif name == "ending":
+		cui.refresh_ending()
 	if name == "":
 		get_viewport().gui_release_focus()
 	elif screens.has(name):
