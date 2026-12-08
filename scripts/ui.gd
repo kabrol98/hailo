@@ -8,6 +8,8 @@ const Gamepad = preload("res://scripts/gamepad.gd")
 const Levels = preload("res://scripts/levels.gd")
 const Difficulty = preload("res://scripts/difficulty.gd")
 const SaveData = preload("res://scripts/save_data.gd")
+const Zones = preload("res://scripts/campaign/zones.gd")
+const CampaignUi = preload("res://scripts/campaign/campaign_ui.gd")
 
 const ACCENT := Color(1.0, 0.75, 0.25)
 const TEXT := Color(0.9, 0.97, 0.88)
@@ -49,6 +51,10 @@ var level_cards := {}       # id -> {"btn": Button, "best": Label}
 var diff_buttons := {}      # id -> Button
 var diff_desc: Label
 var hint_labels: Array = []   # [Label, keyboard text, controller text]
+## Campaign screens (campaign/campaign_ui.gd).
+var cui: CampaignUi
+## The outpost the campaign death screen respawns at ("" in wave mode).
+var respawn_name := ""
 
 
 func _ready() -> void:
@@ -61,6 +67,9 @@ func _ready() -> void:
 	screens["controls"] = _build_controls()
 	screens["pause"] = _build_pause()
 	screens["dead"] = _build_dead()
+	cui = CampaignUi.new(self)
+	screens["campaign"] = cui.build_menu()
+	screens["map"] = cui.build_map()
 	for k in screens:
 		add_child(screens[k])
 		screens[k].visible = false
@@ -94,7 +103,8 @@ func on_device_changed(using_pad: bool) -> void:
 	for h in hint_labels:
 		(h[0] as Label).text = h[2] if using_pad else h[1]
 	if redeploy_btn:
-		redeploy_btn.text = "REDEPLOY" if using_pad else "REDEPLOY  (R)"
+		var verb := "REDEPLOY" if respawn_name == "" else "RESPAWN AT " + respawn_name.to_upper()
+		redeploy_btn.text = verb if using_pad else verb + "  (R)"
 	if using_pad and current != "" and get_viewport().gui_get_focus_owner() == null:
 		_focus_first(screens[current])
 
@@ -129,6 +139,10 @@ func show_screen(name: String) -> void:
 		_refresh_mission()
 	elif name == "settings":
 		_sync_controls()
+	elif name == "campaign":
+		cui.refresh_menu()
+	elif name == "map":
+		cui.refresh_map()
 	if name == "":
 		get_viewport().gui_release_focus()
 	elif screens.has(name):
@@ -255,6 +269,8 @@ func _build_home() -> Control:
 	sp.custom_minimum_size.y = 30
 	vb.add_child(sp)
 	vb.add_child(_button("DEPLOY", open_mission))
+	if Zones.menu:
+		vb.add_child(_button("CAMPAIGN", open_campaign))
 	vb.add_child(_button("SETTINGS", func(): open_settings("home")))
 	vb.add_child(_button("CONTROLS", func(): open_controls("home")))
 	vb.add_child(_button("QUIT", func(): main.quit_game()))
@@ -281,6 +297,12 @@ func _refresh_home() -> void:
 
 
 # ---------------------------------------------------------------- mission select
+
+func open_campaign() -> void:
+	back_target = "home"
+	main.set_menu_state("campaign")
+	show_screen("campaign")
+
 
 func open_mission() -> void:
 	back_target = "home"
@@ -604,7 +626,11 @@ func _build_controls() -> Control:
 	grid.add_theme_constant_override("v_separation", 6)
 	for h in ["", "KEYBOARD / MOUSE", "CONTROLLER"]:
 		grid.add_child(_label(h, 14, DIM))
-	for c in CONTROLS:
+	var rows_shown: Array = CONTROLS.duplicate()
+	if Zones.menu or Zones.current != "":
+		rows_shown.append_array([["Map (campaign)", "M", "View"], ["Track next objective", "N", "D-pad down"],
+			["Hold to use (campaign)", "E (hold)", "X (hold)"]])
+	for c in rows_shown:
 		var a := _label(c[0], 18, TEXT)
 		a.custom_minimum_size.x = 200
 		grid.add_child(a)
@@ -646,6 +672,16 @@ func _build_dead() -> Control:
 	vb.add_child(redeploy_btn)
 	vb.add_child(_button("HOME", func(): main.go_home()))
 	return r[0]
+
+
+## Campaign death: respawn at the nearest outpost (R / the button).
+func show_campaign_dead(outpost_name: String) -> void:
+	respawn_name = outpost_name
+	dead_title.text = "YOU WENT DOWN"
+	dead_stats.text = "Objectives in progress reset. The clock kept running."
+	dead_best.visible = false
+	on_device_changed(Gamepad.active)
+	show_screen("dead")
 
 
 func show_dead(wave: int, kills: int, score: int, new_best: bool, prev_best: Vector2i) -> void:

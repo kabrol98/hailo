@@ -2,8 +2,9 @@ extends Node3D
 ## Entry point: world assembly, settings application and game states. The
 ## input map is in input_map.gd, the save file in save_data.gd and the
 ## command-line test / debug hooks in test_hooks.gd.
-## States: home, mission, loading, settings, controls, playing, pause, dead
-## (and "card" while rendering a level card with --card=<level>)
+## States: home, mission, campaign, loading, settings, controls, playing,
+## pause, map (campaign), dead (and "card" while rendering a level card with
+## --card=<level>)
 
 const ModelKit = preload("res://scripts/model_kit.gd")
 const Levels = preload("res://scripts/levels.gd")
@@ -23,7 +24,9 @@ const InputMapSetup = preload("res://scripts/input_map.gd")
 const SaveData = preload("res://scripts/save_data.gd")
 const TestHooks = preload("res://scripts/test_hooks.gd")
 const Zones = preload("res://scripts/campaign/zones.gd")
-const DirectorScript = preload("res://scripts/campaign/director.gd")
+const CampaignScript = preload("res://scripts/campaign/campaign.gd")
+const CampaignHud = preload("res://scripts/campaign/campaign_hud.gd")
+const CampaignSave = preload("res://scripts/campaign/save.gd")
 
 var settings: Node
 var gamepad: Node
@@ -53,7 +56,9 @@ var autotest_limit := 90.0
 ## --test runner, autotest reporting, --shots / --showcase / --gallery / --card.
 var hooks: TestHooks
 ## Autotest only: reports enemies that stop making progress (STUCK lines).
-## Campaign zones only: squads, hives and holdouts (campaign/director.gd).
+## Campaign zones only: the mode controller (campaign/campaign.gd) and its
+## enemy population (campaign/director.gd).
+var campaign: Node
 var director: Node
 var stuck_watch: Node
 
@@ -90,8 +95,12 @@ func _ready() -> void:
 		elif a.begins_with("--level="):
 			settings.values["level"] = a.get_slice("=", 1)
 		elif a.begins_with("--zone="):
-			# campaign zone (Phase 0: straight in, no menus or save yet)
+			# straight into a campaign zone (its save, if there is one)
 			Zones.current = a.get_slice("=", 1)
+		elif a.begins_with("--campaign-save="):
+			CampaignSave.path = a.get_slice("=", 1)
+		elif a == "--campaign-menu":
+			Zones.menu = true
 		elif a.begins_with("--preset="):
 			var pn := a.get_slice("=", 1)
 			settings.values["preset"] = pn
@@ -162,15 +171,13 @@ func _ready() -> void:
 	if stuck_watch:
 		stuck_watch.waves = waves
 	if Zones.current != "":
-		director = DirectorScript.new()
-		director.name = "Director"
-		director.main = self
-		director.arena = arena
-		director.player = player
-		director.waves = waves
-		director.tier = int(Zones.info().tier)
-		world.add_child(director)
-		director.setup()
+		campaign = CampaignScript.new()
+		campaign.name = "Campaign"
+		campaign.main = self
+		campaign.arena = arena
+		campaign.player = player
+		campaign.waves = waves
+		world.add_child(campaign)
 	menu_cam = Camera3D.new()
 	menu_cam.fov = 60.0
 	menu_cam.far = 450.0
@@ -182,7 +189,14 @@ func _ready() -> void:
 	hud.player = player
 	hud.waves = waves
 	hud.main = self
+	hud.campaign = campaign
 	hud_layer.add_child(hud)
+	if campaign:
+		var ch := CampaignHud.new()
+		ch.campaign = campaign
+		ch.player = player
+		ch.main = self
+		hud_layer.add_child(ch)
 	var ui_layer := CanvasLayer.new()
 	ui_layer.layer = 5
 	add_child(ui_layer)
@@ -190,6 +204,9 @@ func _ready() -> void:
 	ui.main = self
 	ui.settings = settings
 	ui_layer.add_child(ui)
+	if campaign:
+		campaign.setup()
+		director = campaign.director
 	waves.wave_started.connect(func(n): hud.show_banner("WAVE %d" % n, _wave_subtitle(n), 3.5 if n == 1 else 3.0))
 	waves.wave_started.connect(_on_wave_started)
 	waves.wave_cleared.connect(_on_wave_cleared)
@@ -265,12 +282,17 @@ func apply_settings(key: String = "*") -> void:
 		get_tree().call_deferred("reload_current_scene")
 		return
 	atmosphere.apply_quality(s)
-	if key == "*" or key == "time_of_day":
+	if campaign:
+		# the campaign's clock sets the time of day
+		if key == "*" or key == "flashlight_auto":
+			if s.get_v("flashlight_auto"):
+				player.set_flashlight(campaign.clock.phase == "night")
+	elif key == "*" or key == "time_of_day":
 		var tod: String = s.get_v("time_of_day")
 		atmosphere.apply_time_of_day(tod)
 		if s.get_v("flashlight_auto"):
 			player.set_flashlight(tod == "night")
-	if key == "flashlight_auto" and s.get_v("flashlight_auto"):
+	if key == "flashlight_auto" and s.get_v("flashlight_auto") and not campaign:
 		player.set_flashlight(s.get_v("time_of_day") == "night")
 	arena.set_grass_density(s.get_v("grass_density"))
 	Shaders.set_wind(1.0 if s.get_v("wind") else 0.0)
@@ -309,7 +331,8 @@ func apply_settings(key: String = "*") -> void:
 	player.mouse_sens = s.get_v("sensitivity")
 	player.invert_y = s.get_v("invert_y")
 	if key == "*" or key == "difficulty":
-		Difficulty.level = s.get_v("difficulty")
+		# a campaign keeps the difficulty it was started on
+		Difficulty.level = campaign.difficulty if campaign else s.get_v("difficulty")
 		if run_active():
 			run_difficulty = Difficulty.easier(run_difficulty, Difficulty.level)
 		_load_stats()
@@ -394,6 +417,9 @@ func run_active() -> bool:
 
 
 func restart() -> void:
+	if campaign:
+		campaign.respawn()
+		return
 	_record_run()
 	SettingsScript.quick_start = true
 	get_tree().paused = false
@@ -402,12 +428,25 @@ func restart() -> void:
 
 func go_home() -> void:
 	_record_run()
+	if campaign:
+		if player.is_alive():
+			campaign.save()
+		Zones.current = ""
 	SettingsScript.quick_start = false
 	get_tree().paused = false
 	get_tree().reload_current_scene()
 
 
 func _on_player_died() -> void:
+	if campaign:
+		state = "dead"
+		Input.mouse_mode = _menu_mouse_mode()
+		campaign.on_player_died()
+		if not autotest:
+			get_tree().create_timer(1.2).timeout.connect(func():
+				if state == "dead":
+					ui.show_campaign_dead(campaign.respawn_outpost().get("name", "outpost")))
+		return
 	state = "dead"
 	Input.mouse_mode = _menu_mouse_mode()
 	var prev := Vector2i(best_wave, best_score)
@@ -418,6 +457,43 @@ func _on_player_died() -> void:
 	else:
 		var t := get_tree().create_timer(1.2)
 		t.timeout.connect(_show_dead_screen)
+
+
+## campaign.respawn() put the player back on its feet.
+func on_campaign_respawned() -> void:
+	state = "playing"
+	get_tree().paused = false
+	ui.show_screen("")
+	if not autotest:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+# ---------------------------------------------------------------- campaign
+
+## Home screen > Campaign > Continue / New campaign: build the save's zone.
+func start_campaign(new: bool, diff: String) -> void:
+	var d: Dictionary = {} if new else CampaignSave.read()
+	if new:
+		CampaignSave.delete()
+	Zones.current = str(d.get("player", {}).get("zone", "jungle")) if not d.is_empty() else "jungle"
+	Zones.difficulty = diff if new else str(d.get("meta", {}).get("difficulty", diff))
+	CampaignScript.start_new = new
+	state = "loading"
+	ui.show_loading(Zones.info().name)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	SettingsScript.quick_start = true
+	get_tree().paused = false
+	get_tree().reload_current_scene()
+
+
+func open_map() -> void:
+	if state != "playing" or not campaign:
+		return
+	state = "map"
+	get_tree().paused = true
+	Input.mouse_mode = _menu_mouse_mode()
+	ui.show_screen("map")
 
 
 func _show_dead_screen() -> void:
@@ -452,11 +528,21 @@ func _unhandled_input(event: InputEvent) -> void:
 			if pause:
 				pause_game()
 				get_viewport().set_input_as_handled()
+			elif campaign and event.is_action_pressed("map"):
+				open_map()
+				get_viewport().set_input_as_handled()
+			elif campaign and event.is_action_pressed("track_next"):
+				campaign.track_next()
+				get_viewport().set_input_as_handled()
+		"map":
+			if pause or back or event.is_action_pressed("map"):
+				resume_game()
+				get_viewport().set_input_as_handled()
 		"pause":
 			if pause or back:
 				resume_game()
 				get_viewport().set_input_as_handled()
-		"settings", "controls", "mission":
+		"settings", "controls", "mission", "campaign":
 			if pause or back:
 				ui.go_back()
 				get_viewport().set_input_as_handled()
@@ -470,10 +556,17 @@ func _notification(what: int) -> void:
 		pause_game()
 	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
 		_record_run()
+		_save_campaign()
+
+
+func _save_campaign() -> void:
+	if campaign and game_started and player.is_alive():
+		campaign.save()
 
 
 func quit_game() -> void:
 	_record_run()
+	_save_campaign()
 	get_tree().quit()
 
 

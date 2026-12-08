@@ -1,4 +1,4 @@
-extends Node3D
+extends "res://scripts/campaign/objective.gd"
 ## A holdout (design doc "Holdouts"): hold the beacon's interact button for
 ## HOLD_TIME s, then press it again within CONFIRM_TIME s to confirm (the
 ## barriers trap you until the holdout ends), and membrane barriers rise in a
@@ -9,14 +9,15 @@ extends Node3D
 ## Strength: the first wave is waves.gd's wave 2 x tier + 1, so a tier-1
 ## holdout opens like endless wave 3.
 ##
+## The player's death resets it: the wave's enemies vanish and the barriers
+## drop. Fast travel is blocked while it runs.
+##
 ## Spec (from the zone script's holdouts()):
-##   {id, center: Vector3, radius, waves, breaches, tier}
+##   {id, title, center: Vector3, radius, waves, breaches, tier, outpost}
 
 signal started(h: Node)
-signal completed(h: Node)
 
 const EnemyScript = preload("res://scripts/enemy.gd")
-const Sfx = preload("res://scripts/sfx.gd")
 
 const HOLD_TIME := 1.5
 const CONFIRM_TIME := 5.0
@@ -25,38 +26,27 @@ const WALL_H := 4.5       # above the ground
 const WALL_DEPTH := 2.5   # below it, so slopes leave no gap
 const SEG_LEN := 4.0
 
-var id := ""
-var center := Vector3.ZERO
-var radius := 22.0
 var wave_count := 3
 var breach_count := 4
-var tier := 1
-var player: Node3D
 var waves: Node
-var arena: Node
-## idle / active / done
-var phase := "idle"
 var waves_done := 0
 var walls: Array = []
 var breaches: Array = []
-var _hold := 0.0
 var _near := false
 ## > 0 while waiting for the confirming press
 var _confirm_t := 0.0
-var _was_down := false
 var _saved_spawns: Array = []
 var _exclusion: Array = []
 
 
-func setup(spec: Dictionary, a: Node) -> void:
-	arena = a
-	id = spec.id
-	radius = float(spec.get("radius", 22.0))
+func _init() -> void:
+	kind = "holdout"
+	radius = 22.0
+
+
+func _build(spec: Dictionary) -> void:
 	wave_count = int(spec.get("waves", 3))
 	breach_count = int(spec.get("breaches", 4))
-	tier = int(spec.get("tier", 1))
-	var c: Vector3 = spec.center
-	center = Vector3(c.x, arena.height_at(c.x, c.z), c.z)
 	_beacon()
 
 
@@ -104,18 +94,22 @@ func _beacon() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if phase != "idle" or player == null or not is_instance_valid(player) or not player.is_alive():
+	if state != "dormant" or player == null or not is_instance_valid(player) or not player.is_alive():
 		return
-	var d := Vector2(player.global_position.x - center.x, player.global_position.z - center.z).length()
-	var near := d < 3.0
-	if near and not _near:
+	var near := flat_dist(player.global_position) < 3.0
+	if near and not _near and campaign == null:
 		player.notify("HOLD E / X: START HOLDOUT (%d WAVES)" % wave_count)
 	_near = near
+	if near and player.autobot:
+		activate()   # the bot doesn't need asking
+		return
 	var down := near and (Input.is_action_pressed("interact") or Input.is_action_pressed("pad_x"))
 	var pressed := down and not _was_down
 	_was_down = down
 	if _confirm_t > 0.0:
 		_confirm_t -= delta
+		if near and campaign != null:
+			campaign.set_prompt("PRESS E / X AGAIN TO RAISE THE BARRIERS · they trap you until the last wave", _confirm_t / CONFIRM_TIME)
 		if not near:
 			_confirm_t = 0.0
 			player.notify("HOLDOUT CANCELLED")
@@ -125,6 +119,8 @@ func _physics_process(delta: float) -> void:
 		elif _confirm_t <= 0.0:
 			player.notify("HOLDOUT CANCELLED")
 		return
+	if near and campaign != null:
+		campaign.set_prompt("HOLD E / X · Start holdout: %d waves" % wave_count, _hold / HOLD_TIME)
 	if down:
 		_hold += delta
 		if _hold >= HOLD_TIME:
@@ -138,14 +134,15 @@ func _physics_process(delta: float) -> void:
 ## Ask before raising the barriers: they trap the player until the end.
 func request_start() -> void:
 	_confirm_t = CONFIRM_TIME
-	player.notify("BARRIERS WILL TRAP YOU: PRESS E / X AGAIN TO START, WALK AWAY TO CANCEL")
+	if campaign == null:
+		player.notify("BARRIERS WILL TRAP YOU: PRESS E / X AGAIN TO START, WALK AWAY TO CANCEL")
 
 
 ## Raise the barriers and start the first wave.
 func activate() -> void:
-	if phase != "idle":
+	if state != "dormant":
 		return
-	phase = "active"
+	set_state("active")
 	waves_done = 0
 	_raise_walls()
 	_exclusion = [center, radius]
@@ -165,14 +162,41 @@ func _on_wave_cleared(_n: int) -> void:
 	print("HOLDOUT %s wave %d/%d cleared" % [id, waves_done, wave_count])
 	if waves_done < wave_count:
 		return
+	_stop()
+	print("HOLDOUT %s COMPLETE" % id)
+	complete()
+
+
+## Hand the wave director back and drop the barriers.
+func _stop() -> void:
 	waves.auto_start = false
-	waves.wave_cleared.disconnect(_on_wave_cleared)
+	if waves.wave_cleared.is_connected(_on_wave_cleared):
+		waves.wave_cleared.disconnect(_on_wave_cleared)
 	waves.spawn_points = _saved_spawns
 	EnemyScript.exclusions.erase(_exclusion)
-	phase = "done"
 	_lower_walls()
-	print("HOLDOUT %s COMPLETE" % id)
-	completed.emit(self)
+
+
+## The player died inside: the wave's enemies go and the barriers drop.
+func _reset() -> void:
+	waves.abort()
+	_stop()
+	waves.wave = 0
+	waves_done = 0
+	print("HOLDOUT %s RESET" % id)
+
+
+func blocks_travel() -> bool:
+	return state == "active"
+
+
+func step_text() -> String:
+	match state:
+		"active":
+			return "Survive: wave %d of %d" % [mini(waves_done + 1, wave_count), wave_count]
+		"complete":
+			return "Held"
+	return "Hold the beacon to start (%d waves)" % wave_count
 
 
 func _wall_mat() -> StandardMaterial3D:

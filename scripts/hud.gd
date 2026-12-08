@@ -8,6 +8,8 @@ const Gamepad = preload("res://scripts/gamepad.gd")
 var player: Node3D
 var waves: Node
 var main: Node
+## campaign.gd in a campaign zone, else null.
+var campaign: Node
 var font: Font
 var banner := ""
 var banner_sub := ""
@@ -281,19 +283,29 @@ func _draw_pickup_prompt() -> void:
 
 
 func _draw_wave_info() -> void:
-	var r := Rect2(24, 20, 260, 92)
+	var r := Rect2(24, 20, 260 if campaign == null else 360, 92)
 	_panel(r)
 	if waves.in_wave:
 		_text(r.position + Vector2(14, 32), "WAVE %d" % waves.wave, 28, C_ACCENT)
 		_text(r.position + Vector2(14, 58), "Hostiles remaining: %d" % waves.remaining(), 16, C_TEXT)
-	elif not waves.auto_start:
-		# campaign zone between holdouts: no wave is coming
-		_text(r.position + Vector2(14, 32), "CAMPAIGN", 28, C_DIM)
-		_text(r.position + Vector2(14, 58), "Phase 0 test zone", 16, C_TEXT)
+	elif campaign != null:
+		_draw_tracker(r)
 	else:
 		_text(r.position + Vector2(14, 32), "WAVE %d" % (waves.wave + 1), 28, C_DIM)
 		_text(r.position + Vector2(14, 58), "Incoming in %d s" % ceili(maxf(waves.intermission, 0.0)), 16, C_TEXT)
 	_text(r.position + Vector2(14, 82), "Score %d   ·   Kills %d" % [player.score, player.kills], 15, C_DIM)
+
+
+## Campaign: the tracked objective and its next step, in the wave panel.
+func _draw_tracker(r: Rect2) -> void:
+	var o: Node = campaign.tracked
+	if o == null or not is_instance_valid(o):
+		_text(r.position + Vector2(14, 30), "NO OBJECTIVE", 22, C_DIM)
+		_text(r.position + Vector2(14, 56), "Open the map (%s) to pick one" % ("Back" if Gamepad.active else "M"), 15, C_TEXT)
+		return
+	var d := Vector2(o.center.x - player.global_position.x, o.center.z - player.global_position.z).length()
+	_text(r.position + Vector2(14, 30), o.title.to_upper(), 22, C_ACCENT, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 20)
+	_text(r.position + Vector2(14, 56), "%s  ·  %d m" % [o.step_text(), int(d)], 15, C_TEXT, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 20)
 
 
 func _draw_radar() -> void:
@@ -306,11 +318,13 @@ func _draw_radar() -> void:
 	draw_line(c - Vector2(0, rad), c + Vector2(0, rad), Color(0.6, 0.8, 0.5, 0.12))
 	var rng := 35.0
 	for e in get_tree().get_nodes_in_group("enemy"):
+		if e.aware and e.awareness != "combat":
+			continue   # campaign: only enemies fighting you show up
 		var v := _local_dir((e as Node3D).global_position)
 		var dist := v.length()
 		var p := c + v / rng * rad
 		if dist > rng:
-			if waves.remaining() > 3:
+			if waves.remaining() > 3 or e.aware:
 				continue
 			p = c + v.normalized() * rad  # last stragglers pinned to the radar edge
 		var big: bool = e.type == "bulwark"

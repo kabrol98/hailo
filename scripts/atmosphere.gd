@@ -161,7 +161,87 @@ func apply_time_of_day(name: String) -> void:
 	if not TOD.has(name):
 		name = "day"
 	tod = name
-	var t := _tod_values(name)
+	_apply(_tod_values(name), name)
+	fireflies.amount = 120 if name == "night" else 40
+	# optional per-level recolours (the alien ship's drifting spores)
+	if _cur.has("pollen_color"):
+		pollen.color_ramp = _mote_ramp(_cur.pollen_color)
+	if _cur.has("firefly_color"):
+		fireflies.color_ramp = _mote_ramp(_cur.firefly_color)
+
+
+## The campaign's running clock: `t` in 0..1 of a day (campaign/clock.gd),
+## blended between the presets: day, dusk, night, and dawn (dusk's values
+## with the sun on the other side). Skips the work while nothing would change.
+const CLOCK_KEYS := [[-0.05, "dawn"], [0.04, "day"], [0.45, "day"], [0.55, "dusk"], [0.63, "night"],
+	[0.88, "night"], [0.95, "dawn"], [1.04, "day"]]
+var _clock_key := ""
+
+
+func apply_clock(t: float) -> void:
+	t = fposmod(t, 1.0)
+	var i := 0
+	while i < CLOCK_KEYS.size() - 2 and t >= float(CLOCK_KEYS[i + 1][0]):
+		i += 1
+	var a: Array = CLOCK_KEYS[i]
+	var b: Array = CLOCK_KEYS[i + 1]
+	var f := clampf((t - float(a[0])) / (float(b[0]) - float(a[0])), 0.0, 1.0)
+	f = snappedf(smoothstep(0.0, 1.0, f), 0.02)
+	var key := "%s>%s@%.2f" % [a[1], b[1], f]
+	if a[1] == b[1]:
+		key = a[1]
+	if key == _clock_key:
+		return
+	_clock_key = key
+	var va := _preset(a[1])
+	var vb := _preset(b[1])
+	var v := va if a[1] == b[1] else _blend(va, vb, f)
+	var main_name: String = a[1] if f < 0.5 else b[1]
+	if main_name == "dawn":
+		main_name = "dusk"
+	tod = main_name
+	_apply(v, main_name)
+	var flies := 120 if main_name == "night" else 40
+	if fireflies.amount != flies:
+		fireflies.amount = flies
+
+
+## A preset with the level's overrides; "dawn" is dusk with the sun in the east.
+func _preset(name: String) -> Dictionary:
+	if name != "dawn":
+		return _tod_values(name)
+	var v := _tod_values("dusk")
+	var r: Vector3 = v.sun_rot
+	v["sun_rot"] = Vector3(r.x, r.y + 180.0, r.z)
+	return v
+
+
+static func _blend(a: Dictionary, b: Dictionary, f: float) -> Dictionary:
+	var out := {}
+	for k in a:
+		var x = a[k]
+		var y = b.get(k, x)
+		if x is Color:
+			out[k] = (x as Color).lerp(y, f)
+		elif x is float or x is int:
+			out[k] = lerpf(float(x), float(y), f)
+		elif x is Vector3 and k == "sun_rot":
+			var p: Vector3 = x
+			var q: Vector3 = y
+			out[k] = Vector3(rad_to_deg(lerp_angle(deg_to_rad(p.x), deg_to_rad(q.x), f)),
+				rad_to_deg(lerp_angle(deg_to_rad(p.y), deg_to_rad(q.y), f)),
+				rad_to_deg(lerp_angle(deg_to_rad(p.z), deg_to_rad(q.z), f)))
+		else:
+			out[k] = x if f < 0.5 else y
+	return out
+
+
+## The values last applied (fog density reads them when quality changes).
+var _cur := {}
+
+
+func _apply(t: Dictionary, name: String) -> void:
+	_cur = t
 	var r: Vector3 = t.sun_rot
 	sun.rotation = Vector3(deg_to_rad(r.x), deg_to_rad(r.y), deg_to_rad(r.z))
 	sun.light_color = t.sun_color
@@ -193,12 +273,6 @@ func apply_time_of_day(name: String) -> void:
 	pollen.visible = t.pollen
 	fireflies.emitting = t.fireflies
 	fireflies.visible = t.fireflies
-	fireflies.amount = 120 if name == "night" else 40
-	# optional per-level recolours (the alien ship's drifting spores)
-	if t.has("pollen_color"):
-		pollen.color_ramp = _mote_ramp(t.pollen_color)
-	if t.has("firefly_color"):
-		fireflies.color_ramp = _mote_ramp(t.firefly_color)
 	for l in get_tree().get_nodes_in_group("lamp"):
 		var base: float = l.get_meta("base_energy", 1.0)
 		(l as Light3D).light_energy = base * float(t.lamps)
@@ -219,7 +293,7 @@ func _tod_values(name: String) -> Dictionary:
 
 
 func _apply_fog_density() -> void:
-	var t := _tod_values(tod)
+	var t := _cur if not _cur.is_empty() else _tod_values(tod)
 	# depth fog is lighter when volumetric fog provides the haze
 	env.fog_density = float(t.fog_density) * (0.45 if vol_fog_on else 1.0)
 

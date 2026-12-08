@@ -712,6 +712,14 @@ func _physics_process(delta: float) -> void:
 	var move_dir := Vector3.ZERO
 	if not agent.is_navigation_finished():
 		var nxt := agent.get_next_path_position()
+		# NavigationAgent3D counts a waypoint reached within
+		# path_desired_distance in 3D. A zone's coarse navmesh floats up to
+		# ~1 m over hollows (a creek bed, the slope below the crash site), so
+		# a waypoint straight overhead was never reached and the enemy
+		# circled under it. Lower the path to the enemy's height (the
+		# offset is subtracted from every path point): the test is then
+		# horizontal. get_next_path_position() already applied the old one.
+		agent.path_height_offset = clampf(nxt.y + agent.path_height_offset - global_position.y, -2.0, 2.0)
 		move_dir = nxt - global_position
 		move_dir.y = 0.0
 		if move_dir.length_squared() > 0.0001:
@@ -1072,6 +1080,10 @@ func _reachable(p: Vector3) -> Vector3:
 		var c: Vector3 = ex[0]
 		var r: float = ex[1]
 		if _flat(p, c) < r + 2.0 and _flat(global_position, c) > r:
+			if _flat(global_position, c) < r + 6.0:
+				# already at the barrier: wait here (a shared point on the
+				# ring had two of them shoving each other for it)
+				return global_position
 			var d := Vector3(p.x - c.x, 0, p.z - c.z)
 			if d.length() < 0.1:
 				d = Vector3(global_position.x - c.x, 0, global_position.z - c.z)
