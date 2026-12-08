@@ -36,6 +36,9 @@ static func setup() -> void:
 	# campaign: map screen, cycle the tracked objective
 	_bind("map", [KEY_M], [], [JOY_BUTTON_BACK])
 	_bind("track_next", [KEY_N], [], [JOY_BUTTON_DPAD_DOWN])
+	# campaign: gadget, med-injector
+	_bind("gadget", [KEY_Z], [], [JOY_BUTTON_DPAD_RIGHT])
+	_bind("injector", [KEY_H], [], [JOY_BUTTON_DPAD_LEFT])
 	# menus
 	_bind("ui_accept", [], [], [JOY_BUTTON_A])
 	_bind("ui_cancel", [], [], [JOY_BUTTON_B])

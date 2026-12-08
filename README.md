@@ -575,11 +575,14 @@ scripts/campaign/site.gd      minor sites: lancer nest, seed pod, supply cache, 
 scripts/campaign/clock.gd     40-minute day/night clock (drives atmosphere.apply_clock)
 scripts/campaign/save.gd      campaign save (user://campaign.cfg + .bak, versioned)
 scripts/campaign/campaign_hud.gd  compass, clock, prompts, radio lines, fades
-scripts/campaign/campaign_ui.gd   campaign menu and map screen (for ui.gd)
+scripts/campaign/campaign_ui.gd   campaign menu, map screen, outpost terminal, campaign log (for ui.gd)
+scripts/campaign/progression.gd   the catalogue (costs, zone gates, effects), stash, loadout, mods
+scripts/campaign/gadgets.gd       gadget (motion sensor, dash) and med-injector
 tests/zonetest.gd    zone navmesh reach + edge check (godot --headless -- --test=zonetest --zone=<id>)
 tests/awaretest.gd   enemy awareness, squads, holdout, hive (godot --headless --fixed-fps 60 -- --test=awaretest --zone=<id> --at=landing)
 tests/objtest.gd     every objective type: start, complete, reset on death; outposts, fast travel, clock
 tests/savetest.gd    campaign save round trip, the v1 fixture (tests/fixtures/), backup fallback
+tests/progtest.gd    catalogue, buying, upgrades on and off, mods, gadgets, rewards, salvage case, economy save
 tests/views.gd       fixed-camera stills, every view x time of day (godot -- --autotest --godmode --views --shots=<dir> --level=<id>)
 ```
 
@@ -830,7 +833,12 @@ tracks (and reveals) an objective (`--track=hive.ruins`), `--clock=<0..1>`
 sets the time of day (0 day, 0.5 dusk, 0.6 night, 0.9 dawn),
 `--clock-scale=<n>` speeds the clock up and `--campaign-save=<path>` uses
 another save file. In a zone, M / View opens the map (fast travel, tracking)
-and N / D-pad down cycles the tracked objective. The campaign save is
+and N / D-pad down cycles the tracked objective. Objectives and kills pay
+salvage (carried until you visit an outpost, dropped in a case where you die)
+and Thorn cores; hold E / X at an outpost terminal for the loadout (stash
+weapons, mods, gadget, grenade type), upgrades and waiting. Z / D-pad right
+uses the gadget, H / D-pad left a med-injector. The bot buys upgrades at each
+outpost visit (`CAMPAIGN bot bought` lines). The campaign save is
 `user://campaign.cfg`, so keep `HOME` isolated for manual runs too.
 The bot (`--autotest`) follows the tracked objective along the navmesh,
 respawns when it dies, and the `AUTOTEST DONE` line adds `objectives=`,

@@ -19,7 +19,7 @@ const MARKER_RANGE := 260.0
 const KIND_COLORS := {
 	"hive": Color(1.0, 0.3, 0.6), "holdout": Color(1.0, 0.6, 0.2), "uplink": Color(0.35, 0.85, 1.0),
 	"nest": Color(1.0, 0.45, 0.3), "pod": Color(0.6, 1.0, 0.3), "cache": Color(1.0, 0.8, 0.35),
-	"intel": Color(0.95, 0.95, 0.9), "outpost": Color(0.45, 1.0, 0.55),
+	"intel": Color(0.95, 0.95, 0.9), "outpost": Color(0.45, 1.0, 0.55), "case": Color(1.0, 0.85, 0.3),
 }
 
 var campaign: Node
@@ -51,6 +51,8 @@ func _draw() -> void:
 		_draw_compass()
 		_draw_prompt()
 		_draw_radio()
+		_draw_economy()
+		_draw_marked()
 	if campaign.fade > 0.001:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, campaign.fade))
 
@@ -91,6 +93,8 @@ func _draw_compass() -> void:
 	for o in campaign.objectives:
 		if o.revealed and not o.is_complete():
 			_marker(o.center, o.kind, o == campaign.tracked, pp, h, cx, y)
+	if not campaign.death_case.is_empty():
+		_marker(campaign.death_case.position, "case", false, pp, h, cx, y)
 	# clock beside the compass
 	_text(Vector2(cx + COMPASS_W * 0.5 + 26, y + 19), campaign.clock.text(), 15, C_DIM)
 
@@ -140,3 +144,42 @@ func _draw_radio() -> void:
 	if str(line[0]) != "":
 		_text(Vector2(0, y - 18), "RADIO  ·  " + str(line[0]).to_upper(), 14, Color(C_ACCENT.r, C_ACCENT.g, C_ACCENT.b, a), HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	_text(Vector2(0, y + 6), str(line[1]), 19, Color(C_TEXT.r, C_TEXT.g, C_TEXT.b, a), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+
+
+## Salvage (carried and banked) and cores above the weapon panel, then the
+## gadget and med-injectors (design doc HUD "Salvage").
+func _draw_economy() -> void:
+	var x := size.x - 380.0
+	var y := size.y - 244.0 - (60.0 if player.weapons.size() > 1 else 0.0)
+	var carried: int = campaign.salvage_carried
+	var t := "SALVAGE  %d%s   CORES  %d" % [campaign.salvage_banked, ("  +%d" % carried) if carried > 0 else "", campaign.cores]
+	_text(Vector2(x + 4, y), t, 15, C_ACCENT)
+	var bits: Array = []
+	var g: String = campaign.gadgets.hud_text()
+	if g != "":
+		bits.append("%s [%s]" % [g, "D-pad right" if Gamepad.active else "Z"])
+	if player.max_injectors > 0:
+		bits.append("INJECTOR %d/%d [%s]" % [player.injectors, player.max_injectors, "D-pad left" if Gamepad.active else "H"])
+	if not bits.is_empty():
+		_text(Vector2(x + 4, y - 20), "   ".join(PackedStringArray(bits)), 14, C_DIM)
+
+
+## Enemies the motion sensor marked: a red bracket on screen, through walls.
+func _draw_marked() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var now := Time.get_ticks_msec() / 1000.0
+	for e in get_tree().get_nodes_in_group("enemy"):
+		if not is_instance_valid(e) or float(e.get_meta(&"marked_until", -1.0)) <= now:
+			continue
+		var p: Vector3 = (e as Node3D).global_position + Vector3.UP * float(e.height) * 0.6
+		if cam.is_position_behind(p):
+			continue
+		var sp := cam.unproject_position(p)
+		var r := clampf(600.0 / maxf(cam.global_position.distance_to(p), 1.0), 6.0, 26.0)
+		var col := Color(1.0, 0.25, 0.2, 0.85)
+		for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			var c: Vector2 = sp + corner * r
+			draw_line(c, c - Vector2(corner.x * r * 0.5, 0), col, 2.0)
+			draw_line(c, c - Vector2(0, corner.y * r * 0.5), col, 2.0)

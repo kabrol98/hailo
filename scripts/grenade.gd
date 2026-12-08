@@ -1,10 +1,14 @@
 extends RigidBody3D
-## Player frag grenade.
+## Player grenade: a frag, or (campaign unlock) an EMP that strips shields
+## within EMP_RADIUS and does no health damage.
 
 const Effects = preload("res://scripts/effects.gd")
 const Sfx = preload("res://scripts/sfx.gd")
 
+const EMP_RADIUS := 5.0
+
 var fuse := 2.2
+var kind := "frag"
 var thrower: Node = null
 var _light: OmniLight3D
 var _blink := 0.0
@@ -56,5 +60,26 @@ func _physics_process(delta: float) -> void:
 	_blink += delta * (6.0 if fuse > 0.8 else 16.0)
 	_light.light_energy = 2.0 if fmod(_blink, 1.0) < 0.3 else 0.0
 	if fuse <= 0.0:
-		Effects.explode(self, global_position, 7.0, 135.0, "explosive", thrower)
+		if kind == "emp":
+			_emp()
+		else:
+			Effects.explode(self, global_position, 7.0, 135.0, "explosive", thrower)
 		queue_free()
+
+
+func _emp() -> void:
+	Sfx.play_at(self, "shield_break", global_position, 4.0, 0.6)
+	Effects.burst(self, global_position, Vector3.UP, Color(0.4, 0.7, 1.0), 40, 9.0, 0.5, 0.06, 2.0, 180.0)
+	Effects.flash(self, global_position, Color(0.4, 0.7, 1.0), 6.0, 10.0, 0.25)
+	for e in get_tree().get_nodes_in_group("enemy"):
+		if not is_instance_valid(e) or not e.get("alive"):
+			continue
+		if (e as Node3D).global_position.distance_to(global_position) > EMP_RADIUS + float(e.get("radius") if e.get("radius") != null else 0.5):
+			continue
+		if float(e.get("shield") if e.get("shield") != null else 0.0) > 0.0:
+			e.shield = 0.0
+			e.shield_delay = maxf(float(e.shield_delay), 5.0)
+			if e.has_method("_shield_break"):
+				e._shield_break()
+		if e.get("aware") and e.has_method("alert") and thrower is Node3D:
+			e.alert((thrower as Node3D).global_position)

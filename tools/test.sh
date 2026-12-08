@@ -131,6 +131,7 @@ for z in $zones; do
 	add "awaretest-$z" 300 'AWARETEST DONE: 0 failure' "$BOT --test=awaretest --zone=$z --at=landing"
 	add "objtest-$z" 300 'OBJTEST DONE: 0 failure' "$BOT --test=objtest --zone=$z --at=landing"
 	add "savetest-$z" 300 'SAVETEST DONE: 0 failure' "$BOT --test=savetest --zone=$z"
+	add "progtest-$z" 300 'PROGTEST DONE: 0 failure' "$BOT --test=progtest --zone=$z --at=landing"
 	add "bot-hive-$z" 300 'AUTOTEST DONE: .*kills=[1-9]' "$BOT --autotest --godmode --zone=$z --at=hive_approach --track=hive.ruins --seconds=240"
 	# the campaign from the start: the bot follows the tracked objective
 	add "campaign-bot-$z" 300 'AUTOTEST DONE: .*objectives=[1-9]' "$BOT --autotest --godmode --zone=$z --seconds=300"

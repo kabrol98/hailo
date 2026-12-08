@@ -407,6 +407,7 @@ func _throw_grenade() -> void:
 	grenade_cd = 0.9
 	var g := GrenadeScript.new()
 	g.thrower = player
+	g.kind = player.grenade_type
 	var camera: Camera3D = player.camera
 	var fwd := -camera.global_transform.basis.z
 	player.get_parent().add_child(g)

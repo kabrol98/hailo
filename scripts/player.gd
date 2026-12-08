@@ -72,6 +72,8 @@ var weapons: Array = []
 var interact_target: Node = null
 ## Campaign autotest: where the bot heads (the tracked objective), or null.
 var bot_goal = null
+## Campaign autotest: bot_goal is an outpost to restock at (walk, don't fight).
+var bot_restock := false
 var in_interact := false
 var _x_hold := 0.0
 var _x_used := false
@@ -84,6 +86,14 @@ var sprinting := false
 var crouching := false
 var grenades := 2
 var max_grenades := 4
+## Campaign unlocks (campaign/progression.gd sets these; wave mode keeps the
+## defaults): the shield recharge delay, damage taken per kind, the grenade
+## type thrown and med-injectors carried.
+var shield_delay_base := SHIELD_DELAY
+var resist := {}
+var grenade_type := "frag"
+var injectors := 0
+var max_injectors := 0
 var recoil_pitch := 0.0
 var shake := 0.0
 var hitmarker := 0.0
@@ -427,7 +437,8 @@ func take_damage(amount: float, _kind: String, from: Vector3, _hit_pos = null) -
 		return ""
 	if godmode:
 		amount *= 0.0
-	shield_delay = SHIELD_DELAY * Difficulty.v("shield_delay")
+	amount *= float(resist.get(_kind, 1.0))
+	shield_delay = shield_delay_base * Difficulty.v("shield_delay")
 	shield_charging = false
 	var had_shield := shield > 0.0
 	if shield > 0.0:
@@ -591,7 +602,8 @@ func revive() -> void:
 	head.rotation.z = 0.0
 
 
-## Every weapon full, grenades topped up to 3 (an outpost visit, fast travel).
+## Every weapon full, grenades and med-injectors topped up (a campaign outpost
+## visit, fast travel).
 func restock_all() -> void:
 	for st in weapons:
 		if Weapons.uses_mag(st):
@@ -599,4 +611,5 @@ func restock_all() -> void:
 			st.reserve = st.max_reserve
 		else:
 			st.battery = 1.0
-	grenades = maxi(grenades, 3)
+	grenades = maxi(grenades, max_grenades)
+	injectors = max_injectors

@@ -70,6 +70,8 @@ func _ready() -> void:
 	cui = CampaignUi.new(self)
 	screens["campaign"] = cui.build_menu()
 	screens["map"] = cui.build_map()
+	screens["terminal"] = cui.build_terminal()
+	screens["log"] = cui.build_log()
 	for k in screens:
 		add_child(screens[k])
 		screens[k].visible = false
@@ -143,6 +145,10 @@ func show_screen(name: String) -> void:
 		cui.refresh_menu()
 	elif name == "map":
 		cui.refresh_map()
+	elif name == "terminal":
+		cui.refresh_terminal()
+	elif name == "log":
+		cui.refresh_log()
 	if name == "":
 		get_viewport().gui_release_focus()
 	elif screens.has(name):
@@ -629,7 +635,8 @@ func _build_controls() -> Control:
 	var rows_shown: Array = CONTROLS.duplicate()
 	if Zones.menu or Zones.current != "":
 		rows_shown.append_array([["Map (campaign)", "M", "View"], ["Track next objective", "N", "D-pad down"],
-			["Hold to use (campaign)", "E (hold)", "X (hold)"]])
+			["Hold to use (campaign)", "E (hold)", "X (hold)"], ["Gadget (campaign)", "Z", "D-pad right"],
+			["Med-injector (campaign)", "H", "D-pad left"]])
 	for c in rows_shown:
 		var a := _label(c[0], 18, TEXT)
 		a.custom_minimum_size.x = 200
@@ -649,6 +656,8 @@ func _build_pause() -> Control:
 	var vb: VBoxContainer = r[1]
 	vb.add_child(_label("PAUSED", 40, ACCENT))
 	vb.add_child(_button("RESUME", func(): main.resume_game()))
+	if Zones.current != "":
+		vb.add_child(_button("CAMPAIGN LOG", func(): main.open_log()))
 	vb.add_child(_button("SETTINGS", func(): open_settings("pause")))
 	vb.add_child(_button("CONTROLS", func(): open_controls("pause")))
 	vb.add_child(_button("QUIT TO HOME", func(): main.go_home()))
@@ -679,7 +688,10 @@ func show_campaign_dead(outpost_name: String) -> void:
 	respawn_name = outpost_name
 	dead_title.text = "YOU WENT DOWN"
 	dead_stats.text = "Objectives in progress reset. The clock kept running."
-	dead_best.visible = false
+	var salvage: String = main.campaign.death_text() if main.campaign != null else ""
+	dead_best.text = salvage
+	dead_best.modulate = Color(1.0, 0.85, 0.45)
+	dead_best.visible = salvage != ""
 	on_device_changed(Gamepad.active)
 	show_screen("dead")
 

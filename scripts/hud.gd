@@ -250,7 +250,7 @@ func _draw_weapon() -> void:
 	for i in player.max_grenades:
 		var gc := C_HEALTH if i < player.grenades else Color(0.3, 0.35, 0.3, 0.6)
 		draw_circle(r.position + Vector2(240 + i * 20, 118), 6, gc)
-	_text(r.position + Vector2(196, 123), "FRAG", 11, C_DIM)
+	_text(r.position + Vector2(196, 123), "FRAG" if player.grenade_type == "frag" else str(player.grenade_type).to_upper(), 11, C_DIM)
 	# carried weapon: smaller, above
 	if player.weapons.size() > 1:
 		var o: Dictionary = player.weapons[1 - player.current]
@@ -318,8 +318,8 @@ func _draw_radar() -> void:
 	draw_line(c - Vector2(0, rad), c + Vector2(0, rad), Color(0.6, 0.8, 0.5, 0.12))
 	var rng := 35.0
 	for e in get_tree().get_nodes_in_group("enemy"):
-		if e.aware and e.awareness != "combat":
-			continue   # campaign: only enemies fighting you show up
+		if e.aware and e.awareness != "combat" and float(e.get_meta(&"marked_until", -1.0)) <= Time.get_ticks_msec() / 1000.0:
+			continue   # campaign: only enemies fighting you (or marked by the motion sensor) show up
 		var v := _local_dir((e as Node3D).global_position)
 		var dist := v.length()
 		var p := c + v / rng * rad

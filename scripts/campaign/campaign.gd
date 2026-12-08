@@ -30,6 +30,8 @@ const HiveScript = preload("res://scripts/campaign/hive.gd")
 const HoldoutScript = preload("res://scripts/campaign/holdout.gd")
 const UplinkScript = preload("res://scripts/campaign/uplink.gd")
 const SiteScript = preload("res://scripts/campaign/site.gd")
+const Progression = preload("res://scripts/campaign/progression.gd")
+const GadgetsScript = preload("res://scripts/campaign/gadgets.gd")
 const EnemyScript = preload("res://scripts/enemy.gd")
 const AmmoCache = preload("res://scripts/ammo_cache.gd")
 const Difficulty = preload("res://scripts/difficulty.gd")
@@ -43,6 +45,22 @@ const OUTPOST_LEAVE := 30.0
 const TRAVEL_SAFE := 60.0
 const RESPAWN_DELAY := 2.5
 const INTEL_LINE_TIME := 4.5
+## Walk this close to the salvage case to pick it up.
+const CASE_RADIUS := 2.2
+## Hold interact this long at an outpost terminal to open it.
+const TERMINAL_HOLD := 0.4
+## Rewards per objective kind: [salvage per tier, cores per tier] (design doc
+## "Currencies"). Apex hunts pay their own (apex.gd); a hive cleared before its
+## full alert pays UNSEEN_BONUS more salvage.
+const REWARDS := {"hive": [150, 2], "holdout": [300, 2], "uplink": [100, 0], "cache": [250, 0],
+	"nest": [100, 1], "pod": [100, 1], "intel": [0, 0]}
+const CAPSTONE_REWARD := [500, 4]
+const UNSEEN_BONUS := 0.5
+## Salvage multiplier and what happens to a dropped salvage case when you die
+## again before reaching it: keep (both stay recoverable), once (the old one is
+## lost), lost (nothing drops).
+const SALVAGE_MULT := {"easy": 1.25, "normal": 1.0, "hard": 1.0, "nightmare": 1.0}
+const DEATH_CASE := {"easy": "keep", "normal": "once", "hard": "once", "nightmare": "lost"}
 
 static var start_new := false
 
@@ -96,6 +114,17 @@ var cores := 0
 var keys: Array = []
 ## Catalogue item id -> level owned (progression.gd applies them).
 var unlocks := {}
+## Two weapons from the stash, a gadget, a grenade type and a mod per weapon.
+var loadout := {}
+## Zones the player has set foot in: their catalogue items are for sale.
+var zones_reached: Array = []
+var gadgets: Node
+## The salvage dropped at the last death: {position: Vector3, amount: int},
+## or {} (design doc "Death").
+var death_case := {}
+var _case_node: Node3D
+## Terminal posts at captured outposts: [{id: outpost id, at: Vector3}]
+var _terminals: Array = []
 
 
 func setup() -> void:
@@ -117,17 +146,42 @@ func setup() -> void:
 	director.setup()
 	_build_objectives()
 	_build_outposts()
+	unlocks = Progression.START_UNLOCKS.duplicate()
+	loadout = Progression.START_LOADOUT.duplicate(true)
+	gadgets = GadgetsScript.new()
+	gadgets.name = "Gadgets"
+	gadgets.campaign = self
+	gadgets.player = player
+	add_child(gadgets)
+	# the wave map's armory rack: in the campaign the stash is the terminal
+	for r in get_tree().get_nodes_in_group("weapon_rack"):
+		r.remove_from_group("weapon_rack")
+		r.remove_from_group("weapon_pickup")
+		r.queue_free()
 	var d := {} if start_new else Save.read()
 	start_new = false
-	if not d.is_empty():
+	var loaded := not d.is_empty()
+	if loaded:
 		_load(d)
-	else:
+	if not zones_reached.has(zone):
+		zones_reached.append(zone)
+	for k in Progression.START_UNLOCKS:
+		unlocks[k] = maxi(int(unlocks.get(k, 0)), 1)
+	Progression.apply(self, player)
+	gadgets.equip(str(loadout.get("gadget", "")))
+	if not player.has_meta(&"weapons_loaded"):
+		Progression.equip(self, player)
+	if not loaded:
+		player.grenades = player.max_grenades
+		player.injectors = player.max_injectors
 		flags["created"] = Time.get_datetime_string_from_system()
 		save()   # a new campaign starts its save at once
 	Difficulty.level = difficulty
 	for o in outposts:
-		if o.captured and o.from != "":
+		if o.captured:
 			_build_outpost(o)
+	if not death_case.is_empty():
+		_drop_case_node()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--track="):
 			# debug / tests: track (and reveal) an objective, "hive.ruins"
@@ -229,6 +283,7 @@ func current_prompt() -> String:
 
 func _process(delta: float) -> void:
 	play_time += delta
+	_terminal_hold(delta)
 	if not radio.is_empty():
 		radio_t -= delta
 		if radio_t <= 0.0:
@@ -252,6 +307,7 @@ func _physics_process(delta: float) -> void:
 	if player == null or not is_instance_valid(player) or not player.is_alive():
 		return
 	_check_outposts()
+	_check_case()
 	if player.autobot:
 		_drive_bot()
 	if main.autotest and Engine.get_physics_frames() % 600 < 30:
@@ -268,6 +324,7 @@ func _drive_bot() -> void:
 		if o.blocks_travel():
 			goal = o
 	player.bot_goal = goal.center if goal != null else null
+	player.bot_restock = false
 	if _respawning:
 		return
 	var dry: bool = player.weapons.all(func(st): return Weapons.is_empty(st))
@@ -297,6 +354,7 @@ func _drive_bot() -> void:
 				home = o
 		if not home.is_empty():
 			player.bot_goal = home.at
+			player.bot_restock = true
 
 
 ## Mean fill of the player's weapons (magazine + reserve, or battery).
@@ -343,6 +401,12 @@ func _visit(o: Dictionary) -> void:
 	player.notify("%s  ·  resupplied%s  ·  progress saved" % [o.name.to_upper(), ", healed" if low else ""])
 	print("CAMPAIGN visit %s" % o.id)
 	bank_salvage()
+	if player.autobot:
+		var bought := Progression.bot_shop(self)
+		if not bought.is_empty():
+			print("CAMPAIGN bot bought %s (banked %d, cores %d)" % [", ".join(PackedStringArray(bought)), salvage_banked, cores])
+			Progression.apply(self, player)
+			player.restock_all()
 	save()
 
 
@@ -372,6 +436,7 @@ func _on_objective_completed(o: Node) -> void:
 		lines.push_front("Outpost captured: %s" % op.name)
 	if o.kind == "uplink":
 		lines.push_front("Fast travel point")
+	_reward(o, lines)
 	main.hud.show_banner(("%s CLEARED" % o.title.to_upper()) if o.kind == "hive" else ("%s COMPLETE" % o.title.to_upper()),
 		"\n".join(PackedStringArray(lines.map(func(x): return str(x)))) if not lines.is_empty() else "", 5.0)
 	if tracked == o:
@@ -430,11 +495,38 @@ func play_intel(site: Node) -> void:
 
 # ---------------------------------------------------------------- economy
 
+## Pay an objective's reward and grant the unlocks it carries (the first hive
+## gives the Breacher, the first uplink the Marksman). Adds banner lines.
+func _reward(o: Node, lines: Array) -> void:
+	var r: Array = REWARDS.get(o.kind, [0, 0])
+	if o.kind == "holdout" and o.get("capstone") == true:
+		r = CAPSTONE_REWARD
+	var t: int = maxi(o.tier, 1)
+	var salvage: int = int(r[0]) * t
+	var cores_n: int = int(r[1]) * t
+	if o.kind == "hive" and o.get("unseen") == true:
+		salvage = int(salvage * (1.0 + UNSEEN_BONUS))
+		lines.append("Unseen: +%d%% salvage" % int(UNSEEN_BONUS * 100.0))
+	if salvage > 0 or cores_n > 0:
+		pay(salvage, cores_n)
+		lines.append("+%d salvage%s" % [int(round(salvage * float(SALVAGE_MULT.get(difficulty, 1.0)))),
+			("  +%d cores" % cores_n) if cores_n > 0 else ""])
+	var grant := ""
+	if o.kind == "hive" and Progression.level(unlocks, "breacher") == 0:
+		grant = "breacher"
+	elif o.kind == "uplink" and Progression.level(unlocks, "marksman") == 0:
+		grant = "marksman"
+	if grant != "":
+		unlock(grant)
+		lines.append("Unlocked: %s (outpost terminal)" % Progression.ITEMS[grant].name)
+
+
 ## Reward the player: salvage is carried until the next outpost visit, cores
 ## are banked at once. `why` goes on the notification ("Hive cleared").
 func pay(salvage: int, cores_n := 0, why := "") -> void:
 	if salvage <= 0 and cores_n <= 0:
 		return
+	salvage = int(round(salvage * float(SALVAGE_MULT.get(difficulty, 1.0))))
 	salvage_carried += salvage
 	cores += cores_n
 	var bits: Array = []
@@ -480,6 +572,14 @@ func _build_outpost(o: Dictionary) -> void:
 		return
 	o["built"] = true
 	var at: Vector3 = o.at
+	var tat := _ground(at + Vector3(-3.0, 0.0, 0.0))
+	var term := SiteScript.new()   # for its _post() builder
+	term.name = "Terminal_" + str(o.id).replace(".", "_")
+	add_child(term)
+	term._post(tat, Color(0.4, 0.8, 1.0), 1.4, 0.7)
+	_terminals.append({"id": o.id, "at": tat})
+	if o.from == "":
+		return   # home and the landing zone have their own caches
 	var beacon := SiteScript.new()   # just for its _post() builder
 	beacon.name = "Outpost_" + str(o.id).replace(".", "_")
 	add_child(beacon)
@@ -518,6 +618,65 @@ func travel_blocked() -> String:
 		if fighting and (e as Node3D).global_position.distance_to(pp) < TRAVEL_SAFE:
 			return "Enemies are fighting you nearby"
 	return ""
+
+
+## Hold interact at a captured outpost's terminal to open it (main.gd).
+var _term_hold := 0.0
+
+
+func _terminal_hold(delta: float) -> void:
+	if player == null or not is_instance_valid(player) or not player.is_alive() or player.autobot:
+		return
+	if main.state != "playing":
+		_term_hold = 0.0
+		return
+	var near := false
+	for t in _terminals:
+		if _flat(t.at, player.global_position) < 2.2 and outpost(t.id).get("captured", false):
+			near = true
+	if not near:
+		_term_hold = 0.0
+		return
+	set_prompt("Hold X to open the outpost terminal" if main.Gamepad.active else "Hold E to open the outpost terminal",
+		_term_hold / TERMINAL_HOLD)
+	if Input.is_action_pressed("interact") or Input.is_action_pressed("pad_x"):
+		_term_hold += delta
+		if _term_hold >= TERMINAL_HOLD:
+			_term_hold = 0.0
+			main.open_terminal()
+	else:
+		_term_hold = 0.0
+
+
+## Is the player at a captured outpost (the terminal's Wait tab needs it)?
+func at_outpost() -> bool:
+	for o in outposts:
+		if o.captured and _flat(o.at, player.global_position) <= OUTPOST_RADIUS:
+			return true
+	return false
+
+
+## The terminal's Loadout tab: equip two stash weapons, a gadget, a grenade
+## type and mods; refills like an outpost visit.
+func set_loadout(weapons: Array, gadget: String, grenade: String, mods: Dictionary) -> void:
+	loadout = {"weapons": weapons, "gadget": gadget, "grenade": grenade, "mods": mods}
+	Progression.apply(self, player)
+	Progression.equip(self, player)
+	gadgets.equip(gadget)
+	player.restock_all()
+	save()
+
+
+func buy(id: String) -> bool:
+	if not Progression.buy(self, id):
+		return false
+	print("CAMPAIGN bought %s %d" % [id, Progression.level(unlocks, id)])
+	Progression.apply(self, player)
+	if Progression.ITEMS[id].type == "utility":
+		player.restock_all()
+	economy_changed.emit()
+	save()
+	return true
 
 
 ## Fade out, move to `id` (an outpost or uplink), refill, fade in, save.
@@ -584,8 +743,72 @@ func on_player_died() -> void:
 	_death_pos = player.global_position
 	deaths += 1
 	print("CAMPAIGN player died at %s" % _death_pos.snapped(Vector3.ONE))
+	_drop_salvage()
 	if main.autotest:
 		get_tree().create_timer(RESPAWN_DELAY).timeout.connect(respawn)
+
+
+## Carried salvage drops in a case where the player fell (design doc
+## "Death"). Dying again before reaching the old case loses it, except on
+## Easy, where it's added to the new one; Nightmare drops nothing.
+func _drop_salvage() -> void:
+	var rule := str(DEATH_CASE.get(difficulty, "once"))
+	var amount := salvage_carried
+	salvage_carried = 0
+	var lost := 0
+	if not death_case.is_empty():
+		if rule == "keep":
+			amount += int(death_case.amount)
+		else:
+			lost = int(death_case.amount)
+	if rule == "lost":
+		lost += amount
+		amount = 0
+	_clear_case()
+	if amount > 0:
+		death_case = {"position": _death_pos, "amount": amount}
+		_drop_case_node()
+	if lost > 0:
+		print("CAMPAIGN salvage lost %d" % lost)
+	print("CAMPAIGN salvage case %d" % amount)
+	economy_changed.emit()
+
+
+## What the death screen says about salvage.
+func death_text() -> String:
+	if death_case.is_empty():
+		return ""
+	return "%d salvage dropped where you fell (marked on the compass)" % int(death_case.amount)
+
+
+func _clear_case() -> void:
+	death_case = {}
+	if _case_node != null and is_instance_valid(_case_node):
+		_case_node.queue_free()
+	_case_node = null
+
+
+func _drop_case_node() -> void:
+	var at: Vector3 = death_case.position
+	at.y = arena.height_at(at.x, at.z)
+	var holder := SiteScript.new()   # for its _post() builder
+	holder.name = "SalvageCase"
+	add_child(holder)
+	holder._post(at, Color(1.0, 0.8, 0.3), 0.6, 0.9)
+	_case_node = holder
+
+
+func _check_case() -> void:
+	if death_case.is_empty():
+		return
+	if _flat(death_case.position, player.global_position) <= CASE_RADIUS:
+		var amount := int(death_case.amount)
+		_clear_case()
+		salvage_carried += amount
+		player.notify("SALVAGE RECOVERED  ·  +%d" % amount)
+		Sfx.play_ui(self, "pickup", -2.0)
+		print("CAMPAIGN salvage recovered %d" % amount)
+		economy_changed.emit()
 
 
 ## Back on its feet at the nearest outpost; active objectives reset.
@@ -598,6 +821,7 @@ func respawn() -> void:
 	for o in objectives:
 		o.reset()
 	player.revive()
+	Progression.apply(self, player)
 	player.restock_all()
 	_place_player(op.at)
 	_left_outpost = false
@@ -648,7 +872,8 @@ func state_dict() -> Dictionary:
 			"weapons": weapons, "outpost": _at_outpost},
 		"zone." + zone: {"objectives": objs, "squads": sqs, "tracked": tracked.id if tracked != null else ""},
 		"log": {"intel": intel_read, "flags": flags},
-		"bank": {"salvage": salvage_banked, "carried": salvage_carried, "cores": cores, "keys": keys},
+		"bank": {"salvage": salvage_banked, "carried": salvage_carried, "cores": cores, "keys": keys,
+			"loadout": loadout, "zones": zones_reached, "death_case": death_case, "injectors": player.injectors},
 		"unlocks": unlocks,
 	}
 
@@ -676,7 +901,18 @@ func _load(d: Dictionary) -> void:
 	salvage_carried = int(bank.get("carried", 0))
 	cores = int(bank.get("cores", 0))
 	keys = bank.get("keys", [])
-	unlocks = d.get("unlocks", {})
+	var ul: Dictionary = d.get("unlocks", {})
+	for k in ul:
+		if Progression.ITEMS.has(k):
+			unlocks[k] = int(ul[k])
+	var lo = bank.get("loadout", {})
+	if lo is Dictionary and not (lo as Dictionary).is_empty():
+		loadout = Progression.START_LOADOUT.duplicate(true)
+		loadout.merge(lo, true)
+	zones_reached = bank.get("zones", [])
+	var dc = bank.get("death_case", {})
+	death_case = dc if dc is Dictionary and (dc as Dictionary).has("position") else {}
+	player.injectors = int(bank.get("injectors", 0))
 	var lg: Dictionary = d.get("log", {})
 	intel_read = lg.get("intel", [])
 	flags = lg.get("flags", {})
@@ -703,12 +939,13 @@ func _load(d: Dictionary) -> void:
 		for w in ws:
 			if not Weapons.DEFS.has(str(w.get("id", ""))):
 				continue
-			var st := Weapons.new_state(str(w.id))
+			var st := Progression.make_weapon(unlocks, loadout, str(w.id))
 			for k in ["ammo", "reserve", "battery"]:
 				if w.has(k) and st.has(k):
 					st[k] = w[k]
 			states.append(st)
 		if not states.is_empty():
+			player.set_meta(&"weapons_loaded", true)
 			player.weapons = states
 			player.combat.refresh_viewmodels()
 			player.combat.select_weapon(0, true)
