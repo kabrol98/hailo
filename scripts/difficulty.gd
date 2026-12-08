@@ -9,16 +9,17 @@ const ORDER := ["easy", "normal", "hard", "nightmare"]
 
 const LEVELS := {
 	# dmg / hp / spread / fire_delay / wave: multipliers on enemy damage, health + shields,
-	# aim spread, time between shots and wave size. refills: uses per ammo cache.
+	# aim spread, time between shots and wave size (stalkers + troopers). heavy: pace of
+	# the bulwarks and lancers after the first of each (waves.heavies()). refills: uses per ammo cache.
 	# drops: med-pack / ammo drop chance. shield_delay: wait before your shield
 	# recharges (x 4.5 s). wave_heal: health restored when a wave is cleared.
-	"easy":      {"dmg": 0.6, "hp": 0.8, "spread": 1.45, "fire_delay": 1.3, "wave": 0.75, "refills": 4, "drops": 1.3,
+	"easy":      {"dmg": 0.6, "hp": 0.8, "spread": 1.45, "fire_delay": 1.3, "wave": 0.75, "heavy": 0.75, "refills": 4, "drops": 1.3,
 		"shield_delay": 1.0, "wave_heal": 30},
-	"normal":    {"dmg": 1.0, "hp": 1.0, "spread": 1.0, "fire_delay": 1.0, "wave": 1.0, "refills": 3, "drops": 1.0,
+	"normal":    {"dmg": 1.0, "hp": 1.0, "spread": 1.0, "fire_delay": 1.0, "wave": 1.0, "heavy": 1.0, "refills": 3, "drops": 1.0,
 		"shield_delay": 1.0, "wave_heal": 30},
-	"hard":      {"dmg": 1.4, "hp": 1.25, "spread": 0.75, "fire_delay": 0.82, "wave": 1.3, "refills": 2, "drops": 0.75,
+	"hard":      {"dmg": 1.4, "hp": 1.25, "spread": 0.75, "fire_delay": 0.82, "wave": 1.3, "heavy": 1.15, "refills": 2, "drops": 0.75,
 		"shield_delay": 1.0, "wave_heal": 30},
-	"nightmare": {"dmg": 1.75, "hp": 1.5, "spread": 0.6, "fire_delay": 0.7, "wave": 1.5, "refills": 1, "drops": 0.6,
+	"nightmare": {"dmg": 1.75, "hp": 1.5, "spread": 0.6, "fire_delay": 0.7, "wave": 1.5, "heavy": 1.3, "refills": 1, "drops": 0.6,
 		"shield_delay": 1.4, "wave_heal": 15},
 }
 

@@ -28,13 +28,17 @@ const SettingsScript = preload("res://scripts/settings.gd")
 const SaveData = preload("res://scripts/save_data.gd")
 
 ## The README "Difficulty" table: what the code is held to. shield_delay is
-## seconds, wave_heal health points, the rest multipliers on Normal.
+## seconds, wave_heal health points, the rest multipliers on Normal (heavy: the
+## extra bulwarks and lancers after the first of each).
 const SPEC := {
-	"easy":      {"dmg": 0.6,  "hp": 0.8,  "wave": 0.75, "refills": 4, "shield_delay": 4.5, "wave_heal": 30},
-	"normal":    {"dmg": 1.0,  "hp": 1.0,  "wave": 1.0,  "refills": 3, "shield_delay": 4.5, "wave_heal": 30},
-	"hard":      {"dmg": 1.4,  "hp": 1.25, "wave": 1.3,  "refills": 2, "shield_delay": 4.5, "wave_heal": 30},
-	"nightmare": {"dmg": 1.75, "hp": 1.5,  "wave": 1.5,  "refills": 1, "shield_delay": 6.3, "wave_heal": 15},
+	"easy":      {"dmg": 0.6,  "hp": 0.8,  "wave": 0.75, "heavy": 0.75, "refills": 4, "shield_delay": 4.5, "wave_heal": 30},
+	"normal":    {"dmg": 1.0,  "hp": 1.0,  "wave": 1.0,  "heavy": 1.0,  "refills": 3, "shield_delay": 4.5, "wave_heal": 30},
+	"hard":      {"dmg": 1.4,  "hp": 1.25, "wave": 1.3,  "heavy": 1.15, "refills": 2, "shield_delay": 4.5, "wave_heal": 30},
+	"nightmare": {"dmg": 1.75, "hp": 1.5,  "wave": 1.5,  "heavy": 1.3,  "refills": 1, "shield_delay": 6.3, "wave_heal": 15},
 }
+## README "Difficulty": on Normal a bulwark joins every 3 waves and a lancer
+## every 2 after the first of each.
+const HEAVY_EVERY := {"bulwark": 3, "lancer": 2}
 const TYPES := ["stalker", "trooper", "bulwark", "lancer"]
 ## README "Enemies": the wave each type first shows up on.
 const FIRST_WAVE := {"stalker": 1, "trooper": 1, "bulwark": 3, "lancer": 4}
@@ -166,22 +170,67 @@ func _waves() -> void:
 			prev = c
 		_check("%s: waves keep growing" % d, grow == "", grow)
 
-	# difficulty scales the wave size (stalkers + troopers); heavies are per wave
+	# difficulty scales the wave size (stalkers + troopers) by `wave`, and the
+	# bulwarks + lancers after the first of each by `heavy`
 	for d in Difficulty.ORDER:
 		var base := 0
 		var got := 0
-		var heavies_same := true
+		var extra_base := 0
+		var extra_got := 0
+		var heavy_base := 0
+		var heavy_got := 0
+		var all_base := 0
+		var all_got := 0
 		for n in range(1, WAVES + 1):
 			var a: Dictionary = by_diff.normal[n]
 			var b: Dictionary = by_diff[d][n]
 			base += int(a.stalker) + int(a.trooper)
 			got += int(b.stalker) + int(b.trooper)
-			heavies_same = heavies_same and a.bulwark == b.bulwark and a.lancer == b.lancer
+			for t in HEAVY_EVERY:
+				extra_base += maxi(0, int(a[t]) - 1)
+				extra_got += maxi(0, int(b[t]) - 1)
+				heavy_base += int(a[t])
+				heavy_got += int(b[t])
+			all_base += _total(a)
+			all_got += _total(b)
 		var ratio := float(got) / float(base)
 		var want: float = SPEC[d].wave
 		_check("%s waves are %d%% of Normal" % [d, int(round(want * 100))], absf(ratio - want) < 0.03,
 			"%.3f (%d vs %d stalkers + troopers over waves 1-%d)" % [ratio, got, base, WAVES])
-		_check("%s waves have Normal's bulwarks and lancers" % d, heavies_same)
+		# the extras round down, so a pace under 1 lands a little below it
+		var hratio := float(extra_got) / float(extra_base)
+		var hwant: float = SPEC[d].heavy
+		_check("%s adds bulwarks + lancers at %d%% of Normal's pace" % [d, int(round(hwant * 100))], absf(hratio - hwant) < 0.05,
+			"%.3f (%d vs %d after the first of each, waves 1-%d)" % [hratio, extra_got, extra_base, WAVES])
+		# Easy used to keep Normal's heavies in smaller waves, so they were a
+		# bigger share of it than on any other difficulty
+		var share := float(heavy_got) / float(all_got)
+		var share_n := float(heavy_base) / float(all_base)
+		_check("%s waves are no heavier than Normal's (bulwarks + lancers as a share)" % d, share <= share_n + 0.005,
+			"%.3f vs Normal %.3f, waves 1-%d" % [share, share_n, WAVES])
+	# the first heavies are the same everywhere, then harder never means fewer
+	var first_bad := ""
+	var order_bad := ""
+	for n in range(1, WAVES + 1):
+		for t in HEAVY_EVERY:
+			for i in Difficulty.ORDER.size():
+				var d: String = Difficulty.ORDER[i]
+				var c := int(by_diff[d][n][t])
+				if n == int(FIRST_WAVE[t]) and c != 1:
+					first_bad = "%s wave %d: %d %ss" % [d, n, c, t]
+				if i > 0 and c < int(by_diff[Difficulty.ORDER[i - 1]][n][t]):
+					order_bad = "wave %d: %s has fewer %ss than %s" % [n, d, t, Difficulty.ORDER[i - 1]]
+	_check("every difficulty gets one bulwark on wave 3 and one lancer on wave 4", first_bad == "", first_bad)
+	_check("a harder difficulty never has fewer bulwarks or lancers in a wave", order_bad == "", order_bad)
+	# Normal is the intended balance: its heavies are pinned
+	var normal_bad := ""
+	for n in range(1, WAVES + 1):
+		for t in HEAVY_EVERY:
+			var first := int(FIRST_WAVE[t])
+			var want := 0 if n < first else 1 + (n - first) / int(HEAVY_EVERY[t])
+			if int(by_diff.normal[n][t]) != want:
+				normal_bad = "wave %d: %d %ss, want %d" % [n, by_diff.normal[n][t], t, want]
+	_check("Normal: a bulwark every 3 waves from 3, a lancer every 2 from 4", normal_bad == "", normal_bad)
 	Difficulty.level = "normal"
 	var first: Dictionary = _wave(1)
 	_check("wave 1 is a handful of stalkers and troopers", _total(first) >= 3 and _total(first) <= 8, str(first))
