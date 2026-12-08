@@ -36,6 +36,28 @@ const GRID_HALF := 120
 const GRASS_MAX_DENSITY := 2.0
 const GRASS_BASE_COUNT := 20000
 
+## Playable half-size in metres and terrain half-size in grid points (1 m
+## apart). Wave levels keep HALF / GRID_HALF; campaign zones are larger.
+var half := HALF
+var grid_half := GRID_HALF
+## Height range (min, max) the navmesh bake covers.
+var nav_y := Vector2(-2.0, 12.0)
+## Campaign zones set this (metres): terrain and MultiMeshes are split into
+## square cells of this size and props and lights get visibility ranges, so
+## the camera culls what it can't see. 0 (wave levels) keeps one terrain mesh
+## and one MultiMesh per call.
+var chunk_size := 0.0
+## [[MultiMesh, instance count], ...] made by the last _multimesh() call (one
+## per cell when chunked).
+var last_mms: Array = []
+## Grass MultiMeshes set_grass_density() thins, as [[MultiMesh, count], ...].
+## Levels set grass_mm / grass_total instead; chunked zones use this.
+var grass_mms: Array = []
+## Multiplies the grass count (zones thin it out).
+var grass_scale := 1.0
+const OCC_CELL := 8.0
+var _occ_cells := {}
+
 var nav_region: NavigationRegion3D
 var deco: Node3D
 var spawn_points: Array = []
@@ -109,9 +131,54 @@ func build() -> void:
 	deco = Node3D.new()
 	deco.name = "Deco"
 	add_child(deco)
+	var t0 := Time.get_ticks_msec()
 	_layout()
+	var t1 := Time.get_ticks_msec()
 	_kit_flush()
+	var t2 := Time.get_ticks_msec()
+	if chunk_size > 0.0:
+		_apply_draw_ranges()
+	var t3 := Time.get_ticks_msec()
 	_bake_nav()
+	if chunk_size > 0.0:
+		print("Zone build: layout %d ms, asset batches %d ms, draw ranges %d ms, navmesh %d ms" % [
+			t1 - t0, t2 - t1, t3 - t2, Time.get_ticks_msec() - t3])
+
+
+## Zones only (chunk_size > 0): small things stop drawing at a distance that
+## grows with their size, small-vegetation cells (layer 2) at
+## SMALL_VEG_RANGE, and lights fade out past LIGHT_RANGE. Large things
+## (terrain cells, buildings, tree cells) always draw.
+const SMALL_VEG_RANGE := 90.0
+const LIGHT_RANGE := 70.0
+const RANGE_PER_METRE := 60.0
+
+
+func _apply_draw_ranges() -> void:
+	var stack: Array = [self]
+	while not stack.is_empty():
+		var nd: Node = stack.pop_back()
+		for c in nd.get_children():
+			stack.append(c)
+		if nd is Light3D:
+			if not nd is DirectionalLight3D:
+				var l := nd as Light3D
+				l.distance_fade_enabled = true
+				l.distance_fade_begin = LIGHT_RANGE
+				l.distance_fade_length = 15.0
+				l.distance_fade_shadow = 40.0
+		elif nd is MultiMeshInstance3D:
+			if (nd as MultiMeshInstance3D).layers & 2:
+				(nd as GeometryInstance3D).visibility_range_end = SMALL_VEG_RANGE
+		elif nd is GeometryInstance3D and nd is VisualInstance3D:
+			var gi := nd as GeometryInstance3D
+			if gi.visibility_range_end > 0.0:
+				continue
+			var sz := (gi as VisualInstance3D).get_aabb().size * gi.global_transform.basis.get_scale()
+			var longest := maxf(sz.x, maxf(sz.y, sz.z))
+			if longest < 20.0:
+				gi.visibility_range_end = clampf(longest * RANGE_PER_METRE, 40.0, 400.0)
+				gi.visibility_range_end_margin = 5.0
 
 
 ## Override: builds the level's terrain, structures and vegetation.
@@ -180,15 +247,38 @@ func _make_materials() -> void:
 	mats["grass"] = Shaders.grass_material()
 
 
-func _occupy(center: Vector2, half: Vector2) -> void:
-	occupied.append(Rect2(center - half, half * 2.0))
+func _occupy(center: Vector2, extent: Vector2) -> void:
+	var r := Rect2(center - extent, extent * 2.0)
+	occupied.append(r)
+	if chunk_size > 0.0:
+		# zones place thousands of props; bucket the rects so _is_free() only
+		# tests the ones near the point
+		for cz in range(floori(r.position.y / OCC_CELL), floori(r.end.y / OCC_CELL) + 1):
+			for cx in range(floori(r.position.x / OCC_CELL), floori(r.end.x / OCC_CELL) + 1):
+				var key := Vector2i(cx, cz)
+				if not _occ_cells.has(key):
+					_occ_cells[key] = []
+				_occ_cells[key].append(r)
 
 
 func _is_free(p: Vector2, margin := 0.0) -> bool:
+	if chunk_size > 0.0 and margin <= OCC_CELL:
+		for cz in range(floori((p.y - margin) / OCC_CELL), floori((p.y + margin) / OCC_CELL) + 1):
+			for cx in range(floori((p.x - margin) / OCC_CELL), floori((p.x + margin) / OCC_CELL) + 1):
+				for r in _occ_cells.get(Vector2i(cx, cz), []):
+					if (r as Rect2).grow(margin).has_point(p):
+						return false
+		return true
 	for r in occupied:
 		if (r as Rect2).grow(margin).has_point(p):
 			return false
 	return true
+
+
+## `n` scaled by the playable area relative to a wave level's, for scatter
+## counts (a wave level gets `n` back).
+func _count(n: int) -> int:
+	return int(round(n * (half / HALF) * (half / HALF)))
 
 
 func _box(size: Vector3, pos: Vector3, mat: Material, rot := Vector3.ZERO, collide := true, parent: Node = null) -> Node3D:
@@ -298,9 +388,9 @@ func _terrain_material() -> Material:
 
 
 func height_at(x: float, z: float) -> float:
-	var n := GRID_HALF * 2 + 1
-	var fx := clampf(x + GRID_HALF, 0.0, n - 1.001)
-	var fz := clampf(z + GRID_HALF, 0.0, n - 1.001)
+	var n := grid_half * 2 + 1
+	var fx := clampf(x + grid_half, 0.0, n - 1.001)
+	var fz := clampf(z + grid_half, 0.0, n - 1.001)
 	var ix := int(fx)
 	var iz := int(fz)
 	var tx := fx - ix
@@ -313,68 +403,34 @@ func height_at(x: float, z: float) -> float:
 
 
 func _mask_at(arr: PackedFloat32Array, x: float, z: float) -> float:
-	var n := GRID_HALF * 2 + 1
-	var ix := clampi(int(round(x + GRID_HALF)), 0, n - 1)
-	var iz := clampi(int(round(z + GRID_HALF)), 0, n - 1)
+	var n := grid_half * 2 + 1
+	var ix := clampi(int(round(x + grid_half)), 0, n - 1)
+	var iz := clampi(int(round(z + grid_half)), 0, n - 1)
 	return arr[iz * n + ix]
 
 
 func _terrain() -> void:
-	var n := GRID_HALF * 2 + 1
+	var n := grid_half * 2 + 1
 	heights.resize(n * n)
 	path_mask.resize(n * n)
 	wet_mask.resize(n * n)
 	for iz in n:
 		for ix in n:
-			var r := _raw_height(ix - GRID_HALF, iz - GRID_HALF)
+			var r := _raw_height(ix - grid_half, iz - grid_half)
 			var i := iz * n + ix
 			heights[i] = r[0]
 			path_mask[i] = r[1]
 			wet_mask[i] = r[2]
-	var verts := PackedVector3Array()
-	var norms := PackedVector3Array()
-	var cols := PackedColorArray()
-	var idx := PackedInt32Array()
-	verts.resize(n * n)
-	norms.resize(n * n)
-	cols.resize(n * n)
-	for iz in n:
-		for ix in n:
-			var i := iz * n + ix
-			verts[i] = Vector3(ix - GRID_HALF, heights[i], iz - GRID_HALF)
-			var hl := heights[iz * n + maxi(ix - 1, 0)]
-			var hr := heights[iz * n + mini(ix + 1, n - 1)]
-			var hd := heights[maxi(iz - 1, 0) * n + ix]
-			var hu := heights[mini(iz + 1, n - 1) * n + ix]
-			norms[i] = Vector3(hl - hr, 2.0, hd - hu).normalized()
-			cols[i] = Color(path_mask[i], wet_mask[i], 0.0)
-	idx.resize((n - 1) * (n - 1) * 6)
-	var k := 0
-	for iz in n - 1:
-		for ix in n - 1:
-			var a := iz * n + ix
-			var b := a + 1
-			var c := a + n
-			var d := c + 1
-			idx[k] = a
-			idx[k + 1] = b
-			idx[k + 2] = c
-			idx[k + 3] = b
-			idx[k + 4] = d
-			idx[k + 5] = c
-			k += 6
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = verts
-	arrays[Mesh.ARRAY_NORMAL] = norms
-	arrays[Mesh.ARRAY_COLOR] = cols
-	arrays[Mesh.ARRAY_INDEX] = idx
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.material_override = _terrain_material()
-	deco.add_child(mi)
+	var mat := _terrain_material()
+	# one mesh for a wave level; one per cell for a zone, so cells off-screen
+	# are culled
+	var step := n - 1 if chunk_size <= 0.0 else maxi(int(chunk_size), 1)
+	for iz0 in range(0, n - 1, step):
+		for ix0 in range(0, n - 1, step):
+			var mi := MeshInstance3D.new()
+			mi.mesh = _terrain_mesh(ix0, iz0, mini(ix0 + step, n - 1), mini(iz0 + step, n - 1))
+			mi.material_override = mat
+			deco.add_child(mi)
 	var body := StaticBody3D.new()
 	var cs := CollisionShape3D.new()
 	var hm := HeightMapShape3D.new()
@@ -386,23 +442,72 @@ func _terrain() -> void:
 	nav_region.add_child(body)
 
 
+## The terrain between grid points (ix0, iz0) and (ix1, iz1), inclusive.
+func _terrain_mesh(ix0: int, iz0: int, ix1: int, iz1: int) -> ArrayMesh:
+	var n := grid_half * 2 + 1
+	var w := ix1 - ix0 + 1
+	var d := iz1 - iz0 + 1
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var cols := PackedColorArray()
+	var idx := PackedInt32Array()
+	verts.resize(w * d)
+	norms.resize(w * d)
+	cols.resize(w * d)
+	for iz in range(iz0, iz1 + 1):
+		for ix in range(ix0, ix1 + 1):
+			var i := iz * n + ix
+			var v := (iz - iz0) * w + ix - ix0
+			verts[v] = Vector3(ix - grid_half, heights[i], iz - grid_half)
+			var hl := heights[iz * n + maxi(ix - 1, 0)]
+			var hr := heights[iz * n + mini(ix + 1, n - 1)]
+			var hd := heights[maxi(iz - 1, 0) * n + ix]
+			var hu := heights[mini(iz + 1, n - 1) * n + ix]
+			norms[v] = Vector3(hl - hr, 2.0, hd - hu).normalized()
+			cols[v] = Color(path_mask[i], wet_mask[i], 0.0)
+	idx.resize((w - 1) * (d - 1) * 6)
+	var k := 0
+	for iz in d - 1:
+		for ix in w - 1:
+			var a := iz * w + ix
+			var b := a + 1
+			var c := a + w
+			var e := c + 1
+			idx[k] = a
+			idx[k + 1] = b
+			idx[k + 2] = c
+			idx[k + 3] = b
+			idx[k + 4] = e
+			idx[k + 5] = c
+			k += 6
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = norms
+	arrays[Mesh.ARRAY_COLOR] = cols
+	arrays[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
 func _bounds() -> void:
 	for s in [-1.0, 1.0]:
 		var wall := StaticBody3D.new()
 		var cs := CollisionShape3D.new()
 		var sh := BoxShape3D.new()
-		sh.size = Vector3(2, 40, HALF * 2 + 4)
+		sh.size = Vector3(2, 40, half * 2 + 4)
 		cs.shape = sh
 		wall.add_child(cs)
-		wall.position = Vector3(s * (HALF + 1.0), 20, 0)
+		wall.position = Vector3(s * (half + 1.0), 20, 0)
 		nav_region.add_child(wall)
 		var wall2 := StaticBody3D.new()
 		var cs2 := CollisionShape3D.new()
 		var sh2 := BoxShape3D.new()
-		sh2.size = Vector3(HALF * 2 + 4, 40, 2)
+		sh2.size = Vector3(half * 2 + 4, 40, 2)
 		cs2.shape = sh2
 		wall2.add_child(cs2)
-		wall2.position = Vector3(0, 20, s * (HALF + 1.0))
+		wall2.position = Vector3(0, 20, s * (half + 1.0))
 		nav_region.add_child(wall2)
 
 
@@ -804,6 +909,28 @@ func _comms_desk(x: float, z: float, screen: Material) -> void:
 # ---------------------------------------------------------------- batching
 
 func _multimesh(mesh: Mesh, mat: Material, transforms: Array, colors: Array = [], shadows := true, layer := 1) -> MultiMesh:
+	last_mms = []
+	if chunk_size <= 0.0:
+		return _multimesh_one(mesh, mat, transforms, colors, shadows, layer)
+	# one MultiMesh per cell, so the camera culls the cells it can't see
+	var cells := {}
+	for i in transforms.size():
+		var o: Vector3 = (transforms[i] as Transform3D).origin
+		var key := Vector2i(floori(o.x / chunk_size), floori(o.z / chunk_size))
+		if not cells.has(key):
+			cells[key] = [[], []]
+		cells[key][0].append(transforms[i])
+		if not colors.is_empty():
+			cells[key][1].append(colors[i])
+	var first: MultiMesh = null
+	for key in cells:
+		var mm := _multimesh_one(mesh, mat, cells[key][0], cells[key][1], shadows, layer)
+		if first == null:
+			first = mm
+	return first
+
+
+func _multimesh_one(mesh: Mesh, mat: Material, transforms: Array, colors: Array, shadows: bool, layer: int) -> MultiMesh:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = not colors.is_empty()
@@ -820,11 +947,16 @@ func _multimesh(mesh: Mesh, mat: Material, transforms: Array, colors: Array = []
 	if not shadows:
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	deco.add_child(mmi)
+	last_mms.append([mm, transforms.size()])
 	return mm
 
 
 func set_grass_density(d: float) -> void:
-	if grass_mm != null:
+	for e in grass_mms:
+		var gm: MultiMesh = e[0]
+		var count: int = e[1]
+		gm.visible_instance_count = clampi(int(count * d * (0.6 if use_kit else 1.0) / GRASS_MAX_DENSITY), 0, count)
+	if grass_mm != null and grass_mms.is_empty():
 		var blades := d * (0.6 if use_kit else 1.0)
 		grass_mm.visible_instance_count = clampi(int(grass_total * blades / GRASS_MAX_DENSITY), 0, grass_total)
 	for e in density_mms:
@@ -868,9 +1000,14 @@ func _nav_mesh(agent: Dictionary) -> NavigationMesh:
 	nm.agent_max_slope = 42.0
 	nm.cell_size = 0.25
 	nm.cell_height = 0.25
+	if chunk_size > 0.0:
+		# A zone's bumpy 400 m terrain baked with the default 1.0 left a few
+		# overlapping detail triangles ("edge errors" on sync) and ~16k
+		# polygons; 2.0 bakes clean with ~11k. tests/zonetest.gd checks it.
+		nm.detail_sample_max_error = 2.0
 	nm.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	nm.geometry_collision_mask = 1
-	nm.filter_baking_aabb = AABB(Vector3(-HALF, -2, -HALF), Vector3(HALF * 2, 14, HALF * 2))
+	nm.filter_baking_aabb = AABB(Vector3(-half, nav_y.x, -half), Vector3(half * 2, nav_y.y - nav_y.x, half * 2))
 	return nm
 
 
@@ -950,9 +1087,9 @@ func _kit_flush() -> void:
 			var xfs: Array = []
 			for x in b.xf:
 				xfs.append((x as Transform3D) * (part.xform as Transform3D))
-			var mm := _multimesh(part.mesh, kit_mat_override.get(b.cat), xfs, [], cfg[3], cfg[4])
+			_multimesh(part.mesh, kit_mat_override.get(b.cat), xfs, [], cfg[3], cfg[4])
 			if cfg[5]:
-				density_mms.append([mm, xfs.size()])
+				density_mms.append_array(last_mms)
 	kit_batches.clear()
 
 

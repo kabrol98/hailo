@@ -78,15 +78,15 @@ func _raw_height(x: float, z: float) -> Array:
 		mask = minf(mask, smoothstep(fz[1], fz[1] + 10.0, d))
 	h *= mask
 	var edge := maxf(absf(x), absf(z))
-	if edge > HALF + 2.0:
-		h += pow((edge - HALF - 2.0) / 18.0, 1.5) * 5.0
+	if edge > half + 2.0:
+		h += pow((edge - half - 2.0) / 18.0, 1.5) * 5.0
 	var dc := _creek_dist(p)
 	var bed := 1.0 - smoothstep(1.5, 4.5, dc)
 	h = lerpf(h, -0.9, bed)
 	var wet := 1.0 - smoothstep(2.5, 5.5, dc)
 	# trodden trails from each jungle trail to the outpost, plus the courtyard clearing
 	var path := 0.0
-	if edge < HALF + 4.0:
+	if edge < half + 4.0:
 		for sp in spawn_points:
 			var d2 := _seg_dist(p, Vector2(sp.x, sp.z), Vector2(0, 6))
 			path = maxf(path, (1.0 - smoothstep(1.0, 2.8, d2)) * 0.9)
@@ -172,8 +172,9 @@ func _barrels() -> void:
 		Vector3(24, 0, -12), Vector3(26, 0, 22), Vector3(-26, 0, -20), Vector3(2, 0, -22)])
 
 
-func _ruins() -> void:
-	var base := Vector3(-31, 0, -29)
+## Temple ruins on a raised platform centred on `base` (campaign zones place
+## them elsewhere).
+func _ruins(base := Vector3(-31, 0, -29)) -> void:
 	_occupy(Vector2(base.x, base.z), Vector2(10, 10))
 	var ph := 1.2
 	_box(Vector3(12, ph, 12), base + Vector3(0, ph / 2, 0), mats.stone)
@@ -205,10 +206,10 @@ func _ruins() -> void:
 	_occupy(Vector2(base.x + 3, base.z - 10), Vector2(2.5, 1.5))
 
 
-func _crash_site() -> void:
-	var base := Vector3(29, 0, 27)
+## The crashed cargo craft centred on `base`, its nose turned `yaw`, with the
+## alien ammo cache grown out of it.
+func _crash_site(base := Vector3(29, 0, 27), yaw := 0.55) -> void:
 	_occupy(Vector2(base.x, base.z), Vector2(11, 9))
-	var yaw := 0.55
 	var b := Basis(Vector3.UP, yaw)
 	_deco_mesh(m_cyl, mats.scorch, base + Vector3(0, 0.02, 0), Vector3(10, 0.02, 8), Vector3.ZERO, null, false)
 	_box(Vector3(5.5, 4.0, 13.0), base + b * Vector3(0, 1.4, 0), mats.metal, Vector3(0, yaw, 0.12))
@@ -243,7 +244,7 @@ func _creek() -> void:
 	# reeds along the banks
 	var reeds: Array = []
 	var cols: Array = []
-	for i in 900:
+	for i in 150 * (creek_pts.size() - 1):
 		var seg := rng.randi() % (creek_pts.size() - 1)
 		var a: Vector2 = creek_pts[seg]
 		var b: Vector2 = creek_pts[seg + 1]
@@ -259,8 +260,8 @@ func _creek() -> void:
 
 
 func _rocks() -> void:
-	for i in 26:
-		var p := Vector2(rng.randf_range(-56, 56), rng.randf_range(-56, 56))
+	for i in _count(26):
+		var p := Vector2(rng.randf_range(-(half - 4), half - 4), rng.randf_range(-(half - 4), half - 4))
 		if not _is_free(p, 2.0) or p.length() < 22.0 or _mask_at(path_mask, p.x, p.y) > 0.5:
 			continue
 		var s := rng.randf_range(0.8, 2.4)
@@ -337,9 +338,9 @@ func _tree(pos: Vector3, scale_f: float) -> void:
 func _interior_trees() -> void:
 	var placed := 0
 	var tries := 0
-	while placed < 55 and tries < 2000:
+	while placed < _count(55) and tries < _count(2000):
 		tries += 1
-		var p := Vector2(rng.randf_range(-57, 57), rng.randf_range(-57, 57))
+		var p := Vector2(rng.randf_range(-(half - 3), half - 3), rng.randf_range(-(half - 3), half - 3))
 		if absf(p.x) < 20 and p.y > -24 and p.y < 24:
 			continue
 		if not _is_free(p, 2.5) or _mask_at(path_mask, p.x, p.y) > 0.45 or _creek_dist(p) < 4.5:
@@ -364,10 +365,11 @@ func _border_jungle() -> void:
 	var cans: Array[Array] = [[], [], []]
 	var cores: Array = []
 	var bushes: Array[Array] = [[], [], []]
-	for i in 560:
-		var p := Vector2(rng.randf_range(-100, 100), rng.randf_range(-100, 100))
+	var far := grid_half - 20.0
+	for i in _count(560):
+		var p := Vector2(rng.randf_range(-far, far), rng.randf_range(-far, far))
 		var edge := maxf(absf(p.x), absf(p.y))
-		if edge < HALF + 1.5:
+		if edge < half + 1.5:
 			continue
 		var gy := height_at(p.x, p.y)
 		var h := rng.randf_range(12, 24)
@@ -379,11 +381,11 @@ func _border_jungle() -> void:
 			var pos := Vector3(p.x, gy + h, p.y) + off
 			cans[rng.randi() % 3].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(cr, cr * 0.7, cr)), pos))
 			cores.append(Transform3D(Basis().scaled(Vector3(cr * 0.6, cr * 0.36, cr * 0.6)), pos))
-	var steps := 170
+	var steps := int(170 * half / HALF)
 	for side in 4:
 		for i in steps:
-			var t := lerpf(-HALF - 3, HALF + 3, float(i) / steps)
-			var d := HALF + rng.randf_range(0.5, 3.5)
+			var t := lerpf(-half - 3, half + 3, float(i) / steps)
+			var d := half + rng.randf_range(0.5, 3.5)
 			var p := Vector2(t, d)
 			match side:
 				1: p = Vector2(t, -d)
@@ -407,11 +409,11 @@ func _grass() -> void:
 	blade.size = Vector3(0.14, 0.55, 0.01)
 	var tufts: Array = []
 	var cols: Array = []
-	var target := int(GRASS_BASE_COUNT * GRASS_MAX_DENSITY)
+	var target := int(_count(GRASS_BASE_COUNT) * GRASS_MAX_DENSITY * grass_scale)
 	var tries := 0
 	while tufts.size() < target and tries < target * 3:
 		tries += 1
-		var p := Vector2(rng.randf_range(-HALF, HALF), rng.randf_range(-HALF, HALF))
+		var p := Vector2(rng.randf_range(-half, half), rng.randf_range(-half, half))
 		if not _is_free(p, 0.3):
 			continue
 		var path := _mask_at(path_mask, p.x, p.y)
@@ -425,6 +427,8 @@ func _grass() -> void:
 		cols.append(Color(0.14, 0.3, 0.07).lerp(Color(0.4, 0.43, 0.14), rng.randf()))
 	grass_total = tufts.size()
 	grass_mm = _multimesh(blade, mats.grass, tufts, cols, false, 2)
+	if chunk_size > 0.0:
+		grass_mms = last_mms
 
 
 func _ferns() -> void:
@@ -433,12 +437,12 @@ func _ferns() -> void:
 		return
 	var ferns: Array = []
 	var spots: Array = tree_spots.duplicate()
-	for i in 140:
-		spots.append(Vector2(rng.randf_range(-HALF, HALF), rng.randf_range(-HALF, HALF)))
+	for i in _count(140):
+		spots.append(Vector2(rng.randf_range(-half, half), rng.randf_range(-half, half)))
 	for t in spots:
 		for k in 3:
 			var p: Vector2 = t + Vector2(rng.randf_range(-3.5, 3.5), rng.randf_range(-3.5, 3.5))
-			if not _is_free(p, 0.5) or _mask_at(path_mask, p.x, p.y) > 0.4 or absf(p.x) > HALF or absf(p.y) > HALF:
+			if not _is_free(p, 0.5) or _mask_at(path_mask, p.x, p.y) > 0.4 or absf(p.x) > half or absf(p.y) > half:
 				continue
 			var s := rng.randf_range(0.7, 1.5)
 			ferns.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s, s)), Vector3(p.x, height_at(p.x, p.y) + 0.05, p.y)))
@@ -477,21 +481,22 @@ func _kit_tree(pos: Vector3, scale_f: float) -> void:
 
 
 func _border_kit() -> void:
-	for i in 430:
-		var p := Vector2(rng.randf_range(-100, 100), rng.randf_range(-100, 100))
+	var far := grid_half - 20.0
+	for i in _count(430):
+		var p := Vector2(rng.randf_range(-far, far), rng.randf_range(-far, far))
 		var edge := maxf(absf(p.x), absf(p.y))
-		if edge < HALF + 1.5:
+		if edge < half + 1.5:
 			continue
 		if rng.randf() < 0.65:
 			_kit_add("CommonTree_%d" % rng.randi_range(1, 5), _ground_xf(p, rng.randf_range(2.2, 3.2), 0.2), "tree")
 		else:
 			_kit_add("TwistedTree_%d" % rng.randi_range(1, 5), _ground_xf(p, rng.randf_range(0.9, 1.25), 0.2), "twisted")
 	# dense undergrowth wall along the playable edge
-	var steps := 150
+	var steps := int(150 * half / HALF)
 	for side in 4:
 		for i in steps:
-			var t := lerpf(-HALF - 3, HALF + 3, float(i) / steps)
-			var d := HALF + rng.randf_range(0.5, 3.5)
+			var t := lerpf(-half - 3, half + 3, float(i) / steps)
+			var d := half + rng.randf_range(0.5, 3.5)
 			var p := Vector2(t, d)
 			match side:
 				1: p = Vector2(t, -d)
@@ -510,12 +515,12 @@ func _border_kit() -> void:
 
 func _undergrowth_kit() -> void:
 	var spots: Array = tree_spots.duplicate()
-	for i in 160:
-		spots.append(Vector2(rng.randf_range(-HALF, HALF), rng.randf_range(-HALF, HALF)))
+	for i in _count(160):
+		spots.append(Vector2(rng.randf_range(-half, half), rng.randf_range(-half, half)))
 	for t in spots:
 		for k in 3:
 			var p: Vector2 = t + Vector2(rng.randf_range(-4.0, 4.0), rng.randf_range(-4.0, 4.0))
-			if not _is_free(p, 0.5) or _mask_at(path_mask, p.x, p.y) > 0.4 or absf(p.x) > HALF or absf(p.y) > HALF:
+			if not _is_free(p, 0.5) or _mask_at(path_mask, p.x, p.y) > 0.4 or absf(p.x) > half or absf(p.y) > half:
 				continue
 			var r := rng.randf()
 			if r < 0.35:
@@ -533,9 +538,9 @@ func _undergrowth_kit() -> void:
 	# tall grass clumps and wildflowers across open ground
 	var placed := 0
 	var tries := 0
-	while placed < 3200 and tries < 12000:
+	while placed < int(_count(3200) * grass_scale) and tries < _count(12000):
 		tries += 1
-		var p := Vector2(rng.randf_range(-HALF, HALF), rng.randf_range(-HALF, HALF))
+		var p := Vector2(rng.randf_range(-half, half), rng.randf_range(-half, half))
 		if not _is_free(p, 0.4) or _mask_at(path_mask, p.x, p.y) > 0.5 or _mask_at(wet_mask, p.x, p.y) > 0.7:
 			continue
 		placed += 1
@@ -549,9 +554,9 @@ func _undergrowth_kit() -> void:
 	# pebbles scattered along the trodden trails
 	placed = 0
 	tries = 0
-	while placed < 500 and tries < 20000:
+	while placed < _count(500) and tries < _count(20000):
 		tries += 1
-		var p := Vector2(rng.randf_range(-HALF, HALF), rng.randf_range(-HALF, HALF))
+		var p := Vector2(rng.randf_range(-half, half), rng.randf_range(-half, half))
 		if _mask_at(path_mask, p.x, p.y) < 0.5 or not _is_free(p, 0.2):
 			continue
 		placed += 1

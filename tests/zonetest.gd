@@ -1,0 +1,112 @@
+extends Node
+## Campaign zone test: on each baked navmesh (one per enemy size, see
+## arena._bake_nav()), every point of interest the zone lists (zone.pois())
+## and both ammo caches are on the navmesh and reachable from the landing zone,
+## and the navmesh has no edge shared by more than two polygons (Godot logs
+## those as "edge errors" when the map syncs). Run headless, once per zone:
+##   godot --headless -- --test=zonetest --zone=jungle
+## Prints PASS / FAIL per check and exits with the number of failures.
+
+var main: Node
+var fails := 0
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_run.call_deferred()
+
+
+func _check(name: String, ok: bool, detail := "") -> void:
+	print("%s  %s%s" % ["PASS" if ok else "FAIL", name, ("  (" + detail + ")") if detail != "" else ""])
+	if not ok:
+		fails += 1
+
+
+func _run() -> void:
+	var arena: Node = main.arena
+	_check("a zone is loaded", main.Zones.current != "" and arena.has_method("pois"))
+	if fails > 0:
+		main.test_finished(fails)
+		return
+	print("Zone: %s" % main.Zones.current)
+	var pois: Dictionary = arena.pois()
+	var targets := pois.duplicate()
+	for c in get_tree().get_nodes_in_group("ammo_cache"):
+		targets["%s cache" % c.family] = c.global_position
+	var start: Vector3 = pois.landing
+	for m in arena.nav_maps:
+		var map: RID = m.map
+		var nm: NavigationMesh = m.mesh
+		var tag := "nav r %.2f x %.2f m: " % [nm.agent_radius, nm.agent_height]
+		print(tag + "%d polygons, %d vertices" % [nm.get_polygon_count(), nm.get_vertices().size()])
+		if _edge_errors(nm, tag) == 0:
+			_check(tag + "no edge shared by 3+ polygons", true)
+		# the map takes the navmesh in on a background sync; querying before it
+		# logs an engine error
+		var waited := 0
+		while waited < 600 and (NavigationServer3D.map_get_iteration_id(map) == 0
+				or NavigationServer3D.map_get_closest_point(map, start) == Vector3.ZERO):
+			await get_tree().physics_frame
+			waited += 1
+		var from := NavigationServer3D.map_get_closest_point(map, _ground(arena, start))
+		for name in targets:
+			var p: Vector3 = _ground(arena, targets[name])
+			var goal := NavigationServer3D.map_get_closest_point(map, p)
+			_check(tag + "%s is on the navmesh" % name, goal.distance_to(p) < 2.5, "%.1f m off" % goal.distance_to(p))
+			# map_get_path() gives up after 4096 polygons and returns a partial
+			# path; a zone's navmesh is much bigger than that
+			var q := NavigationPathQueryParameters3D.new()
+			q.map = map
+			q.start_position = from
+			q.target_position = goal
+			q.path_search_max_polygons = 0
+			var res := NavigationPathQueryResult3D.new()
+			NavigationServer3D.query_path(q, res)
+			var path := res.path
+			var end: Vector3 = path[path.size() - 1] if path.size() > 0 else from
+			_check(tag + "landing zone reaches %s" % name, path.size() > 1 and end.distance_to(goal) < 1.5,
+				"%d points, ends %.1f m away at %s, goal %s" % [path.size(), end.distance_to(goal), end.round(), goal.round()])
+	print("ZONETEST DONE: %d failure(s)" % fails)
+	main.test_finished(fails)
+
+
+func _ground(arena: Node, p: Vector3) -> Vector3:
+	return Vector3(p.x, maxf(p.y, arena.height_at(p.x, p.z)), p.z)
+
+
+## Edges (vertex pairs, keyed at the navigation map's 2.5 mm merge cell) that
+## three or more polygons share: the cause of Godot's "edge error" warning.
+## Prints each with its position, fails once, returns the count.
+func _edge_errors(nm: NavigationMesh, tag: String) -> int:
+	var verts := nm.get_vertices()
+	var cell := 0.25 * float(ProjectSettings.get_setting("navigation/3d/merge_rasterizer_cell_scale"))
+	var keys := PackedInt64Array()
+	keys.resize(verts.size())
+	for i in verts.size():
+		var v := verts[i]
+		keys[i] = (int(floor(v.x / cell)) & 0xFFFFF) | ((int(floor(v.y / cell)) & 0xFFFFF) << 21) | ((int(floor(v.z / cell)) & 0xFFFFF) << 42)
+	var count := {}
+	for pi in nm.get_polygon_count():
+		var poly := nm.get_polygon(pi)
+		for j in poly.size():
+			var a := keys[poly[j]]
+			var b := keys[poly[(j + 1) % poly.size()]]
+			var e := str(mini(a, b)) + ":" + str(maxi(a, b))
+			if not count.has(e):
+				count[e] = [0, verts[poly[j]], []]
+			count[e][0] += 1
+			count[e][2].append(pi)
+	var bad := 0
+	for e in count:
+		if count[e][0] > 2:
+			bad += 1
+			if bad <= 10:
+				print("  edge shared by %d polygons at %s" % [count[e][0], count[e][1]])
+				for pi in count[e][2]:
+					var pts: Array = []
+					for vi in nm.get_polygon(pi):
+						pts.append(verts[vi])
+					print("    polygon %d: %s" % [pi, pts])
+	if bad > 0:
+		_check(tag + "no edge shared by 3+ polygons", false, "%d edges" % bad)
+	return bad

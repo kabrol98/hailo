@@ -16,6 +16,9 @@ var to_spawn: Array = []
 var alive_count := 0
 var spawn_cd := 0.0
 var intermission := 5.0
+## Wave mode starts the first wave after `intermission`; the campaign starts
+## waves itself (holdouts), so it turns this off.
+var auto_start := true
 var in_wave := false
 var kills := 0
 var max_alive := 10
@@ -46,6 +49,8 @@ func _physics_process(delta: float) -> void:
 	if player == null or not player.is_alive():
 		return
 	if not in_wave:
+		if not auto_start:
+			return
 		intermission -= delta
 		if intermission <= 0.0:
 			_start_wave()
