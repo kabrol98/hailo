@@ -1178,8 +1178,9 @@ func _park_tree(p: Vector2, ground: float, sc: float) -> void:
 		_kit_add("CommonTree_%d" % rng.randi_range(1, 5), Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * sc), body.position - Vector3.UP * 0.1), "tree")
 	else:
 		_deco_mesh(m_trunk, mats.bark, Vector3(0, 1.8 * sc, 0), Vector3(0.3, 3.6, 0.3) * sc, Vector3.ZERO, body)
-		_deco_mesh(m_sph, mats.leaf_city, Vector3(0, 4.6 * sc, 0), Vector3(2.4, 2.0, 2.4) * sc, Vector3(0, rng.randf() * TAU, 0), body)
-		_deco_mesh(m_sph, mats.leaf_city, Vector3(0.8, 3.8 * sc, 0.4), Vector3(1.6, 1.4, 1.6) * sc, Vector3.ZERO, body)
+		# crowns lifted so their undersides clear the bulwark (2.7 m) at sc >= 0.9
+		_deco_mesh(m_sph, mats.leaf_city, Vector3(0, 4.6 * sc + 0.8, 0), Vector3(2.4, 2.0, 2.4) * sc, Vector3(0, rng.randf() * TAU, 0), body)
+		_deco_mesh(m_sph, mats.leaf_city, Vector3(0.8, 3.8 * sc + 0.8, 0.4), Vector3(1.6, 1.4, 1.6) * sc, Vector3.ZERO, body)
 
 
 ## Mercer Park: lawn, trees, a bandstand, benches and a fallen tree.
@@ -1312,7 +1313,10 @@ func _site() -> void:
 		for zz in [4.4, 5.6]:
 			_rod(Vector3(-49.5, yy, zz), Vector3(-40.0, yy, zz), 0.03, mats.pole)
 	_box(Vector3(9.6, 0.08, 1.3), Vector3(-44.75, s1 - 0.03, 5.0), mats.wood)
-	_box(Vector3(9.6, 0.08, 1.3), Vector3(-44.75, 1.95, 5.0), mats.wood, Vector3.ZERO, false)
+	# the lower board collides like the upper one: without a collider enemies
+	# walked through the scaffold with it at chest height. Under 2 m, it keeps
+	# every enemy's navmesh out from under it
+	_box(Vector3(9.6, 0.08, 1.3), Vector3(-44.75, 1.95, 5.0), mats.wood)
 	_deco_mesh(m_box, mats.netting, Vector3(-44.75, s1 + 1.2, 5.75), Vector3(9.6, 2.6, 0.02))
 	# tower crane
 	_crane(Vector3(-36.0, 0, 9.0))

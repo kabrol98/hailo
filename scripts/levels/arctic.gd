@@ -441,11 +441,19 @@ func _station() -> void:
 	_box(Vector3(0.6, 2.0, 2.0), Vector3(7.3, 1.0, STATION_Z - 3.6), mats.blue)
 	_light(Vector3(0, h - 0.3, STATION_Z), Color(1.0, 0.88, 0.7), 1.6, 11.0, true)
 	_light(Vector3(-5.6, h - 0.3, STATION_Z + 3.2), Color(0.5, 1.0, 0.7), 0.6, 5.0)
-	# porch roof over the front door
+	# porch roof over the front door, tucked under the roof slab and dipping
+	# a little to the front; it has no collider, so its underside stays above
+	# DOOR_CLEAR like the door header behind it (the bulwark walks under it)
+	var porch_hi := h - 0.12
+	var porch_lo := DOOR_CLEAR + 0.13
+	var porch_tilt := asin((porch_hi - porch_lo) / 2.8)
+	_box(Vector3(5.2, 0.2, 2.8), Vector3(0, (porch_hi + porch_lo) * 0.5, z1 + 1.3), mats.white, Vector3(porch_tilt, 0, 0), false)
+	var post := porch_lo + (porch_hi - porch_lo) * 0.15 - 0.1
 	for s in [-1.0, 1.0]:
-		_cyl(0.09, 2.7, Vector3(s * 2.3, 1.35, z1 + 2.3), mats.metal_dark, true)
-	_box(Vector3(5.2, 0.2, 2.8), Vector3(0, 2.8, z1 + 1.3), mats.white, Vector3(-0.08, 0, 0), false)
-	_light(Vector3(0, 2.55, z1 + 0.8), Color(1.0, 0.8, 0.55), 1.1, 9.0)
+		_cyl(0.09, post, Vector3(s * 2.3, post * 0.5, z1 + 2.3), mats.metal_dark, true)
+	# its bulb (0.12 m sphere, 0.1 m above the light) just under the roof,
+	# still above the bulwark's 2.7 m
+	_light(Vector3(0, porch_hi - 0.37, z1 + 0.8), Color(1.0, 0.8, 0.55), 1.1, 9.0)
 	# roof: radome, lattice mast and a small dish
 	_radome(Vector3(-4.2, top, STATION_Z - 0.5))
 	_radio_mast(Vector3(5.8, top, STATION_Z + 3.4), 12.0, false, mats.flag)

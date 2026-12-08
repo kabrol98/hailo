@@ -765,16 +765,32 @@ func _roof_ramp(b: Dictionary, ramp_x: float, top: float, mat: Material, width :
 	_occupy(Vector2(ramp_x, z0 - (run * 0.5 + 0.5)), Vector2(width / 2 + 1.0, run * 0.5 + 1.0))
 
 
-## A sloping canvas awning on two posts over the front door of a _shell()
-## building, with a lamp under it.
+## A canvas awning on two posts over the front door of a _shell() building,
+## with a lamp under it. The cloth has no collider (one this low in front of a
+## door would cut the bulwark's navmesh), so it stays at least DOOR_CLEAR above
+## the floor, like the door header: it runs from just under the roof slab down
+## to its front edge at about DOOR_CLEAR + 0.05. The lamp's bulb hangs just
+## under it, above the bulwark's 2.7 m.
 func _awning(b: Dictionary, cloth: Material, lamp: Color, energy: float) -> void:
 	var x: float = b.get("x", 0.0)
 	var y0: float = b.get("y0", 0.0)
+	var h: float = b.get("h", 3.4)
 	var z1: float = b.z + b.hz
+	var depth := 2.6
+	var thick := 0.04
+	# the cloth's centre line where it meets the wall, and at its front edge
+	var hi := y0 + maxf(h - 0.04, DOOR_CLEAR + 0.08)
+	var lo := y0 + DOOR_CLEAR + 0.07
+	var tilt := asin((hi - lo) / depth)
+	var zc := z1 + 1.25
+	_deco_mesh(m_box, cloth, Vector3(x, (hi + lo) * 0.5, zc), Vector3(5.4, thick, depth), Vector3(tilt, 0, 0), null, true)
+	# posts up to the underside of the cloth
+	var post_z := z1 + 2.4
+	var top := lerpf(hi, lo, (post_z - (zc - depth * 0.5 * cos(tilt))) / (depth * cos(tilt))) - thick * 0.5 - y0
 	for s in [-1.0, 1.0]:
-		_cyl(0.07, 2.6, Vector3(x + s * 2.4, y0 + 1.3, z1 + 2.4), mats.metal_dark, true)
-	_deco_mesh(m_box, cloth, Vector3(x, y0 + 2.75, z1 + 1.25), Vector3(5.4, 0.04, 2.6), Vector3(-0.22, 0, 0), null, true)
-	_light(Vector3(x, y0 + 2.5, z1 + 0.7), lamp, energy, 9.0)
+		_cyl(0.07, top, Vector3(x + s * 2.4, y0 + top * 0.5, post_z), mats.metal_dark, true)
+	# the bulb (0.12 m sphere, 0.1 m above the light) just under the cloth
+	_light(Vector3(x, y0 + DOOR_CLEAR - 0.06, z1 + 0.7), lamp, energy, 9.0)
 
 
 ## A steel desk on the ground centred on (x, z), with three screens tilted up

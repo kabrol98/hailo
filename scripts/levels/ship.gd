@@ -784,7 +784,9 @@ func _reactor() -> void:
 	var c := CORE
 	_occupy(Vector2(c.x, c.z), Vector2(8, 8))
 	var floor_y := height_at(c.x, c.z)
-	var core_y := floor_y + 5.6
+	# high enough that the near-vertical containment ring clears the bulwark
+	# (2.7 m) where it dips over the bowl: rings have no collider
+	var core_y := floor_y + 6.3
 	var core := MeshInstance3D.new()
 	core.mesh = m_sph
 	core.material_override = mats.core

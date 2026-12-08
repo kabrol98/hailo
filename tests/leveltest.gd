@@ -21,6 +21,12 @@ extends Node
 ## navmesh check below makes sure that agent is at least as big as the enemy,
 ## which keeps such spots off its navmesh, and the sweep walks each map with
 ## the tallest and the widest enemy that uses it.
+##
+## The physics checks can't see meshes without a collider (awnings, porch
+## roofs, set dressing), so a last check rays up from the reachable navmesh
+## against stand-ins for every raised mesh: nothing visual-only may hang lower
+## than the tallest enemy on that map, or its head shows through
+## (_check_overhangs()).
 
 const Levels = preload("res://scripts/levels.gd")
 const AtmosphereScript = preload("res://scripts/atmosphere.gd")
@@ -262,6 +268,7 @@ func _check_level(id: String) -> void:
 	if not enemies.is_empty():   # else measuring them already failed
 		_check_bake(id, arena)
 		await _check_clearance(id, arena, space)
+		await _check_overhangs(id, arena, space)
 	vp.queue_free()
 	await get_tree().process_frame
 
@@ -511,6 +518,203 @@ func _width(p: Vector3, floor_y: float, side: Vector3, e: Dictionary, terrain: A
 		if w < need:
 			return "%.2f m free at %.2f m up (needs %.2f), between %s" % [w, y, need, " and ".join(hits)]
 	return ""
+
+
+# ---------------------------------------------------------------- overhangs
+
+## Collision layer the overhang check puts its stand-ins for visual meshes on;
+## nothing in the game uses it.
+const VISUAL_LAYER := 1 << 19
+## navmesh sample spacing, metres
+const OVERHANG_STEP := 0.5
+## Meshes whose lowest point is less than this above the ground under them
+## stand on it (grass, bushes, crates, walls): enemies walking into those is
+## the width check's business, not this one's.
+const OVERHANG_MIN := 1.0
+## An overhang counts once it covers this many sample points (about 1 m² of
+## navmesh): lamp bulbs and the tips of cactus arms that reach a few
+## centimetres over the navmesh's edge don't.
+const OVERHANG_MIN_SAMPLES := 4
+
+
+## Nothing that has no collider (awnings, porch roofs, signs, cables, canopies)
+## may hang over a navmesh lower than the tallest enemy that paths on it: the
+## enemy walks straight through it and its head shows through the top. The
+## physics-based checks above can't see these. Every mesh in the level whose
+## bottom is more than OVERHANG_MIN above the ground gets a stand-in collider on
+## VISUAL_LAYER; then, at points OVERHANG_STEP apart over each navmesh, a ray
+## goes up from the floor to the enemy's height. A hit on a stand-in that a
+## ray on the real collision layer doesn't match is a visual-only overhang.
+func _check_overhangs(id: String, arena: Node3D, space: PhysicsDirectSpaceState3D) -> void:
+	var holder := Node3D.new()
+	arena.add_child(holder)
+	var meshes := 0
+	for n in arena.find_children("*", "GeometryInstance3D", true, false):
+		if not (n as GeometryInstance3D).is_visible_in_tree():
+			continue
+		if n is MeshInstance3D and n.mesh != null:
+			if _stand_in(arena, holder, n.mesh, n.global_transform, n):
+				meshes += 1
+		elif n is MultiMeshInstance3D and n.multimesh != null and n.multimesh.mesh != null:
+			var mm: MultiMesh = n.multimesh
+			var count := mm.instance_count if mm.visible_instance_count < 0 else mm.visible_instance_count
+			for i in count:
+				if _stand_in(arena, holder, mm.mesh, n.global_transform * mm.get_instance_transform(i), n, i):
+					meshes += 1
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	for m in arena.nav_maps:
+		var on: Array = []
+		for e in enemies:
+			if _nav_of(arena, e).get("map") == m.map:
+				on.append(e)
+		if on.is_empty():
+			continue
+		var tall := _tallest(on)
+		var h: float = tall.bottom + tall.height
+		var nm: NavigationMesh = m.mesh
+		var found := {}
+		var samples := 0
+		var seeds: Array = [_ground(arena, arena.player_spawn)]
+		for sp in arena.spawn_points:
+			seeds.append(_ground(arena, sp))
+		for p in _nav_samples(nm, seeds):
+			samples += 1
+			var floor_y := _floor_y(p, space)
+			var o := Vector3(p.x, floor_y + KNEE, p.z)
+			var q := PhysicsRayQueryParameters3D.create(o, Vector3(p.x, floor_y + h, p.z), VISUAL_LAYER)
+			q.hit_back_faces = true
+			var r := space.intersect_ray(q)
+			if r.is_empty():
+				continue
+			var vy: float = r.position.y
+			var q1 := PhysicsRayQueryParameters3D.create(o, Vector3(p.x, vy + 0.15, p.z), 1)
+			if not space.intersect_ray(q1).is_empty():
+				continue   # a real collider is there too
+			if r.collider.get_meta("bottom") - floor_y < OVERHANG_MIN:
+				continue   # stands on this floor (a lamp on a crate, a rail on a deck)
+			var key: String = r.collider.get_meta("what")
+			var clear := vy - floor_y
+			if not found.has(key) or clear < found[key].clear:
+				found[key] = {"clear": clear, "at": Vector3(p.x, floor_y, p.z), "n": found.get(key, {}).get("n", 0) + 1}
+			else:
+				found[key].n += 1
+		var lines: Array = []
+		for k in found:
+			if found[k].n < OVERHANG_MIN_SAMPLES:
+				continue
+			lines.append("%s: %.2f m up over %s (%d samples)" % [k, found[k].clear, _v(found[k].at), found[k].n])
+		lines.sort()
+		for l in lines:
+			print("    OVERHANG %s" % l)
+		_check("%s: no visual-only mesh hangs below the %s's %.2f m over the %s" % [id, tall.type, h, _nav_name(nm)],
+			lines.is_empty(), "%d sampled points, %d candidate meshes; %s" % [samples, meshes, "; ".join(lines)])
+	holder.queue_free()
+	await get_tree().physics_frame
+
+
+## Gives one mesh (instance) a static collider on VISUAL_LAYER if it hangs
+## above the ground; returns whether it did.
+func _stand_in(arena: Node3D, holder: Node3D, mesh: Mesh, xf: Transform3D, n: Node, idx := -1) -> bool:
+	var box: AABB = xf * mesh.get_aabb()
+	var c := box.get_center()
+	var ground: float = arena.height_at(c.x, c.z)
+	if box.position.y - ground < OVERHANG_MIN or box.position.y - ground > 3.5:
+		return false
+	var faces := mesh.get_faces()
+	if faces.is_empty():
+		return false
+	for i in faces.size():
+		faces[i] = xf * faces[i]
+	var sh := ConcavePolygonShape3D.new()
+	sh.set_faces(faces)
+	sh.backface_collision = true
+	var body := StaticBody3D.new()
+	body.collision_layer = VISUAL_LAYER
+	body.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	cs.shape = sh
+	body.add_child(cs)
+	var what := "%s %s" % [arena.get_path_to(n), mesh.get_class()]
+	if idx >= 0:
+		what += "[%d]" % idx
+	body.set_meta("what", "%s %.1f x %.1f x %.1f at %s" % [what, box.size.x, box.size.y, box.size.z, _v(box.get_center())])
+	body.set_meta("bottom", box.position.y)
+	holder.add_child(body)
+	return true
+
+
+## Points about OVERHANG_STEP apart over the polygons of a baked navmesh that
+## are connected to one of `seeds` (the spawns): islands on roofs and props no
+## enemy can reach don't count.
+func _nav_samples(nm: NavigationMesh, seeds: Array) -> Array:
+	var out: Array = []
+	var verts := nm.get_vertices()
+	var n := nm.get_polygon_count()
+	# polygons that share an edge are connected
+	var parent: Array = range(n)
+	var edges := {}
+	for i in n:
+		var poly := nm.get_polygon(i)
+		for k in poly.size():
+			var a: int = poly[k]
+			var b: int = poly[(k + 1) % poly.size()]
+			var key := Vector2i(mini(a, b), maxi(a, b))
+			if edges.has(key):
+				parent[_root(parent, i)] = _root(parent, edges[key])
+			else:
+				edges[key] = i
+	var keep := {}
+	for s in seeds:
+		var best := -1
+		var best_d := INF
+		for i in n:
+			var poly := nm.get_polygon(i)
+			for k in poly.size():
+				var d: float = verts[poly[k]].distance_squared_to(s)
+				if d < best_d:
+					best_d = d
+					best = i
+		if best >= 0:
+			keep[_root(parent, best)] = true
+	for i in n:
+		if not keep.has(_root(parent, i)):
+			continue
+		var poly := nm.get_polygon(i)
+		for k in range(1, poly.size() - 1):
+			var a := verts[poly[0]]
+			var b := verts[poly[k]]
+			var c := verts[poly[k + 1]]
+			var x0 := floorf(minf(a.x, minf(b.x, c.x)) / OVERHANG_STEP) * OVERHANG_STEP
+			var x1 := maxf(a.x, maxf(b.x, c.x))
+			var z0 := floorf(minf(a.z, minf(b.z, c.z)) / OVERHANG_STEP) * OVERHANG_STEP
+			var z1 := maxf(a.z, maxf(b.z, c.z))
+			var x := x0
+			while x <= x1:
+				var z := z0
+				while z <= z1:
+					var w := _bary(Vector2(x, z), Vector2(a.x, a.z), Vector2(b.x, b.z), Vector2(c.x, c.z))
+					if w.x >= 0.0 and w.y >= 0.0 and w.z >= 0.0:
+						out.append(Vector3(x, a.y * w.x + b.y * w.y + c.y * w.z, z))
+					z += OVERHANG_STEP
+				x += OVERHANG_STEP
+	return out
+
+
+func _root(parent: Array, i: int) -> int:
+	while parent[i] != i:
+		parent[i] = parent[parent[i]]
+		i = parent[i]
+	return i
+
+
+func _bary(p: Vector2, a: Vector2, b: Vector2, c: Vector2) -> Vector3:
+	var d := (b.y - c.y) * (a.x - c.x) + (c.x - b.x) * (a.y - c.y)
+	if absf(d) < 1e-9:
+		return Vector3(-1, -1, -1)
+	var u := ((b.y - c.y) * (p.x - c.x) + (c.x - b.x) * (p.y - c.y)) / d
+	var v := ((c.y - a.y) * (p.x - c.x) + (a.x - c.x) * (p.y - c.y)) / d
+	return Vector3(u, v, 1.0 - u - v)
 
 
 ## "box 3.0 x 0.6 x 0.6 rotated (0, 90, 0) at (x, y, z)"
