@@ -129,18 +129,23 @@ done
 zones=$(sed -n 's/^	"\([a-z_]*\)": {$/\1/p' scripts/campaign/zones.gd)
 for z in $zones; do
 	add "zonetest-$z" 300 'ZONETEST DONE: 0 failure' "--headless -- --test=zonetest --zone=$z"
-	add "awaretest-$z" 300 'AWARETEST DONE: 0 failure' "$BOT --test=awaretest --zone=$z --at=landing"
-	add "elitetest-$z" 300 'ELITETEST DONE: 0 failure' "$BOT --test=elitetest --zone=$z --at=landing"
-	add "objtest-$z" 300 'OBJTEST DONE: 0 failure' "$BOT --test=objtest --zone=$z --at=landing"
-	add "savetest-$z" 300 'SAVETEST DONE: 0 failure' "$BOT --test=savetest --zone=$z"
-	add "progtest-$z" 300 'PROGTEST DONE: 0 failure' "$BOT --test=progtest --zone=$z --at=landing"
-	if grep -q '^func apex()' "scripts/campaign/zones/$z.gd"; then
-		# the zone's boss fight: start, leash and death resets, weak points,
+	if [ "$z" = jungle ]; then
+		# campaign systems, tested on the jungle's own data (ids, spots):
+		# awareness, elites, objectives, the save, progression, the Brood
+		# Mother fight and world events. A zone's own systems (its boss,
+		# objective kinds, hazards) get their own tests in the zone's block.
+		add "awaretest-$z" 300 'AWARETEST DONE: 0 failure' "$BOT --test=awaretest --zone=$z --at=landing"
+		add "elitetest-$z" 300 'ELITETEST DONE: 0 failure' "$BOT --test=elitetest --zone=$z --at=landing"
+		add "objtest-$z" 300 'OBJTEST DONE: 0 failure' "$BOT --test=objtest --zone=$z --at=landing"
+		add "savetest-$z" 300 'SAVETEST DONE: 0 failure' "$BOT --test=savetest --zone=$z"
+		add "progtest-$z" 300 'PROGTEST DONE: 0 failure' "$BOT --test=progtest --zone=$z --at=landing"
+		# the boss fight: start, leash and death resets, weak points,
 		# phases, payout and save; the signature weapon's sticky spores
 		add "apextest-$z" 300 'APEXTEST DONE: 0 failure' "$BOT --test=apextest --zone=$z --at=landing"
+		# world events, blight and hazards, from just before the first dusk
+		add "eventtest-$z" 300 'EVENTTEST DONE: 0 failure' "$BOT --test=eventtest --zone=$z --at=landing --clock=0.495"
 	fi
-	# world events, blight and hazards, from just before the first dusk
-	add "eventtest-$z" 300 'EVENTTEST DONE: 0 failure' "$BOT --test=eventtest --zone=$z --at=landing --clock=0.495"
+	# zone-specific jobs go here, one block per zone
 	add "bot-hive-$z" 300 'AUTOTEST DONE: .*kills=[1-9]' "$BOT --autotest --godmode --zone=$z --at=hive_approach --track=hive.ruins --seconds=240"
 	# the campaign from the start: the bot follows the tracked objective
 	add "campaign-bot-$z" 300 'AUTOTEST DONE: .*objectives=[1-9]' "$BOT --autotest --godmode --zone=$z --seconds=300"

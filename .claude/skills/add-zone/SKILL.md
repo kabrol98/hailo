@@ -101,8 +101,11 @@ shipped id.
 2. `tools/test.sh full --only='zonetest-<id>'`: every POI reachable on both
    navmeshes, bulwark clearance, hollows. Fix the geometry; never add KNOWN
    entries.
-3. `tools/test.sh full --only='<id>'`: awaretest, objtest, savetest, progtest,
-   and the bot hive, holdout and campaign jobs.
+3. `tools/test.sh full --only='<id>'`: the bot hive, holdout and campaign
+   jobs. The system tests (awaretest, elitetest, objtest, savetest, progtest,
+   apextest, eventtest) run on the jungle only, against its ids and spots.
+   Give a zone's own systems (its boss, a new objective kind, its hazard) a
+   test of their own and add it in a `[ "$z" = <id> ]` block in tools/test.sh.
 4. Run the whole loop three times:
    `--autotest --godmode --zone=<id> --seconds=3600`. Every objective must
    complete, with `stuck=0 stalls=0` and no ERROR lines. A STUCK line names a
