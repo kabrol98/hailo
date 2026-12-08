@@ -219,6 +219,8 @@ class MapView extends Control:
 		var r := _map_rect()
 		draw_texture_rect(tex, r, false)
 		draw_rect(r, Color(0.6, 0.8, 0.5, 0.4), false, 2.0)
+		if campaign.get("blight") != null:
+			campaign.blight.draw_map(self, r, _to_map)
 		for o in campaign.outposts:
 			if not o.captured:
 				continue
@@ -436,8 +438,9 @@ func _term_wait(c: Node) -> void:
 	_row_button("DIFFICULTY:  %s   (a completion is recorded at the easiest you play)" % cur.capitalize(), func():
 		c.set_difficulty(_cycle(Difficulty.ORDER, cur))
 		_term_show("wait"))
-	var can_wait: bool = c.has_method("wait_until")
-	term_note.text = "Skip ahead. Enemies keep to their posts while you wait." if can_wait else "Waiting isn't available yet."
+	var why: String = c.wait_blocked()
+	var can_wait: bool = why == ""
+	term_note.text = "Skip ahead. Enemies keep to their posts while you wait." if can_wait else "Can't wait: " + why
 	for ph in ["dawn", "day", "dusk", "night"]:
 		var p := str(ph)
 		_row_button("WAIT UNTIL %s" % p.to_upper(), func():
@@ -445,7 +448,7 @@ func _term_wait(c: Node) -> void:
 				main.resume_game()
 			else:
 				term_note.text = "Can't wait now."
-		, not can_wait or not c.at_outpost())
+		, not can_wait)
 
 
 func _term_fly(c: Node) -> void:

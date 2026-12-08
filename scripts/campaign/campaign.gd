@@ -34,6 +34,9 @@ const Progression = preload("res://scripts/campaign/progression.gd")
 const GadgetsScript = preload("res://scripts/campaign/gadgets.gd")
 const TutorialScript = preload("res://scripts/campaign/tutorial.gd")
 const ApexScript = preload("res://scripts/campaign/apex.gd")
+const EventsScript = preload("res://scripts/campaign/events.gd")
+const BlightScript = preload("res://scripts/campaign/blight.gd")
+const HazardsScript = preload("res://scripts/campaign/hazards.gd")
 const EnemyScript = preload("res://scripts/enemy.gd")
 const AmmoCache = preload("res://scripts/ammo_cache.gd")
 const Difficulty = preload("res://scripts/difficulty.gd")
@@ -58,11 +61,6 @@ const REWARDS := {"hive": [150, 2], "holdout": [300, 2], "uplink": [100, 0], "ca
 	"nest": [100, 1], "pod": [100, 1], "intel": [0, 0]}
 const CAPSTONE_REWARD := [500, 4]
 const UNSEEN_BONUS := 0.5
-## Salvage multiplier and what happens to a dropped salvage case when you die
-## again before reaching it: keep (both stay recoverable), once (the old one is
-## lost), lost (nothing drops).
-const SALVAGE_MULT := {"easy": 1.25, "normal": 1.0, "hard": 1.0, "nightmare": 1.0}
-const DEATH_CASE := {"easy": "keep", "normal": "once", "hard": "once", "nightmare": "lost"}
 
 static var start_new := false
 
@@ -74,6 +72,10 @@ var zone := ""
 var tier := 1
 var clock: Node
 var director: Node
+## World events, blight and the zone's hazard (events.gd, blight.gd, hazards.gd).
+var events: Node
+var blight: Node
+var hazards: Node
 var objectives: Array = []
 var by_id := {}
 var hives: Array = []
@@ -191,6 +193,7 @@ func setup() -> void:
 	for o in outposts:
 		if o.captured:
 			_build_outpost(o)
+	_setup_world(d)
 	if not death_case.is_empty():
 		_drop_case_node()
 	if loaded and play_time > 300.0:
@@ -213,6 +216,30 @@ func setup() -> void:
 	_auto_track()
 	print("Campaign: zone %s, %d objectives (%d revealed), %d outposts, clock %.2f %s" % [zone, objectives.size(),
 		objectives.filter(func(o): return o.revealed).size(), outposts.size(), clock.t, clock.phase])
+
+
+## World events, blight and hazards, with their saved state from `d`.
+func _setup_world(d: Dictionary) -> void:
+	var zd: Dictionary = d.get("zone." + zone, {})
+	hazards = HazardsScript.new()
+	hazards.name = "Hazards"
+	hazards.campaign = self
+	add_child(hazards)
+	hazards.setup()
+	blight = BlightScript.new()
+	blight.name = "Blight"
+	blight.campaign = self
+	add_child(blight)
+	blight.setup()
+	blight.load_state(zd.get("blight", {}))
+	events = EventsScript.new()
+	events.name = "Events"
+	events.campaign = self
+	add_child(events)
+	events.setup()
+	events.load_state(zd.get("events", {}))
+	director.blight = blight
+	director.hazards = hazards
 
 
 func _build_objectives() -> void:
@@ -352,6 +379,8 @@ func _drive_bot() -> void:
 			goal = o
 	player.bot_goal = goal.center if goal != null else null
 	player.bot_restock = false
+	if events != null and events.drive_bot(player):
+		return   # defending a counterattack or the First Night nearby
 	if _respawning:
 		return
 	var dry: bool = player.weapons.all(func(st): return Weapons.is_empty(st))
@@ -540,6 +569,10 @@ func _reward(o: Node, lines: Array) -> void:
 		r = CAPSTONE_REWARD
 		if not capstones.has(zone):
 			capstones.append(zone)
+			# events.gd reads {zone: tier} for adaptation
+			var caps: Dictionary = flags.get("capstones", {})
+			caps[zone] = tier
+			flags["capstones"] = caps
 			lines.append("Dropship routes updated")
 	var t: int = maxi(o.tier, 1)
 	var salvage: int = int(r[0]) * t
@@ -549,7 +582,7 @@ func _reward(o: Node, lines: Array) -> void:
 		lines.append("Unseen: +%d%% salvage" % int(UNSEEN_BONUS * 100.0))
 	if salvage > 0 or cores_n > 0:
 		pay(salvage, cores_n)
-		lines.append("+%d salvage%s" % [int(round(salvage * float(SALVAGE_MULT.get(difficulty, 1.0)))),
+		lines.append("+%d salvage%s" % [int(round(salvage * float(_diff_key("salvage")))),
 			("  +%d cores" % cores_n) if cores_n > 0 else ""])
 	var grant := ""
 	if o.kind == "hive" and Progression.level(unlocks, "breacher") == 0:
@@ -566,7 +599,7 @@ func _reward(o: Node, lines: Array) -> void:
 func pay(salvage: int, cores_n := 0, why := "") -> void:
 	if salvage <= 0 and cores_n <= 0:
 		return
-	salvage = int(round(salvage * float(SALVAGE_MULT.get(difficulty, 1.0))))
+	salvage = int(round(salvage * float(_diff_key("salvage"))))
 	salvage_carried += salvage
 	cores += cores_n
 	var bits: Array = []
@@ -650,6 +683,8 @@ func travel_blocked() -> String:
 	for o in objectives:
 		if o.blocks_travel():
 			return "A boss fight is on" if o.kind == "apex" else "A holdout is running"
+	if events != null and events.travel_blocked() != "":
+		return events.travel_blocked()
 	var pp := player.global_position
 	for e in get_tree().get_nodes_in_group("enemy"):
 		if not is_instance_valid(e) or not e.alive:
@@ -867,11 +902,17 @@ func on_player_died() -> void:
 		get_tree().create_timer(RESPAWN_DELAY).timeout.connect(respawn)
 
 
+## A campaign difficulty key (difficulty.gd CAMPAIGN) for this campaign's
+## difficulty.
+func _diff_key(key: String) -> Variant:
+	return Difficulty.CAMPAIGN.get(difficulty, Difficulty.CAMPAIGN.normal)[key]
+
+
 ## Carried salvage drops in a case where the player fell (design doc
 ## "Death"). Dying again before reaching the old case loses it, except on
 ## Easy, where it's added to the new one; Nightmare drops nothing.
 func _drop_salvage() -> void:
-	var rule := str(DEATH_CASE.get(difficulty, "once"))
+	var rule := str(_diff_key("death_case"))
 	var amount := salvage_carried
 	salvage_carried = 0
 	var lost := 0
@@ -953,6 +994,55 @@ func respawn() -> void:
 	_respawning = false
 
 
+# ---------------------------------------------------------------- waiting
+
+## The outpost terminal's Wait (design doc "The clock"): skip the clock to the
+## next start of `phase` (dawn, dusk or night), stepping through the phases
+## between so pods grow and patrols return at a skipped dawn. Only at a
+## captured outpost, out of combat and with no counterattack pending; an event
+## that starts on the way (the First Night) stops the wait there. Returns
+## whether the clock moved.
+func wait_until(phase: String) -> bool:
+	var why := wait_blocked()
+	if why == "" and not phase in ["dawn", "dusk", "night", "day"]:
+		why = "No such time"
+	if why != "":
+		player.notify("CAN'T WAIT: " + why.to_upper())
+		return false
+	events.skipping = true
+	for i in ClockScript.PHASES.size():
+		var nxt: String = clock.next_phase()[1]
+		var start := 0.0
+		for ph in ClockScript.PHASES:
+			if ph[1] == nxt:
+				start = float(ph[0])
+		if start <= clock.t:
+			clock.day += 1   # past midnight
+		clock.set_time(start)
+		if nxt == phase or events.wait_blocked() != "":
+			break
+	events.skipping = false
+	print("CAMPAIGN waited until %s (clock %.3f, day %d)" % [clock.phase, clock.t, clock.day])
+	player.notify("WAITED UNTIL %s" % clock.phase.to_upper())
+	save()
+	return true
+
+
+## Why the player can't wait here and now, or "".
+func wait_blocked() -> String:
+	if player == null or not player.is_alive():
+		return "You're down"
+	var at := ""
+	for o in outposts:
+		if o.captured and _flat(o.at, player.global_position) <= OUTPOST_RADIUS:
+			at = o.id
+	if at == "":
+		return "Only at an outpost"
+	if events != null and events.wait_blocked() != "":
+		return events.wait_blocked()
+	return travel_blocked()
+
+
 func _on_phase_changed(ph: String) -> void:
 	if main.settings.get_v("flashlight_auto"):
 		player.set_flashlight(ph == "night")
@@ -990,7 +1080,8 @@ func state_dict() -> Dictionary:
 			"day": clock.day, "completion": completion(), "created": flags.get("created", Time.get_datetime_string_from_system())},
 		"player": {"zone": zone, "position": player.global_position, "health": player.health, "grenades": player.grenades,
 			"weapons": weapons, "outpost": _at_outpost},
-		"zone." + zone: {"objectives": objs, "squads": sqs, "tracked": tracked.id if tracked != null else ""},
+		"zone." + zone: {"objectives": objs, "squads": sqs, "tracked": tracked.id if tracked != null else "",
+			"events": events.save_state() if events != null else {}, "blight": blight.save_state() if blight != null else {}},
 		"log": {"intel": intel_read, "flags": flags},
 		"bank": {"salvage": salvage_banked, "carried": salvage_carried, "cores": cores, "keys": keys,
 			"loadout": loadout, "zones": zones_reached, "death_case": death_case, "injectors": player.injectors},

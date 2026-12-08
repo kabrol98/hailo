@@ -9,11 +9,12 @@
 #   quick (default)  script check, weapontest, padtest, gamerules, stucktest, and per level:
 #                    navtest, leveltest (when tests/leveltest.gd exists) and a
 #                    bot run from wave 3 (bulwarks and lancers); per campaign
-#                    zone: zonetest, awaretest, elitetest, objtest, savetest, progtest, apextest and bot runs
-#                    at its hive, through its holdout and from the start
-#                    (campaign-bot). About 40 s on an M-series Mac.
+#                    zone: zonetest, awaretest, elitetest, objtest, savetest, progtest, apextest,
+#                    eventtest and bot runs at its hive, through its holdout and from the
+#                    start (campaign-bot). About 40 s on an M-series Mac.
 #   full             quick + per level: a nightmare late-wave run and an easy
-#                    night run, and longer bot runs.
+#                    night run, and longer bot runs; per zone the whole loop
+#                    by day, from the first dusk and through a night of events.
 #   --level=a,b      only these levels (default: every id in Levels.ORDER)
 #   --only=REGEX     only jobs whose name matches (e.g. --only=navtest)
 #   -j N             parallel Godot processes (default 4)
@@ -138,6 +139,8 @@ for z in $zones; do
 		# phases, payout and save; the signature weapon's sticky spores
 		add "apextest-$z" 300 'APEXTEST DONE: 0 failure' "$BOT --test=apextest --zone=$z --at=landing"
 	fi
+	# world events, blight and hazards, from just before the first dusk
+	add "eventtest-$z" 300 'EVENTTEST DONE: 0 failure' "$BOT --test=eventtest --zone=$z --at=landing --clock=0.495"
 	add "bot-hive-$z" 300 'AUTOTEST DONE: .*kills=[1-9]' "$BOT --autotest --godmode --zone=$z --at=hive_approach --track=hive.ruins --seconds=240"
 	# the campaign from the start: the bot follows the tracked objective
 	add "campaign-bot-$z" 300 'AUTOTEST DONE: .*objectives=[1-9]' "$BOT --autotest --godmode --zone=$z --seconds=300"
@@ -145,6 +148,11 @@ for z in $zones; do
 		# the whole zone: every objective done within 40 game-minutes (the
 		# run ends when they are; ~90 s here)
 		add "campaign-loop-$z" 600 'AUTOTEST DONE: .*zone_done=true' "$BOT --autotest --godmode --zone=$z --seconds=2400"
+		# the same from just before the first dusk (the First Night at home),
+		# and from nightfall with every random event certain (a counterattack,
+		# a night hunt, pod drops) and the First Night already played
+		add "campaign-night-$z" 600 'AUTOTEST DONE: .*zone_done=true' "$BOT --autotest --godmode --zone=$z --clock=0.499 --seconds=3600"
+		add "campaign-events-$z" 600 'AUTOTEST DONE: .*zone_done=true' "$BOT --autotest --godmode --zone=$z --clock=0.599 --event-odds=1 --no-first-night --seconds=3600"
 	fi
 	add "bot-holdout-$z" 300 'HOLDOUT .* COMPLETE' "$BOT --autotest --godmode --zone=$z --at=holdout --holdout --seconds=360"
 done

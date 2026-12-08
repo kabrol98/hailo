@@ -156,7 +156,7 @@ const REFLECT_SPEED := 42.0
 var elite := ""
 var name_tag: Label3D
 ## Seconds of warden boost left (set by a warden nearby).
-var shield_boost := 0.0
+var warded_t := 0.0
 ## A small stalker a splitter burst into: no drops.
 var minion := false
 var _since_hit := 99.0
@@ -217,6 +217,10 @@ var alert_in := -1.0
 var alert_pos := Vector3.ZERO
 ## Set by the director 90-150 m out: calm enemies update at 2 Hz.
 var think_slow := false
+## Campaign hazards, set by campaign/director.gd (1.0 in wave mode): sight
+## range (spore fog) and shield recharge (blight) multipliers.
+var sight_mult := 1.0
+var shield_boost := 1.0
 var _slow_acc := 0.0
 var _pause_t := 0.0
 var _sweep_t := 0.0
@@ -1044,10 +1048,10 @@ func _timers(delta: float) -> void:
 	vocal_cd -= delta
 	shield_delay -= delta
 	if shield_delay <= 0.0 and shield < max_shield:
-		# a warden nearby (campaign elites) speeds the recharge up
-		shield = minf(max_shield, shield + shield_rate * (WARDEN_BOOST if shield_boost > 0.0 else 1.0) * delta)
-	if shield_boost > 0.0:
-		shield_boost -= delta
+		# a warden nearby (campaign elites) and blight (director.gd) speed it up
+		shield = minf(max_shield, shield + shield_rate * shield_boost * (WARDEN_BOOST if warded_t > 0.0 else 1.0) * delta)
+	if warded_t > 0.0:
+		warded_t -= delta
 	if flash_t > 0.0:
 		flash_t -= delta
 	skin_mat.set_shader_parameter("flash", 1.0 if flash_t > 0.0 else 0.0)
@@ -1094,7 +1098,7 @@ func sight_range() -> float:
 		r *= 1.4 if lit else 0.6
 	if awareness == "dormant":
 		r *= 0.35
-	return r
+	return r * sight_mult
 
 
 ## Whether the player is inside its sight range and view cone (the ray test
@@ -1710,7 +1714,7 @@ func _ward(delta: float) -> void:
 		_warded.clear()
 		for e in get_tree().get_nodes_in_group("enemy"):
 			if e != self and e.alive and global_position.distance_to((e as Node3D).global_position) <= WARDEN_RANGE:
-				e.shield_boost = 0.5
+				e.warded_t = 0.5
 				_warded.append(e)
 	if _tether_mat == null:
 		_tether_mat = StandardMaterial3D.new()

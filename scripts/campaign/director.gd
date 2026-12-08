@@ -26,6 +26,9 @@ var enabled := true
 var kills := 0
 ## The navigation maps have synced (enemies can spawn).
 var nav_ready := false
+## Blight (shield recharge) and hazards (spore-fog sight), set by campaign.gd.
+var blight: Node
+var hazards: Node
 var _t := 0.0
 
 
@@ -77,7 +80,10 @@ func _physics_process(delta: float) -> void:
 		if NavigationServer3D.map_get_iteration_id(map) == 0:
 			return
 		nav_ready = true
-	if player == null or not is_instance_valid(player) or not enabled:
+	if player == null or not is_instance_valid(player):
+		return
+	_world_effects()
+	if not enabled:
 		return
 	var pp := player.global_position
 	if main.autotest and Engine.get_physics_frames() % 600 < 30:
@@ -106,6 +112,20 @@ func _physics_process(delta: float) -> void:
 		for e in sq.members:
 			if is_instance_valid(e):
 				e.think_slow = _flat(e.global_position, pp) > SquadScript.FULL
+
+
+## Every live Thorn enemy (squads, objectives' and waves'): shields recharge
+## faster inside blight, and spore fog halves sight (theirs or the player's).
+func _world_effects() -> void:
+	var fogged: bool = hazards != null and hazards.in_fog(player.global_position)
+	for e in get_tree().get_nodes_in_group("enemy"):
+		if not e.alive:
+			continue
+		var p: Vector3 = e.global_position
+		if blight != null:
+			e.shield_boost = blight.shield_mult(p)
+		if hazards != null:
+			e.sight_mult = hazards.SIGHT if fogged or hazards.in_fog(p) else 1.0
 
 
 ## Autotest: one line on what the campaign's enemies are doing.
