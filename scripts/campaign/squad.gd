@@ -12,8 +12,15 @@ extends RefCounted
 ##
 ## Spec (from the zone script's squads()):
 ##   {id, home: Vector3, leash: float, tier: int,
-##    members: [{type, post: Vector3, yaw: float, route: [Vector3, ...]}]}
-## A post's y is ignored: members stand on the ground there.
+##    members: [{type, post: Vector3, yaw: float, route: [Vector3, ...],
+##               elite: "<modifier>" (optional: forces one)}]}
+## A post's y is ignored: members stand on the ground there. Types include
+## the campaign's howler and (stationary) sentry.
+##
+## Elites (design doc "Elites"): each roster entry carries "elite" (a
+## modifier or ""), rolled once per member from the squad's threat tier
+## (ELITE_CHANCE) unless the spec forces one. It lives on the roster entry, so
+## it survives despawn / respawn and the save.
 
 signal member_entered_combat(e: Node)
 signal member_killed(e: Node)
@@ -24,6 +31,9 @@ const ACTIVATE := 150.0
 const DEACTIVATE := 170.0
 const COMBAT_KEEP := 200.0
 const FULL := 90.0
+## Chance a member is an elite, by threat level 0..6 (design doc "Threat
+## level": none at 1, 3% at 2 ... 18% at 6).
+const ELITE_CHANCE := [0.0, 0.0, 0.03, 0.06, 0.10, 0.14, 0.18]
 
 var id := ""
 var home := Vector3.ZERO
@@ -59,10 +69,50 @@ func restore() -> void:
 	despawn()
 	roster.clear()
 	for m in original:
-		roster.append((m as Dictionary).duplicate())
+		var r := (m as Dictionary).duplicate()
+		r["elite"] = _elite_for(r)
+		roster.append(r)
 
 
-## [{i, hp}] for each member still alive (hp only when hurt).
+static func elite_chance(threat: int) -> float:
+	return ELITE_CHANCE[clampi(threat, 0, ELITE_CHANCE.size() - 1)]
+
+
+## A member's elite modifier: forced by its spec, else rolled at the squad's
+## tier. The roll is seeded by squad id, member and tier, so it is the same
+## every time the zone loads (a reload can't reroll an elite away).
+func _elite_for(m: Dictionary) -> String:
+	if m.has("elite"):
+		return str(m.elite)
+	return roll_elite("%s#%d" % [id, int(m.get("i", 0))], str(m.type), tier)
+
+
+static func roll_elite(key: String, type: String, threat: int) -> String:
+	var mods := EnemyScript.elite_mods_for(type)
+	var chance := elite_chance(threat)
+	if mods.is_empty() or chance <= 0.0:
+		return ""
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%s#%d" % [key, threat])
+	if rng.randf() >= chance:
+		return ""
+	return mods[rng.randi() % mods.size()]
+
+
+## Make member `i` (its index in the spec) an elite for good (a hive making
+## sure it has one).
+func force_elite(i: int, mod: String) -> void:
+	for list in [original, roster]:
+		for m in list:
+			if int(m.i) == i:
+				m["elite"] = mod
+
+
+func elites() -> Array:
+	return roster.filter(func(m): return str(m.get("elite", "")) != "")
+
+
+## [{i, hp, elite}] for each member still alive (hp only when hurt).
 func save_state() -> Array:
 	if spawned:
 		# survivors' health is on the live nodes
@@ -72,7 +122,7 @@ func save_state() -> Array:
 				m["hp"] = e.health
 	var out: Array = []
 	for m in roster:
-		var d := {"i": int(m.i)}
+		var d := {"i": int(m.i), "elite": str(m.get("elite", ""))}
 		if m.has("hp"):
 			d["hp"] = float(m.hp)
 		out.append(d)
@@ -89,6 +139,8 @@ func load_state(list: Array) -> void:
 		var m: Dictionary = (original[i] as Dictionary).duplicate()
 		if d.has("hp"):
 			m["hp"] = float(d.hp)
+		# saves from before elites carry none: roll them as a new zone would
+		m["elite"] = str(d.elite) if d.has("elite") else _elite_for(m)
 		roster.append(m)
 
 
@@ -117,6 +169,7 @@ func spawn(parent: Node, player: Node3D, arena: Node) -> void:
 	for m in roster:
 		var e := EnemyScript.new()
 		e.setup(m.type, stat_wave())
+		e.make_elite(str(m.get("elite", "")))
 		e.player = player
 		e.aware = true
 		e.squad = self

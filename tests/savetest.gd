@@ -88,8 +88,10 @@ func _run() -> void:
 	var sq = camp.director.by_id["west_camp"]
 	sq.roster.remove_at(0)
 	sq.roster[0]["hp"] = 31.0
+	sq.roster[1]["elite"] = "cloaked"   # as if it had rolled one
 	var hive: Node = camp.by_id["jungle.hive.ruins"]
 	hive.pods[1].take_damage(1e6, "explosive", Vector3.ZERO, null)
+	hive.alarms[0].take_damage(1e6, "explosive", Vector3.ZERO, null)
 	camp.clock.set_time(0.37)
 	camp.track(camp.by_id["jungle.uplink.east"])
 	player.health = 63.0
@@ -113,6 +115,9 @@ func _run() -> void:
 	_check("loaded: kills stand and survivors keep their health", c2.director.by_id["west_camp"].size() == 2
 		and float(c2.director.by_id["west_camp"].roster[0].hp) == 31.0)
 	_check("loaded: a broken pod stays broken", c2.by_id["jungle.hive.ruins"].pods.size() == 2)
+	_check("loaded: a broken alarm spore stays broken", c2.by_id["jungle.hive.ruins"].live_alarms().size() == 1)
+	_check("loaded: elites stay elite (rolled or forced)", c2.director.by_id["west_camp"].roster[1].elite == "cloaked"
+		and c2.director.by_id["hive_core"].roster[1].elite == "warden")
 	c2.queue_free()
 	await get_tree().physics_frame
 

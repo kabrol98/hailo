@@ -9,7 +9,7 @@
 #   quick (default)  script check, weapontest, padtest, gamerules, stucktest, and per level:
 #                    navtest, leveltest (when tests/leveltest.gd exists) and a
 #                    bot run from wave 3 (bulwarks and lancers); per campaign
-#                    zone: zonetest, awaretest, objtest, savetest and bot runs
+#                    zone: zonetest, awaretest, elitetest, objtest, savetest and bot runs
 #                    at its hive, through its holdout and from the start
 #                    (campaign-bot). About 40 s on an M-series Mac.
 #   full             quick + per level: a nightmare late-wave run and an easy
@@ -129,6 +129,7 @@ zones=$(sed -n 's/^	"\([a-z_]*\)": {$/\1/p' scripts/campaign/zones.gd)
 for z in $zones; do
 	add "zonetest-$z" 300 'ZONETEST DONE: 0 failure' "--headless -- --test=zonetest --zone=$z"
 	add "awaretest-$z" 300 'AWARETEST DONE: 0 failure' "$BOT --test=awaretest --zone=$z --at=landing"
+	add "elitetest-$z" 300 'ELITETEST DONE: 0 failure' "$BOT --test=elitetest --zone=$z --at=landing"
 	add "objtest-$z" 300 'OBJTEST DONE: 0 failure' "$BOT --test=objtest --zone=$z --at=landing"
 	add "savetest-$z" 300 'SAVETEST DONE: 0 failure' "$BOT --test=savetest --zone=$z"
 	add "bot-hive-$z" 300 'AUTOTEST DONE: .*kills=[1-9]' "$BOT --autotest --godmode --zone=$z --at=hive_approach --track=hive.ruins --seconds=240"

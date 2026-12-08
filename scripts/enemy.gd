@@ -1,9 +1,18 @@
 extends CharacterBody3D
-## "The Thorn" — biomechanical jungle invaders. Four types:
+## "The Thorn" — biomechanical jungle invaders. Four wave types:
 ##  stalker  : fast melee leaper, no shield
 ##  trooper  : shielded, fires plasma bursts, strafes, retreats to recharge
 ##  bulwark  : heavy, huge shield, lobs explosive mortar blobs, ground slam
 ##  lancer   : long-range charged beam with a visible targeting laser
+## and two campaign-only ones (design doc "New enemy types"):
+##  howler   : unarmed and fast; on spotting the player it runs to its hive's
+##             nearest alarm spore and puts the hive on full alert
+##  sentry   : a stationary Thorn growth that spits bolts across a 180 deg arc
+##             in front of it, with a glowing weak point on its back; it never
+##             walks (no navmesh), but is an enemy like any other (group
+##             "enemy", squads, kill salvage)
+## Campaign enemies can also be elites (make_elite(): one modifier, gold
+## veins, a name tag, 3x score).
 
 signal died(enemy)
 
@@ -108,6 +117,74 @@ var _hover := 0.0
 var weapon_id := ""
 var gun: Node3D
 var gun_muzzle: Node3D
+## The glow light every body carries (elites turn it gold).
+var glow_light: OmniLight3D
+
+# ------------------------------------------------ elites (campaign only)
+## Modifier -> the types that can carry it (squad.gd rolls from these).
+const ELITE_MODS := {
+	"regenerating": ["stalker", "trooper", "bulwark", "lancer"],
+	"warden": ["trooper", "bulwark", "lancer"],
+	"splitter": ["stalker"],
+	"cloaked": ["stalker", "trooper", "lancer"],
+	"volatile": ["stalker", "trooper", "bulwark"],
+	"reflective": ["trooper", "bulwark", "lancer"],
+}
+const ELITE_GOLD := Color(1.0, 0.74, 0.18)
+const ELITE_SCORE := 3
+## Regenerating: 3% of max health a second once 3 s pass without damage.
+const REGEN_DELAY := 3.0
+const REGEN_RATE := 0.03
+## Warden: allies this close recharge shields this much faster.
+const WARDEN_RANGE := 10.0
+const WARDEN_BOOST := 1.5
+## Splitter: bursts into this many small stalkers.
+const SPLIT_COUNT := 3
+const SPLIT_HP := 0.35
+const SPLIT_SCALE := 0.62
+## Cloaked: nearly invisible beyond this range.
+const CLOAK_NEAR := 15.0
+const CLOAK_FAR_ALPHA := 0.94
+## Volatile: blows up this long after death, like a bulwark's spore.
+const VOLATILE_FUSE := 1.2
+const VOLATILE_RADIUS := 3.6
+const VOLATILE_DAMAGE := 42.0
+## Reflective: a plasma hit on its shield comes back at this share of damage.
+const REFLECT_DAMAGE := 0.6
+const REFLECT_SPEED := 42.0
+## "" or one of ELITE_MODS.
+var elite := ""
+var name_tag: Label3D
+## Seconds of warden boost left (set by a warden nearby).
+var shield_boost := 0.0
+## A small stalker a splitter burst into: no drops.
+var minion := false
+var _since_hit := 99.0
+var _warden_t := 0.0
+var _warded: Array = []
+var _tethers: Array = []
+var _tether_mat: StandardMaterial3D
+var _cloak := 0.0
+var _cloak_t := 0.0
+var _cloak_meshes: Array = []
+
+# ------------------------------------------------ howler / sentry
+## Howler: the hive whose alarm spores it runs to (else its squad's owner).
+var alarm_hive: Node = null
+## Howler: it has raised the alarm (it then keeps its distance).
+var howled := false
+var _alarm_run := false
+var _sac: Node3D
+## Sentry: the head that turns within its arc, where its bolts leave, and the
+## weak point on its back.
+var turret: Node3D
+var mouth: Node3D
+var weak_point: Node3D
+var _weak_mat: StandardMaterial3D
+const SENTRY_ARC := PI / 2.0     # either side of its facing: a 180 deg arc
+const SENTRY_RANGE := 40.0
+const WEAK_REACH := 0.55
+const WEAK_MULT := 3.0
 
 # ------------------------------------------------ awareness (campaign only)
 ## Wave mode leaves `aware` off: every enemy is in combat from the start and
@@ -234,6 +311,29 @@ func setup(t: String, w: int) -> void:
 			score_value = 250
 			min_range = 22.0
 			max_range = 48.0
+		"howler":
+			max_health = 60.0
+			max_shield = 0.0
+			speed = 8.0
+			accel = 36.0
+			radius = 0.4
+			height = 1.6
+			head_y = 1.35
+			score_value = 150
+			min_range = 14.0
+			max_range = 30.0
+		"sentry":
+			max_health = 300.0
+			max_shield = 0.0
+			speed = 0.0
+			accel = 0.0
+			radius = 0.8
+			height = 2.4
+			head_y = 1.9
+			score_value = 300
+			# holding in range of anything it can see (stuck_watch: busy)
+			min_range = 0.0
+			max_range = 100.0
 	max_health *= Difficulty.v("hp")
 	max_shield *= Difficulty.v("hp")
 	dmg_mult *= Difficulty.v("dmg")
@@ -272,11 +372,15 @@ func _ready() -> void:
 	add_child(agent)
 	_build_visual()
 	_arm()
+	if minion:
+		visual.scale = Vector3.ONE * SPLIT_SCALE
 	goal = global_position
 	if aware:
 		add_to_group("aware")
 		known_pos = global_position
 		_make_marker()
+	if elite != "":
+		_elite_look()
 	if type == "bulwark":
 		Sfx.play_at(self, "roar", global_position, 6.0, 0.9)
 
@@ -408,9 +512,15 @@ func _build_visual() -> void:
 			beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			beam_root.add_child(beam)
 			beam_root.visible = false
+		"howler":
+			glow_col = Color(0.25, 1.0, 0.85)
+			_build_howler(dark, glow_col)
+		"sentry":
+			glow_col = Color(1.0, 0.62, 0.12)
+			_build_sentry(dark, glow_col)
 	skin_mat.set_shader_parameter("glow", glow_col)
 	dark_mat.set_shader_parameter("glow", glow_col)
-	if ModelKit.enabled:
+	if ModelKit.enabled and ModelKit.ENEMIES.has(type):
 		_use_kit_model(glow_col)
 	var l := OmniLight3D.new()
 	l.light_color = glow_col
@@ -418,6 +528,7 @@ func _build_visual() -> void:
 	l.omni_range = 2.5
 	l.position = Vector3(0, head_y, -0.4)
 	visual.add_child(l)
+	glow_light = l
 	if max_shield > 0.0:
 		shell = MeshInstance3D.new()
 		shell.mesh = M_SPH
@@ -431,6 +542,77 @@ func _build_visual() -> void:
 		shell.material_override = shell_mat
 		shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(shell)
+
+
+## The howler: a lean, long-legged runner leaning forward on a long neck,
+## with a swollen glowing throat sac it screams through and a crest of quills.
+## Teal where the stalker is amber, upright where it is low.
+func _build_howler(dark: ShaderMaterial, glow_col: Color) -> void:
+	skin_mat.set_shader_parameter("albedo", Color(0.15, 0.2, 0.18))
+	dark.set_shader_parameter("albedo", Color(0.05, 0.08, 0.07))
+	glow_mat.albedo_color = glow_col * 3.0
+	_part(visual, M_CAP, skin_mat, Vector3(0, 1.02, 0.08), Vector3(0.36, 0.3, 0.32), Vector3(-0.65, 0, 0))
+	_part(visual, M_CAP, skin_mat, Vector3(0, 1.28, -0.24), Vector3(0.13, 0.2, 0.13), Vector3(-1.0, 0, 0))
+	var head := _part(visual, M_SPH, skin_mat, Vector3(0, 1.4, -0.48), Vector3(0.24, 0.2, 0.36))
+	head.name = "Head"
+	# snout, pointing forward (-z)
+	_part(visual, M_CONE, dark, Vector3(0, 1.36, -0.72), Vector3(0.12, 0.26, 0.1), Vector3(-PI / 2, 0, 0))
+	# the throat sac: pulses while it runs for an alarm spore
+	_sac = _part(visual, M_SPH, glow_mat, Vector3(0, 1.14, -0.4), Vector3.ONE * 0.3)
+	_sac.name = "Sac"
+	for s in [-1.0, 1.0]:
+		_part(visual, M_SPH, glow_mat, Vector3(0.09 * s, 1.47, -0.6), Vector3.ONE * 0.06)
+	for i in 4:
+		_part(visual, M_CONE, dark, Vector3(0, 1.56 - i * 0.12, -0.36 + i * 0.17), Vector3(0.06, 0.34, 0.06), Vector3(0.9, 0, 0))
+	for s in [-1.0, 1.0]:
+		var hip := _pivot(visual, Vector3(0.15 * s, 0.8, 0.12))
+		_part(hip, M_BOX, dark, Vector3(0, -0.4, 0.04), Vector3(0.09, 0.82, 0.1), Vector3(0.2, 0, 0))
+		legs.append(hip)
+		var sh := _pivot(visual, Vector3(0.22 * s, 1.16, -0.14))
+		_part(sh, M_BOX, dark, Vector3(0, -0.24, 0), Vector3(0.06, 0.48, 0.06))
+		arms.append(sh)
+
+
+## The Thorn sentry: a root mound and a trunk with a turning head that spits
+## bolts from a glowing mouth; a bright sac on its back is the weak point.
+func _build_sentry(dark: ShaderMaterial, glow_col: Color) -> void:
+	skin_mat.set_shader_parameter("albedo", Color(0.2, 0.13, 0.09))
+	dark.set_shader_parameter("albedo", Color(0.08, 0.05, 0.04))
+	glow_mat.albedo_color = glow_col * 3.0
+	_part(visual, M_SPH, skin_mat, Vector3(0, 0.2, 0), Vector3(2.0, 0.8, 2.0))
+	for i in 7:
+		var a := TAU * i / 7.0 + 0.3
+		var d := Vector3(cos(a), 0, sin(a))
+		var root := _part(visual, M_CONE, dark, d * 0.95 + Vector3.UP * 0.3, Vector3(0.22, 0.9, 0.22))
+		root.rotation = Vector3(0, atan2(d.x, d.z), 0)
+		root.rotate_object_local(Vector3.RIGHT, 1.15)
+	_part(visual, M_CAP, skin_mat, Vector3(0, 1.1, 0), Vector3(0.6, 0.62, 0.6))
+	for i in 3:
+		_part(visual, M_CONE, dark, Vector3(0.28 * (i - 1), 1.0 + 0.15 * i, -0.25), Vector3(0.1, 0.4, 0.1), Vector3(-0.8, 0, 0.3 * (i - 1)))
+	turret = _pivot(visual, Vector3(0, 1.8, 0))
+	var head := _part(turret, M_SPH, skin_mat, Vector3.ZERO, Vector3(0.78, 0.62, 0.9))
+	head.name = "Head"
+	_part(turret, M_SPH, glow_mat, Vector3(0, -0.02, -0.4), Vector3(0.26, 0.2, 0.14))
+	for i in 6:
+		var a := TAU * i / 6.0
+		_part(turret, M_CONE, dark, Vector3(cos(a) * 0.2, sin(a) * 0.16 - 0.02, -0.42), Vector3(0.06, 0.22, 0.06), Vector3(-PI / 2 + sin(a) * 0.5, 0, -cos(a) * 0.5))
+	for s in [-1.0, 1.0]:
+		_part(turret, M_SPH, glow_mat, Vector3(0.2 * s, 0.17, -0.3), Vector3.ONE * 0.07)
+	for i in 4:
+		_part(turret, M_CONE, dark, Vector3(0.18 * (i - 1.5), 0.3, 0.1), Vector3(0.08, 0.36, 0.08), Vector3(0.5, 0, 0.25 * (i - 1.5)))
+	mouth = _pivot(turret, Vector3(0, -0.02, -0.56))
+	# the weak point: a bright pulsing sac on its back, where the arc can't turn
+	_weak_mat = StandardMaterial3D.new()
+	_weak_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_weak_mat.albedo_color = Color(1.0, 0.25, 0.1) * 4.0
+	weak_point = _part(visual, M_SPH, _weak_mat, Vector3(0, 1.45, 0.5), Vector3(0.5, 0.56, 0.42))
+	weak_point.name = "WeakPoint"
+	var wl := OmniLight3D.new()
+	wl.light_color = Color(1.0, 0.3, 0.1)
+	wl.light_energy = 0.8
+	wl.omni_range = 2.2
+	wl.position = Vector3(0, 0, 0.6)
+	weak_point.add_child(wl)
 
 
 ## Gives the enemy its weapon model: in the robot's hand (or slung under its
@@ -529,6 +711,14 @@ func _anim_loop(key: String, speed := 1.0, blend := 0.2) -> void:
 func take_damage(amount: float, kind: String, from: Vector3, hit_pos = null) -> String:
 	if not alive:
 		return ""
+	if elite == "reflective" and kind == "plasma" and shield > 0.0:
+		return _reflect(amount, from, hit_pos)
+	_since_hit = 0.0
+	# a sentry's weak point (counts as a headshot for the hit marker)
+	var weak: bool = weak_point != null and hit_pos is Vector3 \
+		and (hit_pos as Vector3).distance_to(weak_point.global_position) < WEAK_REACH
+	if weak:
+		amount *= WEAK_MULT
 	var ms := 1.0
 	var mh := 1.0
 	match kind:
@@ -540,8 +730,8 @@ func take_damage(amount: float, kind: String, from: Vector3, hit_pos = null) -> 
 			mh = 0.7
 		"melee":
 			ms = 1.2
-	var headshot := false
-	if hit_pos is Vector3 and kind == "ballistic" and shield <= 0.0:
+	var headshot := weak
+	if hit_pos is Vector3 and kind == "ballistic" and shield <= 0.0 and type != "sentry":
 		if (hit_pos as Vector3).y > global_position.y + head_y - 0.15:
 			amount *= 2.5
 			headshot = true
@@ -591,6 +781,8 @@ func _shield_break() -> void:
 
 
 func apply_knockback(v: Vector3) -> void:
+	if type == "sentry":
+		return   # rooted
 	knock += v * (0.3 if type == "bulwark" else 1.0)
 
 
@@ -598,6 +790,8 @@ func _die(_from: Vector3) -> void:
 	alive = false
 	if marker != null:
 		marker.visible = false
+	if elite != "":
+		_elite_died()
 	remove_from_group("aware")
 	if squad != null:
 		squad.member_died(self)
@@ -636,6 +830,8 @@ func _die(_from: Vector3) -> void:
 
 
 func _drop() -> void:
+	if minion:
+		return
 	_drop_weapon()
 	var r := randf() / Difficulty.v("drops")
 	var k := ""
@@ -646,6 +842,8 @@ func _drop() -> void:
 		k = "grenade"
 	elif r < 0.55 + bonus * 2.0:
 		k = "health"
+	if k == "" and elite != "":
+		k = "ammo"   # an elite always leaves something
 	if k == "":
 		return
 	var p := PickupScript.new()
@@ -700,6 +898,11 @@ func _physics_process(delta: float) -> void:
 	elif aware:
 		_slow_acc = 0.0
 		_aware(delta, dist, player_alive)
+	if elite != "":
+		_elite_tick(delta, dist)
+	if type == "sentry":
+		_sentry(delta, dist, to_p, player_alive)
+		return
 	if player_alive and awareness == "combat":
 		_think(delta, dist, to_p)
 	elif not aware or not player_alive:
@@ -841,7 +1044,10 @@ func _timers(delta: float) -> void:
 	vocal_cd -= delta
 	shield_delay -= delta
 	if shield_delay <= 0.0 and shield < max_shield:
-		shield = minf(max_shield, shield + shield_rate * delta)
+		# a warden nearby (campaign elites) speeds the recharge up
+		shield = minf(max_shield, shield + shield_rate * (WARDEN_BOOST if shield_boost > 0.0 else 1.0) * delta)
+	if shield_boost > 0.0:
+		shield_boost -= delta
 	if flash_t > 0.0:
 		flash_t -= delta
 	skin_mat.set_shader_parameter("flash", 1.0 if flash_t > 0.0 else 0.0)
@@ -903,6 +1109,8 @@ func _could_see(dist: float, to_p: Vector3) -> bool:
 		return true
 	var fwd := -global_transform.basis.z
 	var cone := SIGHT_CONE if awareness in ["dormant", "guard", "patrol", "return"] else 0.0
+	if type == "sentry":
+		cone = 0.0   # its whole front half, never behind it
 	return Vector3(fwd.x, 0, fwd.z).normalized().dot(to_p / dist) >= cone
 
 
@@ -938,7 +1146,7 @@ func _aware(delta: float, dist: float, player_alive: bool) -> void:
 			_set_awareness("return")
 		elif far and unseen_t > 2.0:
 			_set_awareness("return")
-		elif unseen_t > UNSEEN_SEARCH:
+		elif unseen_t > UNSEEN_SEARCH and not _alarm_run:   # a howler on its way to a spore keeps running
 			_set_awareness("search")
 		return
 	if los and player_alive:
@@ -993,6 +1201,7 @@ func _set_awareness(s: String) -> void:
 		unseen_t = 0.0
 		state = "fight"
 	else:
+		_alarm_run = false
 		# drop whatever attack was under way
 		burst_left = 0
 		charge_t = 0.0
@@ -1143,6 +1352,12 @@ func _think(_delta: float, dist: float, to_p: Vector3) -> void:
 	var ppos: Vector3 = player.global_position if not aware or los else known_pos
 	if aware:
 		ppos = _reachable(ppos)
+	if type == "howler":
+		_alarm_run = _run_to_alarm()
+		if _alarm_run:
+			return
+		# no spore to run to (or the alarm is raised): it keeps its distance
+		# like a trooper, with nothing to shoot
 	match type:
 		"stalker":
 			goal = ppos
@@ -1283,6 +1498,8 @@ func _combat(delta: float, dist: float) -> void:
 
 
 func _muzzle() -> Vector3:
+	if mouth != null:
+		return mouth.global_position
 	if gun_muzzle != null and is_instance_valid(gun_muzzle) and gun.visible:
 		return gun_muzzle.global_position
 	if not model.is_empty():
@@ -1384,6 +1601,9 @@ func _animate(delta: float) -> void:
 	for i in arms.size():
 		(arms[i] as Node3D).rotation.x = -sin(walk_t + (PI if i % 2 == 0 else 0.0)) * 0.3 * ratio
 	visual.position.y = absf(sin(walk_t)) * 0.05 * ratio
+	if _sac != null:
+		# the howler's throat sac swells as it runs for a spore
+		_sac.scale = Vector3.ONE * (0.3 + (0.08 + 0.06 * sin(walk_t * 3.0) if _alarm_run else 0.02 * sin(walk_t)))
 	if leaping:
 		visual.rotation.x = 0.3
 	else:
@@ -1409,3 +1629,361 @@ func _animate_kit(delta: float) -> void:
 		_anim_loop("walk", clampf(hv / 2.4, 0.6, 1.8))
 	else:
 		_anim_loop("run", clampf(hv / 6.0, 0.7, 1.6))
+
+
+# ---------------------------------------------------------------- elites
+
+## The modifiers a type can carry (none for howlers and sentries).
+static func elite_mods_for(t: String) -> Array:
+	var out: Array = []
+	for m in ELITE_MODS:
+		if (ELITE_MODS[m] as Array).has(t):
+			out.append(m)
+	return out
+
+
+## Makes this enemy an elite with modifier `mod` (a key of ELITE_MODS): gold
+## veins, a name tag ("Regenerating Trooper"), 3x score; the campaign director
+## pays 3x salvage for it and it always drops a pickup. Call it before or
+## after the enemy joins the tree. Unknown modifiers are ignored.
+func make_elite(mod: String) -> void:
+	if elite != "" or not ELITE_MODS.has(mod):
+		return
+	elite = mod
+	score_value *= ELITE_SCORE
+	if visual != null:
+		_elite_look()
+
+
+## "Regenerating Trooper"
+func elite_name() -> String:
+	return "%s %s" % [elite.capitalize(), type.capitalize()]
+
+
+func _elite_look() -> void:
+	skin_mat.set_shader_parameter("glow", ELITE_GOLD)
+	skin_mat.set_shader_parameter("glow_amount", 1.5)
+	dark_mat.set_shader_parameter("glow", ELITE_GOLD)
+	glow_mat.albedo_color = ELITE_GOLD * 3.0
+	if not model.is_empty() and model.overlay != null:
+		(model.overlay as ShaderMaterial).set_shader_parameter("glow", ELITE_GOLD)
+	if glow_light != null:
+		glow_light.light_color = ELITE_GOLD
+		glow_light.light_energy = 1.0
+	name_tag = Label3D.new()
+	name_tag.text = elite_name()
+	name_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	name_tag.pixel_size = 0.009
+	name_tag.font_size = 30
+	name_tag.outline_size = 8
+	name_tag.modulate = ELITE_GOLD
+	name_tag.outline_modulate = Color(0.1, 0.05, 0.0, 0.9)
+	name_tag.visibility_range_end = 32.0
+	name_tag.position = Vector3.UP * (height * (SPLIT_SCALE if minion else 1.0) + 0.3)
+	add_child(name_tag)
+	if elite == "cloaked":
+		_cloak_meshes = visual.find_children("*", "GeometryInstance3D", true, false)
+		_cloak = CLOAK_FAR_ALPHA   # starts unseen; fades in up close
+		_cloak_update(0.0, 1e9)
+
+
+func _elite_tick(delta: float, dist: float) -> void:
+	_since_hit += delta
+	match elite:
+		"regenerating":
+			if _since_hit >= REGEN_DELAY and health < max_health:
+				health = minf(max_health, health + max_health * REGEN_RATE * delta)
+		"warden":
+			_ward(delta)
+		"cloaked":
+			_cloak_update(delta, dist)
+	if name_tag != null:
+		name_tag.visible = _cloak < 0.5
+
+
+## Warden: every ally within WARDEN_RANGE m recharges its shield faster while
+## the tether to it holds.
+func _ward(delta: float) -> void:
+	_warden_t -= delta
+	if _warden_t <= 0.0:
+		_warden_t = 0.25
+		_warded.clear()
+		for e in get_tree().get_nodes_in_group("enemy"):
+			if e != self and e.alive and global_position.distance_to((e as Node3D).global_position) <= WARDEN_RANGE:
+				e.shield_boost = 0.5
+				_warded.append(e)
+	if _tether_mat == null:
+		_tether_mat = StandardMaterial3D.new()
+		_tether_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_tether_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_tether_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		_tether_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_tether_mat.albedo_color = Color(ELITE_GOLD.r * 2.5, ELITE_GOLD.g * 2.5, ELITE_GOLD.b * 2.5,
+		0.35 + 0.2 * sin(Time.get_ticks_msec() * 0.008))
+	var from := global_position + Vector3.UP * height * 0.6
+	var n := 0
+	for e in _warded:
+		if not is_instance_valid(e) or not e.alive:
+			continue
+		if n >= _tethers.size():
+			var mi := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(0.05, 0.05, 1.0)
+			mi.mesh = bm
+			mi.material_override = _tether_mat
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.top_level = true
+			add_child(mi)
+			_tethers.append(mi)
+		var t: MeshInstance3D = _tethers[n]
+		var to: Vector3 = (e as Node3D).global_position + Vector3.UP * float(e.height) * 0.6
+		t.visible = true
+		t.global_position = (from + to) * 0.5
+		Effects.safe_look_at(t, to)
+		t.scale = Vector3(1.0, 1.0, maxf(from.distance_to(to), 0.05))
+		n += 1
+	for i in range(n, _tethers.size()):
+		(_tethers[i] as Node3D).visible = false
+
+
+## Allies a warden is tethered to right now.
+func warded() -> Array:
+	return _warded.filter(func(e): return is_instance_valid(e) and e.alive)
+
+
+## Cloaked: fades out past CLOAK_NEAR m; a shimmer that grows as it moves
+## (and a flicker when hit) gives it away.
+func _cloak_update(delta: float, dist: float) -> void:
+	_cloak_t += delta
+	_cloak = move_toward(_cloak, CLOAK_FAR_ALPHA if dist > CLOAK_NEAR else 0.0, delta * 1.5)
+	var hv := Vector2(velocity.x, velocity.z).length()
+	var shimmer := (0.04 + 0.14 * clampf(hv / maxf(speed, 0.1), 0.0, 1.0)) * (0.5 + 0.5 * sin(_cloak_t * 11.0))
+	if flash_t > 0.0:
+		shimmer += 0.4
+	var a := clampf(_cloak * (1.0 - shimmer), 0.0, 0.97)
+	for m in _cloak_meshes:
+		if is_instance_valid(m):
+			(m as GeometryInstance3D).transparency = a
+	if glow_light != null:
+		glow_light.visible = _cloak < 0.5
+
+
+## How see-through a cloaked elite is right now (0 = solid).
+func cloak_alpha() -> float:
+	for m in _cloak_meshes:
+		if is_instance_valid(m):
+			return (m as GeometryInstance3D).transparency
+	return 0.0
+
+
+func _elite_died() -> void:
+	if name_tag != null:
+		name_tag.visible = false
+	for t in _tethers:
+		(t as Node3D).visible = false
+	_warded.clear()
+	if elite == "cloaked":
+		_cloak = 0.0
+		for m in _cloak_meshes:
+			if is_instance_valid(m):
+				(m as GeometryInstance3D).transparency = 0.0
+	match elite:
+		"splitter":
+			_split.call_deferred()
+		"volatile":
+			_arm_volatile()
+
+
+## A splitter's offspring: a small, quick stalker with a third of the health
+## and nothing to drop. Call before adding it to the tree.
+func shrink() -> void:
+	minion = true
+	max_health *= SPLIT_HP
+	health = max_health
+	radius = 0.3
+	height = 0.85
+	head_y = 0.55
+	speed *= 1.15
+	score_value = 20
+	weapon_id = ""
+
+
+func _split() -> void:
+	var parent := get_parent()
+	if parent == null:
+		return
+	var c := global_position + Vector3.UP * 0.6
+	Effects.burst(self, c, Vector3.UP, ELITE_GOLD, 24, 7.0, 0.6, 0.08, 9.8, 180.0)
+	Sfx.play_at(self, "screech", c, 3.0, 1.7)
+	for i in SPLIT_COUNT:
+		var e = get_script().new()
+		e.setup("stalker", wave)
+		e.shrink()
+		e.player = player
+		e.aware = aware
+		e.awareness = "combat"
+		e.leash = leash
+		e.leash_home = leash_home
+		var a := TAU * i / SPLIT_COUNT + randf() * 0.6
+		var out := Vector3(cos(a), 0.0, sin(a))
+		e.post = global_position + out * 1.5
+		parent.add_child(e)
+		e.global_position = global_position + out * 0.9 + Vector3.UP * 0.4
+		e.velocity = out * 4.0 + Vector3.UP * 3.0
+		e.known_pos = player.global_position if player != null and is_instance_valid(player) else global_position
+		if parent.has_method("enemy_spawned"):
+			parent.enemy_spawned(e)   # campaign.gd: the director counts it
+
+
+func _arm_volatile() -> void:
+	var at := global_position + Vector3.UP * 0.6
+	var mi := MeshInstance3D.new()
+	mi.mesh = M_SPH
+	mi.material_override = Effects.glow_mat(Color(1.0, 0.45, 0.1), 4.0, true)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.top_level = true
+	add_child(mi)
+	mi.global_position = at
+	mi.scale = Vector3.ONE * 0.4
+	var tw := mi.create_tween()
+	tw.tween_property(mi, "scale", Vector3.ONE * 1.8, VOLATILE_FUSE).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+	Sfx.play_at(self, "lancer_charge", at, 3.0, 1.7)
+	get_tree().create_timer(VOLATILE_FUSE, false, true).timeout.connect(_volatile_blast.bind(at, mi))
+
+
+func _volatile_blast(at: Vector3, mi: Node) -> void:
+	if is_instance_valid(mi):
+		mi.queue_free()
+	Effects.explode(self, at, VOLATILE_RADIUS, VOLATILE_DAMAGE * dmg_mult, "explosive", null)
+
+
+## Reflective: a plasma hit on its shield doesn't land; the bolt comes back
+## at whoever fired it.
+func _reflect(amount: float, from: Vector3, hit_pos) -> String:
+	shell_t = 0.4
+	Sfx.play_at(self, "shield_hit", global_position + Vector3.UP, -3.0, 1.5)
+	var at: Vector3 = hit_pos if hit_pos is Vector3 else global_position + Vector3.UP * height * 0.6
+	var dir := (from + Vector3.UP * 1.1 - at).normalized()
+	var p := ProjectileScript.new()
+	p.vel = dir * REFLECT_SPEED
+	p.damage = amount * REFLECT_DAMAGE
+	p.kind = "plasma"
+	p.color = ELITE_GOLD
+	p.size = 0.1
+	p.from_player = false
+	p.shooter = self
+	p.source_pos = global_position
+	get_parent().add_child(p)
+	p.global_position = at + dir * 0.3
+	Effects.flash(self, at, ELITE_GOLD, 2.0, 3.0, 0.15)
+	if aware:
+		alert(from)
+	return "hit"
+
+
+# ---------------------------------------------------------------- howler
+
+## Head for the nearest live alarm spore of its hive and raise the alarm
+## there. False when there's no spore to run to (none, all broken, or the
+## alarm is already raised).
+func _run_to_alarm() -> bool:
+	if howled:
+		return false
+	var sp := _alarm_spore()
+	if sp == null:
+		return false
+	var at: Vector3 = sp.global_position
+	goal = _nav_point(at)
+	if _flat(global_position, at) < float(sp.get("size")) + 2.3:
+		_howl(sp)
+		return false
+	if vocal_cd <= 0.0:
+		vocal_cd = randf_range(1.2, 2.0)
+		Sfx.play_at(self, "screech", global_position, 4.0, randf_range(0.55, 0.7))
+	return true
+
+
+## The hive (hive.gd) whose spores it runs to: its own alarm_hive, else its
+## squad's objective.
+func _alarm_owner() -> Node:
+	var h: Node = alarm_hive
+	if h == null and squad != null:
+		h = squad.owner_obj
+	if h == null or not is_instance_valid(h) or not h.has_method("live_alarms"):
+		return null
+	return h
+
+
+func _alarm_spore() -> Node3D:
+	var h := _alarm_owner()
+	if h == null:
+		return null
+	var best: Node3D = null
+	var bd := 1e9
+	for s in h.live_alarms():
+		var d := global_position.distance_to((s as Node3D).global_position)
+		if d < bd:
+			bd = d
+			best = s
+	return best
+
+
+func _howl(sp: Node3D) -> void:
+	howled = true
+	Sfx.play_at(self, "roar", global_position, 8.0, 1.5)
+	Effects.flash(self, sp.global_position + Vector3.UP * 1.5, Color(0.25, 1.0, 0.85), 6.0, 10.0, 0.6)
+	var h := _alarm_owner()
+	if h != null:
+		h.raise_alarm(self)
+
+
+# ---------------------------------------------------------------- sentry
+
+## The sentry's whole update: rooted where it grew, facing its post's way, its
+## head turning within the arc, spitting bolts in bursts at a player inside
+## the arc, in sight and in range. Behind it, it can't shoot.
+func _sentry(delta: float, dist: float, to_p: Vector3, player_alive: bool) -> void:
+	goal = global_position
+	if aware:
+		rotation.y = post_yaw
+	velocity = Vector3(0.0, velocity.y - GRAVITY * delta, 0.0)
+	move_and_slide()
+	var rel := angle_difference(rotation.y, atan2(-to_p.x, -to_p.z))
+	var arc := absf(rel) <= SENTRY_ARC
+	var want := 0.0
+	if awareness == "combat" and player_alive:
+		want = clampf(rel, -SENTRY_ARC, SENTRY_ARC)
+	elif awareness in ["investigate", "search"]:
+		var d := known_pos - global_position
+		want = clampf(angle_difference(rotation.y, atan2(-d.x, -d.z)), -SENTRY_ARC, SENTRY_ARC)
+	else:
+		want = sin(aware_t * 0.5 + float(get_instance_id() % 7)) * 0.9
+	turret.rotation.y = lerp_angle(turret.rotation.y, want, minf(5.0 * delta, 1.0))
+	if player_alive and awareness == "combat":
+		_sentry_fire(delta, dist, arc)
+	_weak_mat.albedo_color = Color(1.0, 0.25, 0.1) * (3.0 + 1.5 * sin(Time.get_ticks_msec() * 0.006))
+	if marker != null:
+		_update_marker()
+
+
+## `p` is in front of it, within SENTRY_ARC of its facing.
+func in_arc(p: Vector3) -> bool:
+	var d := p - global_position
+	return absf(angle_difference(rotation.y, atan2(-d.x, -d.z))) <= SENTRY_ARC
+
+
+func _sentry_fire(delta: float, dist: float, arc: bool) -> void:
+	if burst_left > 0:
+		burst_cd -= delta
+		if burst_cd <= 0.0:
+			burst_left -= 1
+			burst_cd = 0.2
+			if arc and los:
+				_shoot_bolt(Color(1.0, 0.62, 0.12), 7.0, 44.0)
+		return
+	if los and arc and dist < SENTRY_RANGE:
+		fire_cd -= delta
+		if fire_cd <= 0.0:
+			fire_cd = randf_range(1.6, 2.4) * Difficulty.v("fire_delay")
+			burst_left = 3
+			burst_cd = 0.0
