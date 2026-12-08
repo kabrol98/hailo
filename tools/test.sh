@@ -9,11 +9,12 @@
 #   quick (default)  script check, weapontest, padtest, gamerules, stucktest, and per level:
 #                    navtest, leveltest (when tests/leveltest.gd exists) and a
 #                    bot run from wave 3 (bulwarks and lancers); per campaign
-#                    zone: zonetest, awaretest, objtest, savetest and bot runs
-#                    at its hive, through its holdout and from the start
-#                    (campaign-bot). About 40 s on an M-series Mac.
+#                    zone: zonetest, awaretest, objtest, savetest, eventtest and
+#                    bot runs at its hive, through its holdout and from the
+#                    start (campaign-bot). About 40 s on an M-series Mac.
 #   full             quick + per level: a nightmare late-wave run and an easy
-#                    night run, and longer bot runs.
+#                    night run, and longer bot runs; per zone the whole loop
+#                    by day, from the first dusk and through a night of events.
 #   --level=a,b      only these levels (default: every id in Levels.ORDER)
 #   --only=REGEX     only jobs whose name matches (e.g. --only=navtest)
 #   -j N             parallel Godot processes (default 4)

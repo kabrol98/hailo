@@ -9,6 +9,7 @@ extends Node3D
 ## Visible as slow, low banks of drifting spore haze (a few large soft
 ## billboards per patch, drawn within VIS_RANGE m) and, with volumetric fog
 ## on, a fog volume. Entering it the first time tells the player what it does.
+## --no-world-fx leaves out the visuals (here and in blight.gd), for perf A/B.
 
 const TOP := 3.0
 const SIGHT := 0.5
@@ -33,7 +34,8 @@ func setup() -> void:
 		var at := Vector3(c.x, arena.height_at(c.x, c.z), c.z)
 		var pt := {"at": at, "r": float(spec[1]), "top": at.y + TOP}
 		patches.append(pt)
-		_haze(pt)
+		if not OS.get_cmdline_user_args().has("--no-world-fx"):
+			_haze(pt)
 
 
 func in_fog(p: Vector3) -> bool:

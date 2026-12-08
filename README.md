@@ -576,10 +576,14 @@ scripts/campaign/clock.gd     40-minute day/night clock (drives atmosphere.apply
 scripts/campaign/save.gd      campaign save (user://campaign.cfg + .bak, versioned)
 scripts/campaign/campaign_hud.gd  compass, clock, prompts, radio lines, fades
 scripts/campaign/campaign_ui.gd   campaign menu and map screen (for ui.gd)
+scripts/campaign/events.gd    world events: First Night, counterattacks (outposts fall), pod drops, night hunts, patrols at dawn, threat/adaptation
+scripts/campaign/blight.gd    blight per pocket: shield bonus, ground veins, spores, map overlay
+scripts/campaign/hazards.gd   biome hazards: the jungle's spore fog (halves sight both ways)
 tests/zonetest.gd    zone navmesh reach + edge check (godot --headless -- --test=zonetest --zone=<id>)
 tests/awaretest.gd   enemy awareness, squads, holdout, hive (godot --headless --fixed-fps 60 -- --test=awaretest --zone=<id> --at=landing)
 tests/objtest.gd     every objective type: start, complete, reset on death; outposts, fast travel, clock
 tests/savetest.gd    campaign save round trip, the v1 fixture (tests/fixtures/), backup fallback
+tests/eventtest.gd   world events, waiting, blight and spore fog, and their save (godot --headless --fixed-fps 60 -- --test=eventtest --zone=jungle --at=landing --clock=0.495)
 tests/views.gd       fixed-camera stills, every view x time of day (godot -- --autotest --godmode --views --shots=<dir> --level=<id>)
 ```
 
@@ -835,8 +839,24 @@ and N / D-pad down cycles the tracked objective. The campaign save is
 The bot (`--autotest`) follows the tracked objective along the navmesh,
 respawns when it dies, and the `AUTOTEST DONE` line adds `objectives=`,
 `deaths=` and `zone_done=` (the run ends early once every objective is done;
-`tools/test.sh full` runs the whole jungle loop as `campaign-loop-jungle`);
+`tools/test.sh full` runs the whole jungle loop as `campaign-loop-jungle`,
+again from just before the first dusk as `campaign-night-jungle`, and from
+nightfall with every event certain as `campaign-events-jungle`);
 `CAMPAIGN objectives=` lines report progress.
+World events (`scripts/campaign/events.gd`) run off the clock: the first dusk
+brings the First Night (a 3-wave holdout in the Jungle Outpost's courtyard,
+once); each night a counterattack may hit a captured outpost (90 s warning,
+then 2 or 3 waves if you're there; undefended ones fall after the
+difficulty's number of failures, until you kill the squad holding them); seed
+pods drop by day or night (destroy within 5 min for cores, or they grow into
+small hives at dawn); some nights a pack of elites hunts round an outpost;
+patrols respawn at dawn. Blight covers each pocket until its hive is cleared
+(Thorn shields recharge 25% faster in it; veins, spores, a map overlay), and
+spore fog in the creek bed halves sight for both sides. Dev flags:
+`--threat=<n>` overrides the threat level, `--event-odds=<0..1>` sets the
+chance of every random event roll, `--no-first-night` skips the First Night.
+`EVENT` lines log them (`BLIGHT` lines the blight). `campaign.wait_until(phase)`
+skips the clock to the next dawn, dusk or night at an outpost.
 Zone enemies have awareness: they guard and patrol, notice you by sight (a
 110° cone to 35 m, shorter at night unless your flashlight is on, slower
 against a crouching player and slower again in undergrowth), by noise (shots,

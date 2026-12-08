@@ -47,10 +47,12 @@ func setup() -> void:
 			pk.level = 0.0
 			pk.target = 0.0
 		pk["label"] = o.center if o != null else Vector3(spec.poly[0].x, 0, spec.poly[0].y)
-		_veins(pk, o.center if o != null else Vector3.INF, rng)
+		if not OS.get_cmdline_user_args().has("--no-world-fx"):
+			_veins(pk, o.center if o != null else Vector3.INF, rng)
 		pockets.append(pk)
 		_show(pk)
-	_spores()
+	if not OS.get_cmdline_user_args().has("--no-world-fx"):
+		_spores()
 	campaign.objective_changed.connect(_on_objective_changed)
 
 
