@@ -406,7 +406,9 @@ func hives() -> Array:
 		{"id": "ruins", "title": "Temple Hive", "center": RUINS + Vector3(0, 0, -6), "radius": 34.0, "heart": HIVE_HEART,
 			"pods": HIVE_PODS, "alarms": HIVE_ALARMS, "squads": ["hive_gate", "hive_sentries", "hive_patrol", "hive_core"],
 			"outpost": {"name": "Temple Outpost", "at": RUINS + Vector3(0, 0, 16)}},
+		# bot_at: east of the heart; from the centre the wreck's nose hides it
 		{"id": "crash", "title": "Crash Hive", "center": CRASH + Vector3(0, 0, 2), "radius": 32.0, "heart": CRASH_HEART,
+			"bot_at": CRASH_HEART + Vector3(8, 0, 3),
 			"pods": CRASH_PODS, "alarms": CRASH_ALARMS, "squads": ["crash_guard", "crash_sentries", "crash_core"],
 			"outpost": {"name": "Crash Site Outpost", "at": CRASH + Vector3(0, 0, 14)}},
 		{"id": "spring", "title": "Spring Hive", "center": SPRING + Vector3(2, 0, -4), "radius": 30.0, "heart": SPRING_HEART,
