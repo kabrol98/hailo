@@ -8,7 +8,7 @@ extends Node
 
 const STEPS := {
 	"start": [
-		"COMMAND: Verdant Hold, Command. You're at the Jungle Outpost, the last position we hold.",
+		"COMMAND: Verdant Hold, Command. You're at the {where}, the last position we hold.",
 		"COMMAND: The compass up top marks what we know about. The tracker says what to do next; N or D-pad down picks another.",
 		"COMMAND: M or View opens the map. Start with the landing zone recorder and the uplinks.",
 	],
@@ -76,7 +76,23 @@ func _done(step: String) -> bool:
 ## Play a step's lines on the radio (after any already playing) and mark it.
 func _fire(step: String) -> void:
 	campaign.flags["tut_" + step] = true
-	campaign.say(STEPS[step])
+	var lines: Array = []
+	for l in STEPS[step]:
+		lines.append(str(l).replace("{where}", _where()))
+	campaign.say(lines)
+
+
+## The captured outpost nearest the player (the start may be in any zone).
+func _where() -> String:
+	var best := "%s landing zone" % campaign.main.Zones.info().name
+	var bd := 1e9
+	var pp: Vector3 = campaign.player.global_position
+	for o in campaign.outposts:
+		var d := Vector2(o.at.x - pp.x, o.at.z - pp.z).length()
+		if o.captured and d < bd and d < 60.0:
+			bd = d
+			best = str(o.name)
+	return best
 
 
 func _on_economy() -> void:

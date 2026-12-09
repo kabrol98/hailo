@@ -339,6 +339,13 @@ func _tutorial() -> void:
 	camp.economy_changed.emit()
 	_check("tutorial: the first upgrade is explained", bool(camp.flags.get("tut_upgrade", false)) and camp.radio.size() == n + 1)
 	camp.unlocks = kept
+	# the opening line names where the player actually is (any zone can start)
+	var tut: Node = camp.get_node("Tutorial")
+	camp.radio.clear()
+	camp._place_player(camp.outpost("landing").at)
+	tut._fire("start")
+	_check("tutorial: the opening names the outpost you're at", str(camp.radio[0][1]).contains("Landing Zone"),
+		str(camp.radio[0][1]))
 	T.force = false
 
 
