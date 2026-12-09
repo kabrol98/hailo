@@ -122,6 +122,15 @@ func bot_target() -> Vector3:
 	return center
 
 
+## Where the bot, out of ammo mid-fight, can resupply without leaving the
+## arena (the Spine's cache at the tower's foot), or null: then it walks out
+## to an outpost and the fight resets.
+func bot_resupply():
+	if state == "active" and boss != null and is_instance_valid(boss) and boss.has_method("bot_resupply"):
+		return boss.bot_resupply()
+	return null
+
+
 func _on_boss_died(_b: Node) -> void:
 	complete()
 

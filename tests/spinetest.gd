@@ -122,6 +122,10 @@ func _reveal() -> void:
 	_check("the Crater Survey reveals it", rec.is_complete() and apex.revealed)
 	var b := _boss()
 	_check("three roots and a whole, armoured core", b.roots_left() == 3 and b.health == b.max_health and b.armoured())
+	var placed: bool = b.core.global_position.distance_to(b.base() + b.CORE_SPOT) < 0.05
+	for i in b.roots.size():
+		placed = placed and (b.roots[i] as Node3D).global_position.distance_to(b.base() + b.ROOT_SPOTS[i]) < 0.05
+	_check("the roots and the core are on their floors in the tower", placed, "core at %s" % b.core.global_position)
 	_check("the roots are bot targets, the armoured core isn't", b.roots.all(func(r): return r.is_in_group("hive_part"))
 		and not b.core.is_in_group("hive_part"))
 
@@ -162,6 +166,8 @@ func _start_and_armour() -> void:
 		func(c): return c.has_method("boss_fight")).front()
 	_check("the HUD's boss bar has the fight", hud != null and hud.boss_fight() == apex)
 	_check("the bot is sent to the first root's floor", absf(apex.bot_target().y - _floor(1).y) < 0.1, str(apex.bot_target()))
+	var rs = apex.bot_resupply()
+	_check("out of ammo, the bot can resupply at the tower's cache", rs is Vector3 and Vector2(rs.x - b.home.x, rs.z - b.home.z).length() < 20.0, str(rs))
 	var h0: float = b.health
 	var res: String = b.core.take_damage(100.0, "ballistic", player.global_position, null)
 	_check("armoured: the core takes a tenth while roots live", absf((h0 - b.health) - 100.0 * b.ARMOUR) < 0.01 and res == "armour",

@@ -103,8 +103,8 @@ func _run() -> void:
 	if tods.is_empty():
 		tods = [str(main.settings.get_v("time_of_day"))]
 	for t in tods:
-		if not main.atmosphere.TOD.has(t):
-			push_error("views: unknown time of day '%s' (day, dusk, night)" % t)
+		if not main.atmosphere.TOD.has(t) and t != "dawn":
+			push_error("views: unknown time of day '%s' (day, dusk, night, dawn)" % t)
 			get_tree().quit(2)
 			return
 	var views: Array = custom
@@ -214,7 +214,11 @@ func _load_views_file(path: String) -> Array:
 
 func _set_tod(tod: String) -> void:
 	main.settings.values["time_of_day"] = tod   # not saved
-	main.atmosphere.apply_time_of_day(tod)
+	if tod == "dawn":
+		# the campaign clock's dawn (dusk's light with the sun in the east)
+		main.atmosphere.apply_clock(0.95)
+	else:
+		main.atmosphere.apply_time_of_day(tod)
 	if main.settings.get_v("flashlight_auto"):
 		main.player.set_flashlight(tod == "night")
 

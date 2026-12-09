@@ -60,7 +60,7 @@ const SQUARE_ALARMS := [Vector3(-13, 0, -128), Vector3(13, 0, -133)]
 ## The pod's crater, east.
 const CRATER := Vector3(126, 0, 0)
 const CRATER_HEART := Vector3(134, 0, -11)
-const CRATER_PODS := [Vector3(119, 0, -13), Vector3(119, 0, 12), Vector3(137, 0, 11)]
+const CRATER_PODS := [Vector3(119, 0, -13), Vector3(126, 0, 12), Vector3(137, 0, 11)]
 const CRATER_ALARMS := [Vector3(131, 0, 13), Vector3(124, 0, -14)]
 ## Uplinks: a rubble hill (west) and the Heights terrace (east).
 const UPLINK_W := Vector3(-132, 0, 132)
@@ -95,8 +95,9 @@ const ROOFS := [
 	[[Rect2(-146, -146, 28, 20), Rect2(-146, -125, 6, 5)], 5.0, Rect2(-140, -125, 22, 5), Vector2(-1, 0)],
 	# the Heights terrace (east): the east uplink
 	[[Rect2(119, 125, 26, 20), Rect2(137, 119, 8, 5)], 4.5, Rect2(121, 119, 16, 5), Vector2(1, 0)],
-	# shops behind Meridian Square: the hive's lancer lookout
-	[[Rect2(-14, -146, 18, 5)], 4.5, Rect2(4, -146, 9, 4), Vector2(-1, 0)],
+	# shops behind Meridian Square: the hive's lancer lookout. Every ramp
+	# climbs under 0.45 m a metre, or _cliff_walls() walls off each step.
+	[[Rect2(-14, -146, 18, 5)], 4.5, Rect2(4, -146, 12, 4), Vector2(-1, 0)],
 	# the site office roof, west of the construction site
 	[[Rect2(-145, -14, 4, 10)], 4.5, Rect2(-145, -4, 4, 12), Vector2(0, -1)],
 ]
@@ -721,14 +722,19 @@ func _spine_tower() -> void:
 			_box(Vector3(10.5, 1.0, 0.2), t + Vector3(2.25, y + 0.5, -4.5), mats.metal_dark)
 		for s in [-1.0, 1.0]:
 			_box(Vector3(0.3, 1.0, hw * 2), t + Vector3(s * (hw - 0.15), y + 0.5, 0), c)
-		# the ramp up to this floor, with a rail on its open side
+		# the ramp up to this floor, with a rail on its open side and one on
+		# its inner side from 2 m up (the path runs up that edge, and the bot
+		# kept falling off it; the bulwark's way on is round the foot, the
+		# outer wall too close to walk up to it head on)
 		var ry := (k - 1) * fh
 		if odd:
 			_ramp(t + Vector3(-7.0, ry, 6.5), Vector3(1, 0, 0), 10.0, fh, 3.0, mats.metal)
 			_ramp_rail(t + Vector3(-7.0, ry, 8.1), Vector3(1, 0, 0), 10.0, fh)
+			_ramp_rail(t + Vector3(-5.0, ry + 1.0, 4.68), Vector3(1, 0, 0), 8.0, fh - 1.0)
 		else:
 			_ramp(t + Vector3(7.0, ry, -6.5), Vector3(-1, 0, 0), 10.0, fh, 3.0, mats.metal)
 			_ramp_rail(t + Vector3(7.0, ry, -8.1), Vector3(-1, 0, 0), 10.0, fh)
+			_ramp_rail(t + Vector3(5.0, ry + 1.0, -4.68), Vector3(-1, 0, 0), 8.0, fh - 1.0)
 		_light(t + Vector3(-4.0, y + 3.2, 0.0), Color(1.0, 0.35, 0.6), 0.9, 9.0)
 	# columns up all four storeys, and stubs with rebar above the top
 	var top: float = Spine.FLOORS * fh
@@ -835,6 +841,21 @@ func _weak_floors() -> void:
 			var cp := Vector3(ctr.x + s.x * (plug.size.x * 0.5 + 0.4), 0.0, ctr.y + s.y * (plug.size.y * 0.5 + 0.4))
 			_batch(m_cone, mats.sign, Transform3D(Basis.from_scale(Vector3(0.18, 0.6, 0.18)), cp + Vector3.UP * 0.3), Color(0.95, 0.35, 0.05))
 		_occupy(ctr, plug.size * 0.5 + Vector2.ONE)
+
+
+## The bake reads colliders as surfaces, so the ground inside every closed
+## building block (and every roof) baked as a navmesh island. Spawns snapped
+## to the nearest navmesh then dropped enemies inside the outer ring's
+## blocks. No island is bigger than a block (~1500 m² once eroded), and
+## everything that's meant to be walkable joins up into one mesh, so drop the
+## islands under NAV_ISLAND m².
+const NAV_ISLAND := 2500.0
+
+
+func _nav_mesh(agent: Dictionary) -> NavigationMesh:
+	var nm := super(agent)
+	nm.region_min_size = sqrt(NAV_ISLAND) / nm.cell_size
+	return nm
 
 
 func _extend_nav_source(src: NavigationMeshSourceGeometryData3D) -> void:
@@ -1068,17 +1089,17 @@ func squads() -> Array:
 		# the construction site (hive "ruins"): the gate on the street, the
 		# site office roof's lancers, a patrol round the frame, the heart's guard
 		{"id": "site_gate", "home": s + Vector3(10, 0, -4), "leash": 45.0, "members": [
-			_m("trooper", Vector3(-114, 0, -8), PI * 0.5), _m("trooper", Vector3(-114, 0, 4), PI * 0.5),
+			_m("trooper", Vector3(-114, 0, -8), PI * 0.5), _m("trooper", Vector3(-115.5, 0, 4), PI * 0.5),
 			_m("stalker", Vector3(-112, 0, -2), PI * 0.5), _m("stalker", Vector3(-116, 0, 10), PI * 0.4),
 			_m("howler", Vector3(-117, 0, -12), PI * 0.6)]},
 		{"id": "site_roof", "home": Vector3(-143, 0, -8), "leash": 40.0, "members": [
 			_m("lancer", Vector3(-143, 0, -12), PI * 0.5), _m("lancer", Vector3(-143, 0, -7), PI * 0.5),
 			_m("lancer", Vector3(-143, 0, -2), PI * 0.5), _m("trooper", Vector3(-139, 0, 9), PI * 0.5)]},
 		{"id": "site_patrol", "home": s, "leash": 45.0, "members": _patrol(["stalker", "trooper", "lancer"], [
-			Vector3(-121, 0, -10), Vector3(-121, 0, 9), Vector3(-138, 0, 14.5), Vector3(-139, 0, -16)])},
+			Vector3(-119.5, 0, -10), Vector3(-121, 0, 9), Vector3(-138, 0, 14.5), Vector3(-139, 0, -16)])},
 		{"id": "site_core", "home": SITE_HEART, "leash": 45.0, "members": [
 			_m("bulwark", Vector3(-128, 0, -9), PI * 0.5),
-			_m("trooper", Vector3(-131, 0, -13), PI * 0.5).merged({"elite": "warden"}),
+			_m("trooper", Vector3(-131, 0, -11.5), PI * 0.5).merged({"elite": "warden"}),
 			_m("lancer", Vector3(-130, 0, -5), PI * 0.5).merged({"elite": "regenerating"}),
 			_m("stalker", Vector3(-126, 0, -14), PI * 0.6), _m("trooper", Vector3(-138, 0, -6), PI * 0.5)]},
 		# Meridian Square: a gate on the south street, lancers on the shop
@@ -1091,7 +1112,7 @@ func squads() -> Array:
 			_m("lancer", Vector3(-11, 0, -144), PI), _m("lancer", Vector3(-4, 0, -144), PI),
 			_m("lancer", Vector3(2, 0, -145), PI), _m("trooper", Vector3(-8, 0, -144.5), PI)]},
 		{"id": "square_patrol", "home": q, "leash": 45.0, "members": _patrol(["stalker", "trooper", "lancer"], [
-			q + Vector3(-10, 0, 8), q + Vector3(10, 0, 8), q + Vector3(10, 0, -4), q + Vector3(-10, 0, -4)])},
+			q + Vector3(-10, 0, 9.5), q + Vector3(10, 0, 9.5), q + Vector3(10, 0, -4), q + Vector3(-10, 0, -4)])},
 		{"id": "square_core", "home": SQUARE_HEART, "leash": 45.0, "members": [
 			_m("bulwark", SQUARE_HEART + Vector3(0, 0, 4), PI),
 			_m("trooper", SQUARE_HEART + Vector3(5, 0, 3), PI).merged({"elite": "warden"}),
@@ -1162,7 +1183,7 @@ func _patrol(types: Array, route: Array) -> Array:
 
 func hives() -> Array:
 	return [
-		{"id": "ruins", "title": "Site Hive", "center": SITE_C + Vector3(2, 0, -2), "radius": 30.0, "heart": SITE_HEART,
+		{"id": "ruins", "title": "Site Hive", "center": SITE_C + Vector3(0, 0, -9), "radius": 30.0, "heart": SITE_HEART,
 			"pods": SITE_PODS, "alarms": SITE_ALARMS, "squads": ["site_gate", "site_roof", "site_patrol", "site_core"],
 			"outpost": {"name": "Site Outpost", "at": Vector3(-112, 0, -4)}},
 		{"id": "square", "title": "Square Hive", "center": SQUARE + Vector3(0, 0, -2), "radius": 30.0, "heart": SQUARE_HEART,
@@ -1174,14 +1195,14 @@ func hives() -> Array:
 	]
 
 
-## Mercer Park, a minor holdout near the landing zone (three waves at tier 2),
-## and Precinct 14, the capstone: four tier-4 waves through six breaches in
+## Mercer Park, a minor holdout near the landing zone (two waves at tier 2),
+## and Precinct 14, the capstone: three tier-4 waves through six breaches in
 ## the streets round the precinct block.
 func holdouts() -> Array:
 	return [
-		{"id": "park", "title": "Mercer Park", "center": PARK_HOLD, "radius": 18.0, "waves": 3, "breaches": 4, "tier": 2,
+		{"id": "park", "title": "Mercer Park", "center": PARK_HOLD, "radius": 18.0, "waves": 2, "breaches": 4, "tier": 1,
 			"revealed": true, "outpost": {"name": "Park Outpost", "at": PARK_HOLD + Vector3(0, 0, -6)}},
-		{"id": "precinct", "title": "Precinct 14", "center": HOLDOUT, "radius": HOLDOUT_R, "waves": 4, "breaches": 6,
+		{"id": "precinct", "title": "Precinct 14", "center": HOLDOUT, "radius": HOLDOUT_R, "waves": 3, "breaches": 6, "tier": 3,
 			"capstone": true, "revealed": true, "outpost": {"name": "Precinct 14", "at": Vector3(0, 0, 10), "pad": true}},
 	]
 
@@ -1276,4 +1297,36 @@ func fires() -> Array:
 ## The First Night (campaign/events.gd): at the landing zone.
 func world_events() -> Dictionary:
 	return {"first_night": {"outpost": "landing", "title": "First Night", "center": LANDING + Vector3(0, 0, -4),
-		"radius": 14.0, "waves": 3, "breaches": 4}}
+		"radius": 14.0, "waves": 2, "breaches": 4}}
+
+
+## The campaign map (campaign_ui.gd): the terrain alone shows nothing of a
+## city, so draw the streets, pavements, park, raised roofs and buildings.
+func render_map(px := 256) -> Image:
+	var img := Image.create(px, px, false, Image.FORMAT_RGB8)
+	var span := half + 8.0
+	for py in px:
+		for pxx in px:
+			var x := -span + (pxx + 0.5) / px * span * 2.0
+			var z := -span + (py + 0.5) / px * span * 2.0
+			var i := _gi(clampi(int(round(x)), -grid_half, grid_half), clampi(int(round(z)), -grid_half, grid_half))
+			var col := Color(0.2, 0.2, 0.21)
+			if g_lawn[i] > 0.5:
+				col = Color(0.22, 0.32, 0.17)
+			elif g_roof[i] == 1:
+				col = Color(0.42, 0.36, 0.3).lerp(Color(0.55, 0.5, 0.42), clampf(g_h[i] / 6.0, 0.0, 1.0))
+			elif g_h[i] > 0.1:
+				col = Color(0.36, 0.36, 0.35)
+			elif g_h[i] < -0.5 or g_rub[i] > 0.6:
+				col = Color(0.3, 0.27, 0.22)
+			if _covered(Vector2(x, z)):
+				col = Color(0.5, 0.47, 0.44)
+				# shade the south-east edges so blocks read as raised
+				if not _covered(Vector2(x - 1.5, z - 1.5)):
+					col = col.lightened(0.15)
+				elif not _covered(Vector2(x + 1.5, z + 1.5)):
+					col = col.darkened(0.3)
+			if absf(x) > half or absf(z) > half:
+				col = col * 0.45
+			img.set_pixel(pxx, py, Color(col.r, col.g, col.b))
+	return img

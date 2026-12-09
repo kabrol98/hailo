@@ -111,12 +111,31 @@ func _run() -> void:
 	if hz == null:
 		main.test_finished(fails)
 		return
+	_posts()
 	await _bulwark_floor()
 	await _blast_floor()
 	await _fire()
 	_arcade()
 	print("MERIDIANTEST DONE: %d failure(s)" % fails)
 	main.test_finished(fails)
+
+
+## Every squad member's post and patrol stop on its navmesh: one 1.2 m off
+## (inside a gate pillar's footprint) stood there all game, its head over the
+## pillar, and the bot couldn't kill it or walk past.
+func _posts() -> void:
+	var off: Array = []
+	for sq in arena.squads():
+		for mem in sq.members:
+			var big: bool = mem.type == "bulwark"
+			var map: RID = arena.nav_maps[arena.nav_maps.size() - 1 if big else 0].map
+			for pp in [mem.post] + (mem.get("route", []) as Array):
+				var p: Vector3 = pp
+				p.y = arena.height_at(p.x, p.z)
+				var c := NavigationServer3D.map_get_closest_point(map, p)
+				if Vector2(c.x - p.x, c.z - p.z).length() > 0.75 or absf(c.y - p.y) > 1.5:
+					off.append("%s %s at (%.1f, %.1f)" % [sq.id, mem.type, p.x, p.z])
+	_check("every squad post and patrol stop is on its navmesh", off.is_empty(), ", ".join(PackedStringArray(off)))
 
 
 ## The east street's floor: a trooper can't break it, a bulwark can.

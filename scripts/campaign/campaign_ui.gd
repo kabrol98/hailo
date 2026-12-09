@@ -135,7 +135,9 @@ func refresh_map() -> void:
 	if c == null:
 		return
 	if c.map_image == null:
-		c.map_image = render_map(main.arena)
+		# a zone whose terrain doesn't show its layout (Meridian's streets
+		# and buildings) draws its own
+		c.map_image = main.arena.render_map(256) if main.arena.has_method("render_map") else render_map(main.arena)
 	map_view.campaign = c
 	map_view.tex = ImageTexture.create_from_image(c.map_image)
 	var blocked: String = c.travel_blocked()

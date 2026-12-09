@@ -41,8 +41,8 @@ const BOSS_NAME := "THE SPINE"
 const FLOOR_H := 5.0
 const FLOORS := 4
 const HALF := 9.0
-const CORE_HP := 1400.0
-const ROOT_HP := 260.0
+const CORE_HP := 700.0
+const ROOT_HP := 120.0
 const ARMOUR := 0.1
 const PHASES := [0.66, 0.33]
 ## Roots on floors 1..3 (local to the tower's centre at its base) and the core
@@ -59,8 +59,8 @@ const SWEEP_TIME := 0.45
 const SWEEP_WIDTH := 3.2
 const SWEEP_DAMAGE := 22.0
 const SWEEP_KNOCK := 7.0
-const LANCER_EVERY := [14.0, 11.0, 7.0]
-const LANCERS_MAX := 3
+const LANCER_EVERY := [40.0, 28.0, 18.0]
+const LANCERS_MAX := 2
 const GROWTH := Color(0.95, 0.25, 0.55)
 
 var boss_name := BOSS_NAME
@@ -101,6 +101,10 @@ var _light: OmniLight3D
 
 func _ready() -> void:
 	add_to_group("boss")
+	# apex.gd places the boss after adding it; the growth is built in world
+	# space against the tower, so be in place first
+	global_position = home
+	rotation.y = home_yaw
 	var hp_mult: float = (1.0 + 0.5 * (tier - 1)) * Difficulty.v("hp")
 	max_health = CORE_HP * hp_mult
 	health = max_health
@@ -192,6 +196,16 @@ func bot_target() -> Vector3:
 		if r != null and is_instance_valid(r) and r.alive:
 			return base() + SHOT_SPOTS[i]
 	return base() + SHOT_SPOTS[FLOORS - 1]
+
+
+## The ammo cache at the tower's foot while it has refills (apex.gd asks for
+## the bot, out of ammo mid-fight), else null.
+func bot_resupply():
+	for c in get_tree().get_nodes_in_group("ammo_cache"):
+		var cp: Vector3 = (c as Node3D).global_position
+		if c.family == "human" and c.refills > 0 and Vector2(cp.x - home.x, cp.z - home.z).length() < 20.0:
+			return cp
+	return null
 
 
 ## The floor (0 = ground .. FLOORS) a point is on inside the tower, or -1.

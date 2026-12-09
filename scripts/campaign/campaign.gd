@@ -389,7 +389,7 @@ func _drive_bot() -> void:
 	if not dry and not low:
 		return
 	var pp := player.global_position
-	if low:
+	if low and not dry:
 		if travel_blocked() == "":
 			print("CAMPAIGN bot low on ammo before %s: restocking" % goal.id)
 			var pts := travel_points()
@@ -401,6 +401,9 @@ func _drive_bot() -> void:
 		pts.sort_custom(func(a, b): return _flat(a.at, pp) < _flat(b.at, pp))
 		print("CAMPAIGN bot out of ammo: travelling to %s" % pts[0].id)
 		travel(pts[0].id)
+	elif goal != null and goal.has_method("bot_resupply") and goal.bot_resupply() is Vector3:
+		player.bot_goal = goal.bot_resupply()
+		player.bot_restock = true
 	elif goal == null or not goal.blocks_travel() or goal.kind == "apex":
 		# enemies close and nothing to shoot them with: walk back to an
 		# outpost and restock there (the bot stops fighting while dry; out

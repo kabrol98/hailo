@@ -110,14 +110,25 @@ func drive(delta: float) -> void:
 		p.in_fire = err < 0.08
 		p.in_aim = best_d > 20.0
 		p.in_move = Vector2(_strafe, 0.3 if best_d > 15.0 else -0.3)
-		if roaming and not best.is_in_group("hive_part") and best_d > 12.0:
+		var push: bool = not best.is_in_group("hive_part") and best_d > 12.0
+		if goal is Vector3 and best.is_in_group("hive_part"):
+			# a growth far down a city street: it stood plinking at a pod 50 m
+			# off that it couldn't kill from there
+			push = best_d > 30.0
+		if roaming and push:
 			# keep pushing toward the hive while trading shots at range
 			var to_w := wander - p.global_position
 			var local: Vector3 = p.global_transform.basis.inverse() * Vector3(to_w.x, 0.0, to_w.z).normalized()
 			p.in_move = Vector2(local.x + _strafe * 0.3, local.z).limit_length(1.0)
+		var growth: bool = goal is Vector3 and best.is_in_group("hive_part")
+		if growth and best_d < 7.0:
+			# a heart or pod up close: strafing round it at 2 m the aim lagged
+			# and it barely fired, clubbing a 1500 hp heart for minutes. Step
+			# back and shoot it
+			p.in_move = Vector2(_strafe * 0.3, 0.6)
 		if dry:
 			p.in_move = Vector2(0, -1)   # at its goal (a holdout) and dry: close in and club it
-		if best_d < 2.5:
+		if best_d < 2.5 and (dry or not growth):
 			p.in_melee = true
 		if best_d < 22.0 and best_d > 8.0 and randf() < 0.004:
 			p.in_grenade = true

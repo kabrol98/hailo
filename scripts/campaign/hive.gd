@@ -250,6 +250,17 @@ func _release(pod: Node) -> void:
 	var out: Vector3 = center - pod.global_position
 	out.y = 0.0
 	var at: Vector3 = pod.global_position + out.normalized() * 3.0 + Vector3(randf_range(-1.0, 1.0), 0.0, randf_range(-1.0, 1.0))
+	# a pod beside a wall or a wreck (Meridian's): off the navmesh, step out
+	# onto it, or the enemy lands inside the collider and drops through
+	var map := get_world_3d().navigation_map
+	if NavigationServer3D.map_get_iteration_id(map) > 0:
+		var c := NavigationServer3D.map_get_closest_point(map, at)
+		if Vector2(c.x - at.x, c.z - at.z).length() > 0.5:
+			at = c
+		else:
+			# at the pod's height it can start under a rise in the ground and
+			# drop through the terrain
+			at.y = maxf(at.y, c.y)
 	e.post = at
 	get_parent().add_child(e)
 	e.global_position = at + Vector3.UP * 0.5
