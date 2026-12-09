@@ -76,7 +76,7 @@ func tick(_dt: float) -> void:
 			_engage()
 	elif d > LEASH:
 		print("APEX %s RESET: the player left (%.0f m)" % [id, d])
-		player.notify("%s RETREATS TO HER NEST" % str(boss.boss_name))
+		player.notify(boss.retreat_text() if boss.has_method("retreat_text") else "%s RETREATS TO HER NEST" % str(boss.boss_name))
 		reset()
 
 
@@ -88,7 +88,8 @@ func _engage() -> void:
 	boss.engage()
 	print("APEX %s FIGHT STARTS" % id)
 	if campaign != null and campaign.main != null and campaign.main.hud != null:
-		campaign.main.hud.show_banner(str(boss.boss_name), "Burst her egg sacs to crack her armour", 4.0)
+		var b: Array = boss.banner(0) if boss.has_method("banner") else [str(boss.boss_name), "Burst her egg sacs to crack her armour"]
+		campaign.main.hud.show_banner(str(b[0]), str(b[1]), 4.0)
 
 
 func _reset() -> void:
@@ -103,6 +104,11 @@ func _on_spawned(e: Node) -> void:
 
 func _on_phase(p: int) -> void:
 	if campaign == null or campaign.main == null or campaign.main.hud == null:
+		return
+	if boss != null and is_instance_valid(boss) and boss.has_method("banner"):
+		var b: Array = boss.banner(p)
+		if b.size() == 2:
+			campaign.main.hud.show_banner(str(b[0]), str(b[1]), 3.0)
 		return
 	if p == 1:
 		campaign.main.hud.show_banner("SHE CHARGES", "Side-step when she lowers her head", 3.0)
@@ -121,6 +127,8 @@ func step_text() -> String:
 		return ""
 	if state == "dormant":
 		return "Enter the arena"
+	if boss.has_method("step_text"):
+		return boss.step_text()
 	if boss.armoured():
 		return "Burst the egg sacs: %d left" % boss.sacs_left()
 	return "Kill %s: %d%%" % [str(boss.boss_name).to_lower().capitalize(), int(ceil(boss.health_frac() * 100.0))]
@@ -156,5 +164,5 @@ func _on_complete(loading: bool) -> void:
 ## "Brood Mother" from "THE BROOD MOTHER".
 func _short_name() -> String:
 	var n := str(boss.boss_name) if boss != null and is_instance_valid(boss) else title
-	n = n.to_lower().capitalize()
+	n = n.get_slice(",", 0).to_lower().capitalize()
 	return n.trim_prefix("The ")

@@ -90,6 +90,8 @@ var max_grenades := 4
 ## defaults): the shield recharge delay, damage taken per kind, the grenade
 ## type thrown and med-injectors carried.
 var shield_delay_base := SHIELD_DELAY
+## Campaign hazards scale the shield's recharge rate (Frost's cold: 0.7).
+var shield_rate_mult := 1.0
 var resist := {}
 var grenade_type := "frag"
 var injectors := 0
@@ -405,7 +407,7 @@ func _update_shield(delta: float) -> void:
 		if not shield_charging:
 			shield_charging = true
 			Sfx.play_ui(self, "shield_charge", -6.0)
-		shield = minf(max_shield, shield + SHIELD_RATE * delta)
+		shield = minf(max_shield, shield + SHIELD_RATE * shield_rate_mult * delta)
 	else:
 		shield_charging = false
 

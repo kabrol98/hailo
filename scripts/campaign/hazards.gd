@@ -12,6 +12,8 @@ extends Node3D
 ## --no-world-fx[=haze,fogvol,veins,spores] leaves out those visuals (all by
 ## default; here and in blight.gd), for perf A/B.
 
+const ColdScript = preload("res://scripts/campaign/cold.gd")
+
 const TOP := 3.0
 const SIGHT := 0.5
 const VIS_RANGE := 170.0
@@ -24,10 +26,18 @@ var patches: Array = []
 var _in := false
 var _told := false
 var _t := 0.0
+## Frost's cold and blizzards (campaign/cold.gd), for a zone with heat_sources().
+var cold: Node = null
 
 
 func setup() -> void:
 	arena = campaign.arena
+	if arena.has_method("heat_sources"):
+		cold = ColdScript.new()
+		cold.name = "Cold"
+		cold.campaign = campaign
+		add_child(cold)
+		cold.setup()
 	if not arena.has_method("spore_fog"):
 		return
 	for spec in arena.spore_fog():
@@ -43,6 +53,16 @@ func in_fog(p: Vector3) -> bool:
 		if p.y < pt.top and Vector2(p.x - pt.at.x, p.z - pt.at.z).length() < pt.r:
 			return true
 	return false
+
+
+## Weather's sight multiplier for every enemy (a blizzard), 1 without one.
+func weather_sight() -> float:
+	return cold.sight_mult() if cold != null else 1.0
+
+
+## The HUD's hazard line, [text, colour] or [] (campaign_hud.gd).
+func status() -> Array:
+	return cold.status() if cold != null else []
 
 
 ## An enemy's sight multiplier: halved if it or the player is in the fog.

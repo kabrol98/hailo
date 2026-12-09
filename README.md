@@ -574,6 +574,9 @@ scripts/campaign/uplink.gd    uplink: hold the ring 60 s through light waves; re
 scripts/campaign/site.gd      minor sites: lancer nest, seed pod, supply cache, intel log
 scripts/campaign/apex.gd      apex hunt: a boss in its arena; starts on entry, resets past 80 m or on death; key, unlock, cores
 scripts/campaign/bosses/*.gd  one script per boss (brood_mother.gd: egg sacs, brood, charge and acid phases)
+scripts/campaign/bosses/rime.gd  Frost's boss: armour plates over weak points, shockwave rings, mortars
+scripts/campaign/escort.gd    escort: a vehicle down a road, waits for the player, ambushes, wreck and respawn
+scripts/campaign/cold.gd      Frost's cold (slower shields away from heat at night) and blizzards
 scripts/campaign/clock.gd     40-minute day/night clock (drives atmosphere.apply_clock)
 scripts/campaign/save.gd      campaign save (user://campaign.cfg + .bak, versioned)
 scripts/campaign/campaign_hud.gd  compass, clock, prompts, radio lines, fades
@@ -582,7 +585,7 @@ scripts/campaign/progression.gd   the catalogue (costs, zone gates, effects), st
 scripts/campaign/gadgets.gd       gadget (motion sensor, dash) and med-injector
 scripts/campaign/events.gd    world events: First Night, counterattacks (outposts fall), pod drops, night hunts, patrols at dawn, threat/adaptation
 scripts/campaign/blight.gd    blight per pocket: shield bonus, ground veins, spores, map overlay
-scripts/campaign/hazards.gd   biome hazards: the jungle's spore fog (halves sight both ways)
+scripts/campaign/hazards.gd   biome hazards: the jungle's spore fog (halves sight both ways); Frost's cold and blizzards (cold.gd)
 tests/zonetest.gd    zone navmesh reach + edge check (godot --headless -- --test=zonetest --zone=<id>)
 tests/awaretest.gd   enemy awareness, squads, holdout, hive (godot --headless --fixed-fps 60 -- --test=awaretest --zone=<id> --at=landing)
 tests/objtest.gd     every objective type: start, complete, reset on death; outposts, fast travel, clock
@@ -590,6 +593,7 @@ tests/savetest.gd    campaign save round trip, the v1 fixture (tests/fixtures/),
 tests/progtest.gd    catalogue, buying, upgrades on and off, mods, gadgets, rewards, salvage case, economy save
 tests/apextest.gd    apex hunt: start, leash and death resets, weak points, brood, phases, payout, save; sticky spores
 tests/elitetest.gd   elite modifiers, howlers and alarm spores, sentries, elite chance by tier (godot --headless --fixed-fps 60 -- --test=elitetest --zone=<id> --at=landing)
+tests/frosttest.gd   Frost: escorts, cold and blizzards, Rime (godot --headless --fixed-fps 60 -- --test=frosttest --zone=frost --at=landing)
 tests/eventtest.gd   world events, waiting, blight and spore fog, and their save (godot --headless --fixed-fps 60 -- --test=eventtest --zone=jungle --at=landing --clock=0.495)
 tests/views.gd       fixed-camera stills, every view x time of day (godot -- --autotest --godmode --views --shots=<dir> --level=<id>)
 ```
@@ -907,6 +911,36 @@ spores, keeps it split into squads. A sentry (`"type": "sentry"` in a squad)
 is a rooted growth that spits bolts across the 180° in front of it, has 300
 HP and a weak point on its back that takes 3x damage. The `elitetest-<zone>`
 job (`tools/test.sh`) runs the scripted cases.
+Frost (`--zone=frost`, tier 3, built on the arctic level) is a 400 m ice shelf
+split by ice ridges and seracs into five pockets: the Frost Array (the
+capstone holdout) in the middle, the landing zone on the south edge, the fuel
+depot hive to the east, the mast field hive to the north-east and the seed
+hive in the north-west glacier, the frozen lake and its icebreaker to the
+south-west. It adds:
+- Escorts (`scripts/campaign/escort.gd`, a zone's `escorts()`): hold E / X by
+  the vehicle to start it; it drives its road at 4 m/s, stops while you're
+  more than 30 m off or standing in front of it, and Thorn ambushes spring
+  at set points along the way. Thorn in combat near it chip its 1,500 HP
+  hull; wrecked, or if you die, a new one waits at the start of the road.
+  The vehicle is on its own collision layer (16), which the player collides
+  with and enemies don't, so it never wedges them. The spec (`road`,
+  `vehicle`, `hp`, `speed`, `ambushes: [{at, from, types}]`) is data, so other
+  zones can reuse it. `ESCORT` lines log it.
+- Cold (`scripts/campaign/cold.gd`, under `hazards.gd`, when the zone has
+  `heat_sources()`): at night or in a blizzard, away from heat (fire drums,
+  burning wrecks, heaters, captured outposts), your shields recharge 30%
+  slower; the HUD shows COLD or WARM by the compass. Blizzards (`blizzards()`:
+  odds, roll interval, length) thicken the fog and snow and cut enemy sight
+  to 55%. `--blizzard` holds one for the whole run, `--no-blizzard` turns
+  them off, `--blizzard-odds=<0..1>` sets the roll.
+- Rime, the Siege Bulwark (`bosses/rime.gd`, `--at=apex_approach`): a 1.6x
+  bulwark on the frozen lake, hidden until the Glaciologist's Recorder in the
+  seed hive. Four armour plates (shoulders and chest) keep its body at a
+  tenth of the damage; each one shot off bares a weak point that takes double.
+  Its slam sends a shockwave ring across the ice that you jump; at 50% each
+  slam sends two, at 25% it adds mortar volleys (marked where they land). The
+  kill pays the frost key, 12 cores and the shatter_core unlock.
+`frosttest-frost` (`tools/test.sh`) runs the scripted cases for all three.
 
 `--test=<name>[,<name>...]` runs tests/<name>.gd (one after another); `--test=leveltest [--level=<id>]` checks each level's registry entry, layout, navmesh bakes and that the biggest enemies fit along every spawn path on the navmesh they use.
 

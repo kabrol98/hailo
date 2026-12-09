@@ -451,6 +451,14 @@ class EventHoldout extends "res://scripts/campaign/holdout.gd":
 	func _physics_process(_delta: float) -> void:
 		pass
 
+	## No walls, no exclusion: a squad that hears the counterattack joins it.
+	## (Kept out, it waited at the ring in sight of the player for good; on
+	## Frost the squads round the landing zone did.)
+	func activate() -> void:
+		super()
+		if not walls_on:
+			EnemyScript.exclusions.erase(_exclusion)
+
 	func _raise_walls() -> void:
 		if walls_on:
 			super()

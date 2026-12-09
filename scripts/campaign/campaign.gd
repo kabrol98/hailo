@@ -30,6 +30,7 @@ const HiveScript = preload("res://scripts/campaign/hive.gd")
 const HoldoutScript = preload("res://scripts/campaign/holdout.gd")
 const UplinkScript = preload("res://scripts/campaign/uplink.gd")
 const SiteScript = preload("res://scripts/campaign/site.gd")
+const EscortScript = preload("res://scripts/campaign/escort.gd")
 const Progression = preload("res://scripts/campaign/progression.gd")
 const GadgetsScript = preload("res://scripts/campaign/gadgets.gd")
 const TutorialScript = preload("res://scripts/campaign/tutorial.gd")
@@ -58,7 +59,7 @@ const TERMINAL_HOLD := 0.4
 ## "Currencies"). Apex hunts pay their own (apex.gd); a hive cleared before its
 ## full alert pays UNSEEN_BONUS more salvage.
 const REWARDS := {"hive": [150, 2], "holdout": [300, 2], "uplink": [100, 0], "cache": [250, 0],
-	"nest": [100, 1], "pod": [100, 1], "intel": [0, 0]}
+	"nest": [100, 1], "pod": [100, 1], "intel": [0, 0], "escort": [200, 1]}
 const CAPSTONE_REWARD := [500, 4]
 const UNSEEN_BONUS := 0.5
 
@@ -254,6 +255,8 @@ func _build_objectives() -> void:
 		lists.site = arena.sites()
 	if arena.has_method("apex") and not arena.apex().is_empty():
 		lists["apex"] = [arena.apex()]
+	if arena.has_method("escorts"):
+		lists["escort"] = arena.escorts()
 	for k in lists:
 		for spec in lists[k]:
 			var o: Node
@@ -267,6 +270,8 @@ func _build_objectives() -> void:
 					o = UplinkScript.new()
 				"apex":
 					o = ApexScript.new()
+				"escort":
+					o = EscortScript.new()
 				_:
 					o = SiteScript.new()
 			var s := (spec as Dictionary).duplicate()
@@ -296,7 +301,7 @@ func _build_objectives() -> void:
 					holdouts.append(o)
 				"uplink":
 					uplinks.append(o)
-				"apex":
+				"apex", "escort":
 					pass
 				_:
 					sites.append(o)
@@ -377,7 +382,7 @@ func _drive_bot() -> void:
 	for o in holdouts:
 		if o.blocks_travel():
 			goal = o
-	player.bot_goal = goal.center if goal != null else null
+	player.bot_goal = (goal.bot_goal() if goal.has_method("bot_goal") else goal.center) if goal != null else null
 	player.bot_restock = false
 	if events != null and events.drive_bot(player):
 		return   # defending a counterattack or the First Night nearby
@@ -389,7 +394,8 @@ func _drive_bot() -> void:
 	if not dry and not low:
 		return
 	var pp := player.global_position
-	if low:
+	# (dry with travel blocked, by an enemy it can't shoot, it walks home below)
+	if low and (not dry or travel_blocked() == ""):
 		if travel_blocked() == "":
 			print("CAMPAIGN bot low on ammo before %s: restocking" % goal.id)
 			var pts := travel_points()
