@@ -583,6 +583,9 @@ scripts/campaign/gadgets.gd       gadget (motion sensor, dash) and med-injector
 scripts/campaign/events.gd    world events: First Night, counterattacks (outposts fall), pod drops, night hunts, patrols at dawn, threat/adaptation
 scripts/campaign/blight.gd    blight per pocket: shield bonus, ground veins, spores, map overlay
 scripts/campaign/hazards.gd   biome hazards: the jungle's spore fog (halves sight both ways)
+scripts/campaign/membranes.gd the Hulk's hazards: membrane gates (their pylons open them; navmesh links across) and acid pools
+scripts/campaign/finale.gd    the Hulk's finale: locked until its main objectives are done; heart gates, the Thorn Colossus, the last stand, the ending
+scripts/campaign/bosses/colossus.gd  the Thorn Colossus: walks a circle round the heart; knees, topple, shield pylons, regeneration
 tests/zonetest.gd    zone navmesh reach + edge check (godot --headless -- --test=zonetest --zone=<id>)
 tests/awaretest.gd   enemy awareness, squads, holdout, hive (godot --headless --fixed-fps 60 -- --test=awaretest --zone=<id> --at=landing)
 tests/objtest.gd     every objective type: start, complete, reset on death; outposts, fast travel, clock
@@ -591,6 +594,8 @@ tests/progtest.gd    catalogue, buying, upgrades on and off, mods, gadgets, rewa
 tests/apextest.gd    apex hunt: start, leash and death resets, weak points, brood, phases, payout, save; sticky spores
 tests/elitetest.gd   elite modifiers, howlers and alarm spores, sentries, elite chance by tier (godot --headless --fixed-fps 60 -- --test=elitetest --zone=<id> --at=landing)
 tests/eventtest.gd   world events, waiting, blight and spore fog, and their save (godot --headless --fixed-fps 60 -- --test=eventtest --zone=jungle --at=landing --clock=0.495)
+tests/colossustest.gd  the Hulk's finale: lock rule, heart gates, Colossus phases, resets, the 7-wave last stand, the ending, save (godot --headless --fixed-fps 60 -- --test=colossustest --zone=hulk --at=landing)
+tests/gatetest.gd    the Hulk's membrane gates (movement, shots, navmesh, pylons, save) and acid pools (godot --headless --fixed-fps 60 -- --test=gatetest --zone=hulk --at=landing)
 tests/views.gd       fixed-camera stills, every view x time of day (godot -- --autotest --godmode --views --shots=<dir> --level=<id>)
 ```
 
@@ -907,6 +912,30 @@ spores, keeps it split into squads. A sentry (`"type": "sentry"` in a squad)
 is a rooted growth that spits bolts across the 180° in front of it, has 300
 HP and a weak point on its back that takes 3x damage. The `elitetest-<zone>`
 job (`tools/test.sh`) runs the scripted cases.
+The Hulk (`--zone=hulk`, tier 5) is the last zone: the inside of the crashed
+Thorn ship at zone scale (400 m), bulkhead walls splitting it into a southern
+deck (the landing zone, the Hatchery Hive, a dropship wreck), the middle deck
+(the forward base, both uplinks) and the north (the Bulkhead and Spine hives),
+with the corridor to the reactor heart between them. Its hazards
+(`scripts/campaign/membranes.gd`): acid pools burn the player (12 a second);
+membrane gates block a pass or the corridor (movement, shots and the navmesh)
+until the pylons feeding them fall, then open for good (saved; links carry
+the navmesh across) and let out whatever waited behind them. The finale
+(`scripts/campaign/finale.gd`) is locked, with the rule in the campaign log,
+until the three hives, both uplinks and the forward base are done; then the
+heart gate's pylons lose their shields, three gates lead down the corridor,
+and in the chamber the Thorn Colossus walks a circle round the heart. Break
+its four knees and it topples; destroy the three shield pylons and it starts
+to regenerate; hold the overload switch and survive 7 waves at the heart
+(every wave held burns it back) and the heart overloads, killing it, and the
+campaign ends (`campaign.finish()`, the ending screen with the run's play
+time, completion, difficulty, kills, deaths and a verdict). Leaving the
+chamber or dying resets the fight; the gates stay open. `colossustest-hulk`
+and `gatetest-hulk` (`tools/test.sh`) test both; `campaign-loop-hulk` plays
+it through to the ending (within an hour of game time, not the other zones'
+40 minutes). Its counterattacks open at wave 5 (`world_events()`
+`counterattack_start_wave`), not at 2 x threat: wave 11 at threat 5 outgrew
+the finale's last stand.
 
 `--test=<name>[,<name>...]` runs tests/<name>.gd (one after another); `--test=leveltest [--level=<id>]` checks each level's registry entry, layout, navmesh bakes and that the biggest enemies fit along every spawn path on the navmesh they use.
 

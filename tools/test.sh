@@ -146,13 +146,22 @@ for z in $zones; do
 		add "eventtest-$z" 300 'EVENTTEST DONE: 0 failure' "$BOT --test=eventtest --zone=$z --at=landing --clock=0.495"
 	fi
 	# zone-specific jobs go here, one block per zone
+	if [ "$z" = hulk ]; then
+		# the finale: locked until the main objectives are done, the heart
+		# gates, the Thorn Colossus's phases, the 7-wave last stand, the
+		# ending; and the hazards: membrane gates and acid pools
+		add "colossustest-$z" 300 'COLOSSUSTEST DONE: 0 failure' "$BOT --test=colossustest --zone=$z --at=landing"
+		add "gatetest-$z" 300 'GATETEST DONE: 0 failure' "$BOT --test=gatetest --zone=$z --at=landing"
+	fi
 	add "bot-hive-$z" 300 'AUTOTEST DONE: .*kills=[1-9]' "$BOT --autotest --godmode --zone=$z --at=hive_approach --track=hive.ruins --seconds=240"
 	# the campaign from the start: the bot follows the tracked objective
 	add "campaign-bot-$z" 300 'AUTOTEST DONE: .*objectives=[1-9]' "$BOT --autotest --godmode --zone=$z --seconds=300"
 	if [ "$suite" = full ]; then
 		# the whole zone: every objective done within 40 game-minutes (the
 		# run ends when they are; ~90 s here)
-		add "campaign-loop-$z" 600 'AUTOTEST DONE: .*zone_done=true' "$BOT --autotest --godmode --zone=$z --seconds=2400"
+		# (the Hulk ends with its finale, a long fight: an hour)
+		loop_s=2400; [ "$z" = hulk ] && loop_s=3600
+		add "campaign-loop-$z" 600 'AUTOTEST DONE: .*zone_done=true' "$BOT --autotest --godmode --zone=$z --seconds=$loop_s"
 		# the same from just before the first dusk (the First Night at home),
 		# and from nightfall with every random event certain (a counterattack,
 		# a night hunt, pod drops) and the First Night already played

@@ -365,8 +365,10 @@ func _flights() -> void:
 
 func _ending() -> void:
 	var lines: Array = camp.ending_lines()
-	_check("the ending summary has play time, completion, difficulty and kills", lines.size() == 4
+	_check("the ending summary has play time, completion, difficulty and kills", lines.size() >= 4
 		and str(lines[0]).begins_with("Play time") and str(lines[1]).contains("%") and str(lines[3]).begins_with("Kills"))
+	_check("the ending summary has the run's deaths and intel and a verdict", lines.size() == 6
+		and str(lines[4]).begins_with("Deaths") and str(lines[5]) != "")
 	camp.easiest = "hard"
 	camp.difficulty = "normal"
 	_check("the easiest difficulty played is recorded", str(camp.state_dict().meta.easiest_difficulty) == "normal")

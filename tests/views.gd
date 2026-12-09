@@ -17,6 +17,10 @@ extends Node
 ## Files: view_<name>.png with one time of day, view_<tod>_<name>.png with
 ## several. Prints "saved view <name> [<tod>] <path>" per file.
 ##
+## In a campaign zone a time of day can also be a clock time, as the
+## campaign's clock lights it: --tod=clock0.92,clock0.2 (dawn, day; 0.5 is
+## dusk, 0.6 night).
+##
 ## --views-file is JSON, either {"name": [x,y,z,tx,ty,tz(,fov)], ...} or
 ## [{"name": "n", "pos": [x,y,z], "target": [x,y,z], "fov": 62}, ...].
 
@@ -103,6 +107,8 @@ func _run() -> void:
 	if tods.is_empty():
 		tods = [str(main.settings.get_v("time_of_day"))]
 	for t in tods:
+		if str(t).begins_with("clock") and Zones.current != "":
+			continue
 		if not main.atmosphere.TOD.has(t):
 			push_error("views: unknown time of day '%s' (day, dusk, night)" % t)
 			get_tree().quit(2)
@@ -213,6 +219,12 @@ func _load_views_file(path: String) -> Array:
 
 
 func _set_tod(tod: String) -> void:
+	if tod.begins_with("clock"):
+		var t := float(tod.trim_prefix("clock"))
+		main.atmosphere.apply_clock(t)
+		if main.settings.get_v("flashlight_auto"):
+			main.player.set_flashlight(t > 0.55 and t < 0.88)
+		return
 	main.settings.values["time_of_day"] = tod   # not saved
 	main.atmosphere.apply_time_of_day(tod)
 	if main.settings.get_v("flashlight_auto"):

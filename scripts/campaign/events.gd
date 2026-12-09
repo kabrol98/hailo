@@ -15,7 +15,9 @@ extends Node
 ##   after the difficulty's `fall_after` failures (never on Easy) an outpost
 ##   captured from an objective falls: no fast travel, refill or cache until
 ##   the player kills the Thorn squad holding it. The zone's own outposts
-##   (home, landing) never fall.
+##   (home, landing) never fall. The waves open at 2 x threat, or at
+##   world_events().counterattack_start_wave + 1 when a zone sets it (the
+##   Hulk: its threat-5 waves outgrew its finale).
 ## - Pod drop: by day or night a seed pod streaks down somewhere reachable on
 ##   the navmesh, in front of the player. Destroyed within POD_WINDOW s it
 ##   pays cores; left until dawn it grows into a small hive with a squad.
@@ -356,7 +358,8 @@ func _tick_counterattack(dt: float) -> void:
 func _ca_begin(op: Dictionary) -> void:
 	ca.state = "running"
 	_holdout = _event_holdout({"id": "%s.event.counterattack" % campaign.zone, "title": "Counterattack", "center": op.at,
-		"radius": CA_RADIUS, "waves": ca.waves, "breaches": 4, "walls": false, "tier": threat()})
+		"radius": CA_RADIUS, "waves": ca.waves, "breaches": 4, "walls": false, "tier": threat(),
+		"start_wave": int(cfg.get("counterattack_start_wave", -1))})
 	_holdout.completed.connect(func(_o): _ca_won())
 	_holdout.activate()
 	print("EVENT counterattack started %s" % op.id)
@@ -456,9 +459,18 @@ class EventHoldout extends "res://scripts/campaign/holdout.gd":
 		wave_count = int(spec.get("waves", 3))
 		breach_count = int(spec.get("breaches", 4))
 		walls_on = bool(spec.get("walls", true))
+		start_wave = int(spec.get("start_wave", -1))
 
 	func _physics_process(_delta: float) -> void:
 		pass
+
+	func activate() -> void:
+		super()
+		if not walls_on:
+			# no barrier to wait at: a squad that joins the fight comes on
+			# in instead of standing at the ring (aware enemies keep out of
+			# a holdout's exclusion)
+			EnemyScript.exclusions.erase(_exclusion)
 
 	func _raise_walls() -> void:
 		if walls_on:
