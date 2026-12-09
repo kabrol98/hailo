@@ -215,7 +215,10 @@ func _has_walls() -> bool:
 ## of a spawn by the wall itself) can never get back in, and waits at the
 ## barrier: the wave stalls. Bring it back through the nearest breach.
 func _process(delta: float) -> void:
-	if state != "active" or not _has_walls() or breaches.is_empty():
+	if state != "active" or breaches.is_empty():
+		return
+	_watch_stragglers(delta)
+	if not _has_walls():
 		return
 	_out_t += delta
 	if _out_t < OUTSIDE_CHECK:
@@ -246,6 +249,42 @@ func _process(delta: float) -> void:
 		e.global_position = best + Vector3.UP * 0.5
 		e.velocity = Vector3.ZERO
 		print("HOLDOUT %s: a %s outside the walls came back through a breach" % [id, e.type])
+
+
+## The wave's last one or two enemies, alive STRAGGLE_RESCUE s without a
+## kill: lost somewhere they can't come back from (a CI run waited 25 game-
+## minutes on one in the Hulk's wall-less counterattack, and the player can't
+## leave a holdout). Like waves.gd pulling stragglers in, but by moving them
+## to the nearest breach, facing the player. The line says where each was, so
+## the spot can be fixed.
+const STRAGGLE_RESCUE := 60.0
+var _straggle_t := 0.0
+var _straggle_alive := -1
+
+
+func _watch_stragglers(delta: float) -> void:
+	if waves == null or not waves.in_wave or not waves.to_spawn.is_empty() or waves.alive_count > 2 \
+			or waves.alive_count != _straggle_alive:
+		_straggle_t = 0.0
+		_straggle_alive = waves.alive_count if waves != null else -1
+		return
+	_straggle_t += delta
+	if _straggle_t < STRAGGLE_RESCUE:
+		return
+	_straggle_t = 0.0
+	for e in get_tree().get_nodes_in_group("enemy"):
+		if not is_instance_valid(e) or not e.alive or e.aware:
+			continue
+		var p: Vector3 = (e as Node3D).global_position
+		var best: Vector3 = breaches[0]
+		var pp: Vector3 = player.global_position if player != null and is_instance_valid(player) else center
+		for b in breaches:
+			if _flat(b, pp) < _flat(best, pp):
+				best = b
+		print("HOLDOUT %s: a straggling %s at (%.1f, %.1f, %.1f), %s, brought to a breach" % [id, e.type, p.x, p.y, p.z, e.state])
+		e.global_position = best + Vector3.UP * 0.5
+		e.velocity = Vector3.ZERO
+		e.known_pos = pp
 
 
 static func _flat(a: Vector3, b: Vector3) -> float:

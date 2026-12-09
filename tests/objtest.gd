@@ -290,6 +290,23 @@ func _holdout_reset() -> void:
 	await _secs(2.5)
 	_check("a player outside the walls is put back inside", h.inside(player.global_position, -1.0),
 		"%.1f m from the centre" % Vector2(player.global_position.x - h.center.x, player.global_position.z - h.center.z).length())
+	# the wave's last enemy, lost where it can't come back from: after a
+	# minute with no kill it's brought to a breach
+	main.waves.to_spawn.clear()
+	var left: Array = get_tree().get_nodes_in_group("enemy").filter(func(e): return not e.aware and e.alive)
+	for i in range(1, left.size()):
+		left[i].take_damage(1e6, "ballistic", left[i].global_position)
+	await _secs(0.5)
+	if not left.is_empty() and is_instance_valid(left[0]) and left[0].alive:
+		var lost: Node3D = left[0]
+		lost.process_mode = Node.PROCESS_MODE_DISABLED   # it can't move: lost
+		var far: Vector3 = h.center + Vector3(-h.radius + 3.0, 0, 0)
+		lost.global_position = Vector3(far.x, arena.height_at(far.x, far.z) + 0.5, far.z)
+		await _secs(h.STRAGGLE_RESCUE + 3.0)
+		var near_breach: bool = h.breaches.any(func(b): return Vector2(b.x - lost.global_position.x, b.z - lost.global_position.z).length() < 1.5)
+		_check("a wave's lost last enemy is brought to a breach after a minute", near_breach,
+			"at %s" % lost.global_position.snapped(Vector3.ONE * 0.1))
+		lost.process_mode = Node.PROCESS_MODE_INHERIT
 	await _die_and_respawn()
 	await _secs(2.5)
 	var wave_enemies := get_tree().get_nodes_in_group("enemy").filter(func(e): return not e.aware)
