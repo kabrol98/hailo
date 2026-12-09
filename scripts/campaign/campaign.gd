@@ -435,6 +435,9 @@ func _drive_bot() -> void:
 	elif goal != null and goal.kind == "apex" and goal.has_method("bot_cache") and goal.bot_cache() != Vector3.INF:
 		player.bot_goal = goal.bot_cache()   # the arena's own cache: no reset
 		player.bot_restock = true
+	elif goal != null and goal.has_method("bot_resupply") and goal.bot_resupply() is Vector3:
+		player.bot_goal = goal.bot_resupply()
+		player.bot_restock = true
 	elif goal == null or not goal.blocks_travel() or goal.kind == "apex":
 		# enemies close and nothing to shoot them with (or too little to
 		# start a boss fight or holdout with): walk back to an outpost and

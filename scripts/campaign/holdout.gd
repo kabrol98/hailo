@@ -275,8 +275,11 @@ func _raise_walls() -> void:
 		var a := TAU * (float(i) + 0.5) / breach_count
 		var bp := center + Vector3(cos(a), 0, sin(a)) * (radius - 4.0)
 		if not breach_points.is_empty():
+			# the zone placed them (the Desert relay's gaps)
 			bp = breach_points[i % breach_points.size()]
-		breaches.append(Vector3(bp.x, arena.height_at(bp.x, bp.z), bp.z))
+			breaches.append(Vector3(bp.x, arena.height_at(bp.x, bp.z), bp.z))
+		else:
+			breaches.append(_walkable_breach(Vector3(bp.x, arena.height_at(bp.x, bp.z), bp.z), a))
 	for i in n:
 		var a := TAU * i / n
 		var p := center + Vector3(cos(a), 0, sin(a)) * radius
@@ -313,6 +316,47 @@ func _raise_walls() -> void:
 		l.global_position = bp + Vector3.UP * 1.5
 		walls.append(l)
 	Sfx.play_at(self, "roar", center, 2.0, 0.6)
+
+
+## A breach where enemies can stand and walk in to the centre without
+## leaving the ring: `bp` itself when it can (always, on open ground like the
+## jungle's), else the nearest such spot round the ring from `a`. Meridian's
+## rings cross city blocks, where a breach could land inside a building or
+## behind one, with the only way in back out through the barrier.
+func _walkable_breach(bp: Vector3, a: float) -> Vector3:
+	var maps: Array = arena.get("nav_maps") if arena.get("nav_maps") != null else []
+	if maps.is_empty():
+		return bp
+	var map: RID = maps[maps.size() - 1].map   # the bulwark's: everything fits there
+	if NavigationServer3D.map_get_iteration_id(map) == 0 or _breach_ok(map, bp):
+		return bp
+	for step in range(1, 19):
+		for s in [1.0, -1.0]:
+			var b: float = a + s * step * deg_to_rad(5.0)
+			for r in [radius - 4.0, radius - 7.0, radius - 10.0]:
+				var p := center + Vector3(cos(b), 0, sin(b)) * maxf(r, 3.0)
+				p.y = arena.height_at(p.x, p.z)
+				if _breach_ok(map, p):
+					return p
+	return bp
+
+
+## On the navmesh, and from it and from round it (waves.gd drops enemies
+## within 2.5 m) the path to the centre stays inside the ring.
+func _breach_ok(map: RID, p: Vector3) -> bool:
+	var q := NavigationServer3D.map_get_closest_point(map, p)
+	if Vector2(q.x - p.x, q.z - p.z).length() > 1.0 or absf(q.y - p.y) > 1.2:
+		return false
+	var goal := NavigationServer3D.map_get_closest_point(map, Vector3(center.x, arena.height_at(center.x, center.z), center.z))
+	for o in [Vector3.ZERO, Vector3(2.5, 0, 0), Vector3(-2.5, 0, 0), Vector3(0, 0, 2.5), Vector3(0, 0, -2.5)]:
+		var s := NavigationServer3D.map_get_closest_point(map, q + o)
+		var path := NavigationServer3D.map_get_path(map, s, goal, true)
+		if path.is_empty() or path[path.size() - 1].distance_to(goal) > 2.0:
+			return false
+		for pt in path:
+			if Vector2(pt.x - center.x, pt.z - center.z).length() > radius - 0.5:
+				return false
+	return true
 
 
 func _lower_walls() -> void:

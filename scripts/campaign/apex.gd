@@ -110,7 +110,7 @@ func _engage() -> void:
 		if boss.has_method("banner"):
 			b = boss.banner(0)
 		else:
-			var hint = boss.get("intro_hint")
+			var hint = boss.intro_hint() if boss.has_method("intro_hint") else boss.get("intro_hint")
 			b = [str(boss.boss_name), str(hint) if hint != null else "Burst her egg sacs to crack her armour"]
 		campaign.main.hud.show_banner(str(b[0]), str(b[1]), 4.0)
 
@@ -173,6 +173,23 @@ func _on_phase(p: int) -> void:
 		campaign.main.hud.show_banner("ACID", "Keep moving: her spit leaves burning pools", 3.0)
 
 
+## Where the autotest bot heads (campaign.gd): a boss with a route through
+## its arena (the Spine's tower) says where next; else the centre.
+func bot_target() -> Vector3:
+	if state == "active" and boss != null and is_instance_valid(boss) and boss.has_method("bot_target"):
+		return boss.bot_target()
+	return center
+
+
+## Where the bot, out of ammo mid-fight, can resupply without leaving the
+## arena (the Spine's cache at the tower's foot), or null: then it walks out
+## to an outpost and the fight resets.
+func bot_resupply():
+	if state == "active" and boss != null and is_instance_valid(boss) and boss.has_method("bot_resupply"):
+		return boss.bot_resupply()
+	return null
+
+
 func _on_boss_died(_b: Node) -> void:
 	complete()
 
@@ -189,6 +206,8 @@ func step_text() -> String:
 	if boss.has_method("step_text"):
 		return boss.step_text()
 	if boss.armoured():
+		if boss.has_method("armour_step"):
+			return boss.armour_step()
 		return "Burst the egg sacs: %d left" % boss.sacs_left()
 	return "Kill %s: %d%%" % [str(boss.boss_name).to_lower().capitalize(), int(ceil(boss.health_frac() * 100.0))]
 

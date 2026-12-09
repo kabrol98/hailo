@@ -25,6 +25,8 @@ extends Node3D
 
 const ColdScript = preload("res://scripts/campaign/cold.gd")
 
+const CityHazards = preload("res://scripts/campaign/city_hazards.gd")
+
 const TOP := 3.0
 const SIGHT := 0.5
 const VIS_RANGE := 170.0
@@ -33,6 +35,8 @@ const MembranesScript = preload("res://scripts/campaign/membranes.gd")
 
 var campaign: Node
 var arena: Node
+## Meridian's weak floors and fires (campaign/city_hazards.gd), or null.
+var city: Node
 ## [{at: Vector3 (ground at the centre), r, top}]
 var patches: Array = []
 var _in := false
@@ -82,6 +86,13 @@ func setup() -> void:
 		membranes.campaign = campaign
 		add_child(membranes)
 		membranes.setup()
+	if arena.has_method("weak_floor_list") or arena.has_method("fires"):
+		# Meridian's: weak floors and fires
+		city = CityHazards.new()
+		city.name = "CityHazards"
+		city.campaign = campaign
+		add_child(city)
+		city.setup()
 	if not arena.has_method("spore_fog"):
 		return
 	for spec in arena.spore_fog():

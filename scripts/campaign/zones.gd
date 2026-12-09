@@ -72,6 +72,31 @@ const ZONES := {
 			["aerial", Vector3(170, 80.0, 190), Vector3(-10, 0.0, -10), 60.0],
 		],
 	},
+	"meridian": {
+		"name": "Meridian",
+		"tier": 4,
+		"level": "city",
+		"script": "res://scripts/campaign/zones/meridian.gd",
+		# the wave city's smog is tuned for 120 m; thinner over 400 m of streets
+		# (and its dusk, which fills a frame of sky and long streets here, less orange)
+		"atmosphere": {"day": {"fog_density": 0.0022},
+			"dusk": {"fog_density": 0.0018, "sun_color": Color(1.0, 0.66, 0.46), "horizon": Color(0.78, 0.55, 0.42),
+				"cloud": Color(0.72, 0.56, 0.5), "fog": Color(0.46, 0.42, 0.42), "vfog_albedo": Color(0.82, 0.74, 0.7),
+				"ambient": Color(0.42, 0.44, 0.54)},
+			"night": {"fog_density": 0.0035}},
+		"views": [
+			["landing", Vector3(0, 2.0, 184), Vector3(0, 4.0, 120)],
+			["precinct", Vector3(18, 2.0, 30), Vector3(0, 3.0, 0)],
+			["square", Vector3(14, 4.5, -108), Vector3(0, 2.0, -136)],
+			["site", Vector3(-104, 2.0, 14), Vector3(-130, 4.0, -4)],
+			["crater", Vector3(104, 2.0, 18), Vector3(132, 3.0, -2)],
+			["spine", Vector3(104, 2.0, -104), Vector3(132, 10.0, -132)],
+			["growth", Vector3(156, 3.0, -104), Vector3(134, 12.0, -132)],
+			["arcade", Vector3(44, 2.0, -62), Vector3(44, 2.5, -100)],
+			["garage", Vector3(-20, 2.0, 112), Vector3(-44, 6.0, 136)],
+			["aerial", Vector3(-170, 90.0, 170), Vector3(10, 0.0, -10), 60.0],
+		],
+	},
 	"hulk": {
 		"name": "The Hulk",
 		"tier": 5,

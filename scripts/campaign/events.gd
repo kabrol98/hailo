@@ -413,7 +413,7 @@ func _hold_squad(id: String, at: Vector3, roster) -> RefCounted:
 	var members: Array = []
 	for i in types.size():
 		var a := TAU * i / types.size() + 0.4
-		members.append({"type": types[i], "post": _snap(at + Vector3(cos(a), 0, sin(a)) * 6.0, true), "yaw": -a - PI * 0.5})
+		members.append({"type": types[i], "post": _post_round(at, a), "yaw": -a - PI * 0.5})
 	return _add_squad({"id": "event.hold." + id, "home": at, "leash": 35.0, "members": members}, roster)
 
 
@@ -512,8 +512,25 @@ class EventHoldout extends "res://scripts/campaign/holdout.gd":
 				var q := center + Vector3(cos(a), 0, sin(a)) * r
 				if _clear(map, q):
 					return NavigationServer3D.map_get_closest_point(map, Vector3(q.x, arena.height_at(q.x, q.z), q.z))
+		# nothing near (a centre by the city's outer ring, whose blocks fill
+		# half the circle): the nearest open ground all round, in towards the
+		# centre, that has a way to it
+		var rr := rmax - 2.0
+		while rr >= 6.0:
+			for k in 24:
+				var a := a0 + PI / 12.0 * ceilf(k / 2.0) * (1.0 if k % 2 == 1 else -1.0)
+				var q := center + Vector3(cos(a), 0, sin(a)) * rr
+				if _clear(map, q) and _reaches(map, q):
+					return NavigationServer3D.map_get_closest_point(map, Vector3(q.x, arena.height_at(q.x, q.z), q.z))
+			rr -= 4.0
 		var c := NavigationServer3D.map_get_closest_point(map, p)
 		return c if Vector2(c.x - p.x, c.z - p.z).length() < 8.0 else p
+
+	func _reaches(map: RID, q: Vector3) -> bool:
+		var from := NavigationServer3D.map_get_closest_point(map, Vector3(q.x, arena.height_at(q.x, q.z), q.z))
+		var to := NavigationServer3D.map_get_closest_point(map, Vector3(center.x, arena.height_at(center.x, center.z), center.z))
+		var path := NavigationServer3D.map_get_path(map, from, to, true)
+		return not path.is_empty() and path[path.size() - 1].distance_to(to) < 2.0
 
 	func _clear(map: RID, q: Vector3) -> bool:
 		for o in [Vector2(0, 0), Vector2(2.6, 0), Vector2(-2.6, 0), Vector2(0, 2.6), Vector2(0, -2.6),
@@ -761,7 +778,7 @@ func _add_grown(at: Vector3, heart_hp: float, roster, id: String) -> Dictionary:
 	var members: Array = []
 	for i in types.size():
 		var a := TAU * i / types.size()
-		members.append({"type": types[i], "post": _snap(at + Vector3(cos(a), 0, sin(a)) * 6.0, true), "yaw": -a - PI * 0.5})
+		members.append({"type": types[i], "post": _post_round(at, a), "yaw": -a - PI * 0.5})
 	g.squad = _add_squad({"id": id, "home": at, "leash": 30.0, "members": members}, roster)
 	grown.append(g)
 	return g
@@ -801,10 +818,14 @@ func start_hunt(id := "") -> bool:
 	var route: Array = []
 	for i in 4:
 		var a := TAU * i / 4.0 + 0.4
-		var p: Vector3 = op.at + Vector3(cos(a), 0, sin(a)) * HUNT_R
-		var q := _snap(p, false)
-		if _flat(q, p) < 6.0:
-			route.append(q)
+		# round the quarter and in towards the outpost until it's on the
+		# navmesh (by the city's outer ring the first try is inside a block)
+		for t in [Vector2(0.0, 1.0), Vector2(0.3, 1.0), Vector2(-0.3, 1.0), Vector2(0.0, 0.6), Vector2(0.3, 0.6), Vector2(-0.3, 0.6)]:
+			var p: Vector3 = op.at + Vector3(cos(a + t.x), 0, sin(a + t.x)) * HUNT_R * t.y
+			var q := _snap(p, false)
+			if _flat(q, p) < 6.0 and _on_navmesh(q):
+				route.append(q)
+				break
 	if route.size() < 3:
 		return false
 	var types: Array = ["trooper", "stalker", "trooper"].slice(0, 2 + rng.randi() % 2)
@@ -812,7 +833,11 @@ func start_hunt(id := "") -> bool:
 	var back: Vector3 = (route[0] - route[1]).normalized()
 	for i in types.size():
 		var mods: Array = ELITE_MODS.get(types[i], ["regenerating"])
-		members.append({"type": types[i], "post": route[0] + back * (2.5 * i), "yaw": 0.0, "route": route,
+		# in file behind the first stop, else (a wall there) toward the next
+		var post: Vector3 = route[0] + back * (2.5 * i)
+		if not _on_navmesh(post):
+			post = route[0] - back * (2.5 * i)
+		members.append({"type": types[i], "post": post, "yaw": 0.0, "route": route,
 			"elite": mods[rng.randi() % mods.size()]})
 	hunt = {"outpost": op.id, "at": op.at, "members": members, "ending": false,
 		"squad": _add_squad({"id": "event.hunt", "home": op.at, "leash": 45.0, "members": members}, null)}
@@ -882,6 +907,28 @@ func _remove_squad(sq) -> void:
 	director.squads.erase(sq)
 	director.by_id.erase(sq.id)
 	_pending_patrols.erase(sq)
+
+
+## A guard post 6 m from `at` toward angle `a`, on the bulwark's navmesh.
+## With a wall there (a pod in a city street, an outpost by a block) it
+## turns round `at` and comes in to 4 m, and else stands on `at`.
+func _post_round(at: Vector3, a: float) -> Vector3:
+	var post := _snap(at + Vector3(cos(a), 0, sin(a)) * 6.0, true)
+	for k in range(1, 7):
+		if _on_navmesh(post):
+			return post
+		var b := a + 0.6 * ceilf(k / 2.0) * (1.0 if k % 2 == 1 else -1.0)
+		post = _snap(at + Vector3(cos(b), 0, sin(b)) * 4.0, true)
+	return post if _on_navmesh(post) else at
+
+
+## Whether `p` is on the world navmesh.
+func _on_navmesh(p: Vector3) -> bool:
+	var maps: Array = arena.nav_maps
+	if maps.is_empty():
+		return true
+	var q := NavigationServer3D.map_get_closest_point(maps[0].map, p)
+	return _flat(q, p) < 0.5 and absf(q.y - p.y) < 1.5
 
 
 ## `p` on the navmesh (the bulwark's when `big`), if it's close.

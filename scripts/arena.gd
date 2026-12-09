@@ -1054,6 +1054,7 @@ func _bake_nav() -> void:
 			NavigationServer3D.parse_source_geometry_data(nm, src, nav_region)
 			if chunk_size > 0.0:
 				nav_source = src
+				_extend_nav_source(src)
 		NavigationServer3D.bake_from_source_geometry_data(nm, src)
 		var region := nav_region
 		var map := world_map
@@ -1084,6 +1085,13 @@ func _bake_nav() -> void:
 		region.navigation_mesh = nm
 		nav_maps.append({"map": map, "mesh": nm, "region": region})
 	get_world_3d().set_meta(NAV_MAPS_META, nav_maps)
+
+
+## Zones only: add geometry the navmesh bakes from that isn't under nav_region
+## (Meridian's weak floors, which have to come out of a rebake when they
+## collapse). Called once, after the parse, before the bakes.
+func _extend_nav_source(_src: NavigationMeshSourceGeometryData3D) -> void:
+	pass
 
 
 func _exit_tree() -> void:

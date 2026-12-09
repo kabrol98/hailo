@@ -605,6 +605,7 @@ scripts/campaign/uplink.gd    uplink: hold the ring 60 s through light waves; re
 scripts/campaign/site.gd      minor sites: lancer nest, seed pod, supply cache, intel log
 scripts/campaign/apex.gd      apex hunt: a boss in its arena; starts on entry, resets past 80 m or on death; key, unlock, cores
 scripts/campaign/bosses/*.gd  one script per boss (brood_mother.gd: egg sacs, brood, charge and acid phases)
+                              (spine.gd: Meridian's tower boss: roots per floor, lashes, lancers at the windows)
 scripts/campaign/bosses/rime.gd  Frost's boss: armour plates over weak points, shockwave rings, mortars
 scripts/campaign/escort.gd    escort: a vehicle down a road, waits for the player, ambushes, wreck and respawn
 scripts/campaign/cold.gd      Frost's cold (slower shields away from heat at night) and blizzards
@@ -618,12 +619,13 @@ scripts/campaign/dome.gd, turret.gd  the shield dome and sentry turret those gad
 scripts/campaign/fire.gd      burns and the incendiary grenade's burning area (Incinerator, incendiary)
 scripts/campaign/events.gd    world events: First Night, counterattacks (outposts fall), pod drops, night hunts, patrols at dawn, threat/adaptation
 scripts/campaign/blight.gd    blight per pocket: shield bonus, ground veins, spores, map overlay
-scripts/campaign/hazards.gd   biome hazards: the jungle's spore fog (halves sight both ways); Frost's cold and blizzards (cold.gd)
+scripts/campaign/hazards.gd   biome hazards: the jungle's spore fog (halves sight both ways); Frost's cold and blizzards; Meridian's (city_hazards.gd) (cold.gd)
 scripts/campaign/sabotage.gd  sabotage: charge three Thorn structures, hold 45 s, weaken the hive or apex they feed
 scripts/campaign/zones/desert.gd  the Desert zone (tier 2): relay capstone, three hives, the Lancer Spire, sandstorms
 scripts/campaign/membranes.gd the Hulk's hazards: membrane gates (their pylons open them; navmesh links across) and acid pools
 scripts/campaign/finale.gd    the Hulk's finale: locked until its main objectives are done; heart gates, the Thorn Colossus, the last stand, the ending
 scripts/campaign/bosses/colossus.gd  the Thorn Colossus: walks a circle round the heart; knees, topple, shield pylons, regeneration
+scripts/campaign/city_hazards.gd  Meridian's hazards: weak floors (collapse, navmesh rebake) and fires
 tests/zonetest.gd    zone navmesh reach + edge check (godot --headless -- --test=zonetest --zone=<id>)
 tests/awaretest.gd   enemy awareness, squads, holdout, hive (godot --headless --fixed-fps 60 -- --test=awaretest --zone=<id> --at=landing)
 tests/objtest.gd     every objective type: start, complete, reset on death; outposts, fast travel, clock
@@ -632,6 +634,8 @@ tests/progtest.gd    catalogue, buying, upgrades on and off, mods, gadgets, ever
 tests/apextest.gd    apex hunt: start, leash and death resets, weak points, brood, phases, payout, save; sticky spores
 tests/elitetest.gd   elite modifiers, howlers and alarm spores, sentries, elite chance by tier (godot --headless --fixed-fps 60 -- --test=elitetest --zone=<id> --at=landing)
 tests/frosttest.gd   Frost: escorts, cold and blizzards, Rime (godot --headless --fixed-fps 60 -- --test=frosttest --zone=frost --at=landing)
+tests/spinetest.gd   the Spine: reveal, tower navmesh, roots and core, lashes, lancers, resets, phases, payout (--zone=meridian --at=landing)
+tests/meridiantest.gd  Meridian's weak floors (bulwark, blast, rebake, pit) and fires (--zone=meridian --at=landing)
 tests/eventtest.gd   world events, waiting, blight and spore fog, and their save (godot --headless --fixed-fps 60 -- --test=eventtest --zone=jungle --at=landing --clock=0.495)
 tests/desertsystems.gd  sandstorms, sabotage and the Lancer Spire (godot --headless --fixed-fps 60 -- --test=desertsystems --zone=desert --at=landing)
 tests/colossustest.gd  the Hulk's finale: lock rule, heart gates, Colossus phases, resets, the 7-wave last stand, the ending, save (godot --headless --fixed-fps 60 -- --test=colossustest --zone=hulk --at=landing)
@@ -926,6 +930,34 @@ chance of every random event roll, `--no-first-night` skips the First Night,
 visuals (all, or the named ones) for perf A/B.
 `EVENT` lines log them (`BLIGHT` lines the blight). `campaign.wait_until(phase)`
 skips the clock to the next dawn, dusk or night at an outpost.
+Meridian (`--zone=meridian`, tier 4, `scripts/campaign/zones/meridian.gd`) is
+the wave city at 400 m: the street grid out to +-154 m, five pockets split by
+built-over streets (gates between them, and a burning arcade north of the
+centre), Precinct 14 (the capstone holdout) in the middle, Mercer Park (a
+minor holdout) by the landing zone, hives in the construction site, Meridian
+Square and the pod's crater, uplinks on a rubble hill and a raised terrace,
+and lancer nests on raised roofs (the roofs are terrain, so objectives and
+the navmesh sit on them). Its hazards: weak street sections over the metro
+cave in under a bulwark (after a creak) or a blast, hurting whoever is on
+them, and the zone rebakes both navmeshes without the slab (the pit's ramp
+leads out; collapses aren't saved); fires in the burning buildings burn
+player and Thorn alike. Its apex, the Spine (hidden until the Crater Survey),
+grows up the gutted Halvorsen tower: cut the root on each of three floors to
+crack the core at the top while tendrils lash across your floor (a glowing
+band first) and lancers climb in above you; it drops the Meridian key and
+unlocks the grapple. An apex boss with `bot_resupply()` (the Spine: the cache
+at the tower's foot) sends the bot there when it runs dry mid-fight, so the
+fight doesn't reset. A zone entry's `"atmosphere"` overrides its level's
+(Meridian thins the city smog for 400 m), and a zone with `render_map()`
+draws its own map image. The bake reads a building's collider as surfaces,
+so the ground inside each block came out as a navmesh island; Meridian drops
+islands under 2500 m² (`NAV_ISLAND`) and keeps its roofs joined up by ramps.
+A holdout's breaches move round its ring until enemies can walk in from them
+without leaving it, and event squads' posts and a counterattack's breaches
+stay on the navmesh (by the outer ring, half of a circle is buildings).
+Pods release onto the navmesh at its height, not inside a wreck or under a
+rise in the ground. In a zone the bot steps back from a heart or pod inside
+7 m and shoots it, rather than strafing round it at arm's length and clubbing.
 Zone enemies have awareness: they guard and patrol, notice you by sight (a
 110° cone to 35 m, shorter at night unless your flashlight is on, slower
 against a crouching player and slower again in undergrowth), by noise (shots,
