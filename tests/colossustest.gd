@@ -195,7 +195,14 @@ func _assault() -> void:
 	var goal := Vector3(0, 0, -150 + 30)
 	goal.y = arena.height_at(goal.x, goal.z)
 	for i in arena.nav_maps.size():
-		var r: Array = _path_len(arena.nav_maps[i].map, Vector3(0, arena.height_at(0, -50), -50), goal)
+		var from := Vector3(0, arena.height_at(0, -50), -50)
+		var r: Array = _path_len(arena.nav_maps[i].map, from, goal)
+		# the gate links reach the map on a worker-thread sync: wait by the
+		# wall clock (under --fixed-fps game time can outrun it)
+		var t0 := Time.get_ticks_msec()
+		while ((r[1] as Vector3).distance_to(goal) >= 2.0 or float(r[0]) >= 110.0) and Time.get_ticks_msec() - t0 < 10000:
+			await get_tree().physics_frame
+			r = _path_len(arena.nav_maps[i].map, from, goal)
 		_check("nav map %d: a path through the three gates to the chamber" % i, (r[1] as Vector3).distance_to(goal) < 2.0
 			and float(r[0]) < 110.0, "%.0f m, ends %s" % [r[0], str(r[1])])
 	await _secs(0.6)

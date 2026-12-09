@@ -130,7 +130,14 @@ func _gate() -> void:
 	_check("open, shots go through", hit.is_empty() or str(hit.collider.name) != "Gate_" + id)
 	_check("a link across it on every map", mem.gates[id].links.size() >= arena.nav_maps.size(), "%d links" % mem.gates[id].links.size())
 	for i in arena.nav_maps.size():
+		# the links reach the map on its next sync, which runs on a worker
+		# thread: under --fixed-fps game time can outrun it (CI), so wait by
+		# the wall clock
 		var r: Array = _path(arena.nav_maps[i].map, north, south)
+		var t0 := Time.get_ticks_msec()
+		while float(r[0]) >= straight * 1.6 and Time.get_ticks_msec() - t0 < 10000:
+			await get_tree().physics_frame
+			r = _path(arena.nav_maps[i].map, north, south)
 		_check("nav map %d: the way through is short now" % i, float(r[0]) < straight * 1.6 and (r[1] as Vector3).distance_to(_ground(south)) < 1.5,
 			"%.0f m (was %.0f, straight %.0f)" % [r[0], before[i][0], straight])
 	await _teleport(north)
