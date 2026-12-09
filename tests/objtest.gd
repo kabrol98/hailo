@@ -284,6 +284,12 @@ func _holdout_reset() -> void:
 		await _secs(2.5)
 		_check("a wave enemy outside the walls comes back through a breach", h.inside(e.global_position, -2.0),
 			"%.1f m from the centre" % Vector2(e.global_position.x - h.center.x, e.global_position.z - h.center.z).length())
+	# the player, off a roof past the walls, is put back inside (the ring has
+	# no gaps: they'd be locked out of their own holdout)
+	await _teleport(h.center + Vector3(0, 0, h.radius + 8.0))
+	await _secs(2.5)
+	_check("a player outside the walls is put back inside", h.inside(player.global_position, -1.0),
+		"%.1f m from the centre" % Vector2(player.global_position.x - h.center.x, player.global_position.z - h.center.z).length())
 	await _die_and_respawn()
 	await _secs(2.5)
 	var wave_enemies := get_tree().get_nodes_in_group("enemy").filter(func(e): return not e.aware)

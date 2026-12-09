@@ -221,6 +221,18 @@ func _process(delta: float) -> void:
 	if _out_t < OUTSIDE_CHECK:
 		return
 	_out_t = 0.0
+	# the walls trap the player too: off a roof past the barrier, they could
+	# never get back in (the ring has no gaps; breaches are where waves
+	# appear), so the holdout could never end. Back in at the nearest breach.
+	if player != null and is_instance_valid(player) and player.is_alive() and not inside(player.global_position, 1.0):
+		var pb: Vector3 = breaches[0]
+		for b in breaches:
+			if _flat(b, player.global_position) < _flat(pb, player.global_position):
+				pb = b
+		player.global_position = pb + Vector3.UP * 0.5
+		player.velocity = Vector3.ZERO
+		player.notify("BACK INSIDE THE BARRIER")
+		print("HOLDOUT %s: the player left the walls; back in at a breach" % id)
 	for e in get_tree().get_nodes_in_group("enemy"):
 		if not is_instance_valid(e) or not e.alive or e.aware:
 			continue
