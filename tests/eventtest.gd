@@ -398,6 +398,15 @@ func _hunt() -> void:
 func _wait() -> void:
 	await _teleport(camp.outpost("home").at)
 	await _secs(0.6)
+	# a patrol back on its route at dawn may have found the player at home;
+	# this checks waiting, not that fight
+	var near := []
+	for e in get_tree().get_nodes_in_group("enemy"):
+		if e.alive and ((not e.aware) or e.awareness == "combat") \
+				and (e as Node3D).global_position.distance_to(player.global_position) < camp.TRAVEL_SAFE + 10.0:
+			near.append(e)
+	_kill_all(near)
+	await _secs(0.3)
 	camp.clock.set_time(0.2)
 	_check("waiting is allowed at an outpost", camp.wait_blocked() == "", camp.wait_blocked())
 	var day0: int = camp.clock.day
