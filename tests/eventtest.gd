@@ -380,6 +380,9 @@ func _hunt() -> void:
 	_kill_all(sq.members)
 	await _until(func(): return ev.hunt.is_empty(), 3.0)
 	_check("wiping it out pays cores", ev.hunt.is_empty() and camp.cores == cores0 + ev.HUNT_CORES)
+	# a splitter elite leaves minions in combat that aren't hunt members; they
+	# would block the waiting checks at the outpost next
+	_kill_all(get_tree().get_nodes_in_group("enemy").filter(func(m): return m.minion))
 
 
 func _wait() -> void:
