@@ -220,13 +220,34 @@ func _draw_radio() -> void:
 	if campaign.radio.is_empty():
 		return
 	var line: Array = campaign.radio[0]
-	var y := size.y * 0.84
 	var a := clampf(campaign.radio_t, 0.0, 1.0)
-	var w := minf(size.x * 0.7, 900.0)
-	draw_rect(Rect2(size.x * 0.5 - w * 0.5, y - 44, w, 64), Color(0.02, 0.05, 0.03, 0.6 * a))
+	# between the radar and the weapon panel (each ~400 px from its edge);
+	# long lines wrap instead of running under the weapon panel
+	var w := clampf(size.x - 820.0, 420.0, 900.0)
+	var rows := _wrap(str(line[1]), 19, w - 40.0)
+	var bottom := size.y * 0.84 + 20.0
+	var top := bottom - 40.0 - 24.0 * rows.size()
+	draw_rect(Rect2(size.x * 0.5 - w * 0.5, top, w, bottom - top), Color(0.02, 0.05, 0.03, 0.6 * a))
 	if str(line[0]) != "":
-		_text(Vector2(0, y - 18), "RADIO  ·  " + str(line[0]).to_upper(), 14, Color(C_ACCENT.r, C_ACCENT.g, C_ACCENT.b, a), HORIZONTAL_ALIGNMENT_CENTER, size.x)
-	_text(Vector2(0, y + 6), str(line[1]), 19, Color(C_TEXT.r, C_TEXT.g, C_TEXT.b, a), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+		_text(Vector2(0, top + 26), "RADIO  ·  " + str(line[0]).to_upper(), 14, Color(C_ACCENT.r, C_ACCENT.g, C_ACCENT.b, a), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+	for i in rows.size():
+		_text(Vector2(0, top + 50 + 24 * i), rows[i], 19, Color(C_TEXT.r, C_TEXT.g, C_TEXT.b, a), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+
+
+## `t` split into lines no wider than `width` at font size `sz`.
+func _wrap(t: String, sz: int, width: float) -> PackedStringArray:
+	var out := PackedStringArray()
+	var cur := ""
+	for word in t.split(" ", false):
+		var next := word if cur == "" else cur + " " + word
+		if cur != "" and font.get_string_size(next, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > width:
+			out.append(cur)
+			cur = word
+		else:
+			cur = next
+	if cur != "":
+		out.append(cur)
+	return out
 
 
 ## Salvage (carried and banked) and cores above the weapon panel, then the
