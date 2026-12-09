@@ -147,13 +147,6 @@ func bot_cache() -> Vector3:
 	return Vector3.INF
 
 
-## Where the autotest bot heads (campaign._drive_bot).
-func bot_target() -> Vector3:
-	if state != "complete" and boss != null and is_instance_valid(boss) and boss.has_method("bot_spot"):
-		return boss.bot_spot()
-	return center
-
-
 func _on_spawned(e: Node) -> void:
 	if campaign != null:
 		campaign.enemy_spawned(e)
@@ -173,11 +166,16 @@ func _on_phase(p: int) -> void:
 		campaign.main.hud.show_banner("ACID", "Keep moving: her spit leaves burning pools", 3.0)
 
 
-## Where the autotest bot heads (campaign.gd): a boss with a route through
-## its arena (the Spine's tower) says where next; else the centre.
+## Where the autotest bot heads (campaign._drive_bot): a boss with a route
+## through its arena (the Spine's tower) says where next once the fight is on;
+## a boss with a spot to fight from (the Lancer Spire's pylons) says where;
+## else the centre.
 func bot_target() -> Vector3:
-	if state == "active" and boss != null and is_instance_valid(boss) and boss.has_method("bot_target"):
-		return boss.bot_target()
+	if boss != null and is_instance_valid(boss) and state != "complete":
+		if state == "active" and boss.has_method("bot_target"):
+			return boss.bot_target()
+		if boss.has_method("bot_spot"):
+			return boss.bot_spot()
 	return center
 
 
