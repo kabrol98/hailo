@@ -9,7 +9,7 @@
 #   quick (default)  script check, weapontest, padtest, gamerules, stucktest, and per level:
 #                    navtest, leveltest (when tests/leveltest.gd exists) and a
 #                    bot run from wave 3 (bulwarks and lancers); per campaign
-#                    zone: zonetest, awaretest, elitetest, objtest, savetest, progtest, apextest,
+#                    zone: zonetest, awaretest, elitetest, objtest, savetest, progtest, flytest, apextest,
 #                    eventtest and bot runs at its hive, through its holdout and from the
 #                    start (campaign-bot). About 40 s on an M-series Mac.
 #   full             quick + per level: a nightmare late-wave run and an easy
@@ -144,6 +144,8 @@ for z in $zones; do
 		add "objtest-$z" 300 'OBJTEST DONE: 0 failure' "$BOT --test=objtest --zone=$z --at=landing"
 		add "savetest-$z" 300 'SAVETEST DONE: 0 failure' "$BOT --test=savetest --zone=$z"
 		add "progtest-$z" 300 'PROGTEST DONE: 0 failure' "$BOT --test=progtest --zone=$z --at=landing"
+		# dropship flights: jungle -> desert -> jungle through real reloads
+		add "flytest-$z" 300 'FLYTEST DONE: 0 failure' "$BOT --test=flytest --zone=$z"
 		# the boss fight: start, leash and death resets, weak points,
 		# phases, payout and save; the signature weapon's sticky spores
 		add "apextest-$z" 300 'APEXTEST DONE: 0 failure' "$BOT --test=apextest --zone=$z --at=landing"

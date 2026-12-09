@@ -856,7 +856,9 @@ func fly(dest: String) -> bool:
 	d.player.zone = dest
 	d.player.outpost = "landing"
 	d.player.erase("position")
-	if not main.autotest:
+	# the next zone loads from this file, so a test flight writes it too
+	# (to its own --campaign-save / Save.path, never the player's save)
+	if not main.autotest or Save.path != Save.DEFAULT_PATH:
 		Save.write(d)
 	main.fly_to(dest)
 	return true
