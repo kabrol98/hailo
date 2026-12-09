@@ -154,8 +154,8 @@ for z in $zones; do
 		# a tier-3 capstone is five waves from wave 7 (~150 Thorn): the bot
 		# needs 10-15 game-minutes for it
 		hold_secs=1000; hold_limit=600
-		# and its 22 objectives (two escorts, three hives) take ~45 of them
-		loop_secs=3600; loop_limit=900
+		# and its 22 objectives (two escorts, three hives, Rime) 40-55 of them
+		loop_secs=4800; loop_limit=1500
 	fi
 	add "bot-hive-$z" 300 'AUTOTEST DONE: .*kills=[1-9]' "$BOT --autotest --godmode --zone=$z --at=hive_approach --track=hive.ruins --seconds=240"
 	# the campaign from the start: the bot follows the tracked objective

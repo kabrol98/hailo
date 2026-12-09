@@ -48,6 +48,7 @@ var _t := 0.0
 var _told := false
 var _snow_base := {}
 var _applied := 0.0
+var _sky_base := -1.0
 
 
 func setup() -> void:
@@ -169,6 +170,10 @@ func _apply_weather() -> void:
 	env.fog_density = float(cur.fog_density) * (0.45 if vol else 1.0) * lerpf(1.0, BLIZ_FOG, b)
 	env.fog_light_color = base_col.lerp(BLIZ_COL * lum, b * 0.85)
 	env.fog_height_density = lerpf(float(cur.fog_height_density), 0.0, b * 0.8)
+	# fog the sky too, or the ridges stand out against it as a hard edge
+	if _sky_base < 0.0:
+		_sky_base = env.fog_sky_affect
+	env.fog_sky_affect = lerpf(_sky_base, 0.9, b)
 	env.volumetric_fog_density = float(cur.vfog_density) * lerpf(1.0, BLIZ_VFOG, b)
 	var snow = arena.get("snow")
 	if snow is CPUParticles3D and not _snow_base.is_empty():
@@ -181,6 +186,7 @@ func _apply_weather() -> void:
 		p.emission_box_extents = (_snow_base.extents as Vector3) * lerpf(1.0, 0.7, b)
 	if b <= 0.0:
 		_applied = 0.0
+		_sky_base = -1.0
 
 
 ## The HUD's line: [text, colour], or [] when there's nothing to say.
