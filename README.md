@@ -349,6 +349,37 @@ Every enemy carries its weapon (in hand, on its back, or slung under the
 drone) and drops it when killed. Every 5th wave is a stalker swarm with twice
 the stalkers, announced at the end of the wave before it. Waves are endless.
 
+### Campaign
+
+Home screen > CAMPAIGN starts (or continues) an open-world campaign across
+five zones built from the maps below at 400 m: the Jungle, the Desert, Frost,
+Meridian and the Thorn Hulk. Each zone has hives to clear, holdouts to defend,
+uplinks that reveal the map, intel logs, minor sites and an apex boss. The
+Desert adds sabotage, Frost escorts and cold, the Hulk membrane gates and the
+finale.
+
+- **Tracker and map.** The compass marks what you know about; the tracker
+  picks the nearest open objective, with the zone's big fights (its capstone
+  holdout and its boss) after the rest. N / D-pad down picks another; M / View
+  opens the map.
+- **Outposts.** Cleared hives and held holdouts become outposts: ammo, a
+  terminal (hold E / X) for the stash and upgrades, and fast travel. You
+  respawn at the nearest one. Salvage you carry is banked at an outpost; die
+  and you drop it in a case.
+- **Moving on.** Beating a zone's boss gives its key. Dropships at a landing
+  pad fly to any zone whose route is open: the Desert and Frost need the
+  jungle key, Meridian the Desert and Frost capstones (their main holdouts),
+  and the Hulk all four keys.
+- **Difficulty** is chosen when the campaign starts and can be changed at a
+  terminal. The table above applies, plus salvage (1.25x on Easy), the chance
+  of a night counterattack on an outpost (15/25/35/45%), whether an
+  undefended outpost can fall, and how many enemies a hive's pods keep alive
+  at full alert (3/4/5/6). A completion counts at the easiest difficulty you
+  played on.
+- A hive resets if you die inside it (kills stand if you just leave). Kill its
+  howlers before they reach an alarm spore to keep it from going on full
+  alert.
+
 ### Levels
 
 **Deploy** on the home screen opens the mission screen: pick a level card and
