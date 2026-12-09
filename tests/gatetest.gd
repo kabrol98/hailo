@@ -155,9 +155,16 @@ func _loaded() -> void:
 	await _secs(0.5)
 	_check("a gate open in the save loads open", m2.is_open("heart_1") and m2.is_open("hatchery_pass") and not m2.is_open("heart_2"))
 	_check("with nobody let out", camp.director.extras.size() == extras0)
-	await _secs(1.0)
-	var r: Array = _path(arena.nav_maps[0].map, Vector3(0, 0, -52), Vector3(0, 0, -72))
-	_check("and a path through it", (r[1] as Vector3).distance_to(_ground(Vector3(0, 0, -72))) < 1.5, str(r[1]))
+	# the links reach the map on a later sync: on a loaded CI runner a fixed
+	# second wasn't always enough, so give it up to five
+	var goal := _ground(Vector3(0, 0, -72))
+	var r: Array = []
+	for i in 10:
+		await _secs(0.5)
+		r = _path(arena.nav_maps[0].map, Vector3(0, 0, -52), Vector3(0, 0, -72))
+		if (r[1] as Vector3).distance_to(goal) < 1.5:
+			break
+	_check("and a path through it", (r[1] as Vector3).distance_to(goal) < 1.5, str(r[1]))
 	m2.queue_free()
 	await _secs(0.2)
 
