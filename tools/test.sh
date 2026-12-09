@@ -146,6 +146,13 @@ for z in $zones; do
 		add "eventtest-$z" 300 'EVENTTEST DONE: 0 failure' "$BOT --test=eventtest --zone=$z --at=landing --clock=0.495"
 	fi
 	# zone-specific jobs go here, one block per zone
+	# (hold_secs: game seconds for bot-holdout; a 5-wave capstone needs more)
+	hold_secs=360
+	if [ "$z" = desert ]; then
+		# sandstorms, sabotage and the Lancer Spire
+		add "desertsystems-$z" 300 'DESERTSYSTEMS DONE: 0 failure' "$BOT --test=desertsystems --zone=$z --at=landing"
+		hold_secs=640
+	fi
 	add "bot-hive-$z" 300 'AUTOTEST DONE: .*kills=[1-9]' "$BOT --autotest --godmode --zone=$z --at=hive_approach --track=hive.ruins --seconds=240"
 	# the campaign from the start: the bot follows the tracked objective
 	add "campaign-bot-$z" 300 'AUTOTEST DONE: .*objectives=[1-9]' "$BOT --autotest --godmode --zone=$z --seconds=300"
@@ -159,7 +166,7 @@ for z in $zones; do
 		add "campaign-night-$z" 600 'AUTOTEST DONE: .*zone_done=true' "$BOT --autotest --godmode --zone=$z --clock=0.499 --seconds=3600"
 		add "campaign-events-$z" 600 'AUTOTEST DONE: .*zone_done=true' "$BOT --autotest --godmode --zone=$z --clock=0.599 --event-odds=1 --no-first-night --seconds=3600"
 	fi
-	add "bot-holdout-$z" 300 'HOLDOUT .* COMPLETE' "$BOT --autotest --godmode --zone=$z --at=holdout --holdout --seconds=360"
+	add "bot-holdout-$z" 300 'HOLDOUT .* COMPLETE' "$BOT --autotest --godmode --zone=$z --at=holdout --holdout --seconds=$hold_secs"
 done
 if [ -n "$only" ]; then
 	grep -E "^[^	]*($only)" "$spec" > "$spec.f"; mv "$spec.f" "$spec"

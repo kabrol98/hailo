@@ -21,7 +21,7 @@ const KIND_COLORS := {
 	"hive": Color(1.0, 0.3, 0.6), "holdout": Color(1.0, 0.6, 0.2), "uplink": Color(0.35, 0.85, 1.0),
 	"nest": Color(1.0, 0.45, 0.3), "pod": Color(0.6, 1.0, 0.3), "cache": Color(1.0, 0.8, 0.35),
 	"intel": Color(0.95, 0.95, 0.9), "outpost": Color(0.45, 1.0, 0.55), "case": Color(1.0, 0.85, 0.3),
-	"apex": Color(1.0, 0.2, 0.25),
+	"apex": Color(1.0, 0.2, 0.25), "sabotage": Color(1.0, 0.5, 0.15),
 	# world events (events.gd alerts())
 	"alert": Color(1.0, 0.25, 0.2), "fallen": Color(1.0, 0.35, 0.3), "hunt": Color(1.0, 0.7, 0.2),
 }
@@ -101,6 +101,10 @@ func _draw_compass() -> void:
 	for o in campaign.objectives:
 		if o.revealed and not o.is_complete():
 			_marker(o.center, o.kind, o == campaign.tracked, pp, h, cx, y)
+	# the tracked sabotage's structures still to charge
+	if campaign.tracked != null and campaign.tracked.has_method("markers"):
+		for at in campaign.tracked.markers():
+			_marker(at, campaign.tracked.kind, false, pp, h, cx, y)
 	if not campaign.death_case.is_empty():
 		_marker(campaign.death_case.position, "case", false, pp, h, cx, y)
 	if campaign.get("events") != null:
@@ -108,6 +112,8 @@ func _draw_compass() -> void:
 			_alert(a, pp, h, cx, y)
 	# clock beside the compass
 	_text(Vector2(cx + COMPASS_W * 0.5 + 26, y + 19), campaign.clock.text(), 15, C_DIM)
+	if campaign.get("hazards") != null and campaign.hazards.has_method("storm_text") and campaign.hazards.storm_text() != "":
+		_text(Vector2(cx + COMPASS_W * 0.5 + 26, y + 38), campaign.hazards.storm_text(), 14, Color(1.0, 0.78, 0.45))
 
 
 func _marker(at: Vector3, kind: String, is_tracked: bool, pp: Vector3, h: float, cx: float, y: float) -> void:
@@ -199,7 +205,7 @@ func _draw_boss_bar() -> void:
 			var px := x0 + w * i / 12.0
 			if px < x0 + w * f:
 				draw_line(Vector2(px, y), Vector2(px, y + 14), Color(0.1, 0.1, 0.1, 0.6), 2.0)
-	for m in boss.PHASES:
+	for m in (boss.phase_marks() if boss.has_method("phase_marks") else boss.PHASES):
 		var px := x0 + w * float(m)
 		var passed := f <= float(m)
 		draw_line(Vector2(px, y - 5), Vector2(px, y + 19), C_ACCENT if not passed else Color(C_ACCENT.r, C_ACCENT.g, C_ACCENT.b, 0.35), 2.0)
