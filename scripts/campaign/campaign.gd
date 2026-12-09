@@ -419,6 +419,9 @@ func _drive_bot() -> void:
 		pts.sort_custom(func(a, b): return _flat(a.at, pp) < _flat(b.at, pp))
 		print("CAMPAIGN bot out of ammo: travelling to %s" % pts[0].id)
 		travel(pts[0].id)
+	elif goal != null and goal.kind == "apex" and goal.has_method("bot_cache") and goal.bot_cache() != Vector3.INF:
+		player.bot_goal = goal.bot_cache()   # the arena's own cache: no reset
+		player.bot_restock = true
 	elif goal == null or not goal.blocks_travel() or goal.kind == "apex":
 		# enemies close and nothing to shoot them with: walk back to an
 		# outpost and restock there (the bot stops fighting while dry; out

@@ -127,6 +127,20 @@ func weaken() -> void:
 	changed.emit(self)
 
 
+## The arena's ammo cache (the spec's optional "cache") while it has refills,
+## else INF: a dry bot restocks there instead of walking out (which resets
+## the fight).
+func bot_cache() -> Vector3:
+	var at = _spec.get("cache")
+	if not at is Vector3:
+		return Vector3.INF
+	for c in get_tree().get_nodes_in_group("ammo_cache"):
+		var cp: Vector3 = (c as Node3D).global_position
+		if Vector2(cp.x - at.x, cp.z - at.z).length() < 3.0 and c.family == "human" and c.refills > 0:
+			return cp
+	return Vector3.INF
+
+
 ## Where the autotest bot heads (campaign._drive_bot).
 func bot_target() -> Vector3:
 	if state != "complete" and boss != null and is_instance_valid(boss) and boss.has_method("bot_spot"):

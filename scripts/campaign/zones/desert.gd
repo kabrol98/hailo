@@ -379,8 +379,13 @@ func _spire_mesa() -> void:
 			var hgt := ar.randf_range(1.4, 3.2)
 			_deco_mesh(m_cone, skin, base + Vector3(ar.randf_range(-0.8, 0.8), hgt * 0.45, ar.randf_range(-0.8, 0.8)),
 				Vector3(0.3, hgt, 0.3), Vector3(ar.randf_range(-0.3, 0.3), 0, ar.randf_range(-0.3, 0.3)), null, false)
-	var top := c + Vector3(RAMP_DIR.x, 0, RAMP_DIR.y) * (MESA_R - 6.0) + Vector3(-RAMP_DIR.y, 0, RAMP_DIR.x) * 7.0
-	_ammo_cache("human", top, 0.4)
+	_ammo_cache("human", spire_cache(), 0.4)
+
+
+## The human ammo cache on the Spire's mesa, by the top of the ramp.
+func spire_cache() -> Vector3:
+	var c := Vector3(APEX.x, MESA_H, APEX.z)
+	return c + Vector3(RAMP_DIR.x, 0, RAMP_DIR.y) * (MESA_R - 6.0) + Vector3(-RAMP_DIR.y, 0, RAMP_DIR.x) * 7.0
 
 
 ## Where the Spire's shield pylons stand (on the mesa top).
@@ -580,13 +585,13 @@ func _patrol(types: Array, route: Array) -> Array:
 
 func hives() -> Array:
 	return [
-		{"id": "ruins", "title": "Sandstone Hive", "center": RUINS_Z + Vector3(0, 0, -6), "radius": 34.0, "heart": RUINS_HEART,
+		{"id": "ruins", "title": "Sandstone Hive", "center": RUINS_Z + Vector3(0, 0, -6), "radius": 34.0, "heart": RUINS_HEART, "bot_at": RUINS_HEART + Vector3(0, 0, 8),
 			"pods": RUINS_PODS, "alarms": RUINS_ALARMS, "squads": ["ruins_gate", "ruins_sentries", "ruins_patrol", "ruins_core"],
 			"outpost": {"name": "Ruins Outpost", "at": RUINS_Z + Vector3(2, 0, 16)}},
-		{"id": "wreck", "title": "Dropship Hive", "center": WRECK_Z + Vector3(2, 0, 0), "radius": 32.0, "heart": WRECK_HEART,
+		{"id": "wreck", "title": "Dropship Hive", "center": WRECK_Z + Vector3(2, 0, 0), "radius": 32.0, "heart": WRECK_HEART, "bot_at": WRECK_HEART + Vector3(0, 0, 8),
 			"pods": WRECK_PODS, "alarms": WRECK_ALARMS, "squads": ["wreck_guard", "wreck_sentries", "wreck_core", "wreck_patrol"],
 			"outpost": {"name": "Dropship Outpost", "at": WRECK_Z + Vector3(-16, 0, 6)}},
-		{"id": "pumps", "title": "Pumping Station Hive", "center": PUMPS + Vector3(2, 0, 4), "radius": 32.0, "heart": PUMPS_HEART,
+		{"id": "pumps", "title": "Pumping Station Hive", "center": PUMPS + Vector3(2, 0, 4), "radius": 32.0, "heart": PUMPS_HEART, "bot_at": PUMPS_HEART + Vector3(0, 0, -8),
 			"pods": PUMPS_PODS, "alarms": PUMPS_ALARMS, "squads": ["pumps_gate", "pumps_sentries", "pumps_core"],
 			"outpost": {"name": "Pumping Station", "at": PUMPS + Vector3(-4, 0, -14)}},
 	]
@@ -666,7 +671,7 @@ func sites() -> Array:
 ## guard squads are the apex's squads (restored when the fight resets).
 func apex() -> Dictionary:
 	return {"id": "spire", "title": "The Lancer Spire", "center": APEX, "radius": APEX_R, "boss": "lancer_spire",
-		"yaw": atan2(-RAMP_DIR.x, -RAMP_DIR.y), "unlock": "hive_lance", "cores": 10, "pylons": pylons(),
+		"yaw": atan2(-RAMP_DIR.x, -RAMP_DIR.y), "unlock": "hive_lance", "cores": 10, "pylons": pylons(), "cache": spire_cache(),
 		"squads": ["pylon_a", "pylon_b", "pylon_c"]}
 
 

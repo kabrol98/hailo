@@ -28,7 +28,9 @@ extends "res://scripts/campaign/objective.gd"
 ## Spec (from the zone script's hives()):
 ##   {id, title, center: Vector3, radius, heart: Vector3, pods: [Vector3],
 ##    alarms: [Vector3] (optional), squads: [squad spec ids],
-##    outpost: {name, at: Vector3}}
+##    outpost: {name, at: Vector3},
+##    bot_at: Vector3 (optional: where the autotest bot heads while the heart
+##    stands, a spot that sees it; else the centre)}
 
 ## A pod released `e` (the director counts its kill).
 signal released(e: Node)
@@ -60,6 +62,8 @@ var done := false
 var unseen := false
 var weakened := false
 var _heart_spec := Vector3.ZERO
+## The spec's bot_at, or INF.
+var bot_at := Vector3.INF
 var _pod_specs: Array = []
 var _alarm_specs: Array = []
 var _combat_t := 0.0
@@ -74,6 +78,7 @@ func _init() -> void:
 
 func _build(spec: Dictionary) -> void:
 	_heart_spec = spec.heart
+	bot_at = spec.get("bot_at", Vector3.INF)
 	_pod_specs = spec.pods
 	_alarm_specs = spec.get("alarms", [])
 	alarm_only = not _alarm_specs.is_empty()
@@ -280,6 +285,11 @@ func _on_heart_destroyed(_n: Node) -> void:
 	unseen = not full_alert
 	print("HIVE %s HEART DESTROYED  unseen=%s" % [id, unseen])
 	changed.emit(self)
+
+
+## Where the autotest bot heads (campaign._drive_bot).
+func bot_target() -> Vector3:
+	return bot_at if bot_at != Vector3.INF and not heart_down and state != "complete" else center
 
 
 func step_text() -> String:

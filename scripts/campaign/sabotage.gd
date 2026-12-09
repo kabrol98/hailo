@@ -6,7 +6,8 @@ extends "res://scripts/campaign/objective.gd"
 ## (its pods stop releasing and its alarm brings nobody), an apex skips a
 ## phase. Pays REWARD_CORES cores (campaign.gd reads reward_cores).
 ##
-## - Active from the first charge, or when its guard squads start fighting.
+## - Active from the first charge (its guards fighting doesn't count: a
+##   fight next door would start it, and walking off would then reset it).
 ## - The countdown runs while the player is within DEFEND_R m of the centre
 ##   and pauses outside it. Past LEAVE_R m, or on death, the site resets:
 ##   charges gone, attackers gone, guards back.
@@ -278,9 +279,6 @@ func tick(dt: float) -> void:
 		return
 	enemies = enemies.filter(func(e): return is_instance_valid(e) and e.alive)
 	if state == "dormant":
-		for sq in squads:
-			if sq.in_combat():
-				set_state("active")
 		return
 	var d := flat_dist(player.global_position)
 	if player.is_alive() and d > LEAVE_R:
