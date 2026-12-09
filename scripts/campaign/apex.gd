@@ -76,7 +76,7 @@ func tick(_dt: float) -> void:
 			_engage()
 	elif d > LEASH:
 		print("APEX %s RESET: the player left (%.0f m)" % [id, d])
-		player.notify("%s RETREATS TO HER NEST" % str(boss.boss_name))
+		player.notify(boss.retreat_text() if boss.has_method("retreat_text") else "%s RETREATS TO HER NEST" % str(boss.boss_name))
 		reset()
 
 
@@ -88,7 +88,8 @@ func _engage() -> void:
 	boss.engage()
 	print("APEX %s FIGHT STARTS" % id)
 	if campaign != null and campaign.main != null and campaign.main.hud != null:
-		campaign.main.hud.show_banner(str(boss.boss_name), "Burst her egg sacs to crack her armour", 4.0)
+		var hint: String = boss.intro_hint() if boss.has_method("intro_hint") else "Burst her egg sacs to crack her armour"
+		campaign.main.hud.show_banner(str(boss.boss_name), hint, 4.0)
 
 
 func _reset() -> void:
@@ -104,10 +105,21 @@ func _on_spawned(e: Node) -> void:
 func _on_phase(p: int) -> void:
 	if campaign == null or campaign.main == null or campaign.main.hud == null:
 		return
-	if p == 1:
+	if boss != null and is_instance_valid(boss) and boss.has_method("phase_banner"):
+		var b: Array = boss.phase_banner(p)
+		campaign.main.hud.show_banner(str(b[0]), str(b[1]), 3.0)
+	elif p == 1:
 		campaign.main.hud.show_banner("SHE CHARGES", "Side-step when she lowers her head", 3.0)
 	elif p == 2:
 		campaign.main.hud.show_banner("ACID", "Keep moving: her spit leaves burning pools", 3.0)
+
+
+## Where the autotest bot heads (campaign.gd): a boss with a route through
+## its arena (the Spine's tower) says where next; else the centre.
+func bot_target() -> Vector3:
+	if state == "active" and boss != null and is_instance_valid(boss) and boss.has_method("bot_target"):
+		return boss.bot_target()
+	return center
 
 
 func _on_boss_died(_b: Node) -> void:
@@ -122,6 +134,8 @@ func step_text() -> String:
 	if state == "dormant":
 		return "Enter the arena"
 	if boss.armoured():
+		if boss.has_method("armour_step"):
+			return boss.armour_step()
 		return "Burst the egg sacs: %d left" % boss.sacs_left()
 	return "Kill %s: %d%%" % [str(boss.boss_name).to_lower().capitalize(), int(ceil(boss.health_frac() * 100.0))]
 

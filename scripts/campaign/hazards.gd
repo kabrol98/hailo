@@ -12,6 +12,8 @@ extends Node3D
 ## --no-world-fx[=haze,fogvol,veins,spores] leaves out those visuals (all by
 ## default; here and in blight.gd), for perf A/B.
 
+const CityHazards = preload("res://scripts/campaign/city_hazards.gd")
+
 const TOP := 3.0
 const SIGHT := 0.5
 const VIS_RANGE := 170.0
@@ -19,6 +21,8 @@ const HAZE_COL := Color(0.62, 0.7, 0.42, 0.55)
 
 var campaign: Node
 var arena: Node
+## Meridian's weak floors and fires (campaign/city_hazards.gd), or null.
+var city: Node
 ## [{at: Vector3 (ground at the centre), r, top}]
 var patches: Array = []
 var _in := false
@@ -28,6 +32,13 @@ var _t := 0.0
 
 func setup() -> void:
 	arena = campaign.arena
+	if arena.has_method("weak_floor_list") or arena.has_method("fires"):
+		# Meridian's: weak floors and fires
+		city = CityHazards.new()
+		city.name = "CityHazards"
+		city.campaign = campaign
+		add_child(city)
+		city.setup()
 	if not arena.has_method("spore_fog"):
 		return
 	for spec in arena.spore_fog():

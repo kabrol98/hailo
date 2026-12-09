@@ -377,7 +377,7 @@ func _drive_bot() -> void:
 	for o in holdouts:
 		if o.blocks_travel():
 			goal = o
-	player.bot_goal = goal.center if goal != null else null
+	player.bot_goal = (goal.bot_target() if goal.has_method("bot_target") else goal.center) if goal != null else null
 	player.bot_restock = false
 	if events != null and events.drive_bot(player):
 		return   # defending a counterattack or the First Night nearby

@@ -1,0 +1,227 @@
+extends Node
+## Meridian's systems test (design doc "Biome hazards"): weak floors and
+## fires (campaign/city_hazards.gd, zones/meridian.gd), headless at a fixed
+## frame rate:
+##   godot --headless --fixed-fps 60 -- --test=meridiantest --zone=meridian --at=landing
+## Checks: the weak floors are walkable road on both navmeshes until they go;
+## a trooper on one doesn't bring it down, a bulwark does (and doesn't get
+## up); the navmesh rebakes without the slab on both maps, the street stays
+## passable round the pit and an enemy in the pit walks out up its ramp; a
+## blast brings a floor down; a player on a collapsing floor is hurt; fire
+## burns the player and the Thorn; the burning arcade is a way through.
+## Prints PASS / FAIL per check, then "MERIDIANTEST DONE: N failure(s)".
+
+const EnemyScript = preload("res://scripts/enemy.gd")
+const Effects = preload("res://scripts/effects.gd")
+
+var main: Node
+var fails := 0
+var player: Node3D
+var arena: Node
+var camp: Node
+var hz: Node
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_run.call_deferred()
+
+
+func _check(name: String, ok: bool, detail := "") -> void:
+	print("%s  %s%s" % ["PASS" if ok else "FAIL", name, ("  (" + detail + ")") if detail != "" else ""])
+	if not ok:
+		fails += 1
+
+
+func _secs(t: float) -> void:
+	var n := int(ceil(t * Engine.physics_ticks_per_second))
+	for i in n:
+		await get_tree().physics_frame
+
+
+func _until(cond: Callable, limit: float) -> float:
+	var n := int(ceil(limit * Engine.physics_ticks_per_second))
+	for i in n:
+		if cond.call():
+			return float(i) / Engine.physics_ticks_per_second
+		await get_tree().physics_frame
+	return -1.0
+
+
+func _teleport(p: Vector3) -> void:
+	player.global_position = Vector3(p.x, arena.height_at(p.x, p.z), p.z) + Vector3.UP * 0.5
+	player.velocity = Vector3.ZERO
+	await _secs(0.3)
+
+
+func _enemy(type: String, at: Vector3) -> Node3D:
+	var e := EnemyScript.new()
+	e.setup(type, 7)
+	e.player = player
+	e.post = at
+	arena.get_parent().add_child(e)
+	e.global_position = at + Vector3.UP * 0.3
+	return e
+
+
+## The end of a navmesh path from `a` to `b` on `map`, and its length.
+func _path(map: RID, a: Vector3, b: Vector3) -> Array:
+	var q := NavigationPathQueryParameters3D.new()
+	q.map = map
+	q.start_position = NavigationServer3D.map_get_closest_point(map, a)
+	q.target_position = NavigationServer3D.map_get_closest_point(map, b)
+	var res := NavigationPathQueryResult3D.new()
+	NavigationServer3D.query_path(q, res)
+	var p := res.path
+	if p.is_empty():
+		return [a, 0.0]
+	var length := 0.0
+	for i in p.size() - 1:
+		length += p[i].distance_to(p[i + 1])
+	return [p[p.size() - 1], length]
+
+
+func _floor(id: String) -> Dictionary:
+	return arena.weak_floors.get(id, {})
+
+
+func _centre(w: Dictionary) -> Vector3:
+	var c: Vector2 = (w.rect as Rect2).get_center()
+	return Vector3(c.x, float(w.top), c.y)
+
+
+func _run() -> void:
+	arena = main.arena
+	player = main.player
+	camp = main.campaign
+	_check("Meridian is loaded", camp != null and main.Zones.current == "meridian")
+	if fails > 0:
+		main.test_finished(fails)
+		return
+	camp.director.disable()
+	main.start_game()
+	player.godmode = true
+	for m in arena.nav_maps:
+		while NavigationServer3D.map_get_iteration_id(m.map) == 0:
+			await get_tree().physics_frame
+	await _secs(1.0)
+	hz = camp.hazards.city if camp.hazards != null else null
+	_check("the city hazards are up: 5 weak floors, 4 fires", hz != null and hz.floors.size() == 5 and hz.fires.size() == 4,
+		"%d floors, %d fires" % [hz.floors.size() if hz else -1, hz.fires.size() if hz else -1])
+	if hz == null:
+		main.test_finished(fails)
+		return
+	await _bulwark_floor()
+	await _blast_floor()
+	await _fire()
+	_arcade()
+	print("MERIDIANTEST DONE: %d failure(s)" % fails)
+	main.test_finished(fails)
+
+
+## The east street's floor: a trooper can't break it, a bulwark can.
+func _bulwark_floor() -> void:
+	var w := _floor("east_street")
+	var c := _centre(w)
+	var r: Rect2 = w.rect
+	# a point either side of the floor along the street, and the pit's bottom
+	var up: Vector2 = w.ramp
+	var along := Vector3(up.x, 0, up.y) if up != Vector2.ZERO else Vector3(0, 0, 1)
+	var span: float = (r.size.x if absf(along.x) > 0.5 else r.size.y) * 0.5 + 4.0
+	var a := c - along * span
+	var b := c + along * span
+	for m in arena.nav_maps:
+		var on := NavigationServer3D.map_get_closest_point(m.map, c)
+		_check("r %.2f: the weak floor is road on the navmesh" % (m.mesh as NavigationMesh).agent_radius, absf(on.y - c.y) < 0.6
+			and Vector2(on.x, on.z).distance_to(Vector2(c.x, c.z)) < 1.5, str(on))
+	var straight: float = _path(arena.nav_maps[0].map, a, b)[1]
+	_check("the path along the street crosses it", straight < span * 2.0 + 3.0, "%.1f m" % straight)
+	var tr := _enemy("trooper", c)
+	await _secs(3.0)
+	_check("a trooper on it doesn't bring it down", not w.collapsed and hz.collapses == 0)
+	tr.queue_free()
+	var rebakes0: int = arena.rebakes
+	var bw := _enemy("bulwark", c)
+	var t := await _until(func(): return w.collapsed, 4.0)
+	_check("a bulwark on it brings it down", t >= 0.0 and hz.collapses == 1, "after %.1f s" % t)
+	await _secs(0.3)
+	_check("the bulwark doesn't get up", not is_instance_valid(bw) or not bw.alive)
+	t = await _until(func(): return arena.rebakes > rebakes0, 20.0)
+	_check("the navmesh rebakes without the slab", t >= 0.0, "after %.1f s" % t)
+	await _secs(0.5)
+	var bottom := Vector3(c.x, -arena.WEAK_DEPTH, c.z) - along * 1.0
+	for m in arena.nav_maps:
+		var tag := "r %.2f: " % (m.mesh as NavigationMesh).agent_radius
+		var on := NavigationServer3D.map_get_closest_point(m.map, bottom)
+		_check(tag + "the navmesh is down in the pit now", on.y < -1.5, str(on))
+		var res: Array = _path(m.map, a, b)
+		var end: Vector3 = res[0]
+		_check(tag + "the street is still passable round or through the pit", end.distance_to(NavigationServer3D.map_get_closest_point(m.map, b)) < 1.0,
+			"ends %.1f m off" % end.distance_to(b))
+	# an enemy in the pit walks out up the ramp
+	var st := _enemy("stalker", bottom)
+	st.aware = true
+	st.awareness = "combat"
+	st.known_pos = a
+	await _teleport(a - along * 6.0)
+	t = await _until(func(): return st.global_position.y > -0.5 or not st.alive, 25.0)
+	_check("an enemy in the pit climbs out", t >= 0.0 and st.alive, "at %s" % st.global_position)
+	st.queue_free()
+	await _secs(0.5)
+
+
+## A grenade on the north gate's floor brings it down, with the player on it.
+func _blast_floor() -> void:
+	var w := _floor("north_gate")
+	var c := _centre(w)
+	await _teleport(c + Vector3(2.0, 0, 0))
+	player.godmode = false
+	player.health = player.max_health
+	player.shield = 0.0
+	player.shield_delay = 1e9
+	var h0: float = player.health
+	Effects.explode(player, c + Vector3(-2.0, 0.3, 0), 5.0, 30.0, "explosive", null)
+	var t := await _until(func(): return w.collapsed, 1.0)
+	_check("a blast brings a weak floor down", t >= 0.0)
+	await _secs(1.0)
+	_check("the player on it falls and is hurt", player.global_position.y < -1.0 and player.health < h0,
+		"y %.1f, hp %.0f -> %.0f" % [player.global_position.y, h0, player.health])
+	player.godmode = true
+	player.health = player.max_health
+	# a blast well away from the others leaves them be
+	var left: int = hz.floors.filter(func(f): return not f.collapsed).size()
+	_check("the other floors stand", left == 3, "%d standing" % left)
+
+
+func _fire() -> void:
+	var f: Dictionary = hz.fires[0]
+	var at: Vector3 = f.at
+	await _teleport(at + Vector3(0, 0, 0.5))
+	player.godmode = false
+	player.health = player.max_health
+	player.shield = 0.0
+	player.shield_delay = 1e9
+	var h0: float = player.health
+	await _secs(1.5)
+	_check("fire burns the player", player.health < h0 and hz.in_fire(player.global_position), "%.0f -> %.0f" % [h0, player.health])
+	player.godmode = true
+	player.health = player.max_health
+	await _teleport(at + Vector3(0, 0, f.r + 4.0))
+	var e := _enemy("trooper", at)
+	var hp0: float = e.health + e.shield
+	var b0: int = hz.enemy_burns
+	await _secs(1.5)
+	_check("fire burns the Thorn", hz.enemy_burns > b0 and (not e.alive or e.health + e.shield < hp0))
+	e.queue_free()
+
+
+## The arcade: the third way between the centre and Meridian Square.
+func _arcade() -> void:
+	var a := Vector3(44, 0.2, -66)
+	var b := Vector3(44, 0.2, -110)
+	for m in arena.nav_maps:
+		var res: Array = _path(m.map, a, b)
+		var end: Vector3 = res[0]
+		_check("r %.2f: the arcade is a way through" % (m.mesh as NavigationMesh).agent_radius,
+			end.distance_to(NavigationServer3D.map_get_closest_point(m.map, b)) < 1.0 and float(res[1]) < 60.0,
+			"%.0f m, ends %.1f m off" % [res[1], end.distance_to(b)])

@@ -130,6 +130,15 @@ func _ready() -> void:
 	atmosphere = AtmosphereScript.new()
 	atmosphere.name = "Atmosphere"
 	atmosphere.overrides = Levels.info().atmosphere
+	if Zones.current != "" and Zones.info().has("atmosphere"):
+		# a zone's own tweaks over its level's (Meridian's thinner smog at 400 m)
+		var ov: Dictionary = (atmosphere.overrides as Dictionary).duplicate(true)
+		var zov: Dictionary = Zones.info().atmosphere
+		for k in zov:
+			var d: Dictionary = ov.get(k, {})
+			d.merge(zov[k], true)
+			ov[k] = d
+		atmosphere.overrides = ov
 	world.add_child(atmosphere)
 	var t0 := Time.get_ticks_msec()
 	arena = load(Zones.info().script if Zones.current != "" else Levels.info().script).new()

@@ -146,6 +146,11 @@ for z in $zones; do
 		add "eventtest-$z" 300 'EVENTTEST DONE: 0 failure' "$BOT --test=eventtest --zone=$z --at=landing --clock=0.495"
 	fi
 	# zone-specific jobs go here, one block per zone
+	if [ "$z" = meridian ]; then
+		# the Spine up the Halvorsen tower; weak floors and fires
+		add "spinetest-$z" 300 'SPINETEST DONE: 0 failure' "$BOT --test=spinetest --zone=$z --at=landing"
+		add "meridiantest-$z" 300 'MERIDIANTEST DONE: 0 failure' "$BOT --test=meridiantest --zone=$z --at=landing"
+	fi
 	add "bot-hive-$z" 300 'AUTOTEST DONE: .*kills=[1-9]' "$BOT --autotest --godmode --zone=$z --at=hive_approach --track=hive.ruins --seconds=240"
 	# the campaign from the start: the bot follows the tracked objective
 	add "campaign-bot-$z" 300 'AUTOTEST DONE: .*objectives=[1-9]' "$BOT --autotest --godmode --zone=$z --seconds=300"
