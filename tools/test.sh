@@ -173,6 +173,20 @@ for z in $zones; do
 		# and its 22 objectives (two escorts, three hives, Rime) 40-55 of them
 		loop_secs=4800; loop_limit=1500
 	fi
+	if [ "$z" = hulk ]; then
+		# the finale: locked until the main objectives are done, the heart
+		# gates, the Thorn Colossus's phases, the 7-wave last stand, the
+		# ending; and the hazards: membrane gates and acid pools
+		add "colossustest-$z" 300 'COLOSSUSTEST DONE: 0 failure' "$BOT --test=colossustest --zone=$z --at=landing"
+		add "gatetest-$z" 300 'GATETEST DONE: 0 failure' "$BOT --test=gatetest --zone=$z --at=landing"
+		# the Hulk ends with its finale, a long fight: an hour of game time
+		loop_secs=3600; loop_limit=900
+	fi
+	if [ "$z" = meridian ]; then
+		# the Spine up the Halvorsen tower; weak floors and fires
+		add "spinetest-$z" 300 'SPINETEST DONE: 0 failure' "$BOT --test=spinetest --zone=$z --at=landing"
+		add "meridiantest-$z" 300 'MERIDIANTEST DONE: 0 failure' "$BOT --test=meridiantest --zone=$z --at=landing"
+	fi
 	add "bot-hive-$z" 300 'AUTOTEST DONE: .*kills=[1-9]' "$BOT --autotest --godmode --zone=$z --at=hive_approach --track=hive.ruins --seconds=240"
 	# the campaign from the start: the bot follows the tracked objective
 	add "campaign-bot-$z" 300 'AUTOTEST DONE: .*objectives=[1-9]' "$BOT --autotest --godmode --zone=$z --seconds=300"

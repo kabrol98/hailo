@@ -37,6 +37,8 @@ const WALL_RUN := 12.0
 const RIBS := {-48.0: "full", -24.0: "broken", 0.0: "full", 24.0: "broken", 48.0: "full"}
 const RIB_A := HALF + 0.5 + WALL_RUN
 const RIB_B := 22.0
+## Ribs lying on the deck: [centre, radius, start angle].
+const FALLEN_RIBS := [[Vector3(-4, 0, 37), 10.0, 0.6], [Vector3(43, 0, 6), 9.0, 2.3], [Vector3(0, 0, -44), 9.0, -0.4]]
 
 ## Glowing veins in the deck (terrain) and pools of bioluminescent fluid.
 const TERRAIN_GLOW_UNIFORMS := """
@@ -854,8 +856,7 @@ func _reactor() -> void:
 ## A collapsed bulkhead: a deck section left standing four and a half metres
 ## up, the fallen bulkhead plate forming a ramp onto it, a second debris ramp,
 ## and the bulkhead's torn stump behind.
-func _bulkhead() -> void:
-	var d := DECK
+func _bulkhead(d := DECK) -> void:
 	var ph := 4.5
 	var hx := 6.0
 	var hz := 4.5
@@ -909,8 +910,7 @@ func _bulkhead() -> void:
 
 ## The hatchery: egg pods clustered round pools of glowing fluid, spines
 ## arching over the main pool, spores drifting up.
-func _hatchery() -> void:
-	var c := HATCH
+func _hatchery(c := HATCH) -> void:
 	_occupy(Vector2(c.x, c.z), Vector2(9, 9))
 	# big pods are cover
 	var placed := 0
@@ -993,8 +993,7 @@ func _hatchery() -> void:
 
 ## The dropship that flew the base in, nose-down where it overshot the
 ## landing zone, still burning. Supplies spilled out of its rear ramp.
-func _dropship() -> void:
-	var base := DROP
+func _dropship(base := DROP) -> void:
 	_occupy(Vector2(base.x, base.z), Vector2(10, 9))
 	var yaw := 0.9
 	var b := Basis(Vector3.UP, yaw)
@@ -1022,8 +1021,8 @@ func _dropship() -> void:
 
 
 ## Ribs that fell in the crash, lying across the deck as long curved cover.
-func _fallen_ribs() -> void:
-	for f in [[Vector3(-4, 0, 37), 10.0, 0.6], [Vector3(43, 0, 6), 9.0, 2.3], [Vector3(0, 0, -44), 9.0, -0.4]]:
+func _fallen_ribs(ribs: Array = FALLEN_RIBS) -> void:
+	for f in ribs:
 		var c: Vector3 = f[0]
 		var r: float = f[1]
 		var a0: float = f[2]

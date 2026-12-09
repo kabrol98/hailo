@@ -103,6 +103,9 @@ func _layout() -> void:
 	_array_yard()
 	_depot(DEPOT_AT)
 	_mast_field(MASTS_AT)
+	# the level's mast field (arctic.gd _mast_field() spots)
+	for o in [Vector3(-6, 0, -5), Vector3(5, 0, -7), Vector3(-7, 0, 6), Vector3(7, 0, 4), Vector3(0, 0, -1)]:
+		_mast_guard(MASTS_AT + o)
 	_seed(SEED_AT)
 	_lake(LAKE_C, LAKE_RAD, SHIP_AT, SHIP_ROT)
 	_ship(SHIP_AT, SHIP_ROT)
@@ -381,6 +384,23 @@ func _uplink_masts() -> void:
 		_occupy(Vector2(u.x, u.z), Vector2(10, 10))
 		_radio_mast(base, 16.0, false, mats.flag)
 		_box(Vector3(1.6, 0.4, 1.6), base + Vector3.UP * 0.2, mats.concrete)
+		_mast_guard(base)
+
+
+## A mast's 0.5 m base is low enough for a shoved trooper to end up on top,
+## where its navmesh is an island it can't leave (CI: STUCK "wedged ... path
+## to player NONE" on the masts). A collider-only column over it, which the
+## navmesh bakes round, so nothing stands there. Zone-only: the arctic wave
+## level keeps its masts as they are.
+func _mast_guard(at: Vector3) -> void:
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var sh := BoxShape3D.new()
+	sh.size = Vector3(1.6, 2.6, 1.6)
+	cs.shape = sh
+	body.add_child(cs)
+	body.position = Vector3(at.x, height_at(at.x, at.z) + 1.3, at.z)
+	nav_region.add_child(body)
 
 
 ## Keep pines and rocks off the hives' growths, the sites, the holdout ring

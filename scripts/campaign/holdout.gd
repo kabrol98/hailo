@@ -17,6 +17,8 @@ extends "res://scripts/campaign/objective.gd"
 ##    breach_points: [Vector3] (optional: where the waves come in, instead
 ##    of `breaches` spots evenly round the ring; for a yard where the ring
 ##    leaves no room to walk round the building)}
+##    start_wave (optional: open like waves.gd's wave start_wave + 1 instead
+##    of 2 x tier + 1; the Hulk keeps its holdouts short this way)}
 
 signal started(h: Node)
 
@@ -31,6 +33,10 @@ const SEG_LEN := 4.0
 
 var wave_count := 3
 var breach_count := 4
+var start_wave := -1
+## The zone's main installation (spec `capstone`): capturing it pays the
+## capstone reward and opens routes (campaign._reward()).
+var capstone := false
 var waves: Node
 var waves_done := 0
 var walls: Array = []
@@ -55,6 +61,8 @@ func _build(spec: Dictionary) -> void:
 	wave_count = int(spec.get("waves", 3))
 	breach_count = int(spec.get("breaches", 4))
 	breach_points = spec.get("breach_points", [])
+	start_wave = int(spec.get("start_wave", -1))
+	capstone = bool(spec.get("capstone", false))
 	_beacon()
 
 
@@ -161,7 +169,7 @@ func activate() -> void:
 	_out_t = 0.0
 	_saved_spawns = waves.spawn_points
 	waves.spawn_points = breaches
-	waves.wave = 2 * tier
+	waves.wave = start_wave if start_wave >= 0 else 2 * tier
 	waves.wave_cleared.connect(_on_wave_cleared)
 	waves.auto_start = true
 	waves.intermission = RISE_TIME + 1.0
@@ -207,12 +215,27 @@ func _has_walls() -> bool:
 ## of a spawn by the wall itself) can never get back in, and waits at the
 ## barrier: the wave stalls. Bring it back through the nearest breach.
 func _process(delta: float) -> void:
-	if state != "active" or not _has_walls() or breaches.is_empty():
+	if state != "active" or breaches.is_empty():
+		return
+	_watch_stragglers(delta)
+	if not _has_walls():
 		return
 	_out_t += delta
 	if _out_t < OUTSIDE_CHECK:
 		return
 	_out_t = 0.0
+	# the walls trap the player too: off a roof past the barrier, they could
+	# never get back in (the ring has no gaps; breaches are where waves
+	# appear), so the holdout could never end. Back in at the nearest breach.
+	if player != null and is_instance_valid(player) and player.is_alive() and not inside(player.global_position, 1.0):
+		var pb: Vector3 = breaches[0]
+		for b in breaches:
+			if _flat(b, player.global_position) < _flat(pb, player.global_position):
+				pb = b
+		player.global_position = pb + Vector3.UP * 0.5
+		player.velocity = Vector3.ZERO
+		player.notify("BACK INSIDE THE BARRIER")
+		print("HOLDOUT %s: the player left the walls; back in at a breach" % id)
 	for e in get_tree().get_nodes_in_group("enemy"):
 		if not is_instance_valid(e) or not e.alive or e.aware:
 			continue
@@ -226,6 +249,42 @@ func _process(delta: float) -> void:
 		e.global_position = best + Vector3.UP * 0.5
 		e.velocity = Vector3.ZERO
 		print("HOLDOUT %s: a %s outside the walls came back through a breach" % [id, e.type])
+
+
+## The wave's last one or two enemies, alive STRAGGLE_RESCUE s without a
+## kill: lost somewhere they can't come back from (a CI run waited 25 game-
+## minutes on one in the Hulk's wall-less counterattack, and the player can't
+## leave a holdout). Like waves.gd pulling stragglers in, but by moving them
+## to the nearest breach, facing the player. The line says where each was, so
+## the spot can be fixed.
+const STRAGGLE_RESCUE := 60.0
+var _straggle_t := 0.0
+var _straggle_alive := -1
+
+
+func _watch_stragglers(delta: float) -> void:
+	if waves == null or not waves.in_wave or not waves.to_spawn.is_empty() or waves.alive_count > 2 \
+			or waves.alive_count != _straggle_alive:
+		_straggle_t = 0.0
+		_straggle_alive = waves.alive_count if waves != null else -1
+		return
+	_straggle_t += delta
+	if _straggle_t < STRAGGLE_RESCUE:
+		return
+	_straggle_t = 0.0
+	for e in get_tree().get_nodes_in_group("enemy"):
+		if not is_instance_valid(e) or not e.alive or e.aware:
+			continue
+		var p: Vector3 = (e as Node3D).global_position
+		var best: Vector3 = breaches[0]
+		var pp: Vector3 = player.global_position if player != null and is_instance_valid(player) else center
+		for b in breaches:
+			if _flat(b, pp) < _flat(best, pp):
+				best = b
+		print("HOLDOUT %s: a straggling %s at (%.1f, %.1f, %.1f), %s, brought to a breach" % [id, e.type, p.x, p.y, p.z, e.state])
+		e.global_position = best + Vector3.UP * 0.5
+		e.velocity = Vector3.ZERO
+		e.known_pos = pp
 
 
 static func _flat(a: Vector3, b: Vector3) -> float:
@@ -267,8 +326,11 @@ func _raise_walls() -> void:
 		var a := TAU * (float(i) + 0.5) / breach_count
 		var bp := center + Vector3(cos(a), 0, sin(a)) * (radius - 4.0)
 		if not breach_points.is_empty():
+			# the zone placed them (the Desert relay's gaps)
 			bp = breach_points[i % breach_points.size()]
-		breaches.append(Vector3(bp.x, arena.height_at(bp.x, bp.z), bp.z))
+			breaches.append(Vector3(bp.x, arena.height_at(bp.x, bp.z), bp.z))
+		else:
+			breaches.append(_walkable_breach(Vector3(bp.x, arena.height_at(bp.x, bp.z), bp.z), a))
 	for i in n:
 		var a := TAU * i / n
 		var p := center + Vector3(cos(a), 0, sin(a)) * radius
@@ -305,6 +367,47 @@ func _raise_walls() -> void:
 		l.global_position = bp + Vector3.UP * 1.5
 		walls.append(l)
 	Sfx.play_at(self, "roar", center, 2.0, 0.6)
+
+
+## A breach where enemies can stand and walk in to the centre without
+## leaving the ring: `bp` itself when it can (always, on open ground like the
+## jungle's), else the nearest such spot round the ring from `a`. Meridian's
+## rings cross city blocks, where a breach could land inside a building or
+## behind one, with the only way in back out through the barrier.
+func _walkable_breach(bp: Vector3, a: float) -> Vector3:
+	var maps: Array = arena.get("nav_maps") if arena.get("nav_maps") != null else []
+	if maps.is_empty():
+		return bp
+	var map: RID = maps[maps.size() - 1].map   # the bulwark's: everything fits there
+	if NavigationServer3D.map_get_iteration_id(map) == 0 or _breach_ok(map, bp):
+		return bp
+	for step in range(1, 19):
+		for s in [1.0, -1.0]:
+			var b: float = a + s * step * deg_to_rad(5.0)
+			for r in [radius - 4.0, radius - 7.0, radius - 10.0]:
+				var p := center + Vector3(cos(b), 0, sin(b)) * maxf(r, 3.0)
+				p.y = arena.height_at(p.x, p.z)
+				if _breach_ok(map, p):
+					return p
+	return bp
+
+
+## On the navmesh, and from it and from round it (waves.gd drops enemies
+## within 2.5 m) the path to the centre stays inside the ring.
+func _breach_ok(map: RID, p: Vector3) -> bool:
+	var q := NavigationServer3D.map_get_closest_point(map, p)
+	if Vector2(q.x - p.x, q.z - p.z).length() > 1.0 or absf(q.y - p.y) > 1.2:
+		return false
+	var goal := NavigationServer3D.map_get_closest_point(map, Vector3(center.x, arena.height_at(center.x, center.z), center.z))
+	for o in [Vector3.ZERO, Vector3(2.5, 0, 0), Vector3(-2.5, 0, 0), Vector3(0, 0, 2.5), Vector3(0, 0, -2.5)]:
+		var s := NavigationServer3D.map_get_closest_point(map, q + o)
+		var path := NavigationServer3D.map_get_path(map, s, goal, true)
+		if path.is_empty() or path[path.size() - 1].distance_to(goal) > 2.0:
+			return false
+		for pt in path:
+			if Vector2(pt.x - center.x, pt.z - center.z).length() > radius - 0.5:
+				return false
+	return true
 
 
 func _lower_walls() -> void:

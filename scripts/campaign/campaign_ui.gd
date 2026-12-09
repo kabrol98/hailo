@@ -135,7 +135,9 @@ func refresh_map() -> void:
 	if c == null:
 		return
 	if c.map_image == null:
-		c.map_image = render_map(main.arena)
+		# a zone whose terrain doesn't show its layout (Meridian's streets
+		# and buildings) draws its own
+		c.map_image = main.arena.render_map(256) if main.arena.has_method("render_map") else render_map(main.arena)
 	map_view.campaign = c
 	map_view.tex = ImageTexture.create_from_image(c.map_image)
 	var blocked: String = c.travel_blocked()
@@ -505,6 +507,8 @@ func refresh_log() -> void:
 	_log_line("OBJECTIVES", 15, ui.ACCENT)
 	for o in c.objectives:
 		var st := "done" if o.is_complete() else ("in progress" if o.state == "active" else ("known" if o.revealed else "unknown"))
+		if o.has_method("locked") and o.locked():
+			st = o.step_text()   # the finale's rule: what opens it
 		_log_line("%s  %s  —  %s" % ["✓" if o.is_complete() else "·", o.title if o.revealed else "???", st], 16,
 			ui.TEXT if o.revealed else ui.DIM)
 	_log_line("INTEL", 15, ui.ACCENT)

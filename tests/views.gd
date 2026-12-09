@@ -20,6 +20,9 @@ extends Node
 ## --zone-clock (in a zone): set each time of day through the campaign clock
 ## (atmosphere.apply_clock, as the campaign shows it) instead of the level's
 ## presets; adds "dawn". A running sandstorm (--sandstorm) is re-applied.
+## In a campaign zone a time of day can also be a clock time, as the
+## campaign's clock lights it: --tod=clock0.92,clock0.2 (dawn, day; 0.5 is
+## dusk, 0.6 night).
 ##
 ## --views-file is JSON, either {"name": [x,y,z,tx,ty,tz(,fov)], ...} or
 ## [{"name": "n", "pos": [x,y,z], "target": [x,y,z], "fov": 62}, ...].
@@ -112,6 +115,8 @@ func _run() -> void:
 	if tods.is_empty():
 		tods = [str(main.settings.get_v("time_of_day"))]
 	for t in tods:
+		if str(t).begins_with("clock") and Zones.current != "":
+			continue
 		if not main.atmosphere.TOD.has(t) and not (zone_clock and ZONE_CLOCK.has(t)):
 			push_error("views: unknown time of day '%s' (day, dusk, night)" % t)
 			get_tree().quit(2)
@@ -222,6 +227,12 @@ func _load_views_file(path: String) -> Array:
 
 
 func _set_tod(tod: String) -> void:
+	if tod.begins_with("clock"):
+		var t := float(tod.trim_prefix("clock"))
+		main.atmosphere.apply_clock(t)
+		if main.settings.get_v("flashlight_auto"):
+			main.player.set_flashlight(t > 0.55 and t < 0.88)
+		return
 	var camp = main.get("campaign")
 	if zone_clock and camp != null:
 		camp.clock.set_time(float(ZONE_CLOCK[tod]))

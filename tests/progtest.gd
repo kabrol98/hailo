@@ -339,6 +339,13 @@ func _tutorial() -> void:
 	camp.economy_changed.emit()
 	_check("tutorial: the first upgrade is explained", bool(camp.flags.get("tut_upgrade", false)) and camp.radio.size() == n + 1)
 	camp.unlocks = kept
+	# the opening line names where the player actually is (any zone can start)
+	var tut: Node = camp.get_node("Tutorial")
+	camp.radio.clear()
+	camp._place_player(camp.outpost("landing").at)
+	tut._fire("start")
+	_check("tutorial: the opening names the outpost you're at", str(camp.radio[0][1]).contains("Landing Zone"),
+		str(camp.radio[0][1]))
 	T.force = false
 
 
@@ -369,8 +376,10 @@ func _flights() -> void:
 
 func _ending() -> void:
 	var lines: Array = camp.ending_lines()
-	_check("the ending summary has play time, completion, difficulty and kills", lines.size() == 4
+	_check("the ending summary has play time, completion, difficulty and kills", lines.size() >= 4
 		and str(lines[0]).begins_with("Play time") and str(lines[1]).contains("%") and str(lines[3]).begins_with("Kills"))
+	_check("the ending summary has the run's deaths and intel and a verdict", lines.size() == 6
+		and str(lines[4]).begins_with("Deaths") and str(lines[5]) != "")
 	camp.easiest = "hard"
 	camp.difficulty = "normal"
 	_check("the easiest difficulty played is recorded", str(camp.state_dict().meta.easiest_difficulty) == "normal")

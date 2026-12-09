@@ -285,7 +285,11 @@ func _build_objectives() -> void:
 				"uplink":
 					o = UplinkScript.new()
 				"apex":
-					o = ApexScript.new()
+					# a zone can run its own (the Hulk's finale.gd)
+					if (spec as Dictionary).has("script"):
+						o = (load(str(spec.script)) as GDScript).new()
+					else:
+						o = ApexScript.new()
 				"sabotage":
 					o = SabotageScript.new()
 				"escort":
@@ -401,12 +405,20 @@ func _drive_bot() -> void:
 		if o.blocks_travel():
 			goal = o
 	player.bot_goal = (goal.bot_target() if goal.has_method("bot_target") else (goal.bot_goal() if goal.has_method("bot_goal") else goal.center)) if goal != null else null
+	if goal != null and goal.has_method("bot_spot"):
+		player.bot_goal = goal.bot_spot()   # round what the navmesh doesn't know (the Hulk's fallen Colossus)
 	player.bot_restock = false
 	if events != null and events.drive_bot(player):
 		return   # defending a counterattack or the First Night nearby
 	if _respawning:
 		return
 	var dry: bool = player.weapons.all(func(st): return Weapons.is_empty(st))
+	if (dry or _ammo_frac() < 0.25) and goal != null and goal.has_method("bot_resupply") and goal.bot_resupply() is Vector3:
+		# a fight with its own supply drop (the Hulk's finale; low counts:
+		# a plasma battery's trickle never reads as dry)
+		player.bot_goal = goal.bot_resupply()
+		player.bot_restock = true
+		return
 	# don't start a holdout or an apex fight low (no cache, no fast travel)
 	var low: bool = goal != null and goal.kind in ["holdout", "apex"] and goal.state == "dormant" and _ammo_frac() < 0.6
 	if not dry and not low:
@@ -422,6 +434,9 @@ func _drive_bot() -> void:
 		travel(pts[0].id)
 	elif goal != null and goal.kind == "apex" and goal.has_method("bot_cache") and goal.bot_cache() != Vector3.INF:
 		player.bot_goal = goal.bot_cache()   # the arena's own cache: no reset
+		player.bot_restock = true
+	elif goal != null and goal.has_method("bot_resupply") and goal.bot_resupply() is Vector3:
+		player.bot_goal = goal.bot_resupply()
 		player.bot_restock = true
 	elif goal == null or not goal.blocks_travel() or goal.kind == "apex":
 		# enemies close and nothing to shoot them with (or too little to
@@ -532,9 +547,23 @@ func _on_objective_completed(o: Node) -> void:
 ## Revealed, unfinished objectives, nearest first.
 func open_objectives() -> Array:
 	var pp := player.global_position
-	var out := objectives.filter(func(o): return o.revealed and not o.is_complete())
-	out.sort_custom(func(a, b): return _flat(a.center, pp) < _flat(b.center, pp))
+	var out := objectives.filter(func(o): return o.revealed and not o.is_complete() and not (o.has_method("locked") and o.locked()))
+	# nearest first, but the zone's big fights after the rest: the capstone
+	# holdout and the apex (a fresh arrival following the tracker otherwise
+	# met the capstone first, as it sits mid-zone), and the finale last
+	out.sort_custom(func(a, b):
+		if _track_rank(a) != _track_rank(b):
+			return _track_rank(a) < _track_rank(b)
+		return _flat(a.center, pp) < _flat(b.center, pp))
 	return out
+
+
+static func _track_rank(o: Node) -> int:
+	if o.has_method("locked"):
+		return 2
+	if o.kind == "apex" or (o.kind == "holdout" and o.get("capstone") == true):
+		return 1
+	return 0
 
 
 func track(o: Node) -> void:
@@ -799,6 +828,8 @@ func finish() -> void:
 	flags["finished"] = Time.get_datetime_string_from_system()
 	flags["finished_difficulty"] = Difficulty.easier(easiest, difficulty)
 	print("CAMPAIGN FINISHED in %d min at %s" % [int(play_time / 60.0), flags.finished_difficulty])
+	for line in ending_lines():
+		print("CAMPAIGN ENDING  %s" % line)
 	save()
 	main.show_campaign_ending()
 
@@ -815,9 +846,20 @@ func ending_lines() -> Array:
 	total += objectives.size()
 	done += objectives.filter(func(o): return o.is_complete()).size()
 	var pct := int(round(100.0 * done / maxf(total, 1.0)))
-	return ["Play time  %dh %02dm" % [mins / 60, mins % 60], "Completion  %d%%  (%d of %d objectives)" % [pct, done, total],
+	var out := ["Play time  %dh %02dm" % [mins / 60, mins % 60], "Completion  %d%%  (%d of %d objectives)" % [pct, done, total],
 		"Difficulty  %s" % str(Difficulty.easier(easiest, difficulty)).capitalize(),
 		"Kills  %d" % (kills_before + director.kills)]
+	# the rest of the run: deaths, intel, apex kills, and a verdict on it
+	out.append("Deaths this session  %d  ·  Intel recovered  %d  ·  Apex hunts won  %d" % [deaths, intel_read.size(), keys.size()])
+	if pct >= 100:
+		out.append("Nothing of the Thorn was left standing on any world you reached.")
+	elif deaths == 0:
+		out.append("You went down the corridor and came back without a scratch.")
+	elif pct < 50:
+		out.append("You went straight for the heart. Pockets of the Thorn still hold out in the wilds.")
+	else:
+		out.append("The Thorn are broken. Mopping up what's left will take the rest of the year.")
+	return out
 
 
 ## Zones the dropship can fly to from here, with why each is closed:

@@ -20,6 +20,9 @@ var _detour_t := 0.0
 var _path: PackedVector3Array = PackedVector3Array()
 var _path_i := 0
 var _path_t := 0.0
+## How long it has stood at the end of a path that stops well short of its
+## goal (it hopped onto a crate stack whose top baked a navmesh island).
+var _island_t := 0.0
 
 
 func _init(p: CharacterBody3D) -> void:
@@ -110,14 +113,25 @@ func drive(delta: float) -> void:
 		p.in_fire = err < 0.08
 		p.in_aim = best_d > 20.0
 		p.in_move = Vector2(_strafe, 0.3 if best_d > 15.0 else -0.3)
-		if roaming and not best.is_in_group("hive_part") and best_d > 12.0:
+		var push: bool = not best.is_in_group("hive_part") and best_d > 12.0
+		if goal is Vector3 and best.is_in_group("hive_part"):
+			# a growth far down a city street: it stood plinking at a pod 50 m
+			# off that it couldn't kill from there
+			push = best_d > 30.0
+		if roaming and push:
 			# keep pushing toward the hive while trading shots at range
 			var to_w := wander - p.global_position
 			var local: Vector3 = p.global_transform.basis.inverse() * Vector3(to_w.x, 0.0, to_w.z).normalized()
 			p.in_move = Vector2(local.x + _strafe * 0.3, local.z).limit_length(1.0)
+		var growth: bool = goal is Vector3 and best.is_in_group("hive_part")
+		if growth and best_d < 7.0:
+			# a heart or pod up close: strafing round it at 2 m the aim lagged
+			# and it barely fired, clubbing a 1500 hp heart for minutes. Step
+			# back and shoot it
+			p.in_move = Vector2(_strafe * 0.3, 0.6)
 		if dry:
 			p.in_move = Vector2(0, -1)   # at its goal (a holdout) and dry: close in and club it
-		if best_d < 2.5:
+		if best_d < 2.5 and (dry or not growth):
 			p.in_melee = true
 		if best_d < 22.0 and best_d > 8.0 and randf() < 0.004:
 			p.in_grenade = true
@@ -166,5 +180,15 @@ func _follow(goal: Vector3, delta: float) -> Vector3:
 	while _path_i < _path.size() - 1 and Vector2(_path[_path_i].x - p.global_position.x, _path[_path_i].z - p.global_position.z).length() < 1.5:
 		_path_i += 1
 	if _path_i < _path.size():
+		var end: Vector3 = _path[_path.size() - 1]
+		var short: bool = Vector2(end.x - goal.x, end.z - goal.z).length() > 3.0
+		var there: bool = Vector2(end.x - p.global_position.x, end.z - p.global_position.z).length() < 2.0
+		_island_t = _island_t + delta if short and there else 0.0
+		if _island_t > 3.0:
+			# stranded on an island (CI: 50 minutes on a crate stack's top,
+			# its path ending at the crate's edge): walk straight off at the goal
+			if _island_t > 6.0:
+				_island_t = 0.0
+			return goal
 		return _path[_path_i]
 	return goal

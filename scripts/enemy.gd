@@ -25,6 +25,9 @@ const ModelKit = preload("res://scripts/model_kit.gd")
 const Weapons = preload("res://scripts/weapons.gd")
 const WeaponPickup = preload("res://scripts/weapon_pickup.gd")
 const Difficulty = preload("res://scripts/difficulty.gd")
+## Colliders only enemies bump into (shots, grenades and the player pass):
+## campaign set dressing uses it to keep enemies off ledges with no way down.
+const ENEMY_ONLY_LAYER := 64
 
 ## Bone each robot holds its weapon with (asset-pack models).
 const HOLD_BONE := {"George": "LowerArm.R", "Mike": "LowerArm.R", "Stan": "LowerArm.R"}
@@ -367,7 +370,7 @@ func _ready() -> void:
 	add_to_group("enemy")
 	add_to_group("damageable")
 	collision_layer = 4
-	collision_mask = 1 | 2
+	collision_mask = 1 | 2 | ENEMY_ONLY_LAYER
 	floor_max_angle = deg_to_rad(48)
 	floor_snap_length = 0.4
 	collider = CollisionShape3D.new()

@@ -29,6 +29,12 @@ func _run() -> void:
 		main.test_finished(fails)
 		return
 	print("Zone: %s" % main.Zones.current)
+	# the boss's signature unlock is a real catalogue item
+	if arena.has_method("apex"):
+		var Progression = preload("res://scripts/campaign/progression.gd")
+		var a: Dictionary = arena.apex()
+		var u := str(a.get("unlock", ""))
+		_check("the apex unlock '%s' is in the catalogue" % u, u == "" or Progression.ITEMS.has(u))
 	var pois: Dictionary = arena.pois()
 	var targets := pois.duplicate()
 	for c in get_tree().get_nodes_in_group("ammo_cache"):

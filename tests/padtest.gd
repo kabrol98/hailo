@@ -66,7 +66,7 @@ func _run() -> void:
 	# ---- home menu
 	_check("home screen focuses DEPLOY", _focus_text() == "DEPLOY", _focus_text())
 	await _tap(JOY_BUTTON_DPAD_DOWN)
-	_check("d-pad down moves focus", _focus_text() == "SETTINGS", _focus_text())
+	_check("d-pad down moves focus", _focus_text() == "CAMPAIGN", _focus_text())
 	await _tap(JOY_BUTTON_DPAD_UP)
 	await _tap(JOY_BUTTON_A)
 	await _frames(5)

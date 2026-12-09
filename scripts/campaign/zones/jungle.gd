@@ -319,7 +319,9 @@ func _apex_arena() -> void:
 func squads() -> Array:
 	var r := RUINS
 	return [
-		# the hive garrison: a gate guard facing the pass (with a howler, who
+		# the hive garrison (the campaign's first, so the smallest: 12; a
+		# full alert on normal was a wall the bot never got past): a gate
+		# guard facing the pass (with a howler, who
 		# runs for an alarm spore when it sees you), two sentries flanking the
 		# way in, a patrol circling the ruins, and the heart's guard (its
 		# warden elite tethers the bulwark and troopers round the heart)
@@ -329,13 +331,12 @@ func squads() -> Array:
 			_m("howler", r + Vector3(4, 0, 18), PI)]},
 		{"id": "hive_sentries", "home": r + Vector3(0, 0, 18), "leash": 45.0, "members": [
 			_m("sentry", r + Vector3(-10, 0, 18), PI), _m("sentry", r + Vector3(10, 0, 18), PI)]},
-		{"id": "hive_patrol", "home": r, "leash": 45.0, "members": _patrol(["stalker", "trooper", "trooper"], [
+		{"id": "hive_patrol", "home": r, "leash": 45.0, "members": _patrol(["stalker", "trooper"], [
 			r + Vector3(22, 0, 0), r + Vector3(0, 0, 22), r + Vector3(-22, 0, 0), r + Vector3(0, 0, -24)])},
 		{"id": "hive_core", "home": HIVE_HEART, "leash": 45.0, "members": [
 			_m("bulwark", HIVE_HEART + Vector3(0, 0, 6), PI),
 			_m("trooper", HIVE_HEART + Vector3(6, 0, 3), PI * 0.8).merged({"elite": "warden"}),
-			_m("trooper", HIVE_HEART + Vector3(-6, 0, 3), -PI * 0.8), _m("stalker", HIVE_HEART + Vector3(5, 0, -5), PI * 0.5),
-			_m("stalker", HIVE_HEART + Vector3(-5, 0, -5), -PI * 0.5)]},
+			_m("trooper", HIVE_HEART + Vector3(-6, 0, 3), -PI * 0.8)]},
 		# the crashed craft: its guard (a howler among them, and a splitter
 		# elite), and two sentries covering the trail in from the north-west
 		{"id": "crash_guard", "home": CRASH, "leash": 40.0, "members": [

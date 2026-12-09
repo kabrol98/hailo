@@ -25,13 +25,18 @@ extends Node3D
 
 const ColdScript = preload("res://scripts/campaign/cold.gd")
 
+const CityHazards = preload("res://scripts/campaign/city_hazards.gd")
+
 const TOP := 3.0
 const SIGHT := 0.5
 const VIS_RANGE := 170.0
 const HAZE_COL := Color(0.62, 0.7, 0.42, 0.55)
+const MembranesScript = preload("res://scripts/campaign/membranes.gd")
 
 var campaign: Node
 var arena: Node
+## Meridian's weak floors and fires (campaign/city_hazards.gd), or null.
+var city: Node
 ## [{at: Vector3 (ground at the centre), r, top}]
 var patches: Array = []
 var _in := false
@@ -39,6 +44,8 @@ var _told := false
 var _t := 0.0
 ## Frost's cold and blizzards (campaign/cold.gd), for a zone with heat_sources().
 var cold: Node = null
+## The Hulk's acid pools and membrane gates (membranes.gd), or null.
+var membranes: Node
 
 const RAMP := 20.0
 const STORM_FOG := 0.03
@@ -73,6 +80,19 @@ func setup() -> void:
 		cold.campaign = campaign
 		add_child(cold)
 		cold.setup()
+	if arena.has_method("membrane_gates") or arena.has_method("acid_pools"):
+		membranes = MembranesScript.new()
+		membranes.name = "Membranes"
+		membranes.campaign = campaign
+		add_child(membranes)
+		membranes.setup()
+	if arena.has_method("weak_floor_list") or arena.has_method("fires"):
+		# Meridian's: weak floors and fires
+		city = CityHazards.new()
+		city.name = "CityHazards"
+		city.campaign = campaign
+		add_child(city)
+		city.setup()
 	if not arena.has_method("spore_fog"):
 		return
 	for spec in arena.spore_fog():

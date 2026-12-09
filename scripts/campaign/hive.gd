@@ -5,7 +5,8 @@ extends "res://scripts/campaign/objective.gd"
 ##
 ## Full alert: once any garrison member has been fighting for FULL_ALERT_TIME
 ## seconds the whole garrison joins in and each live pod releases an enemy
-## every POD_INTERVAL s (at most POD_MAX alive from pods). With the heart down
+## every POD_INTERVAL s (at most pod_max() alive from pods: POD_MAX by the
+## difficulty's wave size). With the heart down
 ## and only a few enemies left, the stragglers come for the player. Breaking
 ## the heart before full alert is the unseen bonus (+50% salvage, later).
 ##
@@ -37,6 +38,7 @@ signal released(e: Node)
 
 const HivePart = preload("res://scripts/campaign/hive_part.gd")
 const EnemyScript = preload("res://scripts/enemy.gd")
+const Difficulty = preload("res://scripts/difficulty.gd")
 
 const FULL_ALERT_TIME := 5.0
 const POD_INTERVAL := 20.0
@@ -200,7 +202,7 @@ func tick(dt: float) -> void:
 			_go_full_alert()
 	elif not weakened and not pods.is_empty() and player != null and _flat(player.global_position) < radius + 60.0:
 		_pod_t -= dt
-		if _pod_t <= 0.0 and pod_enemies.size() < POD_MAX:
+		if _pod_t <= 0.0 and pod_enemies.size() < pod_max():
 			_pod_t = POD_INTERVAL
 			_release(pods[_pod_i % pods.size()])
 			_pod_i += 1
@@ -250,6 +252,12 @@ func _go_full_alert() -> void:
 		sq.alert_all(at)
 
 
+## Pod enemies alive at once: POD_MAX scaled like a wave's size by the
+## difficulty (3 on easy, 4 normal, 5 hard, 6 nightmare).
+static func pod_max() -> int:
+	return roundi(POD_MAX * Difficulty.v("wave"))
+
+
 func _release(pod: Node) -> void:
 	var e := EnemyScript.new()
 	e.setup("stalker" if _pod_i % 2 == 0 else "trooper", 1 + (tier - 1) * 2)
@@ -263,6 +271,17 @@ func _release(pod: Node) -> void:
 	var out: Vector3 = center - pod.global_position
 	out.y = 0.0
 	var at: Vector3 = pod.global_position + out.normalized() * 3.0 + Vector3(randf_range(-1.0, 1.0), 0.0, randf_range(-1.0, 1.0))
+	# a pod beside a wall or a wreck (Meridian's): off the navmesh, step out
+	# onto it, or the enemy lands inside the collider and drops through
+	var map := get_world_3d().navigation_map
+	if NavigationServer3D.map_get_iteration_id(map) > 0:
+		var c := NavigationServer3D.map_get_closest_point(map, at)
+		if Vector2(c.x - at.x, c.z - at.z).length() > 0.5:
+			at = c
+		else:
+			# at the pod's height it can start under a rise in the ground and
+			# drop through the terrain
+			at.y = maxf(at.y, c.y)
 	e.post = at
 	get_parent().add_child(e)
 	e.global_position = at + Vector3.UP * 0.5
