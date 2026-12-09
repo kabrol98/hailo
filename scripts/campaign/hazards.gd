@@ -27,6 +27,7 @@ const TOP := 3.0
 const SIGHT := 0.5
 const VIS_RANGE := 170.0
 const HAZE_COL := Color(0.62, 0.7, 0.42, 0.55)
+const MembranesScript = preload("res://scripts/campaign/membranes.gd")
 
 var campaign: Node
 var arena: Node
@@ -35,6 +36,8 @@ var patches: Array = []
 var _in := false
 var _told := false
 var _t := 0.0
+## The Hulk's acid pools and membrane gates (membranes.gd), or null.
+var membranes: Node
 
 const RAMP := 20.0
 const STORM_FOG := 0.03
@@ -63,6 +66,12 @@ func setup() -> void:
 	arena = campaign.arena
 	if arena.has_method("sandstorm"):
 		_setup_storm(arena.sandstorm())
+	if arena.has_method("membrane_gates") or arena.has_method("acid_pools"):
+		membranes = MembranesScript.new()
+		membranes.name = "Membranes"
+		membranes.campaign = campaign
+		add_child(membranes)
+		membranes.setup()
 	if not arena.has_method("spore_fog"):
 		return
 	for spec in arena.spore_fog():

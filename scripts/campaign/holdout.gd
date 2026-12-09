@@ -17,6 +17,8 @@ extends "res://scripts/campaign/objective.gd"
 ##    breach_points: [Vector3] (optional: where the waves come in, instead
 ##    of `breaches` spots evenly round the ring; for a yard where the ring
 ##    leaves no room to walk round the building)}
+##    start_wave (optional: open like waves.gd's wave start_wave + 1 instead
+##    of 2 x tier + 1; the Hulk keeps its holdouts short this way)}
 
 signal started(h: Node)
 
@@ -31,6 +33,7 @@ const SEG_LEN := 4.0
 
 var wave_count := 3
 var breach_count := 4
+var start_wave := -1
 var waves: Node
 var waves_done := 0
 var walls: Array = []
@@ -55,6 +58,7 @@ func _build(spec: Dictionary) -> void:
 	wave_count = int(spec.get("waves", 3))
 	breach_count = int(spec.get("breaches", 4))
 	breach_points = spec.get("breach_points", [])
+	start_wave = int(spec.get("start_wave", -1))
 	_beacon()
 
 
@@ -161,7 +165,7 @@ func activate() -> void:
 	_out_t = 0.0
 	_saved_spawns = waves.spawn_points
 	waves.spawn_points = breaches
-	waves.wave = 2 * tier
+	waves.wave = start_wave if start_wave >= 0 else 2 * tier
 	waves.wave_cleared.connect(_on_wave_cleared)
 	waves.auto_start = true
 	waves.intermission = RISE_TIME + 1.0

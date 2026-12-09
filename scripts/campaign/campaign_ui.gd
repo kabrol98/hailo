@@ -499,6 +499,8 @@ func refresh_log() -> void:
 	_log_line("OBJECTIVES", 15, ui.ACCENT)
 	for o in c.objectives:
 		var st := "done" if o.is_complete() else ("in progress" if o.state == "active" else ("known" if o.revealed else "unknown"))
+		if o.has_method("locked") and o.locked():
+			st = o.step_text()   # the finale's rule: what opens it
 		_log_line("%s  %s  —  %s" % ["✓" if o.is_complete() else "·", o.title if o.revealed else "???", st], 16,
 			ui.TEXT if o.revealed else ui.DIM)
 	_log_line("INTEL", 15, ui.ACCENT)

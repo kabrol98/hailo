@@ -54,6 +54,22 @@ const ZONES := {
 			"day": {"fog_density": 0.0022, "vfog_density": 0.005},
 		},
 	},
+	"hulk": {
+		"name": "The Hulk",
+		"tier": 5,
+		"level": "ship",
+		"script": "res://scripts/campaign/zones/hulk.gd",
+		"views": [
+			["landing", Vector3(0, 2.0, 186), Vector3(0, 3.0, 90)],
+			["base", Vector3(30, 3.0, 42), Vector3(0, 3.0, 0)],
+			["hatchery", Vector3(-96, 3.0, 142), Vector3(-125, 2.0, 116)],
+			["bulkhead", Vector3(-98, 3.0, -94), Vector3(-120, 4.0, -128)],
+			["spine", Vector3(106, 3.0, -94), Vector3(125, 6.0, -126)],
+			["corridor", Vector3(0, 2.0, -42), Vector3(0, 5.0, -110)],
+			["heart", Vector3(26, 3.0, -114), Vector3(0, 9.0, -150)],
+			["aerial", Vector3(-175, 85.0, 175), Vector3(10, 0.0, -30), 60.0],
+		],
+	},
 }
 
 
