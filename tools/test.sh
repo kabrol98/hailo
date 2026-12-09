@@ -160,7 +160,8 @@ for z in $zones; do
 	if [ "$z" = desert ]; then
 		# sandstorms, sabotage and the Lancer Spire
 		add "desertsystems-$z" 300 'DESERTSYSTEMS DONE: 0 failure' "$BOT --test=desertsystems --zone=$z --at=landing"
-		hold_secs=640; hold_limit=450
+		# (CI ran out at 640 with the last stragglers of wave 5 walking in)
+		hold_secs=900; hold_limit=450
 	fi
 	if [ "$z" = frost ]; then
 		# Frost's own systems: the escort objective, the cold and blizzards,
