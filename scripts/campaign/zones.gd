@@ -8,9 +8,9 @@ extends RefCounted
 static var current := ""
 ## The difficulty a campaign started from the menu plays on ("" = settings').
 static var difficulty := ""
-## The home screen's Campaign button stays hidden until Phase 1's gate (a
-## playtest of the jungle loop); --campaign-menu shows it.
-static var menu := false
+## The home screen's Campaign button (on since the Phase 4 release; the
+## --campaign-menu flag is kept as a no-op for old scripts).
+static var menu := true
 
 const ZONES := {
 	"jungle": {

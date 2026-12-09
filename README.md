@@ -845,8 +845,7 @@ Weapon test: `godot --headless -- --weapontest` checks:
 
 Add `--difficulty=easy|normal|hard|nightmare` and `--level=<id>` to any run.
 
-Campaign (in development; the home screen's CAMPAIGN button appears with
-`--campaign-menu` until the jungle loop passes its playtest): `--zone=<id>`
+Campaign (home screen > CAMPAIGN, or straight in with): `--zone=<id>`
 loads a zone from `scripts/campaign/zones.gd` instead of a level, with the
 campaign save if there is one, `--at=<point>` starts the player at one of its
 points (`zone.pois()`; `_` for spaces, as in `--at=hive_approach`),
