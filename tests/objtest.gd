@@ -318,6 +318,17 @@ func _tracking() -> void:
 	var open: Array = camp.open_objectives()
 	_check("open objectives are the revealed, unfinished ones", not open.is_empty()
 		and open.all(func(o): return o.revealed and not o.is_complete()))
+	# the zone's big fights (capstone holdout, apex) come after the rest
+	var big := func(o): return o.kind == "apex" or (o.kind == "holdout" and o.get("capstone") == true)
+	var first_big := open.size()
+	var last_small := -1
+	for i in open.size():
+		if big.call(open[i]):
+			first_big = mini(first_big, i)
+		elif not open[i].has_method("locked"):
+			last_small = i
+	_check("the tracker puts the capstone and the apex after the rest", last_small < first_big,
+		", ".join(open.map(func(o): return o.id)))
 	camp.track(open[0])
 	camp.track_next()
 	_check("track_next cycles", open.size() < 2 or camp.tracked == open[1])

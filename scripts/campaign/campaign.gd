@@ -545,12 +545,22 @@ func _on_objective_completed(o: Node) -> void:
 func open_objectives() -> Array:
 	var pp := player.global_position
 	var out := objectives.filter(func(o): return o.revealed and not o.is_complete() and not (o.has_method("locked") and o.locked()))
-	# a zone's finale (it has locked()) goes last
+	# nearest first, but the zone's big fights after the rest: the capstone
+	# holdout and the apex (a fresh arrival following the tracker otherwise
+	# met the capstone first, as it sits mid-zone), and the finale last
 	out.sort_custom(func(a, b):
-		if a.has_method("locked") != b.has_method("locked"):
-			return b.has_method("locked")
+		if _track_rank(a) != _track_rank(b):
+			return _track_rank(a) < _track_rank(b)
 		return _flat(a.center, pp) < _flat(b.center, pp))
 	return out
+
+
+static func _track_rank(o: Node) -> int:
+	if o.has_method("locked"):
+		return 2
+	if o.kind == "apex" or (o.kind == "holdout" and o.get("capstone") == true):
+		return 1
+	return 0
 
 
 func track(o: Node) -> void:
