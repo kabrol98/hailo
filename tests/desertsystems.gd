@@ -108,6 +108,7 @@ func _run() -> void:
 	await _sabotage_full()
 	await _kill()
 	_hatchery()
+	_capstone()
 	print("DESERTSYSTEMS DONE: %d failure(s)" % fails)
 	main.test_finished(fails)
 
@@ -402,3 +403,20 @@ func _hatchery() -> void:
 		return
 	s.complete()
 	_check("blowing it weakens the hive", hive.weakened and "cut off" in hive.step_text(), hive.step_text())
+
+
+## The relay holdout is the desert's capstone: capturing it pays the capstone
+## reward and opens the routes that need it.
+func _capstone() -> void:
+	var h: Node = camp.by_id.get("desert.holdout.relay")
+	_check("the relay holdout is the desert's capstone", h != null and h.capstone)
+	if h == null:
+		return
+	var cores_before: int = camp.cores
+	h.complete()
+	_check("capturing it records the desert capstone", camp.capstones.has("desert")
+		and camp.flags.get("capstones", {}).has("desert"), str(camp.capstones))
+	_check("and pays the capstone reward", camp.cores - cores_before == int(camp.CAPSTONE_REWARD[1]) * maxi(h.tier, 1),
+		"%d cores" % (camp.cores - cores_before))
+	_check("Meridian now needs only the Frost capstone",
+		main.Zones.route_block("meridian", ["jungle", "desert"], camp.capstones).contains("Frost"))

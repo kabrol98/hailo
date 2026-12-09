@@ -34,6 +34,9 @@ const SEG_LEN := 4.0
 var wave_count := 3
 var breach_count := 4
 var start_wave := -1
+## The zone's main installation (spec `capstone`): capturing it pays the
+## capstone reward and opens routes (campaign._reward()).
+var capstone := false
 var waves: Node
 var waves_done := 0
 var walls: Array = []
@@ -59,6 +62,7 @@ func _build(spec: Dictionary) -> void:
 	breach_count = int(spec.get("breaches", 4))
 	breach_points = spec.get("breach_points", [])
 	start_wave = int(spec.get("start_wave", -1))
+	capstone = bool(spec.get("capstone", false))
 	_beacon()
 
 
