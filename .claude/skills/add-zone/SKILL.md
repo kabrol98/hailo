@@ -88,6 +88,26 @@ shipped id.
     that carry the story forward.
 - `apex()`: the zone's boss arena (see scripts/campaign/apex.gd and bosses/).
   - A flat, open floor. Bosses don't use the navmesh.
+  - The boss script talks to apex.gd through optional hooks: `intro_hint`,
+    `retreat_text`, `phase_banner(p)`, `objective_text()`, and for the bot
+    `bot_spot()` (where to fight from; per weak point, not one fixed spot,
+    or the bot loops behind a tower), `bot_cache()`, `bot_target()`.
+  - `"unlock"` is the signature item id in progression.gd ITEMS; zonetest
+    checks it exists.
+- `sabotages()` (campaign/sabotage.gd): `{id, title, center, targets: [3 x Vector3],
+  weakens: "hive.<id>" | "apex.<id>", squads, approaches, waves?, look?}`.
+  Blowing one cuts a hive's reinforcements or skips a boss phase.
+- `escorts()` (campaign/escort.gd): `{id, title, road: [Vector3], vehicle, hp,
+  speed, ambushes: [{at, from, types}]}`. The road must be drivable end to end
+  (zonetest walks it).
+- Hazards, each optional, all run by campaign/hazards.gd:
+  `spore_fog()` (jungle), `sandstorm()` (desert), `heat_sources()` +
+  `blizzards()` (frost cold, cold.gd), `membrane_gates()` + `acid_pools()`
+  (the Hulk, membranes.gd). A new hazard goes in its own script under
+  hazards.gd, set up when the zone has its hook, and multiplies enemy sight
+  through `hazards.weather_sight()` rather than touching the director.
+- `world_events()`: overrides for events.gd (First Night on or off,
+  `counterattack_start_wave`). The Hulk turns the First Night off.
 - `outposts()`: held from the start, normally just the landing zone.
   - Give it `"pad": true` so dropship flights leave from it.
 - `pois()`: named spots every enemy size must reach (zonetest), and `--at=` targets.
@@ -106,6 +126,10 @@ shipped id.
    apextest, eventtest) run on the jungle only, against its ids and spots.
    Give a zone's own systems (its boss, a new objective kind, its hazard) a
    test of their own and add it in a `[ "$z" = <id> ]` block in tools/test.sh.
+   A zone that needs longer bot runs sets `hold_secs`/`hold_limit` and
+   `loop_secs`/`loop_limit` in its block (game seconds / wall seconds).
+   CI shards the jobs three ways (`--shard=I/3`), so a long loop costs one
+   shard, not the whole run.
 4. Run the whole loop three times:
    `--autotest --godmode --zone=<id> --seconds=3600`. Every objective must
    complete, with `stuck=0 stalls=0` and no ERROR lines. A STUCK line names a
@@ -118,6 +142,16 @@ shipped id.
    level, so check them.
 7. Wave mode unchanged: `tools/bench.sh fp` on all five levels if you touched
    a level script or arena.gd.
+
+## Balance
+
+- Garrison sizes per tier: the design's "Hives" table (tier 1: 10 to 14). The
+  first hive a player meets is the onboarding fight; keep it at the low end.
+- Hive pods scale with the difficulty's wave size (`hive.pod_max()`).
+- A no-godmode bot is a weak proxy for a player: it dies around wave 3-4 of
+  wave mode on normal. Check that a zone completes on easy without godmode
+  (`--autotest --zone=<id> --difficulty=easy`), and compare deaths per
+  objective on normal across zones rather than expecting a clear.
 
 ## Known traps
 
