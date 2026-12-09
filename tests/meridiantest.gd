@@ -165,8 +165,14 @@ func _bulwark_floor() -> void:
 	_check("a bulwark on it brings it down", t >= 0.0 and hz.collapses == 1, "after %.1f s" % t)
 	await _secs(0.3)
 	_check("the bulwark doesn't get up", not is_instance_valid(bw) or not bw.alive)
-	t = await _until(func(): return arena.rebakes > rebakes0, 20.0)
-	_check("the navmesh rebakes without the slab", t >= 0.0, "after %.1f s" % t)
+	# the bake runs on worker threads in real time, while game time here runs
+	# as fast as the frames go: wait on the wall clock (a CI runner missed 20
+	# game-seconds)
+	var t0 := Time.get_ticks_msec()
+	while arena.rebakes <= rebakes0 and Time.get_ticks_msec() - t0 < 30000:
+		await get_tree().physics_frame
+	t = (Time.get_ticks_msec() - t0) / 1000.0 if arena.rebakes > rebakes0 else -1.0
+	_check("the navmesh rebakes without the slab", t >= 0.0, "after %.1f s (wall clock)" % t)
 	await _secs(0.5)
 	var bottom := Vector3(c.x, -arena.WEAK_DEPTH, c.z) - along * 1.0
 	for m in arena.nav_maps:
