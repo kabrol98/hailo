@@ -271,7 +271,7 @@ func _sabotage_full() -> void:
 
 func _spire_fight() -> void:
 	var b := _boss()
-	var spot: Vector3 = b.bot_spot()
+	var spot: Vector3 = b.front_spot()
 	await _teleport(spot + (spot - apex.center).normalized() * 20.0)
 	await _secs(0.5)
 	_check("outside the arena the fight hasn't started", apex.state == "dormant" and not b.fighting)

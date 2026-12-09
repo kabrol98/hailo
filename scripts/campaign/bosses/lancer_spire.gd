@@ -206,6 +206,24 @@ func phase_banner(p: int) -> Array:
 ## Where the bot fights from: 16 m out towards the ramp, where it can see
 ## the core over the trunk.
 func bot_spot() -> Vector3:
+	# while pylons stand, a spot just outside the nearest one: from the
+	# front spot alone a pylon behind the tower had no line of sight, and the
+	# bot emptied its guns into the closed tower (desert loops on CI)
+	var best: Node3D = null
+	for py in pylons:
+		if is_instance_valid(py) and py.alive and py.is_inside_tree():
+			if best == null or (player != null and py.global_position.distance_to(player.global_position)
+					< best.global_position.distance_to(player.global_position)):
+				best = py
+	if best != null:
+		var out := Vector3(best.global_position.x - home.x, 0, best.global_position.z - home.z)
+		if out.length() > 0.1:
+			return Vector3(best.global_position.x, home.y, best.global_position.z) + out.normalized() * 7.0
+	return front_spot()
+
+
+## On the mesa in front of the tower, facing its emitters.
+func front_spot() -> Vector3:
 	var f := Vector3(sin(home_yaw), 0, cos(home_yaw)) * -1.0
 	return home + f * 16.0
 
