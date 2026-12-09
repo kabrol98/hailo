@@ -1004,13 +1004,14 @@ func stun(t: float) -> void:
 
 func _stunned(delta: float) -> void:
 	stun_t -= delta
+	if type == "sentry":
+		return   # rooted: it just holds its fire
 	velocity.x = move_toward(velocity.x, 0.0, accel * 2.0 * delta)
 	velocity.z = move_toward(velocity.z, 0.0, accel * 2.0 * delta)
 	velocity += knock
 	knock = Vector3.ZERO
 	velocity.y -= GRAVITY * delta
-	if type != "sentry":
-		move_and_slide()
+	move_and_slide()
 	_last_pos = global_position
 	stuck_t = 0.0
 	_prog_t = 0.0
