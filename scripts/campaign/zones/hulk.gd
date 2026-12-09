@@ -20,6 +20,7 @@ extends "res://scripts/levels/ship.gd"
 ## that seal passes until the pylons next to them fall. Two gates close
 ## shortcuts in the open zone; three seal the corridor.
 
+const EnemyScript = preload("res://scripts/enemy.gd")
 const ZONE_HALF := 200.0
 const ZONE_GRID_HALF := 240
 ## The outer hull rises ZWALL_TOP m over ZWALL_RUN m past the zone's edge.
@@ -689,6 +690,21 @@ func _zone_growths() -> void:
 		body.add_child(cs)
 		body.position = Vector3(p.x, height_at(p.x, p.y) + s * 0.15, p.y)
 		nav_region.add_child(body)
+		# a mound's top is a flat enough cap to bake a navmesh island, and a
+		# shoved trooper ended up on one with no way down (CI: STUCK wedged,
+		# path to player NONE). A column over the cap on the enemy-only layer
+		# keeps enemies off it; shots, grenades and the player pass through.
+		var guard := StaticBody3D.new()
+		guard.collision_layer = EnemyScript.ENEMY_ONLY_LAYER
+		guard.collision_mask = 0
+		var cap := CollisionShape3D.new()
+		var cyl := CylinderShape3D.new()
+		cyl.radius = sh.radius * 0.78
+		cyl.height = 3.0
+		cap.shape = cyl
+		guard.add_child(cap)
+		guard.position = body.position + Vector3.UP * (sh.radius * 0.6 + 1.5)
+		add_child(guard)
 		for k in 3:
 			var o := Vector3(rng.randf_range(-0.5, 0.5), rng.randf_range(0.0, 0.4), rng.randf_range(-0.5, 0.5)) * s
 			_batch(m_rock, mats.chitin, Transform3D(Basis.from_euler(Vector3(rng.randf() * 0.4, rng.randf() * TAU, 0)).scaled_local(Vector3(s * 1.0, s * 0.75, s * 0.9) * (1.0 - k * 0.2)), body.position + o))
