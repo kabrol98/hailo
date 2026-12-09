@@ -20,6 +20,9 @@ var _detour_t := 0.0
 var _path: PackedVector3Array = PackedVector3Array()
 var _path_i := 0
 var _path_t := 0.0
+## How long it has stood at the end of a path that stops well short of its
+## goal (it hopped onto a crate stack whose top baked a navmesh island).
+var _island_t := 0.0
 
 
 func _init(p: CharacterBody3D) -> void:
@@ -177,5 +180,15 @@ func _follow(goal: Vector3, delta: float) -> Vector3:
 	while _path_i < _path.size() - 1 and Vector2(_path[_path_i].x - p.global_position.x, _path[_path_i].z - p.global_position.z).length() < 1.5:
 		_path_i += 1
 	if _path_i < _path.size():
+		var end: Vector3 = _path[_path.size() - 1]
+		var short: bool = Vector2(end.x - goal.x, end.z - goal.z).length() > 3.0
+		var there: bool = Vector2(end.x - p.global_position.x, end.z - p.global_position.z).length() < 2.0
+		_island_t = _island_t + delta if short and there else 0.0
+		if _island_t > 3.0:
+			# stranded on an island (CI: 50 minutes on a crate stack's top,
+			# its path ending at the crate's edge): walk straight off at the goal
+			if _island_t > 6.0:
+				_island_t = 0.0
+			return goal
 		return _path[_path_i]
 	return goal
