@@ -28,6 +28,9 @@ const VEHICLE_LAYER := 16
 const FOLLOW_R := 30.0
 const START_R := 7.0
 const START_HOLD := 1.0
+## A player nearer the start than this keeps a new vehicle from appearing
+## there (its box reaches 3.2 m from its centre).
+const CLEAR_R := 4.5
 const ACCEL := 2.0
 ## Simulated Thorn fire on the vehicle: range, and hull damage per second by
 ## enemy type (ranged within FIRE_R with a line of sight; melee within MELEE_R).
@@ -63,6 +66,9 @@ var _cum: Array = []
 var _hit_fx := 0.0
 var _lights: Array = []
 var _smoke: CPUParticles3D
+## Wrecked with the player standing at the start: the new one pulls in once
+## they step clear (dropped onto them, its box pushed them through the ground).
+var _respawn_pending := false
 
 
 func _init() -> void:
@@ -158,6 +164,11 @@ func _physics_process(delta: float) -> void:
 	if vehicle == null or player == null or not is_instance_valid(player):
 		return
 	_hit_fx = maxf(_hit_fx - delta, 0.0)
+	if _respawn_pending and not _start_taken():
+		_respawn_pending = false
+		vehicle.collision_layer = VEHICLE_LAYER
+		vehicle.visible = true
+		_place(0.0, true)
 	if state != "active":
 		return
 	waiting = not player.is_alive() or _flat(player.global_position, vehicle.global_position) > FOLLOW_R or _in_the_way()
@@ -184,6 +195,8 @@ func tick(dt: float) -> void:
 		return
 	enemies = enemies.filter(func(e): return is_instance_valid(e) and e.alive)
 	if state == "dormant":
+		if _respawn_pending:
+			return
 		var near: bool = player.is_alive() and _flat(player.global_position, vehicle.global_position) < START_R
 		if hold_interact(dt, near, START_HOLD, "Hold E / X · Start the %s (stay within %d m)" % [vehicle_kind, int(FOLLOW_R)]):
 			_start()
@@ -273,7 +286,22 @@ func _back_to_start() -> void:
 	sprung.clear()
 	if _smoke != null:
 		_smoke.emitting = false
-	_place(0.0, true)
+	if not _start_taken():
+		_place(0.0, true)
+		return
+	_respawn_pending = true
+	vehicle.visible = false
+	vehicle.collision_layer = 0
+	dist = 0.0
+	center = road[0]
+
+
+## The player stands where the vehicle would appear at the start of the road.
+func _start_taken() -> bool:
+	if player == null or not is_instance_valid(player):
+		return false
+	var pp: Vector3 = player.global_position
+	return _flat(pp, road[0]) < CLEAR_R and absf(pp.y - float(road[0].y)) < 4.0
 
 
 func _ambush(i: int) -> void:

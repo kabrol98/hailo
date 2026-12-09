@@ -10,7 +10,8 @@ extends Node
 ##   starts the snowcat; it drives at its speed, waits when the player is
 ##   over 30 m off, springs its ambushes (campaign enemies, in the
 ##   director's budget), never shares a collision layer with enemies; a
-##   wreck sends it back to the start, so does the player's death; it
+##   wreck sends it back to the start (never onto the player standing there),
+##   so does the player's death; it
 ##   completes at the road's end and saves;
 ## - cold: at night, away from heat, shields recharge 30% slower; near a
 ##   heater or at an outpost they don't; by day it's off; a blizzard
@@ -192,6 +193,19 @@ func _escort() -> void:
 	for e in es.enemies:
 		if is_instance_valid(e):
 			e.take_damage(1e6, "ballistic", player.global_position, null)
+	# wrecked with the player standing at the start: the new one waits for
+	# them to step clear (dropped on them, it pushed them through the ground)
+	es._start()
+	es._place(20.0, true)
+	await _teleport(es.road[0])
+	es.damage(es.hp + 1.0)
+	await _secs(1.0)
+	var pp: Vector3 = player.global_position
+	_check("a wreck never drops the new one on the player", es.wrecks == 2 and pp.y > arena.height_at(pp.x, pp.z) - 0.5
+		and es._flat(es.vehicle.global_position, pp) > 3.0, "player at %s, snowcat at %s" % [pp, es.vehicle.global_position])
+	await _teleport(es.road[0] + Vector3(0, 0, 12))
+	await _secs(0.3)
+	_check("it pulls in once they have", es.dist == 0.0 and es._flat(es.vehicle.global_position, es.road[0]) < 0.5 and es.vehicle.visible)
 	# the player's death resets it too
 	await _teleport(es.bot_goal())
 	await _hold_interact(1.6)
