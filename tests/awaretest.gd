@@ -385,6 +385,13 @@ func _hive() -> void:
 			calm = calm and e.awareness in ["guard", "patrol"]
 	_check("the garrison starts calm (the approach is out of sight)", calm)
 	var first: Node = hive.squads[0].members[0]
+	# the zone's hives have alarm spores (only a howler reaching one rouses
+	# them; elitetest covers that): check the rule for hives without them
+	hive.alarm_only = false
+	for sq in hive.squads:
+		for e in sq.members:
+			if e.type == "howler":
+				e.howled = true   # (so it doesn't raise the alarm first)
 	first.alert(player.global_position)
 	var t := await _until(func(): return hive.full_alert, 8.0)
 	_check("5 s of fighting puts the hive on full alert", t > 4.0 and t < 7.0, "%.1f s" % t)

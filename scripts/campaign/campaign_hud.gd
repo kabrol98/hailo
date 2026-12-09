@@ -1,9 +1,10 @@
 extends Control
 ## The campaign's HUD layer, drawn over hud.gd (design doc "HUD"): the compass
 ## under the shield and health bars with the clock beside it, objective and
-## outpost markers on it, the interaction prompt, intel radio lines and the
-## fast-travel / respawn fade. The objective tracker lives in hud.gd's top-left
-## panel (it's the wave readout during holdouts).
+## outpost markers on it, the interaction prompt, intel radio lines, the boss
+## bar during an apex fight and the fast-travel / respawn fade. The objective
+## tracker lives in hud.gd's top-left panel (it's the wave readout during
+## holdouts).
 
 const Gamepad = preload("res://scripts/gamepad.gd")
 
@@ -19,8 +20,14 @@ const MARKER_RANGE := 260.0
 const KIND_COLORS := {
 	"hive": Color(1.0, 0.3, 0.6), "holdout": Color(1.0, 0.6, 0.2), "uplink": Color(0.35, 0.85, 1.0),
 	"nest": Color(1.0, 0.45, 0.3), "pod": Color(0.6, 1.0, 0.3), "cache": Color(1.0, 0.8, 0.35),
-	"intel": Color(0.95, 0.95, 0.9), "outpost": Color(0.45, 1.0, 0.55),
+	"intel": Color(0.95, 0.95, 0.9), "outpost": Color(0.45, 1.0, 0.55), "case": Color(1.0, 0.85, 0.3),
+	"apex": Color(1.0, 0.2, 0.25),
+	# world events (events.gd alerts())
+	"alert": Color(1.0, 0.25, 0.2), "fallen": Color(1.0, 0.35, 0.3), "hunt": Color(1.0, 0.7, 0.2),
 }
+const C_BOSS := Color(0.95, 0.22, 0.4)
+const C_BOSS_ARMOUR := Color(0.62, 0.6, 0.56)
+const BOSS_BAR_W := 560.0
 
 var campaign: Node
 var player: Node3D
@@ -51,6 +58,9 @@ func _draw() -> void:
 		_draw_compass()
 		_draw_prompt()
 		_draw_radio()
+		_draw_economy()
+		_draw_marked()
+		_draw_boss_bar()
 	if campaign.fade > 0.001:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, campaign.fade))
 
@@ -91,6 +101,11 @@ func _draw_compass() -> void:
 	for o in campaign.objectives:
 		if o.revealed and not o.is_complete():
 			_marker(o.center, o.kind, o == campaign.tracked, pp, h, cx, y)
+	if not campaign.death_case.is_empty():
+		_marker(campaign.death_case.position, "case", false, pp, h, cx, y)
+	if campaign.get("events") != null:
+		for a in campaign.events.alerts():
+			_alert(a, pp, h, cx, y)
 	# clock beside the compass
 	_text(Vector2(cx + COMPASS_W * 0.5 + 26, y + 19), campaign.clock.text(), 15, C_DIM)
 
@@ -116,6 +131,31 @@ func _marker(at: Vector3, kind: String, is_tracked: bool, pp: Vector3, h: float,
 		_text(Vector2(px - 40, y + 44), "%d m" % int(d), 14, C_TRACK, HORIZONTAL_ALIGNMENT_CENTER, 80)
 
 
+## A world event on the compass (events.gd alerts()): pulsing ones (a
+## counterattack, the First Night, a fresh pod) show at any range, clamped to
+## the strip's edge, with their countdown under them.
+func _alert(a: Dictionary, pp: Vector3, h: float, cx: float, y: float) -> void:
+	var at: Vector3 = a.at
+	var d := Vector2(at.x - pp.x, at.z - pp.z).length()
+	var pulse: bool = a.get("pulse", false)
+	if d > MARKER_RANGE and not pulse:
+		return
+	var dx := wrapf(bearing(pp, at) - h, -PI, PI)
+	if absf(dx) > COMPASS_FOV * 0.5 and not pulse:
+		return
+	dx = clampf(dx, -COMPASS_FOV * 0.5, COMPASS_FOV * 0.5)
+	var c := Vector2(cx + dx / (COMPASS_FOV * 0.5) * COMPASS_W * 0.5, y + 13)
+	var col: Color = KIND_COLORS.get(str(a.kind), C_ACCENT)
+	var s := 1.0
+	if pulse:
+		var beat := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008)
+		s = 1.0 + 0.35 * beat
+		draw_arc(c, 9.0 + 6.0 * beat, 0, TAU, 20, Color(col.r, col.g, col.b, 0.9 - 0.6 * beat), 2.0, true)
+	draw_colored_polygon(PackedVector2Array([c + Vector2(0, -7) * s, c + Vector2(6, 5) * s, c + Vector2(-6, 5) * s]), col)
+	if pulse:
+		_text(Vector2(c.x - 50, y + 44), "%s  %d m" % [str(a.get("text", "")), int(d)], 13, col, HORIZONTAL_ALIGNMENT_CENTER, 100)
+
+
 func _draw_prompt() -> void:
 	var t: String = campaign.current_prompt()
 	if t == "":
@@ -129,6 +169,47 @@ func _draw_prompt() -> void:
 	_text(Vector2(0, y), t, 19, C_TEXT, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 
 
+## The apex whose fight is running, or null.
+func boss_fight() -> Node:
+	for o in campaign.objectives:
+		if o.kind == "apex" and o.fighting():
+			return o
+	return null
+
+
+## Bottom centre while an apex fight runs: the boss's name, its health with
+## markers where its phases start, and what to do about it (grey and
+## "ARMOURED" while its weak points stand).
+func _draw_boss_bar() -> void:
+	var o := boss_fight()
+	if o == null:
+		return
+	var boss: Node = o.boss
+	var w := minf(BOSS_BAR_W, size.x - 40.0)
+	var x0 := (size.x - w) * 0.5
+	var y := size.y - 64.0
+	var armour: bool = boss.armoured()
+	_text(Vector2(0, y - 12), str(boss.boss_name), 18, C_TEXT, HORIZONTAL_ALIGNMENT_CENTER, size.x)
+	draw_rect(Rect2(x0 - 2, y - 2, w + 4, 18), Color(0.02, 0.03, 0.03, 0.7))
+	var f: float = boss.health_frac()
+	draw_rect(Rect2(x0, y, w * f, 14), C_BOSS_ARMOUR if armour else C_BOSS)
+	if armour:
+		# plate segments over the bar while the armour holds
+		for i in range(1, 12):
+			var px := x0 + w * i / 12.0
+			if px < x0 + w * f:
+				draw_line(Vector2(px, y), Vector2(px, y + 14), Color(0.1, 0.1, 0.1, 0.6), 2.0)
+	for m in boss.PHASES:
+		var px := x0 + w * float(m)
+		var passed := f <= float(m)
+		draw_line(Vector2(px, y - 5), Vector2(px, y + 19), C_ACCENT if not passed else Color(C_ACCENT.r, C_ACCENT.g, C_ACCENT.b, 0.35), 2.0)
+		_text(Vector2(px - 20, y + 32), "%d%%" % int(float(m) * 100.0), 12, C_DIM, HORIZONTAL_ALIGNMENT_CENTER, 40)
+	draw_rect(Rect2(x0 - 2, y - 2, w + 4, 18), Color(0.8, 0.85, 0.75, 0.35), false, 1.0)
+	var st: String = boss.status_text()
+	if st != "":
+		_text(Vector2(0, y + 48), st, 14, C_ACCENT if armour else C_TEXT, HORIZONTAL_ALIGNMENT_CENTER, size.x)
+
+
 func _draw_radio() -> void:
 	if campaign.radio.is_empty():
 		return
@@ -140,3 +221,42 @@ func _draw_radio() -> void:
 	if str(line[0]) != "":
 		_text(Vector2(0, y - 18), "RADIO  ·  " + str(line[0]).to_upper(), 14, Color(C_ACCENT.r, C_ACCENT.g, C_ACCENT.b, a), HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	_text(Vector2(0, y + 6), str(line[1]), 19, Color(C_TEXT.r, C_TEXT.g, C_TEXT.b, a), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+
+
+## Salvage (carried and banked) and cores above the weapon panel, then the
+## gadget and med-injectors (design doc HUD "Salvage").
+func _draw_economy() -> void:
+	var x := size.x - 380.0
+	var y := size.y - 244.0 - (60.0 if player.weapons.size() > 1 else 0.0)
+	var carried: int = campaign.salvage_carried
+	var t := "SALVAGE  %d%s   CORES  %d" % [campaign.salvage_banked, ("  +%d" % carried) if carried > 0 else "", campaign.cores]
+	_text(Vector2(x + 4, y), t, 15, C_ACCENT)
+	var bits: Array = []
+	var g: String = campaign.gadgets.hud_text()
+	if g != "":
+		bits.append("%s [%s]" % [g, "D-pad right" if Gamepad.active else "Z"])
+	if player.max_injectors > 0:
+		bits.append("INJECTOR %d/%d [%s]" % [player.injectors, player.max_injectors, "D-pad left" if Gamepad.active else "H"])
+	if not bits.is_empty():
+		_text(Vector2(x + 4, y - 20), "   ".join(PackedStringArray(bits)), 14, C_DIM)
+
+
+## Enemies the motion sensor marked: a red bracket on screen, through walls.
+func _draw_marked() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var now := Time.get_ticks_msec() / 1000.0
+	for e in get_tree().get_nodes_in_group("enemy"):
+		if not is_instance_valid(e) or float(e.get_meta(&"marked_until", -1.0)) <= now:
+			continue
+		var p: Vector3 = (e as Node3D).global_position + Vector3.UP * float(e.height) * 0.6
+		if cam.is_position_behind(p):
+			continue
+		var sp := cam.unproject_position(p)
+		var r := clampf(600.0 / maxf(cam.global_position.distance_to(p), 1.0), 6.0, 26.0)
+		var col := Color(1.0, 0.25, 0.2, 0.85)
+		for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			var c: Vector2 = sp + corner * r
+			draw_line(c, c - Vector2(corner.x * r * 0.5, 0), col, 2.0)
+			draw_line(c, c - Vector2(0, corner.y * r * 0.5), col, 2.0)

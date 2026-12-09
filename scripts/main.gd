@@ -487,6 +487,44 @@ func start_campaign(new: bool, diff: String) -> void:
 	get_tree().reload_current_scene()
 
 
+## Campaign won: the ending summary (campaign.finish()).
+func show_campaign_ending() -> void:
+	state = "ending"
+	get_tree().paused = true
+	Input.mouse_mode = _menu_mouse_mode()
+	ui.show_screen("ending")
+
+
+## Campaign: the dropship to another zone (campaign.fly() saved first).
+func fly_to(dest: String) -> void:
+	Zones.current = dest
+	state = "loading"
+	ui.show_loading("Dropship to " + Zones.info().name)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	SettingsScript.quick_start = true
+	get_tree().paused = false
+	get_tree().reload_current_scene()
+
+
+## Campaign: an outpost terminal (loadout, upgrades, wait).
+func open_terminal() -> void:
+	if state != "playing" or not campaign:
+		return
+	state = "terminal"
+	get_tree().paused = true
+	Input.mouse_mode = _menu_mouse_mode()
+	ui.show_screen("terminal")
+
+
+## Campaign log, from the pause menu.
+func open_log() -> void:
+	if state != "pause" or not campaign:
+		return
+	state = "log"
+	ui.show_screen("log")
+
+
 func open_map() -> void:
 	if state != "playing" or not campaign:
 		return
@@ -534,9 +572,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif campaign and event.is_action_pressed("track_next"):
 				campaign.track_next()
 				get_viewport().set_input_as_handled()
-		"map":
+		"map", "terminal":
 			if pause or back or event.is_action_pressed("map"):
 				resume_game()
+				get_viewport().set_input_as_handled()
+		"log":
+			if pause or back:
+				state = "pause"
+				ui.show_screen("pause")
 				get_viewport().set_input_as_handled()
 		"pause":
 			if pause or back:

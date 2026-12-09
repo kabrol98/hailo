@@ -4,8 +4,9 @@ extends RefCounted
 ## head), strafes, fires when on target, aims at range, melees up close,
 ## throws the odd grenade, reloads and swaps away from empty or overheated
 ## weapons. With no enemy in sight it shoots a hive growth it can see (campaign
-## zones), else walks toward the nearest one, else back toward the middle of
-## the map. In a campaign it walks the navmesh to player.bot_goal (the tracked
+## zones: hearts, pods, a boss's egg sacs and, once they're burst, the boss
+## itself; all in the "hive_part" group), else walks toward the nearest one,
+## else back toward the middle of the map. In a campaign it walks the navmesh to player.bot_goal (the tracked
 ## objective) instead.
 
 const Weapons = preload("res://scripts/weapons.gd")
@@ -77,7 +78,8 @@ func drive(delta: float) -> void:
 				near_d = d
 				wander = gp
 			if d < g_d and d < reach:
-				var q := PhysicsRayQueryParameters3D.create(camera.global_position, gp, 1, [g.get_rid()])
+				# enemies' layer too: a boss's egg sac behind her body is hidden
+				var q := PhysicsRayQueryParameters3D.create(camera.global_position, gp, 1 | 4, [g.get_rid()])
 				if space.intersect_ray(q).is_empty():
 					g_best = g
 					g_d = d
@@ -90,7 +92,7 @@ func drive(delta: float) -> void:
 		# (straight at a pod behind a ridge, it walks into the ridge)
 		wander = _follow(goal, delta)
 	var dry: bool = goal is Vector3 and p.weapons.all(func(st): return Weapons.is_empty(st))
-	if dry and (best == null or best.is_in_group("hive_part") or Vector2(goal.x - p.global_position.x, goal.z - p.global_position.z).length() > 20.0):
+	if dry and (best == null or p.bot_restock or best.is_in_group("hive_part") or Vector2(goal.x - p.global_position.x, goal.z - p.global_position.z).length() > 20.0):
 		best = null   # dry: walk (campaign.gd points it at an outpost)
 	var roaming: bool = not growths.is_empty() or goal is Vector3
 	_strafe_t -= delta

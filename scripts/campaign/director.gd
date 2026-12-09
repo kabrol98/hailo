@@ -26,6 +26,9 @@ var enabled := true
 var kills := 0
 ## The navigation maps have synced (enemies can spawn).
 var nav_ready := false
+## Blight (shield recharge) and hazards (spore-fog sight), set by campaign.gd.
+var blight: Node
+var hazards: Node
 var _t := 0.0
 
 
@@ -77,7 +80,10 @@ func _physics_process(delta: float) -> void:
 		if NavigationServer3D.map_get_iteration_id(map) == 0:
 			return
 		nav_ready = true
-	if player == null or not is_instance_valid(player) or not enabled:
+	if player == null or not is_instance_valid(player):
+		return
+	_world_effects()
+	if not enabled:
 		return
 	var pp := player.global_position
 	if main.autotest and Engine.get_physics_frames() % 600 < 30:
@@ -108,6 +114,20 @@ func _physics_process(delta: float) -> void:
 				e.think_slow = _flat(e.global_position, pp) > SquadScript.FULL
 
 
+## Every live Thorn enemy (squads, objectives' and waves'): shields recharge
+## faster inside blight, and spore fog halves sight (theirs or the player's).
+func _world_effects() -> void:
+	var fogged: bool = hazards != null and hazards.in_fog(player.global_position)
+	for e in get_tree().get_nodes_in_group("enemy"):
+		if not e.alive:
+			continue
+		var p: Vector3 = e.global_position
+		if blight != null:
+			e.shield_boost = blight.shield_mult(p)
+		if hazards != null:
+			e.sight_mult = hazards.SIGHT if fogged or hazards.in_fog(p) else 1.0
+
+
 ## Autotest: one line on what the campaign's enemies are doing.
 func _report() -> void:
 	var states := {}
@@ -120,8 +140,19 @@ func _report() -> void:
 		player.global_position.snapped(Vector3.ONE)])
 
 
+## Salvage per kill (design doc "Currencies"); elites pay ELITE_MULT times.
+const KILL_SALVAGE := {"stalker": 5, "trooper": 10, "lancer": 20, "bulwark": 30, "howler": 10, "sentry": 20}
+const ELITE_MULT := 3
+
+
 func _on_enemy_died(e: Node) -> void:
 	kills += 1
+	var camp := get_parent()
+	if camp != null and camp.has_method("pay"):
+		var s: int = KILL_SALVAGE.get(e.type, 5)
+		if str(e.get("elite")) not in ["", "<null>"]:
+			s *= ELITE_MULT
+		camp.pay(s)
 	if player != null and is_instance_valid(player):
 		player.add_score(int(e.score_value * (1.5 if e.headshot_kill else 1.0)), e.headshot_kill)
 

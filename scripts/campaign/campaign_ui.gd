@@ -219,6 +219,8 @@ class MapView extends Control:
 		var r := _map_rect()
 		draw_texture_rect(tex, r, false)
 		draw_rect(r, Color(0.6, 0.8, 0.5, 0.4), false, 2.0)
+		if campaign.get("blight") != null:
+			campaign.blight.draw_map(self, r, _to_map)
 		for o in campaign.outposts:
 			if not o.captured:
 				continue
@@ -250,3 +252,309 @@ class MapView extends Control:
 	func _label(p: Vector2, t: String, col: Color, sz := 14) -> void:
 		draw_string(font, p + Vector2(1, 1), t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(0, 0, 0, 0.7))
 		draw_string(font, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, col)
+
+
+# ---------------------------------------------------------------- outpost terminal
+# design doc "Outpost terminal": Loadout (2 stash weapons, a mod each, a
+# gadget, a grenade type), Upgrades (the catalogue), Wait (skip to the next
+# dawn / dusk / night). Fly comes with the second zone. Every choice is a
+# button, so the D-pad drives it.
+
+const Progression = preload("res://scripts/campaign/progression.gd")
+const TYPE_ORDER := ["weapon", "mod", "armour", "gadget", "grenade", "utility", "signature"]
+const TYPE_NAMES := {"weapon": "WEAPONS", "mod": "WEAPON MODS", "armour": "ARMOUR", "gadget": "GADGETS",
+	"grenade": "GRENADES", "utility": "UTILITY", "signature": "SIGNATURE ITEMS"}
+
+var term_tab := "loadout"
+var term_head: Label
+var term_body: VBoxContainer
+var term_note: Label
+## The loadout being edited (applied by EQUIP).
+var term_lo := {}
+var log_body: VBoxContainer
+
+
+func build_terminal() -> Control:
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var dim := ColorRect.new()
+	dim.color = Color(0.01, 0.03, 0.02, 0.96)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(dim)
+	var vb := VBoxContainer.new()
+	vb.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vb.offset_left = 80
+	vb.offset_top = 40
+	vb.offset_right = -80
+	vb.offset_bottom = -30
+	vb.add_theme_constant_override("separation", 10)
+	root.add_child(vb)
+	vb.add_child(ui._label("OUTPOST TERMINAL", 34, ui.ACCENT))
+	term_head = ui._label("", 18, ui.TEXT)
+	vb.add_child(term_head)
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 10)
+	vb.add_child(tabs)
+	for t in [["LOADOUT", "loadout"], ["UPGRADES", "upgrades"], ["WAIT", "wait"], ["FLY", "fly"]]:
+		var tab: String = t[1]
+		tabs.add_child(ui._button(t[0], func(): _term_show(tab), 20))
+	tabs.add_child(ui._button("CLOSE", func(): main.resume_game(), 20))
+	term_note = ui._label("", 16, ui.DIM)
+	term_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vb.add_child(term_note)
+	var sc := ScrollContainer.new()
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vb.add_child(sc)
+	term_body = VBoxContainer.new()
+	term_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	term_body.add_theme_constant_override("separation", 6)
+	sc.add_child(term_body)
+	vb.add_child(ui._hint("Esc to close", "B to close"))
+	return root
+
+
+func refresh_terminal() -> void:
+	var c: Node = main.campaign
+	if c == null:
+		return
+	term_lo = c.loadout.duplicate(true)
+	_term_show(term_tab)
+
+
+func _term_show(tab: String) -> void:
+	term_tab = tab
+	var c: Node = main.campaign
+	term_head.text = "Salvage  %d banked%s  ·  Thorn cores  %d%s" % [c.salvage_banked,
+		("  (+%d carried)" % c.salvage_carried) if c.salvage_carried > 0 else "", c.cores,
+		("  ·  Keys: " + ", ".join(PackedStringArray(c.keys.map(func(k): return str(k).capitalize())))) if not c.keys.is_empty() else ""]
+	term_note.text = ""
+	for n in term_body.get_children():
+		n.queue_free()
+	match tab:
+		"loadout":
+			_term_loadout(c)
+		"upgrades":
+			_term_upgrades(c)
+		"wait":
+			_term_wait(c)
+		"fly":
+			_term_fly(c)
+
+
+func _row_button(text: String, cb: Callable, disabled := false, sz := 18) -> Button:
+	var b: Button = ui._button(text, cb, sz)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.custom_minimum_size = Vector2(760, 38)
+	b.disabled = disabled
+	term_body.add_child(b)
+	return b
+
+
+static func _cycle(list: Array, cur, step := 1):
+	if list.is_empty():
+		return cur
+	var i := list.find(cur)
+	return list[(i + step + list.size()) % list.size()]
+
+
+func _iname(id: String) -> String:
+	if id == "":
+		return "None"
+	if Progression.ITEMS.has(id):
+		return str(Progression.ITEMS[id].name)
+	return id
+
+
+func _term_loadout(c: Node) -> void:
+	var stash: Array = Progression.stash(c.unlocks)
+	term_note.text = "Stash: %s. Press a line to change it, then EQUIP. Equipping refills you." % \
+		", ".join(PackedStringArray(stash.map(func(w): return _iname(w))))
+	var ws: Array = term_lo.weapons
+	for slot in 2:
+		var cur := str(ws[slot]) if slot < ws.size() else ""
+		var s := slot
+		_row_button("WEAPON %d:  %s" % [slot + 1, _iname(cur)], func():
+			var other := str(term_lo.weapons[1 - s]) if term_lo.weapons.size() > 1 - s else ""
+			var choices := stash.filter(func(w): return w != other)
+			while term_lo.weapons.size() <= s:
+				term_lo.weapons.append("")
+			term_lo.weapons[s] = _cycle(choices, cur)
+			_term_show("loadout"))
+		if cur != "":
+			var mods: Array = [""] + Progression.owned_of_type(c.unlocks, "mod").filter(func(m): return Progression.mod_fits(m, cur))
+			var curmod := str((term_lo.mods as Dictionary).get(cur, ""))
+			var w := cur
+			_row_button("      mod:  %s" % _iname(curmod), func():
+				term_lo.mods[w] = _cycle(mods, curmod)
+				_term_show("loadout"), mods.size() <= 1, 16)
+	var gadgets: Array = [""] + Progression.owned_of_type(c.unlocks, "gadget")
+	var g := str(term_lo.get("gadget", ""))
+	_row_button("GADGET (Z / D-pad right):  %s" % _iname(g), func():
+		term_lo.gadget = _cycle(gadgets, g)
+		_term_show("loadout"), gadgets.size() <= 1)
+	var grens: Array = Progression.owned_of_type(c.unlocks, "grenade")
+	var gr := str(term_lo.get("grenade", "frag"))
+	_row_button("GRENADE:  %s" % _iname(gr), func():
+		term_lo.grenade = _cycle(grens, gr)
+		_term_show("loadout"), grens.size() <= 1)
+	var b := _row_button("EQUIP", func():
+		var ws2: Array = term_lo.weapons.filter(func(w): return str(w) != "")
+		c.set_loadout(ws2, str(term_lo.gadget), str(term_lo.grenade), term_lo.mods)
+		main.player.notify("LOADOUT EQUIPPED")
+		_term_show("loadout"), false, 20)
+	b.add_theme_color_override("font_color", ui.ACCENT)
+
+
+func _term_upgrades(c: Node) -> void:
+	term_note.text = "Salvage you carry is banked when you visit an outpost. Items from later zones unlock when you get there."
+	for t in TYPE_ORDER:
+		var ids: Array = Progression.ITEMS.keys().filter(func(k): return str(Progression.ITEMS[k].type) == t)
+		if ids.is_empty():
+			continue
+		term_body.add_child(ui._label(TYPE_NAMES[t], 15, ui.DIM))
+		for id in ids:
+			var it: Dictionary = Progression.ITEMS[id]
+			var lv := Progression.level(c.unlocks, id)
+			var mx := Progression.max_level(id)
+			var block: String = Progression.buy_block(c, id)
+			var cost: Array = Progression.next_cost(c.unlocks, id)
+			var lvl := ""
+			if (it.levels as Array).size() > 1:
+				lvl = "  (%d/%d)" % [lv, mx]
+			var price := ""
+			if not cost.is_empty():
+				price = "%d salvage%s" % [int(cost[0]), ("  +%d cores" % int(cost[1])) if int(cost[1]) > 0 else ""]
+			var status := "BUY  " + price if block == "" else (block if block in ["Owned", "Maxed"] else "%s  ·  %s" % [price, block] if price != "" else block)
+			var item := str(id)
+			_row_button("%s%s   —   %s   [%s]" % [it.name, lvl, it.desc, status], func():
+				if c.buy(item):
+					main.player.notify("BOUGHT  %s" % str(Progression.ITEMS[item].name).to_upper())
+				_term_show("upgrades"), block != "", 16)
+
+
+func _term_wait(c: Node) -> void:
+	var cur := str(c.difficulty)
+	_row_button("DIFFICULTY:  %s   (a completion is recorded at the easiest you play)" % cur.capitalize(), func():
+		c.set_difficulty(_cycle(Difficulty.ORDER, cur))
+		_term_show("wait"))
+	var why: String = c.wait_blocked()
+	var can_wait: bool = why == ""
+	term_note.text = "Skip ahead. Enemies keep to their posts while you wait." if can_wait else "Can't wait: " + why
+	for ph in ["dawn", "day", "dusk", "night"]:
+		var p := str(ph)
+		_row_button("WAIT UNTIL %s" % p.to_upper(), func():
+			if c.wait_until(p):
+				main.resume_game()
+			else:
+				term_note.text = "Can't wait now."
+		, not can_wait)
+
+
+func _term_fly(c: Node) -> void:
+	var pad: bool = c.at_pad()
+	term_note.text = "Dropship flights leave from outposts with a pad (the landing zone)." + ("" if pad else "  You're not at one.")
+	for f in c.flights():
+		var id := str(f.id)
+		var block := str(f.block)
+		_row_button("FLY TO %s%s" % [str(f.name).to_upper(), ("   [%s]" % block) if block != "" else ""], func():
+			if c.fly(id):
+				pass
+			else:
+				term_note.text = "Can't fly now."
+		, block != "" or not pad)
+
+
+# ---------------------------------------------------------------- campaign log
+# design doc "Menus": objectives by zone, intel logs read, unlocks.
+
+func build_log() -> Control:
+	var r: Array = ui._center_panel(Vector2(820, 600))
+	var vb: VBoxContainer = r[1]
+	vb.add_child(ui._label("CAMPAIGN LOG", 34, ui.ACCENT))
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(800, 520)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vb.add_child(sc)
+	log_body = VBoxContainer.new()
+	log_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(log_body)
+	vb.add_child(ui._button("BACK", func():
+		main.state = "pause"
+		ui.show_screen("pause")))
+	return r[0]
+
+
+func refresh_log() -> void:
+	var c: Node = main.campaign
+	if c == null:
+		return
+	for n in log_body.get_children():
+		n.queue_free()
+	var mins := int(c.play_time / 60.0)
+	_log_line("%s  ·  %d%% complete  ·  %dh %02dm  ·  %s  ·  day %d" % [main.Zones.info().name, c.completion(), mins / 60, mins % 60,
+		str(c.difficulty).capitalize(), c.clock.day + 1], 18, ui.TEXT)
+	_log_line("Kills %d  ·  deaths %d  ·  salvage %d banked, %d carried  ·  cores %d" % [c.director.kills, c.deaths,
+		c.salvage_banked, c.salvage_carried, c.cores], 16, ui.DIM)
+	_log_line("OBJECTIVES", 15, ui.ACCENT)
+	for o in c.objectives:
+		var st := "done" if o.is_complete() else ("in progress" if o.state == "active" else ("known" if o.revealed else "unknown"))
+		_log_line("%s  %s  —  %s" % ["✓" if o.is_complete() else "·", o.title if o.revealed else "???", st], 16,
+			ui.TEXT if o.revealed else ui.DIM)
+	_log_line("INTEL", 15, ui.ACCENT)
+	if c.intel_read.is_empty():
+		_log_line("No recordings found yet.", 16, ui.DIM)
+	for id in c.intel_read:
+		if c.by_id.has(id):
+			var site: Node = c.by_id[id]
+			_log_line(site.title, 16, ui.TEXT)
+			for line in site.text:
+				_log_line("    " + str(line), 14, ui.DIM)
+	_log_line("UNLOCKS", 15, ui.ACCENT)
+	var names: Array = []
+	for id in c.unlocks:
+		if Progression.ITEMS.has(id) and int(c.unlocks[id]) > 0:
+			var mx := Progression.max_level(id)
+			names.append(str(Progression.ITEMS[id].name) + (" %d/%d" % [int(c.unlocks[id]), mx] if mx > 1 else ""))
+	_log_line(", ".join(PackedStringArray(names)), 16, ui.TEXT)
+
+
+func _log_line(t: String, sz: int, col: Color) -> void:
+	var l: Label = ui._label(t, sz, col)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = 780
+	log_body.add_child(l)
+
+
+# ---------------------------------------------------------------- ending
+# design doc "Menus": a summary with play time, completion, difficulty, kills.
+
+var ending_body: VBoxContainer
+
+
+func build_ending() -> Control:
+	var r: Array = ui._center_panel(Vector2(720, 0))
+	var vb: VBoxContainer = r[1]
+	var t: Label = ui._label("THE HULK HAS FALLEN", 40, ui.ACCENT)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(t)
+	var sub: Label = ui._label("The Thorn Colossus is dead and the reactor heart is dark. The world is ours again.", 18, ui.TEXT)
+	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(sub)
+	ending_body = VBoxContainer.new()
+	vb.add_child(ending_body)
+	vb.add_child(ui._button("KEEP PLAYING", func(): main.resume_game()))
+	vb.add_child(ui._button("HOME", func(): main.go_home()))
+	return r[0]
+
+
+func refresh_ending() -> void:
+	for n in ending_body.get_children():
+		n.queue_free()
+	if main.campaign == null:
+		return
+	for line in main.campaign.ending_lines():
+		var l: Label = ui._label(str(line), 22, ui.TEXT)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		ending_body.add_child(l)
