@@ -21,6 +21,10 @@ extends "res://scripts/campaign/objective.gd"
 ##
 ## Elites: from tier 3 a hive makes sure its garrison has at least one.
 ##
+## Weakened (a sabotage site that feeds it was blown, campaign/sabotage.gd):
+## no reinforcements. Its pods release nothing and full alert (an alarm
+## spore, or the fighting rule) rouses no other squad.
+##
 ## Spec (from the zone script's hives()):
 ##   {id, title, center: Vector3, radius, heart: Vector3, pods: [Vector3],
 ##    alarms: [Vector3] (optional), squads: [squad spec ids],
@@ -54,6 +58,7 @@ var alarm_by := ""
 var heart_down := false
 var done := false
 var unseen := false
+var weakened := false
 var _heart_spec := Vector3.ZERO
 var _pod_specs: Array = []
 var _alarm_specs: Array = []
@@ -188,7 +193,7 @@ func tick(dt: float) -> void:
 		_combat_t = _combat_t + dt if fighting else 0.0
 		if _combat_t >= FULL_ALERT_TIME and not alarm_only:
 			_go_full_alert()
-	elif not pods.is_empty() and player != null and _flat(player.global_position) < radius + 60.0:
+	elif not weakened and not pods.is_empty() and player != null and _flat(player.global_position) < radius + 60.0:
 		_pod_t -= dt
 		if _pod_t <= 0.0 and pod_enemies.size() < POD_MAX:
 			_pod_t = POD_INTERVAL
@@ -231,6 +236,9 @@ func _wither_sentries() -> void:
 func _go_full_alert() -> void:
 	full_alert = true
 	_pod_t = 2.0
+	if weakened:
+		print("HIVE %s FULL ALERT, but it's weakened: no reinforcements" % id)
+		return
 	print("HIVE %s FULL ALERT" % id)
 	var at: Vector3 = player.global_position if player != null else center
 	for sq in squads:
@@ -258,6 +266,15 @@ func _release(pod: Node) -> void:
 	released.emit(e)
 
 
+## Cut off from what feeds it (a sabotage): no reinforcements from now on.
+func weaken() -> void:
+	if weakened:
+		return
+	weakened = true
+	print("HIVE %s WEAKENED" % id)
+	changed.emit(self)
+
+
 func _on_heart_destroyed(_n: Node) -> void:
 	heart_down = true
 	unseen = not full_alert
@@ -270,7 +287,9 @@ func step_text() -> String:
 		return "Cleared"
 	if not heart_down:
 		var s := "Destroy the hive heart"
-		if full_alert and not pods.is_empty():
+		if weakened:
+			s += "  ·  cut off"
+		elif full_alert and not pods.is_empty():
 			s += "  ·  pods %d" % pods.size()
 		return s
 	return "Kill the garrison: %d left" % garrison_left()

@@ -17,6 +17,10 @@ extends Node
 ## Files: view_<name>.png with one time of day, view_<tod>_<name>.png with
 ## several. Prints "saved view <name> [<tod>] <path>" per file.
 ##
+## --zone-clock (in a zone): set each time of day through the campaign clock
+## (atmosphere.apply_clock, as the campaign shows it) instead of the level's
+## presets; adds "dawn". A running sandstorm (--sandstorm) is re-applied.
+##
 ## --views-file is JSON, either {"name": [x,y,z,tx,ty,tz(,fov)], ...} or
 ## [{"name": "n", "pos": [x,y,z], "target": [x,y,z], "fov": 62}, ...].
 
@@ -31,6 +35,9 @@ const CARD_FOV := 55.0   # same as test_hooks.gd's card render
 ## (volumetric fog, the sky's radiance map and SDFGI need a moment to settle)
 var settle := 10
 var tod_settle := 40
+## --zone-clock: clock times for each time of day.
+const ZONE_CLOCK := {"dawn": 0.95, "day": 0.2, "dusk": 0.55, "night": 0.75}
+var zone_clock := false
 ## macOS stops drawing a window that is hidden or covered (by a fullscreen
 ## app, say) while the game keeps ticking, so a run can stall between shots.
 ## Raise the window after STALL_RAISE s without a frame; give up after STALL_QUIT.
@@ -84,6 +91,8 @@ func _run() -> void:
 		elif a.begins_with("--level=") and not Levels.has(val):
 			push_error("views: unknown level '%s' (%s)" % [val, ", ".join(PackedStringArray(Levels.ids()))])
 			bad = true
+		elif a == "--zone-clock":
+			zone_clock = Zones.current != ""
 		elif a.begins_with("--views-file="):
 			var vs := _load_views_file(val)
 			if vs.is_empty():
@@ -103,7 +112,7 @@ func _run() -> void:
 	if tods.is_empty():
 		tods = [str(main.settings.get_v("time_of_day"))]
 	for t in tods:
-		if not main.atmosphere.TOD.has(t):
+		if not main.atmosphere.TOD.has(t) and not (zone_clock and ZONE_CLOCK.has(t)):
 			push_error("views: unknown time of day '%s' (day, dusk, night)" % t)
 			get_tree().quit(2)
 			return
@@ -213,8 +222,15 @@ func _load_views_file(path: String) -> Array:
 
 
 func _set_tod(tod: String) -> void:
-	main.settings.values["time_of_day"] = tod   # not saved
-	main.atmosphere.apply_time_of_day(tod)
+	var camp = main.get("campaign")
+	if zone_clock and camp != null:
+		camp.clock.set_time(float(ZONE_CLOCK[tod]))
+		var hz = camp.get("hazards")
+		if hz != null and hz.get("storm") == true:
+			hz._apply_storm()
+	else:
+		main.settings.values["time_of_day"] = tod   # not saved
+		main.atmosphere.apply_time_of_day(tod)
 	if main.settings.get_v("flashlight_auto"):
 		main.player.set_flashlight(tod == "night")
 

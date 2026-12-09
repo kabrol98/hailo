@@ -221,6 +221,9 @@ var think_slow := false
 ## range (spore fog) and shield recharge (blight) multipliers.
 var sight_mult := 1.0
 var shield_boost := 1.0
+## A lancer only starts a lock on a player this close (m); 0 = no limit. Set
+## by the director during a sandstorm (campaign/hazards.gd).
+var lock_range := 0.0
 var _slow_acc := 0.0
 var _pause_t := 0.0
 var _sweep_t := 0.0
@@ -1490,7 +1493,7 @@ func _combat(delta: float, dist: float) -> void:
 				if charge_t <= 0.0:
 					_fire_beam()
 				return
-			if los and dist < max_range + 10.0:
+			if los and dist < max_range + 10.0 and (lock_range <= 0.0 or dist <= lock_range):
 				fire_cd -= delta
 				if fire_cd <= 0.0:
 					fire_cd = randf_range(4.0, 5.5) * Difficulty.v("fire_delay")

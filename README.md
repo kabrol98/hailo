@@ -583,6 +583,8 @@ scripts/campaign/gadgets.gd       gadget (motion sensor, dash) and med-injector
 scripts/campaign/events.gd    world events: First Night, counterattacks (outposts fall), pod drops, night hunts, patrols at dawn, threat/adaptation
 scripts/campaign/blight.gd    blight per pocket: shield bonus, ground veins, spores, map overlay
 scripts/campaign/hazards.gd   biome hazards: the jungle's spore fog (halves sight both ways)
+scripts/campaign/sabotage.gd  sabotage: charge three Thorn structures, hold 45 s, weaken the hive or apex they feed
+scripts/campaign/zones/desert.gd  the Desert zone (tier 2): relay capstone, three hives, the Lancer Spire, sandstorms
 tests/zonetest.gd    zone navmesh reach + edge check (godot --headless -- --test=zonetest --zone=<id>)
 tests/awaretest.gd   enemy awareness, squads, holdout, hive (godot --headless --fixed-fps 60 -- --test=awaretest --zone=<id> --at=landing)
 tests/objtest.gd     every objective type: start, complete, reset on death; outposts, fast travel, clock
@@ -591,6 +593,7 @@ tests/progtest.gd    catalogue, buying, upgrades on and off, mods, gadgets, rewa
 tests/apextest.gd    apex hunt: start, leash and death resets, weak points, brood, phases, payout, save; sticky spores
 tests/elitetest.gd   elite modifiers, howlers and alarm spores, sentries, elite chance by tier (godot --headless --fixed-fps 60 -- --test=elitetest --zone=<id> --at=landing)
 tests/eventtest.gd   world events, waiting, blight and spore fog, and their save (godot --headless --fixed-fps 60 -- --test=eventtest --zone=jungle --at=landing --clock=0.495)
+tests/desertsystems.gd  sandstorms, sabotage and the Lancer Spire (godot --headless --fixed-fps 60 -- --test=desertsystems --zone=desert --at=landing)
 tests/views.gd       fixed-camera stills, every view x time of day (godot -- --autotest --godmode --views --shots=<dir> --level=<id>)
 ```
 
@@ -907,6 +910,27 @@ spores, keeps it split into squads. A sentry (`"type": "sentry"` in a squad)
 is a rooted growth that spits bolts across the 180° in front of it, has 300
 HP and a weak point on its back that takes 3x damage. The `elitetest-<zone>`
 job (`tools/test.sh`) runs the scripted cases.
+The Desert (`--zone=desert`, tier 2, reached from the jungle with its key) is
+a 400 m canyon basin: the Desert Relay (the capstone, 5 waves) near the
+centre, the landing zone on the west edge, ridges splitting it into pockets
+with passes between, three hives (the Sandstone Ruins, the buried Dropship,
+the Pumping Station), two uplinks, nests, a pod crater and five intel logs.
+Sandstorms come at random by day (3-5 min, only when they can blow out
+before dusk): the fog turns to sand, sight halves for both sides and lancers
+can't lock on past 25 m (`HAZARD sandstorm` lines; `--sandstorm` starts one
+at once, for stills). Sabotage sites (`scripts/campaign/sabotage.gd`, a
+zone's `sabotages()`): hold E / X 2 s at each of three Thorn structures to
+plant charges, then stay within 30 m for 45 s while waves come; walking 75 m
+off or dying resets it, and fast travel is off meanwhile. Blowing it weakens
+what it feeds: the Dropship Hive gets no reinforcements, the Lancer Spire
+loses its last phase (`SABOTAGE` lines). The Lancer Spire, the desert's apex,
+is a 15 m tower on a mesa in the north-east (`--at=apex_approach` is the
+ramp's foot), revealed by the Sandstone Ruins log: three shield pylons, each
+with a guard squad, keep it shielded; with them down its core opens for 10 s
+at a time and only the open core takes damage. Its lance beams lock on like a
+lancer's (break line of sight); at 60% it fires faster, at 30% twin beams.
+The kill pays the desert key, 10 cores and the Hive Lance unlock.
+`desertsystems-desert` (`tools/test.sh`) runs the scripted cases.
 
 `--test=<name>[,<name>...]` runs tests/<name>.gd (one after another); `--test=leveltest [--level=<id>]` checks each level's registry entry, layout, navmesh bakes and that the biggest enemies fit along every spawn path on the navmesh they use.
 
