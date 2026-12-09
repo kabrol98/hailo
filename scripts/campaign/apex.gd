@@ -13,7 +13,15 @@ extends "res://scripts/campaign/objective.gd"
 ## Spec (from the zone script's apex()):
 ##   {id, title, center: Vector3, radius, boss: script name under
 ##    campaign/bosses/, yaw (the way it faces at rest), unlock: catalogue id
-##    and weapon id dropped, cores}
+##    and weapon id dropped, cores, squads: [squad ids] (guards, restored
+##    when the fight resets)}; the boss gets the whole spec through its
+##   configure() if it has one (the Lancer Spire reads its pylons there).
+##
+## Bosses can tailor the texts: intro_hint, retreat_text (or retreat_text()),
+## phase_banner(p) or banner(p) -> [title, line] (banner(0) is the intro),
+## objective_text() or step_text() for the tracker, phase_marks() for
+## the boss bar and bot_spot() (where the autotest bot fights from).
+## weaken() (a sabotage, campaign/sabotage.gd) sets the boss's `weakened`.
 
 const Weapons = preload("res://scripts/weapons.gd")
 const WeaponPickup = preload("res://scripts/weapon_pickup.gd")
@@ -25,6 +33,10 @@ var boss_script: GDScript
 var unlock_id := ""
 var cores_reward := 10
 var _yaw := 0.0
+var _spec := {}
+var squads: Array = []
+## A sabotage weakened it (the boss skips a phase); applied again on load.
+var weakened := false
 
 
 func _init() -> void:
@@ -33,6 +45,7 @@ func _init() -> void:
 
 
 func _build(spec: Dictionary) -> void:
+	_spec = spec
 	boss_script = load("res://scripts/campaign/bosses/%s.gd" % str(spec.get("boss", "brood_mother")))
 	unlock_id = str(spec.get("unlock", ""))
 	cores_reward = int(spec.get("cores", 10))
@@ -49,6 +62,10 @@ func _spawn_boss() -> void:
 	boss.home_yaw = _yaw
 	boss.arena_r = radius - 4.0
 	boss.tier = tier
+	if boss.has_method("configure"):
+		boss.configure(_spec)
+	if weakened and "weakened" in boss:
+		boss.weakened = true
 	add_child(boss)
 	boss.global_position = center
 	boss.rotation.y = _yaw
@@ -76,7 +93,8 @@ func tick(_dt: float) -> void:
 			_engage()
 	elif d > LEASH:
 		print("APEX %s RESET: the player left (%.0f m)" % [id, d])
-		player.notify("%s RETREATS TO HER NEST" % str(boss.boss_name))
+		var rt = boss.retreat_text() if boss.has_method("retreat_text") else boss.get("retreat_text")
+		player.notify(str(rt) if rt != null else "%s RETREATS TO HER NEST" % str(boss.boss_name))
 		reset()
 
 
@@ -88,12 +106,52 @@ func _engage() -> void:
 	boss.engage()
 	print("APEX %s FIGHT STARTS" % id)
 	if campaign != null and campaign.main != null and campaign.main.hud != null:
-		campaign.main.hud.show_banner(str(boss.boss_name), "Burst her egg sacs to crack her armour", 4.0)
+		var b: Array = []
+		if boss.has_method("banner"):
+			b = boss.banner(0)
+		else:
+			var hint = boss.get("intro_hint")
+			b = [str(boss.boss_name), str(hint) if hint != null else "Burst her egg sacs to crack her armour"]
+		campaign.main.hud.show_banner(str(b[0]), str(b[1]), 4.0)
 
 
 func _reset() -> void:
 	if boss != null and is_instance_valid(boss):
 		boss.reset_fight()
+	for sq in squads:
+		sq.restore()
+
+
+## A sabotage cut it off: the boss skips a phase.
+func weaken() -> void:
+	if weakened:
+		return
+	weakened = true
+	if boss != null and is_instance_valid(boss) and "weakened" in boss:
+		boss.weakened = true
+	print("APEX %s WEAKENED" % id)
+	changed.emit(self)
+
+
+## The arena's ammo cache (the spec's optional "cache") while it has refills,
+## else INF: a dry bot restocks there instead of walking out (which resets
+## the fight).
+func bot_cache() -> Vector3:
+	var at = _spec.get("cache")
+	if not at is Vector3:
+		return Vector3.INF
+	for c in get_tree().get_nodes_in_group("ammo_cache"):
+		var cp: Vector3 = (c as Node3D).global_position
+		if Vector2(cp.x - at.x, cp.z - at.z).length() < 3.0 and c.family == "human" and c.refills > 0:
+			return cp
+	return Vector3.INF
+
+
+## Where the autotest bot heads (campaign._drive_bot).
+func bot_target() -> Vector3:
+	if state != "complete" and boss != null and is_instance_valid(boss) and boss.has_method("bot_spot"):
+		return boss.bot_spot()
+	return center
 
 
 func _on_spawned(e: Node) -> void:
@@ -103,6 +161,11 @@ func _on_spawned(e: Node) -> void:
 
 func _on_phase(p: int) -> void:
 	if campaign == null or campaign.main == null or campaign.main.hud == null:
+		return
+	if boss != null and is_instance_valid(boss) and (boss.has_method("phase_banner") or boss.has_method("banner")):
+		var b: Array = boss.phase_banner(p) if boss.has_method("phase_banner") else boss.banner(p)
+		if b.size() == 2:
+			campaign.main.hud.show_banner(str(b[0]), str(b[1]), 3.0)
 		return
 	if p == 1:
 		campaign.main.hud.show_banner("SHE CHARGES", "Side-step when she lowers her head", 3.0)
@@ -121,6 +184,10 @@ func step_text() -> String:
 		return ""
 	if state == "dormant":
 		return "Enter the arena"
+	if boss.has_method("objective_text"):
+		return boss.objective_text()
+	if boss.has_method("step_text"):
+		return boss.step_text()
 	if boss.armoured():
 		return "Burst the egg sacs: %d left" % boss.sacs_left()
 	return "Kill %s: %d%%" % [str(boss.boss_name).to_lower().capitalize(), int(ceil(boss.health_frac() * 100.0))]
@@ -131,6 +198,9 @@ func _on_complete(loading: bool) -> void:
 		if boss != null and is_instance_valid(boss):
 			boss.queue_free()
 		boss = null
+		for sq in squads:
+			sq.despawn()
+			sq.roster.clear()
 		return
 	var at: Vector3 = boss.global_position if boss != null and is_instance_valid(boss) else center
 	if campaign != null:
@@ -156,5 +226,5 @@ func _on_complete(loading: bool) -> void:
 ## "Brood Mother" from "THE BROOD MOTHER".
 func _short_name() -> String:
 	var n := str(boss.boss_name) if boss != null and is_instance_valid(boss) else title
-	n = n.to_lower().capitalize()
+	n = n.get_slice(",", 0).to_lower().capitalize()
 	return n.trim_prefix("The ")

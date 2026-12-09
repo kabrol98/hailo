@@ -250,7 +250,9 @@ func _draw_weapon() -> void:
 	for i in player.max_grenades:
 		var gc := C_HEALTH if i < player.grenades else Color(0.3, 0.35, 0.3, 0.6)
 		draw_circle(r.position + Vector2(240 + i * 20, 118), 6, gc)
-	_text(r.position + Vector2(196, 123), "FRAG" if player.grenade_type == "frag" else str(player.grenade_type).to_upper(), 11, C_DIM)
+	# right-aligned up to the pips, so a longer name (INCENDIARY) doesn't run into them
+	_text(r.position + Vector2(110, 123), "FRAG" if player.grenade_type == "frag" else str(player.grenade_type).to_upper(), 11, C_DIM,
+		HORIZONTAL_ALIGNMENT_RIGHT, 118.0)
 	# carried weapon: smaller, above
 	if player.weapons.size() > 1:
 		var o: Dictionary = player.weapons[1 - player.current]

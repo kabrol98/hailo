@@ -30,6 +30,7 @@ const HiveScript = preload("res://scripts/campaign/hive.gd")
 const HoldoutScript = preload("res://scripts/campaign/holdout.gd")
 const UplinkScript = preload("res://scripts/campaign/uplink.gd")
 const SiteScript = preload("res://scripts/campaign/site.gd")
+const EscortScript = preload("res://scripts/campaign/escort.gd")
 const Progression = preload("res://scripts/campaign/progression.gd")
 const GadgetsScript = preload("res://scripts/campaign/gadgets.gd")
 const TutorialScript = preload("res://scripts/campaign/tutorial.gd")
@@ -37,6 +38,7 @@ const ApexScript = preload("res://scripts/campaign/apex.gd")
 const EventsScript = preload("res://scripts/campaign/events.gd")
 const BlightScript = preload("res://scripts/campaign/blight.gd")
 const HazardsScript = preload("res://scripts/campaign/hazards.gd")
+const SabotageScript = preload("res://scripts/campaign/sabotage.gd")
 const EnemyScript = preload("res://scripts/enemy.gd")
 const AmmoCache = preload("res://scripts/ammo_cache.gd")
 const Difficulty = preload("res://scripts/difficulty.gd")
@@ -58,7 +60,7 @@ const TERMINAL_HOLD := 0.4
 ## "Currencies"). Apex hunts pay their own (apex.gd); a hive cleared before its
 ## full alert pays UNSEEN_BONUS more salvage.
 const REWARDS := {"hive": [150, 2], "holdout": [300, 2], "uplink": [100, 0], "cache": [250, 0],
-	"nest": [100, 1], "pod": [100, 1], "intel": [0, 0]}
+	"nest": [100, 1], "pod": [100, 1], "intel": [0, 0], "sabotage": [100, 0], "escort": [200, 1]}
 const CAPSTONE_REWARD := [500, 4]
 const UNSEEN_BONUS := 0.5
 
@@ -140,6 +142,18 @@ var _other_zones := {}
 var capstones: Array = []
 
 
+## A zone's own atmosphere tweaks (its registry entry's "atmosphere", same
+## shape as a level's), over the wave level's: its sight lines run 300 m+.
+func _zone_atmosphere() -> void:
+	var za: Dictionary = main.Zones.info().get("atmosphere", {})
+	var ov: Dictionary = main.atmosphere.overrides.duplicate(true)
+	for k in za:
+		var d: Dictionary = ov.get(k, {})
+		d.merge(za[k], true)
+		ov[k] = d
+	main.atmosphere.overrides = ov
+
+
 func setup() -> void:
 	zone = main.Zones.current
 	tier = int(main.Zones.info().tier)
@@ -147,6 +161,7 @@ func setup() -> void:
 	difficulty = main.Zones.difficulty if main.Zones.difficulty != "" else Difficulty.level
 	clock.name = "Clock"
 	clock.atmosphere = main.atmosphere
+	_zone_atmosphere()
 	clock.phase_changed.connect(_on_phase_changed)
 	add_child(clock)
 	director = DirectorScript.new()
@@ -254,6 +269,10 @@ func _build_objectives() -> void:
 		lists.site = arena.sites()
 	if arena.has_method("apex") and not arena.apex().is_empty():
 		lists["apex"] = [arena.apex()]
+	if arena.has_method("sabotages"):
+		lists["sabotage"] = arena.sabotages()
+	if arena.has_method("escorts"):
+		lists["escort"] = arena.escorts()
 	for k in lists:
 		for spec in lists[k]:
 			var o: Node
@@ -267,6 +286,10 @@ func _build_objectives() -> void:
 					o = UplinkScript.new()
 				"apex":
 					o = ApexScript.new()
+				"sabotage":
+					o = SabotageScript.new()
+				"escort":
+					o = EscortScript.new()
 				_:
 					o = SiteScript.new()
 			var s := (spec as Dictionary).duplicate()
@@ -296,7 +319,7 @@ func _build_objectives() -> void:
 					holdouts.append(o)
 				"uplink":
 					uplinks.append(o)
-				"apex":
+				"apex", "sabotage", "escort":
 					pass
 				_:
 					sites.append(o)
@@ -377,7 +400,7 @@ func _drive_bot() -> void:
 	for o in holdouts:
 		if o.blocks_travel():
 			goal = o
-	player.bot_goal = goal.center if goal != null else null
+	player.bot_goal = (goal.bot_target() if goal.has_method("bot_target") else (goal.bot_goal() if goal.has_method("bot_goal") else goal.center)) if goal != null else null
 	player.bot_restock = false
 	if events != null and events.drive_bot(player):
 		return   # defending a counterattack or the First Night nearby
@@ -397,6 +420,9 @@ func _drive_bot() -> void:
 		else:
 			print("CAMPAIGN bot low on ammo before %s: restocking" % goal.id)
 		travel(pts[0].id)
+	elif goal != null and goal.kind == "apex" and goal.has_method("bot_cache") and goal.bot_cache() != Vector3.INF:
+		player.bot_goal = goal.bot_cache()   # the arena's own cache: no reset
+		player.bot_restock = true
 	elif goal == null or not goal.blocks_travel() or goal.kind == "apex":
 		# enemies close and nothing to shoot them with (or too little to
 		# start a boss fight or holdout with): walk back to an outpost and
@@ -492,6 +518,8 @@ func _on_objective_completed(o: Node) -> void:
 		lines.push_front("Outpost captured: %s" % op.name)
 	if o.kind == "uplink":
 		lines.push_front("Fast travel point")
+	if o.has_method("result_text") and o.result_text() != "":
+		lines.push_front(o.result_text())
 	_reward(o, lines)
 	main.hud.show_banner(("%s CLEARED" % o.title.to_upper()) if o.kind == "hive" else ("%s COMPLETE" % o.title.to_upper()),
 		"\n".join(PackedStringArray(lines.map(func(x): return str(x)))) if not lines.is_empty() else "", 5.0)
@@ -576,6 +604,8 @@ func _reward(o: Node, lines: Array) -> void:
 	var t: int = maxi(o.tier, 1)
 	var salvage: int = int(r[0]) * t
 	var cores_n: int = int(r[1]) * t
+	if o.get("reward_cores") != null:
+		cores_n = int(o.reward_cores)
 	if o.kind == "hive" and o.get("unseen") == true:
 		salvage = int(salvage * (1.0 + UNSEEN_BONUS))
 		lines.append("Unseen: +%d%% salvage" % int(UNSEEN_BONUS * 100.0))
@@ -681,7 +711,7 @@ func travel_blocked() -> String:
 		return "You're down"
 	for o in objectives:
 		if o.blocks_travel():
-			return "A boss fight is on" if o.kind == "apex" else "A holdout is running"
+			return "A boss fight is on" if o.kind == "apex" else ("Charges are set" if o.kind == "sabotage" else "A holdout is running")
 	if events != null and events.travel_blocked() != "":
 		return events.travel_blocked()
 	var pp := player.global_position
@@ -826,7 +856,9 @@ func fly(dest: String) -> bool:
 	d.player.zone = dest
 	d.player.outpost = "landing"
 	d.player.erase("position")
-	if not main.autotest:
+	# the next zone loads from this file, so a test flight writes it too
+	# (to its own --campaign-save / Save.path, never the player's save)
+	if not main.autotest or Save.path != Save.DEFAULT_PATH:
 		Save.write(d)
 	main.fly_to(dest)
 	return true

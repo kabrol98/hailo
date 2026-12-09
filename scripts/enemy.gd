@@ -221,12 +221,23 @@ var think_slow := false
 ## range (spore fog) and shield recharge (blight) multipliers.
 var sight_mult := 1.0
 var shield_boost := 1.0
+## A lancer only starts a lock on a player this close (m); 0 = no limit. Set
+## by the director during a sandstorm (campaign/hazards.gd).
+var lock_range := 0.0
 var _slow_acc := 0.0
 var _pause_t := 0.0
 var _sweep_t := 0.0
 ## Debug marker over its head: "?" while detecting, "!" in combat.
 var marker: Label3D
 var _marker_key := ""
+## Campaign items (opt-in; wave mode never sets them):
+## - stun(): Shatter Core. While stun_t > 0 the enemy stands still, holds
+##   its fire and drops any wind-up (a lancer's charge, a bulwark's slam).
+## - decoy: a sentry turret the enemy shoots at instead of the player (it
+##   still chases and fights the player; only its aim moves). Cleared when
+##   the turret goes.
+var stun_t := 0.0
+var decoy: Node3D = null
 
 const SIGHT := 35.0
 const SIGHT_LANCER := 60.0
@@ -712,7 +723,9 @@ func _anim_loop(key: String, speed := 1.0, blend := 0.2) -> void:
 
 # ---------------------------------------------------------------- damage
 
-func take_damage(amount: float, kind: String, from: Vector3, hit_pos = null) -> String:
+## `shield_mult` / `health_mult` scale this hit's damage to shields and to
+## health (Plasma Rounds); callers that don't pass them get the usual hit.
+func take_damage(amount: float, kind: String, from: Vector3, hit_pos = null, shield_mult := 1.0, health_mult := 1.0) -> String:
 	if not alive:
 		return ""
 	if elite == "reflective" and kind == "plasma" and shield > 0.0:
@@ -734,6 +747,8 @@ func take_damage(amount: float, kind: String, from: Vector3, hit_pos = null) -> 
 			mh = 0.7
 		"melee":
 			ms = 1.2
+	ms *= shield_mult
+	mh *= health_mult
 	var headshot := weak
 	if hit_pos is Vector3 and kind == "ballistic" and shield <= 0.0 and type != "sentry":
 		if (hit_pos as Vector3).y > global_position.y + head_y - 0.15:
@@ -886,6 +901,9 @@ func _physics_process(delta: float) -> void:
 	# 2 s, no sight checks or crowd separation (it still walks its route)
 	var slow := think_slow and aware and awareness in ["dormant", "guard", "patrol", "return"]
 	_timers(delta)
+	if stun_t > 0.0:
+		_stunned(delta)
+		return
 	var player_alive: bool = player.is_alive()
 	var to_p := player.global_position - global_position
 	to_p.y = 0.0
@@ -970,6 +988,55 @@ func _physics_process(delta: float) -> void:
 	if marker != null:
 		_update_marker()
 	_animate(delta)
+
+
+## Shatter Core: stunned for `t` s (an opt-in campaign effect).
+func stun(t: float) -> void:
+	if not alive or t <= 0.0:
+		return
+	stun_t = maxf(stun_t, t)
+	charge_t = 0.0
+	slam_t = 0.0
+	burst_left = 0
+	leaping = false
+	if beam_root:
+		beam_root.visible = false
+	flash_t = 0.15
+	Effects.burst(self, global_position + Vector3.UP * height * 0.8, Vector3.UP, Color(0.6, 0.85, 1.0), 14, 4.0, 0.5, 0.05, 2.0, 180.0)
+
+
+func _stunned(delta: float) -> void:
+	stun_t -= delta
+	if type == "sentry":
+		return   # rooted: it just holds its fire
+	velocity.x = move_toward(velocity.x, 0.0, accel * 2.0 * delta)
+	velocity.z = move_toward(velocity.z, 0.0, accel * 2.0 * delta)
+	velocity += knock
+	knock = Vector3.ZERO
+	velocity.y -= GRAVITY * delta
+	move_and_slide()
+	_last_pos = global_position
+	stuck_t = 0.0
+	_prog_t = 0.0
+	_prog_pos = global_position
+	if marker != null:
+		_update_marker()
+	_animate(delta)
+
+
+## What the enemy shoots at: its decoy (a sentry turret) while there is one,
+## else the player.
+func _aim_node() -> Node3D:
+	if decoy != null:
+		if is_instance_valid(decoy) and decoy.is_inside_tree() and decoy.is_alive():
+			return decoy
+		decoy = null
+	return player
+
+
+func _aim_vel(n: Node3D) -> Vector3:
+	var v = n.get("velocity")
+	return v if v is Vector3 else Vector3.ZERO
 
 
 func _unstick(delta: float, move_dir: Vector3) -> void:
@@ -1482,7 +1549,7 @@ func _combat(delta: float, dist: float) -> void:
 		"lancer":
 			if charge_t > 0.0:
 				charge_t -= delta
-				var target: Vector3 = player.global_position + Vector3.UP * 1.2
+				var target: Vector3 = _aim_node().global_position + Vector3.UP * 1.2
 				# tracking slows in the last moments so the player can dodge
 				var track := 10.0 if charge_t > 0.45 else 1.2
 				beam_aim = beam_aim.lerp(target, clampf(track * delta, 0.0, 1.0))
@@ -1490,13 +1557,13 @@ func _combat(delta: float, dist: float) -> void:
 				if charge_t <= 0.0:
 					_fire_beam()
 				return
-			if los and dist < max_range + 10.0:
+			if los and dist < max_range + 10.0 and (lock_range <= 0.0 or dist <= lock_range):
 				fire_cd -= delta
 				if fire_cd <= 0.0:
 					fire_cd = randf_range(4.0, 5.5) * Difficulty.v("fire_delay")
 					charge_t = 1.4
 					_anim_action("charge", 1.4)
-					beam_aim = player.global_position + Vector3.UP * 1.2
+					beam_aim = _aim_node().global_position + Vector3.UP * 1.2
 					beam_root.visible = true
 					Sfx.play_at(self, "lancer_charge", global_position, 2.0)
 
@@ -1513,9 +1580,10 @@ func _muzzle() -> Vector3:
 
 func _shoot_bolt(col := Color(1.0, 0.2, 0.75), damage := 6.5, spd := 36.0) -> void:
 	var from := _muzzle()
-	var target: Vector3 = player.global_position + Vector3.UP * 1.1
+	var tn := _aim_node()
+	var target: Vector3 = tn.global_position + Vector3.UP * 1.1
 	var t := from.distance_to(target) / spd
-	target += player.velocity * t * 0.55
+	target += _aim_vel(tn) * t * 0.55
 	var dir := (target - from).normalized()
 	var spread := (0.035 + from.distance_to(target) * 0.0006) * Difficulty.v("spread")
 	dir = (dir + Vector3(randf_range(-spread, spread), randf_range(-spread, spread) * 0.6, randf_range(-spread, spread))).normalized()
@@ -1536,7 +1604,8 @@ func _shoot_bolt(col := Color(1.0, 0.2, 0.75), damage := 6.5, spd := 36.0) -> vo
 
 func _lob_mortar() -> void:
 	var from := _muzzle() if gun_muzzle != null and gun.visible else global_transform * Vector3(0, 2.6, 0.4)
-	var target: Vector3 = player.global_position + player.velocity * 0.6
+	var tn := _aim_node()
+	var target: Vector3 = tn.global_position + _aim_vel(tn) * 0.6
 	var g := 14.0
 	var tof := clampf(from.distance_to(target) / 14.0, 0.9, 2.4)
 	var v := (target - from) / tof + Vector3.UP * 0.5 * g * tof
@@ -1562,7 +1631,7 @@ func _lob_mortar() -> void:
 func _update_beam(locked: bool) -> void:
 	var from := beam_root.global_position
 	var len := from.distance_to(beam_aim)
-	var q := PhysicsRayQueryParameters3D.create(from, from + (beam_aim - from).normalized() * 120.0, 1 | 2)
+	var q := PhysicsRayQueryParameters3D.create(from, from + (beam_aim - from).normalized() * 120.0, ProjectileScript.ENEMY_FIRE_MASK)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	if not hit.is_empty():
 		len = from.distance_to(hit.position)
@@ -1575,7 +1644,7 @@ func _fire_beam() -> void:
 	beam_root.visible = false
 	var from := beam_root.global_position
 	var dir := (beam_aim - from).normalized()
-	var q := PhysicsRayQueryParameters3D.create(from, from + dir * 120.0, 1 | 2)
+	var q := PhysicsRayQueryParameters3D.create(from, from + dir * 120.0, ProjectileScript.ENEMY_FIRE_MASK)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	var end := from + dir * 120.0
 	if not hit.is_empty():

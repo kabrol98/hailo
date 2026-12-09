@@ -5,6 +5,8 @@ extends CharacterBody3D
 ## viewmodel.gd and the autotest bot in player_bot.gd.
 
 signal died
+## The shield just went down (campaign: the Shatter Core listens).
+signal shield_broken
 
 const Sfx = preload("res://scripts/sfx.gd")
 const Gamepad = preload("res://scripts/gamepad.gd")
@@ -90,6 +92,8 @@ var max_grenades := 4
 ## defaults): the shield recharge delay, damage taken per kind, the grenade
 ## type thrown and med-injectors carried.
 var shield_delay_base := SHIELD_DELAY
+## Campaign hazards scale the shield's recharge rate (Frost's cold: 0.7).
+var shield_rate_mult := 1.0
 var resist := {}
 var grenade_type := "frag"
 var injectors := 0
@@ -367,6 +371,7 @@ func _physics_process(delta: float) -> void:
 		spd = CROUCH_SPEED
 	if aiming:
 		spd *= 0.65
+	spd *= combat.move_mult()
 	var wish := transform.basis * Vector3(in_move.x, 0, in_move.y)
 	wish.y = 0.0
 	if wish.length() > 1.0:
@@ -405,7 +410,7 @@ func _update_shield(delta: float) -> void:
 		if not shield_charging:
 			shield_charging = true
 			Sfx.play_ui(self, "shield_charge", -6.0)
-		shield = minf(max_shield, shield + SHIELD_RATE * delta)
+		shield = minf(max_shield, shield + SHIELD_RATE * shield_rate_mult * delta)
 	else:
 		shield_charging = false
 
@@ -448,6 +453,7 @@ func take_damage(amount: float, _kind: String, from: Vector3, _hit_pos = null) -
 		if shield <= 0.0 and had_shield:
 			Sfx.play_ui(self, "shield_break", -2.0)
 			Gamepad.rumble(0.5, 0.7, 0.3)
+			shield_broken.emit()
 	if amount > 0.0:
 		health -= amount
 		Sfx.play_ui(self, "hurt", -2.0)

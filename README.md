@@ -574,23 +574,32 @@ scripts/campaign/uplink.gd    uplink: hold the ring 60 s through light waves; re
 scripts/campaign/site.gd      minor sites: lancer nest, seed pod, supply cache, intel log
 scripts/campaign/apex.gd      apex hunt: a boss in its arena; starts on entry, resets past 80 m or on death; key, unlock, cores
 scripts/campaign/bosses/*.gd  one script per boss (brood_mother.gd: egg sacs, brood, charge and acid phases)
+scripts/campaign/bosses/rime.gd  Frost's boss: armour plates over weak points, shockwave rings, mortars
+scripts/campaign/escort.gd    escort: a vehicle down a road, waits for the player, ambushes, wreck and respawn
+scripts/campaign/cold.gd      Frost's cold (slower shields away from heat at night) and blizzards
 scripts/campaign/clock.gd     40-minute day/night clock (drives atmosphere.apply_clock)
 scripts/campaign/save.gd      campaign save (user://campaign.cfg + .bak, versioned)
 scripts/campaign/campaign_hud.gd  compass, clock, prompts, radio lines, fades
 scripts/campaign/campaign_ui.gd   campaign menu, map screen, outpost terminal, campaign log (for ui.gd)
 scripts/campaign/progression.gd   the catalogue (costs, zone gates, effects), stash, loadout, mods
-scripts/campaign/gadgets.gd       gadget (motion sensor, dash) and med-injector
+scripts/campaign/gadgets.gd       gadgets (motion sensor, dash, shield dome, sentry turret, grapple-dash), Shatter Core, med-injector
+scripts/campaign/dome.gd, turret.gd  the shield dome and sentry turret those gadgets deploy
+scripts/campaign/fire.gd      burns and the incendiary grenade's burning area (Incinerator, incendiary)
 scripts/campaign/events.gd    world events: First Night, counterattacks (outposts fall), pod drops, night hunts, patrols at dawn, threat/adaptation
 scripts/campaign/blight.gd    blight per pocket: shield bonus, ground veins, spores, map overlay
-scripts/campaign/hazards.gd   biome hazards: the jungle's spore fog (halves sight both ways)
+scripts/campaign/hazards.gd   biome hazards: the jungle's spore fog (halves sight both ways); Frost's cold and blizzards (cold.gd)
+scripts/campaign/sabotage.gd  sabotage: charge three Thorn structures, hold 45 s, weaken the hive or apex they feed
+scripts/campaign/zones/desert.gd  the Desert zone (tier 2): relay capstone, three hives, the Lancer Spire, sandstorms
 tests/zonetest.gd    zone navmesh reach + edge check (godot --headless -- --test=zonetest --zone=<id>)
 tests/awaretest.gd   enemy awareness, squads, holdout, hive (godot --headless --fixed-fps 60 -- --test=awaretest --zone=<id> --at=landing)
 tests/objtest.gd     every objective type: start, complete, reset on death; outposts, fast travel, clock
 tests/savetest.gd    campaign save round trip, the v1 fixture (tests/fixtures/), backup fallback
-tests/progtest.gd    catalogue, buying, upgrades on and off, mods, gadgets, rewards, salvage case, economy save
+tests/progtest.gd    catalogue, buying, upgrades on and off, mods, gadgets, every Phase 3 item, rewards, salvage case, economy save
 tests/apextest.gd    apex hunt: start, leash and death resets, weak points, brood, phases, payout, save; sticky spores
 tests/elitetest.gd   elite modifiers, howlers and alarm spores, sentries, elite chance by tier (godot --headless --fixed-fps 60 -- --test=elitetest --zone=<id> --at=landing)
+tests/frosttest.gd   Frost: escorts, cold and blizzards, Rime (godot --headless --fixed-fps 60 -- --test=frosttest --zone=frost --at=landing)
 tests/eventtest.gd   world events, waiting, blight and spore fog, and their save (godot --headless --fixed-fps 60 -- --test=eventtest --zone=jungle --at=landing --clock=0.495)
+tests/desertsystems.gd  sandstorms, sabotage and the Lancer Spire (godot --headless --fixed-fps 60 -- --test=desertsystems --zone=desert --at=landing)
 tests/views.gd       fixed-camera stills, every view x time of day (godot -- --autotest --godmode --views --shots=<dir> --level=<id>)
 ```
 
@@ -846,7 +855,18 @@ salvage (carried until you visit an outpost, dropped in a case where you die)
 and Thorn cores; hold E / X at an outpost terminal for the loadout (stash
 weapons, mods, gadget, grenade type), upgrades and waiting. Z / D-pad right
 uses the gadget, H / D-pad left a med-injector. The bot buys upgrades at each
-outpost visit (`CAMPAIGN bot bought` lines). The campaign save is
+outpost visit (`CAMPAIGN bot bought` lines).
+Later-zone items work already (the terminal sells them once their zone is
+reached): the Incinerator (8 m flame cone, 3 s burn, fuel tank), RG-2
+Railgun (hold to charge, 140 damage through four enemies), Mauler (100-round
+belt, 0.6 s spin-up, slow walk while it spins), Hive Lance (charged beam
+that arcs to two more enemies), Plasma Rounds (1.4x shield, 0.85x health
+damage), the shield dome (stops enemy fire and blasts for 6 s, not yours),
+the sentry turret (30 s, 200 HP; enemies nearer it shoot it), the
+grapple-dash (pulls you to a surface up to 25 m away), the incendiary
+grenade (4 m of fire for 6 s) and the Shatter Core (your shield breaking
+stuns enemies within 6 m for 1.5 s). None of them reach wave mode: its
+racks, drops and loadout never hand them out. The campaign save is
 `user://campaign.cfg`, so keep `HOME` isolated for manual runs too.
 The bot (`--autotest`) follows the tracked objective along the navmesh,
 respawns when it dies, and the `AUTOTEST DONE` line adds `objectives=`,
@@ -907,6 +927,58 @@ spores, keeps it split into squads. A sentry (`"type": "sentry"` in a squad)
 is a rooted growth that spits bolts across the 180° in front of it, has 300
 HP and a weak point on its back that takes 3x damage. The `elitetest-<zone>`
 job (`tools/test.sh`) runs the scripted cases.
+The Desert (`--zone=desert`, tier 2, reached from the jungle with its key) is
+a 400 m canyon basin: the Desert Relay (the capstone, 5 waves) near the
+centre, the landing zone on the west edge, ridges splitting it into pockets
+with passes between, three hives (the Sandstone Ruins, the buried Dropship,
+the Pumping Station), two uplinks, nests, a pod crater and five intel logs.
+Sandstorms come at random by day (3-5 min, only when they can blow out
+before dusk): the fog turns to sand, sight halves for both sides and lancers
+can't lock on past 25 m (`HAZARD sandstorm` lines; `--sandstorm` starts one
+at once, for stills). Sabotage sites (`scripts/campaign/sabotage.gd`, a
+zone's `sabotages()`): hold E / X 2 s at each of three Thorn structures to
+plant charges, then stay within 30 m for 45 s while waves come; walking 75 m
+off or dying resets it, and fast travel is off meanwhile. Blowing it weakens
+what it feeds: the Dropship Hive gets no reinforcements, the Lancer Spire
+loses its last phase (`SABOTAGE` lines). The Lancer Spire, the desert's apex,
+is a 15 m tower on a mesa in the north-east (`--at=apex_approach` is the
+ramp's foot), revealed by the Sandstone Ruins log: three shield pylons, each
+with a guard squad, keep it shielded; with them down its core opens for 10 s
+at a time and only the open core takes damage. Its lance beams lock on like a
+lancer's (break line of sight); at 60% it fires faster, at 30% twin beams.
+The kill pays the desert key, 10 cores and the Hive Lance unlock.
+`desertsystems-desert` (`tools/test.sh`) runs the scripted cases.
+
+Frost (`--zone=frost`, tier 3, built on the arctic level) is a 400 m ice shelf
+split by ice ridges and seracs into five pockets: the Frost Array (the
+capstone holdout) in the middle, the landing zone on the south edge, the fuel
+depot hive to the east, the mast field hive to the north-east and the seed
+hive in the north-west glacier, the frozen lake and its icebreaker to the
+south-west. It adds:
+- Escorts (`scripts/campaign/escort.gd`, a zone's `escorts()`): hold E / X by
+  the vehicle to start it; it drives its road at 4 m/s, stops while you're
+  more than 30 m off or standing in front of it, and Thorn ambushes spring
+  at set points along the way. Thorn in combat near it chip its 1,500 HP
+  hull; wrecked, or if you die, a new one waits at the start of the road.
+  The vehicle is on its own collision layer (16), which the player collides
+  with and enemies don't, so it never wedges them. The spec (`road`,
+  `vehicle`, `hp`, `speed`, `ambushes: [{at, from, types}]`) is data, so other
+  zones can reuse it. `ESCORT` lines log it.
+- Cold (`scripts/campaign/cold.gd`, under `hazards.gd`, when the zone has
+  `heat_sources()`): at night or in a blizzard, away from heat (fire drums,
+  burning wrecks, heaters, captured outposts), your shields recharge 30%
+  slower; the HUD shows COLD or WARM by the compass. Blizzards (`blizzards()`:
+  odds, roll interval, length) thicken the fog and snow and cut enemy sight
+  to 55%. `--blizzard` holds one for the whole run, `--no-blizzard` turns
+  them off, `--blizzard-odds=<0..1>` sets the roll.
+- Rime, the Siege Bulwark (`bosses/rime.gd`, `--at=apex_approach`): a 1.6x
+  bulwark on the frozen lake, hidden until the Glaciologist's Recorder in the
+  seed hive. Four armour plates (shoulders and chest) keep its body at a
+  tenth of the damage; each one shot off bares a weak point that takes double.
+  Its slam sends a shockwave ring across the ice that you jump; at 50% each
+  slam sends two, at 25% it adds mortar volleys (marked where they land). The
+  kill pays the frost key, 12 cores and the shatter_core unlock.
+`frosttest-frost` (`tools/test.sh`) runs the scripted cases for all three.
 
 `--test=<name>[,<name>...]` runs tests/<name>.gd (one after another); `--test=leveltest [--level=<id>]` checks each level's registry entry, layout, navmesh bakes and that the biggest enemies fit along every spawn path on the navmesh they use.
 

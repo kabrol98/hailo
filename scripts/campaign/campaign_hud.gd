@@ -21,7 +21,7 @@ const KIND_COLORS := {
 	"hive": Color(1.0, 0.3, 0.6), "holdout": Color(1.0, 0.6, 0.2), "uplink": Color(0.35, 0.85, 1.0),
 	"nest": Color(1.0, 0.45, 0.3), "pod": Color(0.6, 1.0, 0.3), "cache": Color(1.0, 0.8, 0.35),
 	"intel": Color(0.95, 0.95, 0.9), "outpost": Color(0.45, 1.0, 0.55), "case": Color(1.0, 0.85, 0.3),
-	"apex": Color(1.0, 0.2, 0.25),
+	"apex": Color(1.0, 0.2, 0.25), "sabotage": Color(1.0, 0.5, 0.15), "escort": Color(0.45, 0.95, 0.85),
 	# world events (events.gd alerts())
 	"alert": Color(1.0, 0.25, 0.2), "fallen": Color(1.0, 0.35, 0.3), "hunt": Color(1.0, 0.7, 0.2),
 }
@@ -101,6 +101,10 @@ func _draw_compass() -> void:
 	for o in campaign.objectives:
 		if o.revealed and not o.is_complete():
 			_marker(o.center, o.kind, o == campaign.tracked, pp, h, cx, y)
+	# the tracked sabotage's structures still to charge
+	if campaign.tracked != null and campaign.tracked.has_method("markers"):
+		for at in campaign.tracked.markers():
+			_marker(at, campaign.tracked.kind, false, pp, h, cx, y)
 	if not campaign.death_case.is_empty():
 		_marker(campaign.death_case.position, "case", false, pp, h, cx, y)
 	if campaign.get("events") != null:
@@ -108,6 +112,32 @@ func _draw_compass() -> void:
 			_alert(a, pp, h, cx, y)
 	# clock beside the compass
 	_text(Vector2(cx + COMPASS_W * 0.5 + 26, y + 19), campaign.clock.text(), 15, C_DIM)
+	if campaign.get("hazards") != null and campaign.hazards.has_method("storm_text") and campaign.hazards.storm_text() != "":
+		_text(Vector2(cx + COMPASS_W * 0.5 + 26, y + 38), campaign.hazards.storm_text(), 14, Color(1.0, 0.78, 0.45))
+	_draw_hazard(x0, y)
+
+
+## The zone hazard's state left of the compass (Frost: COLD / WARM /
+## BLIZZARD, with a snowflake or a flame mark).
+func _draw_hazard(x0: float, y: float) -> void:
+	if campaign.get("hazards") == null or not campaign.hazards.has_method("status"):
+		return
+	var st: Array = campaign.hazards.status()
+	if st.is_empty():
+		return
+	var t: String = st[0]
+	var col: Color = st[1]
+	var tw := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+	var right := x0 - 26.0
+	_text(Vector2(right - tw, y + 19), t, 15, col)
+	var c := Vector2(right - tw - 16, y + 13)
+	if t.contains("COLD"):
+		for i in 3:
+			var a := PI * i / 3.0
+			var d := Vector2(cos(a), sin(a)) * 7.0
+			draw_line(c - d, c + d, col, 2.0, true)
+	else:
+		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -8), c + Vector2(5, 3), c + Vector2(0, 7), c + Vector2(-5, 3)]), col)
 
 
 func _marker(at: Vector3, kind: String, is_tracked: bool, pp: Vector3, h: float, cx: float, y: float) -> void:
@@ -199,7 +229,7 @@ func _draw_boss_bar() -> void:
 			var px := x0 + w * i / 12.0
 			if px < x0 + w * f:
 				draw_line(Vector2(px, y), Vector2(px, y + 14), Color(0.1, 0.1, 0.1, 0.6), 2.0)
-	for m in boss.PHASES:
+	for m in (boss.phase_marks() if boss.has_method("phase_marks") else boss.PHASES):
 		var px := x0 + w * float(m)
 		var passed := f <= float(m)
 		draw_line(Vector2(px, y - 5), Vector2(px, y + 19), C_ACCENT if not passed else Color(C_ACCENT.r, C_ACCENT.g, C_ACCENT.b, 0.35), 2.0)
@@ -214,13 +244,34 @@ func _draw_radio() -> void:
 	if campaign.radio.is_empty():
 		return
 	var line: Array = campaign.radio[0]
-	var y := size.y * 0.84
 	var a := clampf(campaign.radio_t, 0.0, 1.0)
-	var w := minf(size.x * 0.7, 900.0)
-	draw_rect(Rect2(size.x * 0.5 - w * 0.5, y - 44, w, 64), Color(0.02, 0.05, 0.03, 0.6 * a))
+	# between the radar and the weapon panel (each ~400 px from its edge);
+	# long lines wrap instead of running under the weapon panel
+	var w := clampf(size.x - 820.0, 420.0, 900.0)
+	var rows := _wrap(str(line[1]), 19, w - 40.0)
+	var bottom := size.y * 0.84 + 20.0
+	var top := bottom - 40.0 - 24.0 * rows.size()
+	draw_rect(Rect2(size.x * 0.5 - w * 0.5, top, w, bottom - top), Color(0.02, 0.05, 0.03, 0.6 * a))
 	if str(line[0]) != "":
-		_text(Vector2(0, y - 18), "RADIO  ·  " + str(line[0]).to_upper(), 14, Color(C_ACCENT.r, C_ACCENT.g, C_ACCENT.b, a), HORIZONTAL_ALIGNMENT_CENTER, size.x)
-	_text(Vector2(0, y + 6), str(line[1]), 19, Color(C_TEXT.r, C_TEXT.g, C_TEXT.b, a), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+		_text(Vector2(0, top + 26), "RADIO  ·  " + str(line[0]).to_upper(), 14, Color(C_ACCENT.r, C_ACCENT.g, C_ACCENT.b, a), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+	for i in rows.size():
+		_text(Vector2(0, top + 50 + 24 * i), rows[i], 19, Color(C_TEXT.r, C_TEXT.g, C_TEXT.b, a), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+
+
+## `t` split into lines no wider than `width` at font size `sz`.
+func _wrap(t: String, sz: int, width: float) -> PackedStringArray:
+	var out := PackedStringArray()
+	var cur := ""
+	for word in t.split(" ", false):
+		var next := word if cur == "" else cur + " " + word
+		if cur != "" and font.get_string_size(next, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > width:
+			out.append(cur)
+			cur = word
+		else:
+			cur = next
+	if cur != "":
+		out.append(cur)
+	return out
 
 
 ## Salvage (carried and banked) and cores above the weapon panel, then the

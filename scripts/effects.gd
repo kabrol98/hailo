@@ -171,11 +171,15 @@ static func explode(node: Node, pos: Vector3, radius: float, damage: float, kind
 			continue
 		if n.has_method("is_alive") and not n.is_alive():
 			continue
+		# the player's own blasts spare the player's sentry turret (campaign)
+		if n.is_in_group("ally") and source != null and is_instance_valid(source) and source.is_in_group("player"):
+			continue
 		var center: Vector3 = (n as Node3D).global_position + Vector3.UP * 0.8
 		var d := center.distance_to(pos)
 		if d > radius + 0.5:
 			continue
-		var q := PhysicsRayQueryParameters3D.create(pos + Vector3.UP * 0.3, center, 1)
+		# 16: the campaign's shield dome shelters what's inside from blasts
+		var q := PhysicsRayQueryParameters3D.create(pos + Vector3.UP * 0.3, center, 1 | 16)
 		if n is CollisionObject3D:
 			q.exclude = [(n as CollisionObject3D).get_rid()]
 		var hit := space.intersect_ray(q)

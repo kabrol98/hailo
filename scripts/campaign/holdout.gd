@@ -13,7 +13,10 @@ extends "res://scripts/campaign/objective.gd"
 ## drop. Fast travel is blocked while it runs.
 ##
 ## Spec (from the zone script's holdouts()):
-##   {id, title, center: Vector3, radius, waves, breaches, tier, outpost}
+##   {id, title, center: Vector3, radius, waves, breaches, tier, outpost,
+##    breach_points: [Vector3] (optional: where the waves come in, instead
+##    of `breaches` spots evenly round the ring; for a yard where the ring
+##    leaves no room to walk round the building)}
 
 signal started(h: Node)
 
@@ -32,6 +35,7 @@ var waves: Node
 var waves_done := 0
 var walls: Array = []
 var breaches: Array = []
+var breach_points: Array = []
 var _near := false
 ## > 0 while waiting for the confirming press
 var _confirm_t := 0.0
@@ -50,6 +54,7 @@ func _init() -> void:
 func _build(spec: Dictionary) -> void:
 	wave_count = int(spec.get("waves", 3))
 	breach_count = int(spec.get("breaches", 4))
+	breach_points = spec.get("breach_points", [])
 	_beacon()
 
 
@@ -261,6 +266,8 @@ func _raise_walls() -> void:
 	for i in breach_count:
 		var a := TAU * (float(i) + 0.5) / breach_count
 		var bp := center + Vector3(cos(a), 0, sin(a)) * (radius - 4.0)
+		if not breach_points.is_empty():
+			bp = breach_points[i % breach_points.size()]
 		breaches.append(Vector3(bp.x, arena.height_at(bp.x, bp.z), bp.z))
 	for i in n:
 		var a := TAU * i / n

@@ -602,14 +602,16 @@ func _barrels() -> void:
 # ---------------------------------------------------------------- landmarks
 
 ## The frozen lake: one disc of cracked, glossy ice with snow on the shore.
-func _lake() -> void:
-	_deco_mesh(m_cyl, mats.ice, Vector3(LAKE.x, ICE_Y, LAKE.y), Vector3(LAKE_R.x * 1.08, 0.02, LAKE_R.y * 1.08), Vector3.ZERO, null, false)
+## (The campaign's Frost zone builds it at its own spot: `c`, `r`, and the
+## ship frozen into it at `ship` / `ship_yaw`.)
+func _lake(c := LAKE, r := LAKE_R, ship := SHIP, ship_yaw := SHIP_YAW) -> void:
+	_deco_mesh(m_cyl, mats.ice, Vector3(c.x, ICE_Y, c.y), Vector3(r.x * 1.08, 0.02, r.y * 1.08), Vector3.ZERO, null, false)
 	# pressure ridges: slabs of lake ice pushed up along a few cracks
 	for k in 26:
 		var a := rng.randf() * TAU
-		var r := rng.randf_range(0.35, 0.9)
-		var p := LAKE + Vector2(cos(a) * LAKE_R.x, sin(a) * LAKE_R.y) * r
-		var sl := _ship_local(Vector3(p.x, 0, p.y))
+		var rr := rng.randf_range(0.35, 0.9)
+		var p := c + Vector2(cos(a) * r.x, sin(a) * r.y) * rr
+		var sl := _ship_local(Vector3(p.x, 0, p.y), ship, ship_yaw)
 		if absf(sl.x) < 6.5 and absf(sl.z) < 16.0:
 			continue
 		var s := Vector3(rng.randf_range(0.5, 1.2), rng.randf_range(0.2, 0.45), rng.randf_range(0.4, 0.9))
@@ -617,21 +619,22 @@ func _lake() -> void:
 			Vector3(rng.randf_range(-0.5, 0.5), rng.randf() * TAU, rng.randf_range(-0.5, 0.5)))
 
 
-func _ship_local(w: Vector3) -> Vector3:
-	return Basis(Vector3.UP, SHIP_YAW).inverse() * (w - SHIP)
+func _ship_local(w: Vector3, ship := SHIP, ship_yaw := SHIP_YAW) -> Vector3:
+	return Basis(Vector3.UP, ship_yaw).inverse() * (w - ship)
 
 
 ## An icebreaker frozen in at the lake's edge, bow towards the station. A
-## gangway on the north side leads up to the deck.
-func _ship() -> void:
-	var b := Basis(Vector3.UP, SHIP_YAW)
-	var yaw := Vector3(0, SHIP_YAW, 0)
-	var base := Vector3(SHIP.x, ICE_Y, SHIP.z)
+## gangway on the north side leads up to the deck. (The Frost zone builds it
+## at its own `at` / `ship_yaw`.)
+func _ship(at := SHIP, ship_yaw := SHIP_YAW) -> void:
+	var b := Basis(Vector3.UP, ship_yaw)
+	var yaw := Vector3(0, ship_yaw, 0)
+	var base := Vector3(at.x, ICE_Y, at.z)
 	var beam := 7.0
 	var length := 20.0
 	var hh := 4.9
 	var deck := base.y - 1.0 + hh
-	_occupy(Vector2(SHIP.x, SHIP.z), Vector2(13, 6))
+	_occupy(Vector2(at.x, at.z), Vector2(13, 6))
 	_box(Vector3(beam, hh, length), base + b * Vector3(0, hh / 2 - 1.0, 0), mats.hull, yaw)
 	# raked bow and a rounded stern
 	var bs := beam / sqrt(2.0)
@@ -692,9 +695,8 @@ func _ship() -> void:
 
 
 ## Fuel depot: a Quonset hangar, tanks on cradles, a burnt-out snowcat and
-## one tipped on its side.
-func _depot() -> void:
-	var c := DEPOT
+## one tipped on its side. (The Frost zone builds it at its own `c`.)
+func _depot(c := DEPOT) -> void:
 	_occupy(Vector2(c.x, c.z), Vector2(11, 11))
 	# half-buried arched hangar
 	var hut := c + Vector3(5.0, 0, -5.0)
@@ -737,9 +739,8 @@ func _depot() -> void:
 
 
 ## Radio mast field: masts of several heights on guy wires, equipment huts
-## and a big ground-station dish.
-func _mast_field() -> void:
-	var c := MASTS
+## and a big ground-station dish. (The Frost zone builds it at its own `c`.)
+func _mast_field(c := MASTS) -> void:
 	_occupy(Vector2(c.x, c.z), Vector2(11, 11))
 	var spots := [Vector3(-6, 0, -5), Vector3(5, 0, -7), Vector3(-7, 0, 6), Vector3(7, 0, 4), Vector3(0, 0, -1)]
 	var hs := [16.0, 20.0, 12.0, 14.0, 24.0]
@@ -763,8 +764,9 @@ func _mast_field() -> void:
 
 ## The Thorn seed: an alien pod that came down in the ice and froze in,
 ## still glowing through the shards around it. Its cache grows beside it.
-func _seed() -> void:
-	var c := SEED
+## (The Frost zone builds it at its own `at`.)
+func _seed(at := SEED) -> void:
+	var c := at
 	c.y = height_at(c.x, c.z)
 	_occupy(Vector2(c.x, c.z), Vector2(9, 9))
 	var body := StaticBody3D.new()

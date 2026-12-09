@@ -17,6 +17,18 @@ extends RefCounted
 ## explosive), beam (hold to charge, then a hitscan beam), sticky_lob (a lob
 ## that sticks to what it hits and bursts after "fuse" s; the campaign's
 ## Brood Launcher, which wave mode never hands out).
+##
+## Campaign-only weapons (bought at an outpost terminal or dropped by a boss;
+## not in RACK or ENEMY_WEAPON, so wave mode never hands them out):
+##   flame - the Incinerator: while held, burns everything in a "range" m
+##           cone of "cone" degrees (half-angle) for "damage" a tick plus a
+##           burn of "burn_dps" for "burn_time" s; runs on a fuel tank.
+##   rail  - the RG-2 Railgun: hold to charge, release to fire a slug that
+##           passes through up to "pierce" enemies.
+##   spin_up (hitscan) - the Mauler: "charge_time" s of spin before it fires,
+##           and the player walks at "fire_slow" of the pace while it spins.
+##   chain (beam) - the Hive Lance: the beam jumps on to "chain" more enemies
+##           within "chain_range" m, each for "chain_mult" of the last hit.
 
 const Shaders = preload("res://scripts/shaders.gd")
 const ModelKit = preload("res://scripts/model_kit.gd")
@@ -98,6 +110,32 @@ const DEFS := {
 		"sfx": "mortar", "sfx_pitch": 1.3, "color": Color(0.75, 1.0, 0.25), "flash": Color(0.7, 1.0, 0.35),
 		"glow": Color(0.75, 1.0, 0.25), "skin": Color(0.3, 0.15, 0.2),
 		"blurb": "The Brood Mother's gift. Spores stick to whatever they hit and burst 1.5 s later."},
+	"hive_lance": {"name": "HIVE LANCE", "short": "HIVE LANCE", "family": "alien", "mode": "beam",
+		"kind": "plasma", "auto": false, "rate": 0.8, "damage": 100.0, "charge_time": 0.6,
+		"chain": 2, "chain_range": 12.0, "chain_mult": 0.7, "drain": 0.07, "signature": true,
+		"spread": 0.03, "aim_spread": 0.0006, "recoil": 0.05, "zoom": 28.0,
+		"sfx": "lancer_fire", "sfx_pitch": 0.8, "color": Color(0.75, 0.35, 1.0), "flash": Color(0.8, 0.4, 1.0),
+		"glow": Color(0.7, 0.3, 1.0), "skin": Color(0.16, 0.1, 0.22),
+		"blurb": "The Lancer Spire's beam. Hold to charge; it arcs on to two more enemies."},
+	# ---------------------------------------------------------------- campaign (terminal purchases)
+	"incinerator": {"name": "INCINERATOR", "short": "INCINERATOR", "family": "human", "mode": "flame",
+		"kind": "fire", "auto": true, "rate": 0.1, "damage": 7.0, "range": 8.0, "cone": 16.0,
+		"burn_dps": 8.0, "burn_time": 3.0, "drain": 0.007, "noise": 30.0,
+		"spread": 0.0, "aim_spread": 0.0, "recoil": 0.002, "zoom": 70.0,
+		"sfx": "overheat", "sfx_pitch": 1.6, "sfx_vol": -6.0, "color": Color(1.0, 0.5, 0.12), "flash": Color(1.0, 0.55, 0.2),
+		"blurb": "An 8 m flame cone. Whatever it touches burns for 3 s. Runs on a fuel tank."},
+	"railgun": {"name": "RG-2 RAILGUN", "short": "RAILGUN", "family": "human", "mode": "rail",
+		"kind": "ballistic", "auto": false, "rate": 0.9, "damage": 140.0, "charge_time": 0.8, "pierce": 4,
+		"mag": 4, "start_reserve": 12, "max_reserve": 24, "reload": 2.8,
+		"spread": 0.03, "aim_spread": 0.0, "recoil": 0.07, "zoom": 30.0,
+		"sfx": "rifle", "sfx_pitch": 0.45, "sfx_vol": 4.0, "color": Color(0.35, 0.85, 1.0), "flash": Color(0.4, 0.85, 1.0),
+		"blurb": "Hold to charge, release: a 140-damage slug through up to four enemies."},
+	"mauler": {"name": "MAULER", "short": "MAULER", "family": "human", "mode": "hitscan",
+		"kind": "ballistic", "auto": true, "rate": 0.055, "damage": 10.0, "spin_up": true, "charge_time": 0.6,
+		"fire_slow": 0.45, "mag": 100, "start_reserve": 200, "max_reserve": 400, "reload": 4.2,
+		"spread": 0.045, "aim_spread": 0.03, "recoil": 0.005, "zoom": 66.0,
+		"sfx": "rifle", "sfx_pitch": 0.85, "sfx_vol": -2.0, "tracer": 0.5, "flash": Color(1.0, 0.75, 0.4),
+		"blurb": "Rotary cannon: a 100-round belt after a 0.6 s spin-up. You walk slowly while it spins."},
 }
 
 const START := ["carbine", "sidearm"]
@@ -242,6 +280,8 @@ static func model(id: String) -> Node3D:
 		g.position = d.kit[3]
 		root.add_child(g)
 		root.set_meta("muzzle", g.position + ModelKit.gun_muzzle(g))
+	elif d.family == "human" and id in ["incinerator", "railgun", "mauler"]:
+		root = _campaign_proc(id)
 	elif d.family == "human":
 		root = _human_proc(id)
 	else:
@@ -332,6 +372,62 @@ static func _alien(id: String) -> Node3D:
 				_part(r, "cone", dark, Vector3(0.09 * s, 0.05, -0.02), Vector3(0.025, 0.12, 0.025), Vector3(0.9, 0, 0.4 * s))
 			_part(r, "cap", dark, Vector3(0, -0.12, 0.04), Vector3(0.055, 0.07, 0.055), Vector3(0.3, 0, 0))
 			muzzle = Vector3(0, 0.01, -0.45)
+		"hive_lance":
+			# a lancer's spine grown long, with three glowing nodes and a forked tip
+			_part(r, "cap", skin, Vector3(0, 0, -0.32), Vector3(0.075, 0.5, 0.075), Vector3(PI / 2, 0, 0))
+			for i in 3:
+				_part(r, "sph", glow, Vector3(0, 0.05, -0.12 - i * 0.18), Vector3.ONE * (0.05 - i * 0.008))
+			for s in [-1.0, 1.0]:
+				_part(r, "cone", dark, Vector3(0.035 * s, 0, -0.78), Vector3(0.02, 0.16, 0.02), Vector3(-PI / 2, 0, -0.25 * s))
+				_part(r, "box", dark, Vector3(0.05 * s, 0.0, -0.2), Vector3(0.05, 0.012, 0.22), Vector3(0, 0.25 * s, 0))
+			_part(r, "sph", glow, Vector3(0, 0, -0.8), Vector3.ONE * 0.06)
+			_part(r, "cap", dark, Vector3(0, -0.09, 0.0), Vector3(0.045, 0.065, 0.045), Vector3(0.3, 0, 0))
+			muzzle = Vector3(0, 0, -0.84)
 	r.set_meta("muzzle", muzzle)
 	r.set_meta("glow_mat", glow)
+	return r
+
+
+## The campaign's bought weapons, built from primitives with or without the
+## asset packs: a fuel tank and nozzle, a rail frame with coils, a barrel cluster.
+static func _campaign_proc(id: String) -> Node3D:
+	var r := Node3D.new()
+	var gun := _std(Color(0.17, 0.18, 0.19), 0.4, 0.7)
+	var grip := _std(Color(0.07, 0.07, 0.07), 0.85)
+	var muzzle := Vector3.ZERO
+	match id:
+		"incinerator":
+			var tank := _std(Color(0.62, 0.16, 0.08), 0.5, 0.3)
+			_part(r, "box", gun, Vector3(0, 0, -0.2), Vector3(0.07, 0.09, 0.36))
+			_part(r, "cyl", tank, Vector3(0, -0.09, -0.16), Vector3(0.09, 0.24, 0.09), Vector3(PI / 2, 0, 0))
+			_part(r, "cyl", gun, Vector3(0, 0.02, -0.5), Vector3(0.035, 0.28, 0.035), Vector3(PI / 2, 0, 0))
+			_part(r, "cyl", gun, Vector3(0, 0.02, -0.65), Vector3(0.055, 0.04, 0.055), Vector3(PI / 2, 0, 0))
+			_part(r, "sph", _glow(Color(1.0, 0.45, 0.1), 3.0), Vector3(0, -0.01, -0.67), Vector3.ONE * 0.02)
+			_part(r, "box", grip, Vector3(0, -0.11, 0.0), Vector3(0.045, 0.16, 0.06), Vector3(0.25, 0, 0))
+			_part(r, "box", grip, Vector3(0, -0.08, -0.38), Vector3(0.04, 0.12, 0.05), Vector3(-0.2, 0, 0))
+			muzzle = Vector3(0, 0.02, -0.68)
+		"railgun":
+			var coil := _glow(Color(0.3, 0.8, 1.0), 2.5)
+			_part(r, "box", gun, Vector3(0, 0, -0.15), Vector3(0.07, 0.1, 0.4))
+			for s in [-1.0, 1.0]:
+				_part(r, "box", gun, Vector3(0.028 * s, 0.01, -0.6), Vector3(0.014, 0.05, 0.62))
+			for i in 4:
+				_part(r, "tor", coil, Vector3(0, 0.01, -0.4 - i * 0.12), Vector3.ONE * 0.06, Vector3(PI / 2, 0, 0))
+			_part(r, "box", grip, Vector3(0, -0.11, -0.02), Vector3(0.045, 0.16, 0.06), Vector3(0.25, 0, 0))
+			_part(r, "box", grip, Vector3(0, -0.02, 0.15), Vector3(0.05, 0.08, 0.2))
+			_part(r, "cyl", grip, Vector3(0, 0.08, -0.12), Vector3(0.045, 0.18, 0.045), Vector3(PI / 2, 0, 0))
+			muzzle = Vector3(0, 0.01, -0.92)
+		"mauler":
+			var olive := _std(Color(0.25, 0.28, 0.17), 0.7, 0.1)
+			_part(r, "box", olive, Vector3(0, 0, -0.12), Vector3(0.12, 0.13, 0.34))
+			for i in 6:
+				var a := TAU * i / 6.0
+				_part(r, "cyl", gun, Vector3(cos(a) * 0.032, 0.01 + sin(a) * 0.032, -0.5), Vector3(0.02, 0.44, 0.02), Vector3(PI / 2, 0, 0))
+			for z in [-0.34, -0.66]:
+				_part(r, "cyl", gun, Vector3(0, 0.01, z), Vector3(0.1, 0.03, 0.1), Vector3(PI / 2, 0, 0))
+			_part(r, "box", _std(Color(0.55, 0.45, 0.2), 0.5, 0.6), Vector3(-0.08, -0.04, -0.08), Vector3(0.05, 0.08, 0.18))
+			_part(r, "box", grip, Vector3(0, -0.12, 0.0), Vector3(0.045, 0.16, 0.06), Vector3(0.25, 0, 0))
+			_part(r, "box", grip, Vector3(0, 0.1, -0.12), Vector3(0.03, 0.06, 0.16))
+			muzzle = Vector3(0, 0.01, -0.73)
+	r.set_meta("muzzle", muzzle)
 	return r

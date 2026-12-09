@@ -51,6 +51,8 @@ var _prev_best := Vector2i.ZERO
 var _orbit_t := 0.0
 
 var autotest := false
+## --zone= applies at launch only (fly_to() reloads the scene into another zone).
+static var _zone_arg_used := false
 var autotest_time := 0.0
 var autotest_limit := 90.0
 ## --test runner, autotest reporting, --shots / --showcase / --gallery / --card.
@@ -94,8 +96,9 @@ func _ready() -> void:
 			settings.values["difficulty"] = a.get_slice("=", 1)
 		elif a.begins_with("--level="):
 			settings.values["level"] = a.get_slice("=", 1)
-		elif a.begins_with("--zone="):
-			# straight into a campaign zone (its save, if there is one)
+		elif a.begins_with("--zone=") and not _zone_arg_used:
+			# straight into a campaign zone (its save, if there is one); only
+			# at launch, so a dropship flight's reload keeps its destination
 			Zones.current = a.get_slice("=", 1)
 		elif a.begins_with("--campaign-save="):
 			CampaignSave.path = a.get_slice("=", 1)
@@ -106,6 +109,7 @@ func _ready() -> void:
 			settings.values["preset"] = pn
 			for k in SettingsScript.PRESETS[pn].keys():
 				settings.values[k] = SettingsScript.PRESETS[pn][k]
+	_zone_arg_used = true
 	if hooks.card_level != "":
 		hooks.setup_card_render()
 	InputMapSetup.setup()

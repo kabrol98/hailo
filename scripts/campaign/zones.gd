@@ -30,6 +30,48 @@ const ZONES := {
 			["aerial", Vector3(-150, 70.0, 150), Vector3(20, 0.0, -20), 60.0],
 		],
 	},
+	"desert": {
+		"name": "Desert",
+		"tier": 2,
+		"level": "desert",
+		"script": "res://scripts/campaign/zones/desert.gd",
+		"views": [
+			["relay", Vector3(-20, 3.0, 40), Vector3(0, 3.0, -3)],
+			["pass", Vector3(-96, 2.0, 26), Vector3(-30, 3.0, 14)],
+			["ruins", Vector3(-8, 2.5, -112), Vector3(-30, 3.0, -142)],
+			["spire", Vector3(66, 2.0, -120), Vector3(132, 14.0, -140)],
+			["wreck", Vector3(112, 2.5, 52), Vector3(140, 2.5, 35)],
+			["pumps", Vector3(-6, 2.5, 120), Vector3(12, 3.0, 150)],
+			["landing", Vector3(-150, 2.5, 54), Vector3(-165, 2.0, 24)],
+			["aerial", Vector3(-170, 90.0, 170), Vector3(20, 0.0, -20), 60.0],
+		],
+		# over the desert level's: a dusk that doesn't drown 300 m of sand in
+		# orange haze (and dawn, its mirror)
+		"atmosphere": {
+			"dusk": {"sun_color": Color(1.0, 0.66, 0.44), "horizon": Color(0.92, 0.62, 0.44),
+				"ambient": Color(0.56, 0.5, 0.54), "fog": Color(0.64, 0.52, 0.46), "fog_density": 0.0022,
+				"fog_height_density": 0.05, "sun_scatter": 0.1, "vfog_density": 0.004, "vfog_albedo": Color(0.9, 0.8, 0.72)},
+			"day": {"fog_density": 0.0022, "vfog_density": 0.005},
+		},
+	},
+	"frost": {
+		"name": "Frost",
+		"tier": 3,
+		"level": "arctic",
+		"script": "res://scripts/campaign/zones/frost.gd",
+		"views": [
+			["array", Vector3(12, 2.0, 46), Vector3(0, 3.0, 2)],
+			["road", Vector3(4, 2.2, 150), Vector3(20, 1.5, 70)],
+			["depot", Vector3(100, 2.0, 40), Vector3(140, 3.0, 58)],
+			["masts", Vector3(118, 2.0, -100), Vector3(122, 6.0, -142)],
+			["seed", Vector3(-112, 2.0, -104), Vector3(-122, 2.0, -140)],
+			["lake", Vector3(-84, 3.0, 120), Vector3(-150, 2.0, 130)],
+			["pass", Vector3(8, 2.0, -30), Vector3(8, 2.0, -90)],
+			["convoy", Vector3(-4, 3.5, 168), Vector3(14, 1.5, 124)],
+			["rime", Vector3(-104, 3.0, 116), Vector3(-128, 3.0, 128)],
+			["aerial", Vector3(170, 80.0, 190), Vector3(-10, 0.0, -10), 60.0],
+		],
+	},
 }
 
 
