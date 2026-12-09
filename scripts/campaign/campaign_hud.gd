@@ -21,7 +21,7 @@ const KIND_COLORS := {
 	"hive": Color(1.0, 0.3, 0.6), "holdout": Color(1.0, 0.6, 0.2), "uplink": Color(0.35, 0.85, 1.0),
 	"nest": Color(1.0, 0.45, 0.3), "pod": Color(0.6, 1.0, 0.3), "cache": Color(1.0, 0.8, 0.35),
 	"intel": Color(0.95, 0.95, 0.9), "outpost": Color(0.45, 1.0, 0.55), "case": Color(1.0, 0.85, 0.3),
-	"apex": Color(1.0, 0.2, 0.25), "sabotage": Color(1.0, 0.5, 0.15),
+	"apex": Color(1.0, 0.2, 0.25), "sabotage": Color(1.0, 0.5, 0.15), "escort": Color(0.45, 0.95, 0.85),
 	# world events (events.gd alerts())
 	"alert": Color(1.0, 0.25, 0.2), "fallen": Color(1.0, 0.35, 0.3), "hunt": Color(1.0, 0.7, 0.2),
 }
@@ -114,6 +114,30 @@ func _draw_compass() -> void:
 	_text(Vector2(cx + COMPASS_W * 0.5 + 26, y + 19), campaign.clock.text(), 15, C_DIM)
 	if campaign.get("hazards") != null and campaign.hazards.has_method("storm_text") and campaign.hazards.storm_text() != "":
 		_text(Vector2(cx + COMPASS_W * 0.5 + 26, y + 38), campaign.hazards.storm_text(), 14, Color(1.0, 0.78, 0.45))
+	_draw_hazard(x0, y)
+
+
+## The zone hazard's state left of the compass (Frost: COLD / WARM /
+## BLIZZARD, with a snowflake or a flame mark).
+func _draw_hazard(x0: float, y: float) -> void:
+	if campaign.get("hazards") == null or not campaign.hazards.has_method("status"):
+		return
+	var st: Array = campaign.hazards.status()
+	if st.is_empty():
+		return
+	var t: String = st[0]
+	var col: Color = st[1]
+	var tw := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+	var right := x0 - 26.0
+	_text(Vector2(right - tw, y + 19), t, 15, col)
+	var c := Vector2(right - tw - 16, y + 13)
+	if t.contains("COLD"):
+		for i in 3:
+			var a := PI * i / 3.0
+			var d := Vector2(cos(a), sin(a)) * 7.0
+			draw_line(c - d, c + d, col, 2.0, true)
+	else:
+		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -8), c + Vector2(5, 3), c + Vector2(0, 7), c + Vector2(-5, 3)]), col)
 
 
 func _marker(at: Vector3, kind: String, is_tracked: bool, pp: Vector3, h: float, cx: float, y: float) -> void:

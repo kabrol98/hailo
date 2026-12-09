@@ -17,8 +17,9 @@ extends "res://scripts/campaign/objective.gd"
 ##    when the fight resets)}; the boss gets the whole spec through its
 ##   configure() if it has one (the Lancer Spire reads its pylons there).
 ##
-## Bosses can tailor the texts: intro_hint, retreat_text, phase_banner(p)
-## -> [title, line], objective_text() for the tracker, phase_marks() for
+## Bosses can tailor the texts: intro_hint, retreat_text (or retreat_text()),
+## phase_banner(p) or banner(p) -> [title, line] (banner(0) is the intro),
+## objective_text() or step_text() for the tracker, phase_marks() for
 ## the boss bar and bot_spot() (where the autotest bot fights from).
 ## weaken() (a sabotage, campaign/sabotage.gd) sets the boss's `weakened`.
 
@@ -92,7 +93,7 @@ func tick(_dt: float) -> void:
 			_engage()
 	elif d > LEASH:
 		print("APEX %s RESET: the player left (%.0f m)" % [id, d])
-		var rt = boss.get("retreat_text")
+		var rt = boss.retreat_text() if boss.has_method("retreat_text") else boss.get("retreat_text")
 		player.notify(str(rt) if rt != null else "%s RETREATS TO HER NEST" % str(boss.boss_name))
 		reset()
 
@@ -105,8 +106,13 @@ func _engage() -> void:
 	boss.engage()
 	print("APEX %s FIGHT STARTS" % id)
 	if campaign != null and campaign.main != null and campaign.main.hud != null:
-		var hint = boss.get("intro_hint")
-		campaign.main.hud.show_banner(str(boss.boss_name), str(hint) if hint != null else "Burst her egg sacs to crack her armour", 4.0)
+		var b: Array = []
+		if boss.has_method("banner"):
+			b = boss.banner(0)
+		else:
+			var hint = boss.get("intro_hint")
+			b = [str(boss.boss_name), str(hint) if hint != null else "Burst her egg sacs to crack her armour"]
+		campaign.main.hud.show_banner(str(b[0]), str(b[1]), 4.0)
 
 
 func _reset() -> void:
@@ -156,9 +162,9 @@ func _on_spawned(e: Node) -> void:
 func _on_phase(p: int) -> void:
 	if campaign == null or campaign.main == null or campaign.main.hud == null:
 		return
-	if boss != null and is_instance_valid(boss) and boss.has_method("phase_banner"):
-		var b: Array = boss.phase_banner(p)
-		if not b.is_empty():
+	if boss != null and is_instance_valid(boss) and (boss.has_method("phase_banner") or boss.has_method("banner")):
+		var b: Array = boss.phase_banner(p) if boss.has_method("phase_banner") else boss.banner(p)
+		if b.size() == 2:
 			campaign.main.hud.show_banner(str(b[0]), str(b[1]), 3.0)
 		return
 	if p == 1:
@@ -180,6 +186,8 @@ func step_text() -> String:
 		return "Enter the arena"
 	if boss.has_method("objective_text"):
 		return boss.objective_text()
+	if boss.has_method("step_text"):
+		return boss.step_text()
 	if boss.armoured():
 		return "Burst the egg sacs: %d left" % boss.sacs_left()
 	return "Kill %s: %d%%" % [str(boss.boss_name).to_lower().capitalize(), int(ceil(boss.health_frac() * 100.0))]
@@ -218,5 +226,5 @@ func _on_complete(loading: bool) -> void:
 ## "Brood Mother" from "THE BROOD MOTHER".
 func _short_name() -> String:
 	var n := str(boss.boss_name) if boss != null and is_instance_valid(boss) else title
-	n = n.to_lower().capitalize()
+	n = n.get_slice(",", 0).to_lower().capitalize()
 	return n.trim_prefix("The ")

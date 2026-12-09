@@ -18,6 +18,9 @@
 #   --level=a,b      only these levels (default: every id in Levels.ORDER)
 #   --only=REGEX     only jobs whose name matches (e.g. --only=navtest)
 #   -j N             parallel Godot processes (default 4)
+#   --shard=I/N      only every Nth job, starting at the Ith (CI splits the
+#                    full suite over N runners this way; the script check
+#                    runs in shard 1)
 #   --list           print the jobs and exit
 #
 # Env: GODOT (binary; default: `godot` on PATH, else /Applications/Godot.app),
@@ -76,6 +79,7 @@ fi
 suite=quick
 levels=""
 only=""
+shard=""
 jobs=4
 list=0
 while [ $# -gt 0 ]; do
@@ -83,6 +87,7 @@ while [ $# -gt 0 ]; do
 		quick|full) suite=$1 ;;
 		--level=*) levels=$(echo "${1#*=}" | tr ',' ' ') ;;
 		--only=*) only=${1#*=} ;;
+		--shard=*) shard=${1#*=} ;;
 		-j) shift; jobs=$1 ;;
 		-j*) jobs=${1#-j} ;;
 		--list) list=1 ;;
@@ -146,30 +151,50 @@ for z in $zones; do
 		add "eventtest-$z" 300 'EVENTTEST DONE: 0 failure' "$BOT --test=eventtest --zone=$z --at=landing --clock=0.495"
 	fi
 	# zone-specific jobs go here, one block per zone
-	# (hold_secs: game seconds for bot-holdout; a 5-wave capstone needs more)
-	hold_secs=360
+	# (hold_secs / hold_limit: game seconds and wall-clock limit for
+	# bot-holdout, loop_secs / loop_limit the same for the loop jobs; a
+	# 5-wave capstone and a bigger zone need more)
+	hold_secs=360; hold_limit=300; loop_secs=2400; loop_limit=600
 	if [ "$z" = desert ]; then
 		# sandstorms, sabotage and the Lancer Spire
 		add "desertsystems-$z" 300 'DESERTSYSTEMS DONE: 0 failure' "$BOT --test=desertsystems --zone=$z --at=landing"
-		hold_secs=640
+		hold_secs=640; hold_limit=450
+	fi
+	if [ "$z" = frost ]; then
+		# Frost's own systems: the escort objective, the cold and blizzards,
+		# and Rime (plates, weak points, shockwaves, mortars, leash, payout)
+		add "frosttest-$z" 300 'FROSTTEST DONE: 0 failure' "$BOT --test=frosttest --zone=$z --at=landing"
+		# a tier-3 capstone is five waves from wave 7 (~150 Thorn): the bot
+		# needs 10-15 game-minutes for it
+		hold_secs=1000; hold_limit=600
+		# and its 22 objectives (two escorts, three hives, Rime) 40-55 of them
+		loop_secs=4800; loop_limit=1500
 	fi
 	add "bot-hive-$z" 300 'AUTOTEST DONE: .*kills=[1-9]' "$BOT --autotest --godmode --zone=$z --at=hive_approach --track=hive.ruins --seconds=240"
 	# the campaign from the start: the bot follows the tracked objective
 	add "campaign-bot-$z" 300 'AUTOTEST DONE: .*objectives=[1-9]' "$BOT --autotest --godmode --zone=$z --seconds=300"
 	if [ "$suite" = full ]; then
+		long_secs=$(( loop_secs > 3600 ? loop_secs : 3600 ))
 		# the whole zone: every objective done within 40 game-minutes (the
 		# run ends when they are; ~90 s here)
-		add "campaign-loop-$z" 600 'AUTOTEST DONE: .*zone_done=true' "$BOT --autotest --godmode --zone=$z --seconds=2400"
+		add "campaign-loop-$z" $loop_limit 'AUTOTEST DONE: .*zone_done=true' "$BOT --autotest --godmode --zone=$z --seconds=$loop_secs"
 		# the same from just before the first dusk (the First Night at home),
 		# and from nightfall with every random event certain (a counterattack,
 		# a night hunt, pod drops) and the First Night already played
-		add "campaign-night-$z" 600 'AUTOTEST DONE: .*zone_done=true' "$BOT --autotest --godmode --zone=$z --clock=0.499 --seconds=3600"
-		add "campaign-events-$z" 600 'AUTOTEST DONE: .*zone_done=true' "$BOT --autotest --godmode --zone=$z --clock=0.599 --event-odds=1 --no-first-night --seconds=3600"
+		add "campaign-night-$z" $loop_limit 'AUTOTEST DONE: .*zone_done=true' "$BOT --autotest --godmode --zone=$z --clock=0.499 --seconds=$long_secs"
+		add "campaign-events-$z" $loop_limit 'AUTOTEST DONE: .*zone_done=true' "$BOT --autotest --godmode --zone=$z --clock=0.599 --event-odds=1 --no-first-night --seconds=$long_secs"
 	fi
-	add "bot-holdout-$z" 300 'HOLDOUT .* COMPLETE' "$BOT --autotest --godmode --zone=$z --at=holdout --holdout --seconds=$hold_secs"
+	add "bot-holdout-$z" $hold_limit 'HOLDOUT .* COMPLETE' "$BOT --autotest --godmode --zone=$z --at=holdout --holdout --seconds=$hold_secs"
 done
 if [ -n "$only" ]; then
 	grep -E "^[^	]*($only)" "$spec" > "$spec.f"; mv "$spec.f" "$spec"
+fi
+if [ -n "$shard" ]; then
+	si=${shard%/*}; sn=${shard#*/}
+	case "$si$sn" in *[!0-9]*|"") echo "test.sh: --shard wants I/N, e.g. 1/3" >&2; exit 2 ;; esac
+	# round robin: a zone's loop, night and events runs (the long ones) land
+	# in different shards
+	awk -v i="$si" -v n="$sn" '(NR - 1) % n == i - 1' "$spec" > "$spec.s"; mv "$spec.s" "$spec"
 fi
 n=$(wc -l < "$spec" | tr -d ' ')
 
@@ -205,7 +230,7 @@ fi
 # Script check runs alongside the Godot jobs.
 fail=0
 ran_scripts=0
-if [ -z "$only" ] || echo scripts | grep -qE "$only"; then
+if { [ -z "$only" ] || echo scripts | grep -qE "$only"; } && { [ -z "$shard" ] || [ "${shard%/*}" = 1 ]; }; then
 	mkdir -p "$ROOT/build/test-home/scripts"
 	( HOME="$ROOT/build/test-home/scripts" tools/ci/check_scripts.sh > "$LOG_DIR/scripts.out" 2>&1; echo $? > "$LOG_DIR/scripts.rc" ) &
 	scripts_pid=$!

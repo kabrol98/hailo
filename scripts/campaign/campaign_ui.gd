@@ -236,6 +236,12 @@ class MapView extends Control:
 			var col: Color = CampaignHud.KIND_COLORS.get(o.kind, Color.WHITE)
 			if o.is_complete():
 				col = Color(col.r, col.g, col.b, 0.4)
+			if o.get("road") is Array and not o.road.is_empty():
+				# an escort's road
+				var line := PackedVector2Array()
+				for p in o.road:
+					line.append(_to_map(p, r))
+				draw_polyline(line, Color(col.r, col.g, col.b, col.a * 0.6), 2.0, true)
 			draw_colored_polygon(PackedVector2Array([c + Vector2(0, -8), c + Vector2(8, 0), c + Vector2(0, 8), c + Vector2(-8, 0)]), col)
 			if o == campaign.tracked:
 				draw_arc(c, 14.0, 0, TAU, 24, CampaignHud.C_TRACK, 2.5, true)
