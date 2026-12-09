@@ -5,7 +5,8 @@ extends "res://scripts/campaign/objective.gd"
 ##
 ## Full alert: once any garrison member has been fighting for FULL_ALERT_TIME
 ## seconds the whole garrison joins in and each live pod releases an enemy
-## every POD_INTERVAL s (at most POD_MAX alive from pods). With the heart down
+## every POD_INTERVAL s (at most pod_max() alive from pods: POD_MAX by the
+## difficulty's wave size). With the heart down
 ## and only a few enemies left, the stragglers come for the player. Breaking
 ## the heart before full alert is the unseen bonus (+50% salvage, later).
 ##
@@ -37,6 +38,7 @@ signal released(e: Node)
 
 const HivePart = preload("res://scripts/campaign/hive_part.gd")
 const EnemyScript = preload("res://scripts/enemy.gd")
+const Difficulty = preload("res://scripts/difficulty.gd")
 
 const FULL_ALERT_TIME := 5.0
 const POD_INTERVAL := 20.0
@@ -200,7 +202,7 @@ func tick(dt: float) -> void:
 			_go_full_alert()
 	elif not weakened and not pods.is_empty() and player != null and _flat(player.global_position) < radius + 60.0:
 		_pod_t -= dt
-		if _pod_t <= 0.0 and pod_enemies.size() < POD_MAX:
+		if _pod_t <= 0.0 and pod_enemies.size() < pod_max():
 			_pod_t = POD_INTERVAL
 			_release(pods[_pod_i % pods.size()])
 			_pod_i += 1
@@ -248,6 +250,12 @@ func _go_full_alert() -> void:
 	var at: Vector3 = player.global_position if player != null else center
 	for sq in squads:
 		sq.alert_all(at)
+
+
+## Pod enemies alive at once: POD_MAX scaled like a wave's size by the
+## difficulty (3 on easy, 4 normal, 5 hard, 6 nightmare).
+static func pod_max() -> int:
+	return roundi(POD_MAX * Difficulty.v("wave"))
 
 
 func _release(pod: Node) -> void:
