@@ -579,7 +579,9 @@ scripts/campaign/save.gd      campaign save (user://campaign.cfg + .bak, version
 scripts/campaign/campaign_hud.gd  compass, clock, prompts, radio lines, fades
 scripts/campaign/campaign_ui.gd   campaign menu, map screen, outpost terminal, campaign log (for ui.gd)
 scripts/campaign/progression.gd   the catalogue (costs, zone gates, effects), stash, loadout, mods
-scripts/campaign/gadgets.gd       gadget (motion sensor, dash) and med-injector
+scripts/campaign/gadgets.gd       gadgets (motion sensor, dash, shield dome, sentry turret, grapple-dash), Shatter Core, med-injector
+scripts/campaign/dome.gd, turret.gd  the shield dome and sentry turret those gadgets deploy
+scripts/campaign/fire.gd      burns and the incendiary grenade's burning area (Incinerator, incendiary)
 scripts/campaign/events.gd    world events: First Night, counterattacks (outposts fall), pod drops, night hunts, patrols at dawn, threat/adaptation
 scripts/campaign/blight.gd    blight per pocket: shield bonus, ground veins, spores, map overlay
 scripts/campaign/hazards.gd   biome hazards: the jungle's spore fog (halves sight both ways)
@@ -587,7 +589,7 @@ tests/zonetest.gd    zone navmesh reach + edge check (godot --headless -- --test
 tests/awaretest.gd   enemy awareness, squads, holdout, hive (godot --headless --fixed-fps 60 -- --test=awaretest --zone=<id> --at=landing)
 tests/objtest.gd     every objective type: start, complete, reset on death; outposts, fast travel, clock
 tests/savetest.gd    campaign save round trip, the v1 fixture (tests/fixtures/), backup fallback
-tests/progtest.gd    catalogue, buying, upgrades on and off, mods, gadgets, rewards, salvage case, economy save
+tests/progtest.gd    catalogue, buying, upgrades on and off, mods, gadgets, every Phase 3 item, rewards, salvage case, economy save
 tests/apextest.gd    apex hunt: start, leash and death resets, weak points, brood, phases, payout, save; sticky spores
 tests/elitetest.gd   elite modifiers, howlers and alarm spores, sentries, elite chance by tier (godot --headless --fixed-fps 60 -- --test=elitetest --zone=<id> --at=landing)
 tests/eventtest.gd   world events, waiting, blight and spore fog, and their save (godot --headless --fixed-fps 60 -- --test=eventtest --zone=jungle --at=landing --clock=0.495)
@@ -846,7 +848,18 @@ salvage (carried until you visit an outpost, dropped in a case where you die)
 and Thorn cores; hold E / X at an outpost terminal for the loadout (stash
 weapons, mods, gadget, grenade type), upgrades and waiting. Z / D-pad right
 uses the gadget, H / D-pad left a med-injector. The bot buys upgrades at each
-outpost visit (`CAMPAIGN bot bought` lines). The campaign save is
+outpost visit (`CAMPAIGN bot bought` lines).
+Later-zone items work already (the terminal sells them once their zone is
+reached): the Incinerator (8 m flame cone, 3 s burn, fuel tank), RG-2
+Railgun (hold to charge, 140 damage through four enemies), Mauler (100-round
+belt, 0.6 s spin-up, slow walk while it spins), Hive Lance (charged beam
+that arcs to two more enemies), Plasma Rounds (1.4x shield, 0.85x health
+damage), the shield dome (stops enemy fire and blasts for 6 s, not yours),
+the sentry turret (30 s, 200 HP; enemies nearer it shoot it), the
+grapple-dash (pulls you to a surface up to 25 m away), the incendiary
+grenade (4 m of fire for 6 s) and the Shatter Core (your shield breaking
+stuns enemies within 6 m for 1.5 s). None of them reach wave mode: its
+racks, drops and loadout never hand them out. The campaign save is
 `user://campaign.cfg`, so keep `HOME` isolated for manual runs too.
 The bot (`--autotest`) follows the tracked objective along the navmesh,
 respawns when it dies, and the `AUTOTEST DONE` line adds `objectives=`,

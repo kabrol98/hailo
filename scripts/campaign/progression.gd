@@ -14,6 +14,10 @@ extends RefCounted
 ##   objective that grants it ("hive", "uplink", "apex"), desc.
 ## Desert / Frost / Meridian items are listed so the terminal shows what's
 ## ahead; buying them waits for that zone (zones_reached).
+## Where the mechanics live: weapons in weapons.gd / player_combat.gd (flame,
+## rail, spin-up, the Hive Lance's chain, Plasma Rounds' shield_mult);
+## gadgets and the Shatter Core in gadgets.gd (dome.gd, turret.gd); the
+## incendiary in grenade.gd and fire.gd.
 
 const Weapons = preload("res://scripts/weapons.gd")
 const PlayerCombat = preload("res://scripts/player_combat.gd")
@@ -270,7 +274,8 @@ static func equip(c: Object, player: Node) -> void:
 ## at each outpost visit, so bot runs exercise the economy.
 static func bot_shop(c: Object) -> Array:
 	var bought: Array = []
-	var order := ["shield_cap", "shield_recharge", "med_injector", "grenade_belt", "health", "ext_mag", "reflex", "emp"]
+	var order := ["shield_cap", "shield_recharge", "med_injector", "grenade_belt", "health", "ext_mag", "reflex", "emp",
+		"ammo_pouches", "plasma_plating", "blast_plating"]
 	var again := true
 	while again:
 		again = false

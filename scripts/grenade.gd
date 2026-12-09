@@ -1,9 +1,11 @@
 extends RigidBody3D
-## Player grenade: a frag, or (campaign unlock) an EMP that strips shields
-## within EMP_RADIUS and does no health damage.
+## Player grenade: a frag, or (campaign unlocks) an EMP that strips shields
+## within EMP_RADIUS and does no health damage, or an incendiary that leaves a
+## burning patch (campaign/fire.gd Area: 4 m for 6 s).
 
 const Effects = preload("res://scripts/effects.gd")
 const Sfx = preload("res://scripts/sfx.gd")
+const Fire = preload("res://scripts/campaign/fire.gd")
 
 const EMP_RADIUS := 5.0
 
@@ -62,6 +64,8 @@ func _physics_process(delta: float) -> void:
 	if fuse <= 0.0:
 		if kind == "emp":
 			_emp()
+		elif kind == "incendiary":
+			Fire.area_at(self, global_position, thrower)
 		else:
 			Effects.explode(self, global_position, 7.0, 135.0, "explosive", thrower)
 		queue_free()

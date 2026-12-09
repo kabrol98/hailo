@@ -3,6 +3,14 @@ extends Node3D
 
 const Effects = preload("res://scripts/effects.gd")
 
+## Physics layers: 1 world, 2 player, 4 enemies, 8 grenades, 16 the shield
+## dome (stops enemy fire, not the player's), 32 the player's deployables
+## (a sentry turret: enemy fire hits it). The campaign gadgets make the last
+## two; wave mode has nothing on them.
+const DOME_LAYER := 16
+const ALLY_LAYER := 32
+const ENEMY_FIRE_MASK := 1 | 2 | DOME_LAYER | ALLY_LAYER
+
 var vel := Vector3.ZERO
 var damage := 10.0
 var kind := "plasma"
@@ -69,7 +77,7 @@ func _physics_process(delta: float) -> void:
 		vel = vel.normalized().slerp((aim - global_position).normalized(), clampf(homing * delta, 0.0, 1.0)) * spd
 	var from := global_position
 	var to := from + vel * delta
-	var mask := (1 | 4) if from_player else (1 | 2)
+	var mask := (1 | 4) if from_player else ENEMY_FIRE_MASK
 	var q := PhysicsRayQueryParameters3D.create(from, to, mask)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	if not hit.is_empty():

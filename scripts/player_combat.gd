@@ -2,7 +2,9 @@ extends RefCounted
 ## The player's weapon handling: firing (hitscan, bolts, the Spitter's charged
 ## shot, lobs, beams), ammo / battery / heat, reloading and switching, picking
 ## up and dropping weapons, frag grenades and melee. Weapon stats are in
-## weapons.gd.
+## weapons.gd. The campaign's own modes (the Incinerator's flame, the
+## Railgun's piercing slug, the Mauler's spin-up, the Hive Lance's chain and
+## Plasma Rounds' shield multiplier) only run for weapons that carry them.
 ##
 ## The loadout itself (weapons, current, reloading, grenades, ...) stays on the
 ## player, where the HUD and tests read it; this works on it through `player`.
@@ -17,11 +19,17 @@ const Decals = preload("res://scripts/decals.gd")
 const Gamepad = preload("res://scripts/gamepad.gd")
 const Weapons = preload("res://scripts/weapons.gd")
 const WeaponPickup = preload("res://scripts/weapon_pickup.gd")
+const Fire = preload("res://scripts/campaign/fire.gd")
 
 var player: CharacterBody3D
 var fire_cd := 0.0
 var grenade_cd := 0.0
 var melee_cd := 0.0
+## The Incinerator's flame particles (made on its first shot) and how long
+## they keep spraying.
+var _jet: CPUParticles3D
+var _jet_t := 0.0
+var _flame_snd := 0.0
 
 
 func _init(p: CharacterBody3D) -> void:
@@ -84,6 +92,8 @@ func update(delta: float) -> void:
 		_throw_grenade()
 	if player.in_melee and melee_cd <= 0.0:
 		_melee()
+	if _jet != null:
+		_update_jet(delta)
 	var ready: bool = fire_cd <= 0.0 and player.reloading <= 0.0 and player.switching <= 0.0 and melee_cd < 0.35
 	var in_fire: bool = player.in_fire
 	var in_fire_just: bool = player.in_fire_just
@@ -106,11 +116,14 @@ func update(delta: float) -> void:
 				w.charge = 0.0
 			elif in_fire_just and not _has_shot(w):
 				_dry_fire(w)
-		"beam":
+		"beam", "rail":
 			# hold to charge, release to fire; releasing early cancels
 			if in_fire and ready and _has_shot(w):
 				if w.charge <= 0.0:
-					Sfx.play_ui(player, "lancer_charge", -6.0, 1.4)
+					if w.mode == "rail":
+						Sfx.play_ui(player, "shield_charge", -4.0, 0.7)
+					else:
+						Sfx.play_ui(player, "lancer_charge", -6.0, 1.4)
 				w.charge += delta
 			elif w.charge > 0.0:
 				if w.charge >= w.charge_time:
@@ -118,8 +131,23 @@ func update(delta: float) -> void:
 				w.charge = 0.0
 			elif in_fire_just and not _has_shot(w):
 				_dry_fire(w)
+		"flame":
+			if in_fire and ready and _has_shot(w):
+				_fire(w)
+			elif in_fire_just and ready and not _has_shot(w):
+				_dry_fire(w)
 		_:
 			var want: bool = in_fire if w.auto else in_fire_just
+			if w.has("spin_up"):
+				# the Mauler's barrels spin up before it fires, and spin down
+				# when you let go
+				if in_fire and player.reloading <= 0.0 and player.switching <= 0.0:
+					if w.charge <= 0.0:
+						Sfx.play_ui(player, "shield_charge", -6.0, 0.6)
+					w.charge = minf(w.charge + delta, float(w.charge_time))
+				else:
+					w.charge = maxf(w.charge - delta * 1.5, 0.0)
+				want = want and w.charge >= float(w.charge_time)
 			if want and ready:
 				if _has_shot(w):
 					_fire(w)
@@ -238,7 +266,7 @@ func _fire(w: Dictionary, charged := false) -> void:
 						dmg *= clampf(1.0 - (d - w.falloff.x) / (w.falloff.y - w.falloff.x), 0.15, 1.0)
 					var c: Object = hit.collider
 					if c != null and c.has_method("take_damage"):
-						player.register_hit(c.take_damage(dmg, "ballistic", player.global_position, end))
+						player.register_hit(_hurt(c, dmg, "ballistic", end, w))
 					# no bullet holes on enemies or a (moving) campaign boss
 					if not (c is Node and ((c as Node).is_in_group("enemy") or (c as Node).is_in_group("boss"))):
 						Decals.bullet_hole(player, end, hit.normal)
@@ -304,21 +332,192 @@ func _fire(w: Dictionary, charged := false) -> void:
 			var end: Vector3 = hit.end
 			if hit.has("collider"):
 				var c: Object = hit.collider
+				var chain := int(w.get("chain", 0)) > 0 and c is Node and (c as Node).is_in_group("enemy")
 				if c != null and c.has_method("take_damage"):
 					player.register_hit(c.take_damage(w.damage, w.kind, player.global_position, end))
 				Effects.impact(player, end, hit.normal, w.color)
+				if chain:
+					_chain(w, c as Node3D, end)
 			Effects.tracer(player, mz, end, w.color, 0.12)
 			Effects.flash(player, mz, w.color, 3.0, 4.0, 0.15)
 			Gamepad.rumble(0.4, 0.6, 0.2)
+		"flame":
+			_flame(w)
+		"rail":
+			_rail(w, mz)
 	# campaign: enemies within earshot come looking (enemy.hear())
 	player.get_tree().call_group("aware", "hear", player.global_position, noise_radius(w))
 	_kick(float(w.recoil) * (2.5 if charged else 1.0))
 	player.muzzle_light.light_color = w.flash
 	player.muzzle_light.light_energy = 3.0 if w.mode == "hitscan" else 2.5
+	if w.mode == "flame":
+		# one roar every few ticks, not one per tick
+		if _flame_snd > 0.0:
+			return
+		_flame_snd = 0.3
 	Sfx.play_ui(player, w.sfx, float(w.get("sfx_vol", 0.0)) - 5.0 + (3.0 if charged else 0.0),
 		float(w.get("sfx_pitch", 1.0)) * (0.7 if charged else 1.0))
 	if Weapons.uses_mag(w) and w.ammo == 0 and w.reserve > 0:
 		_start_reload()
+
+
+## Damages `c` with a shot from `w`. Plasma Rounds (shield_mult /
+## health_mult) reach enemies through take_damage's multipliers and scale
+## the damage to anything else (a boss, a hive growth) by health_mult.
+func _hurt(c: Object, dmg: float, kind: String, at: Vector3, w: Dictionary):
+	var sm := float(w.get("shield_mult", 1.0))
+	var hm := float(w.get("health_mult", 1.0))
+	if sm == 1.0 and hm == 1.0:
+		return c.take_damage(dmg, kind, player.global_position, at)
+	if c is Node and (c as Node).is_in_group("enemy"):
+		return c.take_damage(dmg, kind, player.global_position, at, sm, hm)
+	return c.take_damage(dmg * hm, kind, player.global_position, at)
+
+
+## The Hive Lance's arc: on from `first` to up to `chain` more enemies, each
+## the nearest unhit one within chain_range of the last that it can see.
+## Returns the enemies it jumped to.
+func _chain(w: Dictionary, first: Node3D, at: Vector3) -> Array:
+	var done: Array = [first]
+	var hops: Array = []
+	var dmg := float(w.damage)
+	var space := player.get_world_3d().direct_space_state
+	for k in int(w.chain):
+		dmg *= float(w.get("chain_mult", 0.7))
+		var best: Node3D = null
+		var best_at := Vector3.ZERO
+		var best_d := float(w.get("chain_range", 12.0))
+		for e in player.get_tree().get_nodes_in_group("enemy"):
+			if e in done or not e.alive:
+				continue
+			var p: Vector3 = (e as Node3D).global_position + Vector3.UP * float(e.height) * 0.55
+			var d := p.distance_to(at)
+			if d >= best_d:
+				continue
+			if not space.intersect_ray(PhysicsRayQueryParameters3D.create(at, p, 1)).is_empty():
+				continue
+			best = e
+			best_d = d
+			best_at = p
+		if best == null:
+			break
+		done.append(best)
+		hops.append(best)
+		player.register_hit(best.take_damage(dmg, w.kind, player.global_position, best_at))
+		Effects.tracer(player, at, best_at, w.color, 0.06)
+		Effects.impact(player, best_at, Vector3.UP, w.color)
+		at = best_at
+	return hops
+
+
+## The Incinerator: everything flammable in the cone takes a tick of fire
+## and starts (or keeps) burning. Walls and cover block it. Returns what it
+## hit. `from` / `fwd` default to the camera (tests aim it themselves).
+func _flame(w: Dictionary, from := Vector3.INF, fwd := Vector3.ZERO) -> Array:
+	var camera: Camera3D = player.camera
+	if from == Vector3.INF:
+		from = camera.global_position
+		fwd = -camera.global_transform.basis.z
+	var reach := float(w.range)
+	var cone := deg_to_rad(float(w.cone))
+	var space := player.get_world_3d().direct_space_state
+	var hit_list: Array = []
+	for n in player.get_tree().get_nodes_in_group("damageable"):
+		if not Fire.flammable(n):
+			continue
+		var at: Vector3 = Fire.center(n as Node3D)
+		var rad = n.get("radius")
+		var r: float = float(rad) if rad != null else 0.5
+		var to := at - from
+		var d := to.length()
+		if d > reach + r:
+			continue
+		# within the cone, counting the target's width
+		if d > r + 0.6 and to.normalized().dot(fwd) < cos(cone + atan(r / d)):
+			continue
+		var q := PhysicsRayQueryParameters3D.create(from, at, 1, [player.get_rid()])
+		if n is CollisionObject3D:
+			q.exclude = [player.get_rid(), (n as CollisionObject3D).get_rid()]
+		if not space.intersect_ray(q).is_empty():
+			continue
+		var res = _hurt(n, float(w.damage), str(w.kind), at, w)
+		if res in ["kill", "headshot_kill"]:
+			player.register_hit(res)
+		Fire.ignite(n, float(w.burn_dps), float(w.burn_time), player)
+		hit_list.append(n)
+	if _jet == null:
+		_jet = Fire.jet()
+		player.get_parent().add_child(_jet)
+	_jet_t = 0.15
+	_update_jet(0.0)
+	return hit_list
+
+
+func _update_jet(delta: float) -> void:
+	_jet_t -= delta
+	_flame_snd -= delta
+	if not is_instance_valid(_jet):
+		_jet = null
+		return
+	_jet.emitting = _jet_t > 0.0 and player.alive
+	if _jet.emitting and player.current < player.viewmodel.muzzles.size():
+		var camera: Camera3D = player.camera
+		_jet.global_position = player.viewmodel.muzzle(player.current).global_position
+		Effects.safe_look_at(_jet, camera.global_position - camera.global_transform.basis.z * 8.0)
+
+
+## The Railgun: one slug through up to "pierce" enemies; anything else stops
+## it. Returns the colliders it hit, in order. `from` / `dir` default to the
+## camera with the weapon's spread (tests aim it themselves).
+func _rail(w: Dictionary, mz: Vector3, from := Vector3.INF, dir := Vector3.ZERO) -> Array:
+	if from == Vector3.INF:
+		var camera: Camera3D = player.camera
+		var b := camera.global_transform.basis
+		var spread := current_spread(w)
+		dir = (-b.z + b.x * randf_range(-spread, spread) + b.y * randf_range(-spread, spread)).normalized()
+		from = camera.global_position
+	var end := from + dir * 250.0
+	var exclude: Array[RID] = [player.get_rid()]
+	var pierced := 0
+	var hits: Array = []
+	var space := player.get_world_3d().direct_space_state
+	for i in 16:
+		var q := PhysicsRayQueryParameters3D.create(from, from + dir * 250.0, 1 | 4, exclude)
+		var hit := space.intersect_ray(q)
+		if hit.is_empty():
+			end = from + dir * 250.0
+			break
+		end = hit.position
+		var c: Object = hit.collider
+		hits.append(c)
+		if c != null and c.has_method("take_damage"):
+			player.register_hit(_hurt(c, float(w.damage), str(w.kind), end, w))
+		Effects.impact(player, end, hit.normal, w.color)
+		if c is CollisionObject3D and (c as Node).is_in_group("enemy"):
+			pierced += 1
+			if pierced < int(w.pierce):
+				exclude.append((c as CollisionObject3D).get_rid())
+				continue
+		elif not (c is Node and (c as Node).is_in_group("boss")):
+			Decals.bullet_hole(player, end, hit.normal)
+		break
+	Effects.tracer(player, mz, end, w.color, 0.045)
+	Effects.tracer(player, mz, end, Color(1, 1, 1), 0.015)
+	Effects.flash(player, mz, w.color, 3.0, 5.0, 0.15)
+	player.viewmodel.flash()
+	Gamepad.rumble(0.5, 0.7, 0.2)
+	return hits
+
+
+## Walking pace while the weapon in hand fires (the Mauler slows you while
+## its barrels spin); 1 for everything else.
+func move_mult() -> float:
+	if player.current < 0 or player.current >= player.weapons.size():
+		return 1.0
+	var w: Dictionary = player.weapons[player.current]
+	if w.has("fire_slow") and float(w.get("charge", 0.0)) > 0.0:
+		return float(w.fire_slow)
+	return 1.0
 
 
 func _kick(amount: float) -> void:

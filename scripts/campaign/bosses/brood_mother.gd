@@ -821,7 +821,7 @@ class Glob extends Node3D:
 		vel.y -= GRAV * delta
 		var from := global_position
 		var to := from + vel * delta
-		var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, 1 | 2))
+		var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, 1 | 2 | 16))
 		if not hit.is_empty() or _life <= 0.0:
 			var at: Vector3 = hit.position if not hit.is_empty() else from
 			if not hit.is_empty() and hit.collider != null and hit.collider.has_method("take_damage") and hit.collider.is_in_group("player"):
