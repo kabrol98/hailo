@@ -389,29 +389,28 @@ func _drive_bot() -> void:
 	if not dry and not low:
 		return
 	var pp := player.global_position
-	if low:
-		if travel_blocked() == "":
-			print("CAMPAIGN bot low on ammo before %s: restocking" % goal.id)
-			var pts := travel_points()
-			pts.sort_custom(func(a, b): return _flat(a.at, pp) < _flat(b.at, pp))
-			travel(pts[0].id)
-		return
 	if travel_blocked() == "":
 		var pts := travel_points()
 		pts.sort_custom(func(a, b): return _flat(a.at, pp) < _flat(b.at, pp))
-		print("CAMPAIGN bot out of ammo: travelling to %s" % pts[0].id)
+		if dry:
+			print("CAMPAIGN bot out of ammo: travelling to %s" % pts[0].id)
+		else:
+			print("CAMPAIGN bot low on ammo before %s: restocking" % goal.id)
 		travel(pts[0].id)
 	elif goal == null or not goal.blocks_travel() or goal.kind == "apex":
-		# enemies close and nothing to shoot them with: walk back to an
-		# outpost and restock there (the bot stops fighting while dry; out
-		# of an apex arena, which resets the boss and frees fast travel)
+		# enemies close and nothing to shoot them with (or too little to
+		# start a boss fight or holdout with): walk back to an outpost and
+		# restock there. Dry, the bot stops fighting on the way. Out of an
+		# apex arena the boss resets, which frees fast travel once the
+		# chasers lose it; until then it keeps walking (low used to send it
+		# straight back into the reset arena, round and round).
 		var home := {}
 		for o in outposts:
 			if o.captured and (home.is_empty() or _flat(o.at, pp) < _flat(home.at, pp)):
 				home = o
 		if not home.is_empty():
 			player.bot_goal = home.at
-			player.bot_restock = true
+			player.bot_restock = dry
 
 
 ## Mean fill of the player's weapons (magazine + reserve, or battery).

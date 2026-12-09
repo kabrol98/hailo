@@ -460,6 +460,9 @@ class EventHoldout extends "res://scripts/campaign/holdout.gd":
 	func _physics_process(_delta: float) -> void:
 		pass
 
+	func _has_walls() -> bool:
+		return walls_on
+
 	func _raise_walls() -> void:
 		if walls_on:
 			super()

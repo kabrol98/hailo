@@ -274,6 +274,16 @@ func _holdout_reset() -> void:
 	await _until(func(): return main.waves.in_wave and main.waves.remaining() > 0, 10.0)
 	await _secs(2.0)
 	_check("fast travel is blocked during a holdout", camp.travel_blocked() != "")
+	# a wave enemy knocked out past the walls can't get back in: it comes back
+	# through a breach (it used to wait at the barrier and stall the wave)
+	var we: Array = get_tree().get_nodes_in_group("enemy").filter(func(e): return not e.aware and e.alive)
+	if not we.is_empty():
+		var e: Node3D = we[0]
+		var out: Vector3 = h.center + Vector3(h.radius + 5.0, 0, 0)
+		e.global_position = Vector3(out.x, arena.height_at(out.x, out.z) + 0.5, out.z)
+		await _secs(2.5)
+		_check("a wave enemy outside the walls comes back through a breach", h.inside(e.global_position, -2.0),
+			"%.1f m from the centre" % Vector2(e.global_position.x - h.center.x, e.global_position.z - h.center.z).length())
 	await _die_and_respawn()
 	await _secs(2.5)
 	var wave_enemies := get_tree().get_nodes_in_group("enemy").filter(func(e): return not e.aware)

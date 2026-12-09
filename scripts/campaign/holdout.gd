@@ -37,6 +37,9 @@ var _near := false
 var _confirm_t := 0.0
 var _saved_spawns: Array = []
 var _exclusion: Array = []
+var _out_t := 0.0
+## How often a running holdout checks for wave enemies outside its walls.
+const OUTSIDE_CHECK := 1.0
 
 
 func _init() -> void:
@@ -146,7 +149,11 @@ func activate() -> void:
 	waves_done = 0
 	_raise_walls()
 	_exclusion = [center, radius]
-	EnemyScript.exclusions.append(_exclusion)
+	if _has_walls():
+		# enemies outside wait at the barrier. Not without one: a ring with
+		# no walls kept wave enemies spawned just outside it standing still.
+		EnemyScript.exclusions.append(_exclusion)
+	_out_t = 0.0
 	_saved_spawns = waves.spawn_points
 	waves.spawn_points = breaches
 	waves.wave = 2 * tier
@@ -184,6 +191,40 @@ func _reset() -> void:
 	waves.wave = 0
 	waves_done = 0
 	print("HOLDOUT %s RESET" % id)
+
+
+## Whether this holdout raises barrier walls (event holdouts may not).
+func _has_walls() -> bool:
+	return true
+
+
+## A wave enemy outside the raised walls (knocked or leapt out, or pushed out
+## of a spawn by the wall itself) can never get back in, and waits at the
+## barrier: the wave stalls. Bring it back through the nearest breach.
+func _process(delta: float) -> void:
+	if state != "active" or not _has_walls() or breaches.is_empty():
+		return
+	_out_t += delta
+	if _out_t < OUTSIDE_CHECK:
+		return
+	_out_t = 0.0
+	for e in get_tree().get_nodes_in_group("enemy"):
+		if not is_instance_valid(e) or not e.alive or e.aware:
+			continue
+		var p: Vector3 = (e as Node3D).global_position
+		if inside(p, 0.6) or not inside(p, 15.0):
+			continue
+		var best: Vector3 = breaches[0]
+		for b in breaches:
+			if _flat(b, p) < _flat(best, p):
+				best = b
+		e.global_position = best + Vector3.UP * 0.5
+		e.velocity = Vector3.ZERO
+		print("HOLDOUT %s: a %s outside the walls came back through a breach" % [id, e.type])
+
+
+static func _flat(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
 
 
 func blocks_travel() -> bool:
