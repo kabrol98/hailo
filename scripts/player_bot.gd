@@ -20,6 +20,8 @@ var _detour_t := 0.0
 var _path: PackedVector3Array = PackedVector3Array()
 var _path_i := 0
 var _path_t := 0.0
+var _path_start := Vector3.INF
+var _tight_turn := false
 ## How long it has stood at the end of a path that stops well short of its
 ## goal (it hopped onto a crate stack whose top baked a navmesh island).
 var _island_t := 0.0
@@ -139,7 +141,9 @@ func drive(delta: float) -> void:
 		var to_c := wander - p.global_position
 		if roaming:
 			to_c.y = 0.0
-		if to_c.length() > (0.8 if (goal is Vector3) else 4.0):
+		var precise: bool = goal is Vector3 and _tight_turn and _path_i < _path.size() - 1
+		var stop := 0.8 if goal is Vector3 else 4.0
+		if to_c.length() > (0.25 if precise else stop):
 			p.rotation.y = lerp_angle(p.rotation.y, atan2(-to_c.x, -to_c.z), minf(4.0 * delta, 1.0))
 			p.in_move = Vector2(0, -1)
 			if roaming:
@@ -150,7 +154,11 @@ func drive(delta: float) -> void:
 					_stall_t = 0.0
 					_detour_t = 1.5
 					p.in_jump = true
-				if _detour_t > 0.0:
+				if precise:
+					# Move toward the corner even while the camera turns.
+					var local := p.global_transform.basis.inverse() * to_c.normalized()
+					p.in_move = Vector2(local.x, local.z)
+				elif _detour_t > 0.0:
 					_detour_t -= delta
 					p.in_move = Vector2(_strafe, -0.4)
 	p.in_fire_just = p.in_fire
@@ -175,9 +183,14 @@ func _follow(goal: Vector3, delta: float) -> Vector3:
 		if NavigationServer3D.map_get_iteration_id(map) > 0:
 			# the path starts at the nearest point on the navmesh: off the mesh
 			# (a slope it slid onto) the bot walks back to that point first
+			# Cutting a corner can leave us sliding inside a recess (Meridian
+			# metro). If a second gained little ground, follow the bends closely.
+			_tight_turn = not _tight_turn and _path_start.distance_squared_to(p.global_position) < 1.0
+			_path_start = p.global_position
 			_path = NavigationServer3D.map_get_path(map, p.global_position, goal, true)
 			_path_i = 0
-	while _path_i < _path.size() - 1 and Vector2(_path[_path_i].x - p.global_position.x, _path[_path_i].z - p.global_position.z).length() < 1.5:
+	var reach := 0.3 if _tight_turn else 1.5
+	while _path_i < _path.size() - 1 and Vector2(_path[_path_i].x - p.global_position.x, _path[_path_i].z - p.global_position.z).length() < reach:
 		_path_i += 1
 	if _path_i < _path.size():
 		var end: Vector3 = _path[_path.size() - 1]

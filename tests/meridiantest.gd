@@ -125,6 +125,7 @@ func _run() -> void:
 	await _blast_floor()
 	await _fire()
 	_arcade()
+	await _recorder()
 	print("MERIDIANTEST DONE: %d failure(s)" % fails)
 	main.test_finished(fails)
 
@@ -259,3 +260,18 @@ func _arcade() -> void:
 		_check("r %.2f: the arcade is a way through" % (m.mesh as NavigationMesh).agent_radius,
 			end.distance_to(NavigationServer3D.map_get_closest_point(m.map, b)) < 1.0 and float(res[1]) < 60.0,
 			"%.0f m, ends %.1f m off" % [res[1], end.distance_to(b)])
+
+
+## Start tucked behind the metro shutter after clearing Square Hive.
+## Skipping the first two path corners used to strand the bot here until dawn.
+func _recorder() -> void:
+	camp.by_id["meridian.hive.square"].load_state({"state": "complete"})
+	var recorder: Node = camp.by_id["meridian.intel.square"]
+	recorder.reveal()
+	camp.track(recorder)
+	await _teleport(Vector3(-9.75, 0, -137.2))
+	player.rotation.y = PI
+	player.autobot = true
+	var elapsed := await _until(recorder.is_complete, 15.0)
+	player.autobot = false
+	_check("the bot reaches the Square Recorder from the metro", elapsed >= 0.0, "at %s" % player.global_position)
