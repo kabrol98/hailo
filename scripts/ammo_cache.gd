@@ -5,18 +5,19 @@ extends Area3D
 ## come back in the break before every RESET_EVERY-th wave. Walk into it to use it; a refill is only
 ## spent once something is properly low (see Player.REFILL_BELOW).
 
+const FieldKit = preload("res://scripts/field_kit.gd")
 const Sfx = preload("res://scripts/sfx.gd")
 const Shaders = preload("res://scripts/shaders.gd")
 const Difficulty = preload("res://scripts/difficulty.gd")
 
 const RESET_EVERY := 5
 
+static var case_mesh: ArrayMesh
 var family := "human"
 var max_refills := 3
 var refills := 3
 var _cd := 0.0
 var _told := false  # "not low enough" shown for this visit
-var _label: Label3D
 var _glow: StandardMaterial3D
 var _light: OmniLight3D
 var _t := 0.0
@@ -49,16 +50,7 @@ func _ready() -> void:
 	_light.omni_range = 4.0
 	_light.position.y = 1.0
 	add_child(_light)
-	_label = Label3D.new()
-	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_label.position.y = 1.9
-	_label.font_size = 40
-	_label.pixel_size = 0.004
-	_label.outline_size = 8
-	_label.modulate = col.lightened(0.3)
-	_label.no_depth_test = false
-	add_child(_label)
-	_update_label()
+	_update_lights()
 
 
 func _build_crate() -> void:
@@ -73,9 +65,14 @@ func _build_crate() -> void:
 	body.material_override = base
 	body.position.y = 0.45
 	add_child(body)
+	if case_mesh == null:
+		case_mesh = FieldKit.new().supply_case()
+	var panels := MeshInstance3D.new()
+	panels.mesh = case_mesh
+	add_child(panels)
 	var strip := MeshInstance3D.new()
 	var sm := BoxMesh.new()
-	sm.size = Vector3(1.62, 0.08, 1.02)
+	sm.size = Vector3(1.62, 0.035, 1.02)
 	strip.mesh = sm
 	strip.material_override = _glow
 	strip.position.y = 0.75
@@ -113,11 +110,7 @@ func _build_pod(col: Color) -> void:
 		add_child(sp)
 
 
-func _update_label() -> void:
-	var pips := ""
-	for i in max_refills:
-		pips += "●" if i < refills else "○"
-	_label.text = "%s AMMO\n%s" % ["HUMAN" if family == "human" else "ALIEN", pips]
+func _update_lights() -> void:
 	var on := refills > 0
 	_glow.albedo_color.a = 1.0 if on else 0.25
 	_glow.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED if on else BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -158,24 +151,24 @@ func _use(player: Node) -> void:
 	refills -= 1
 	Sfx.play_ui(self, "pickup", -3.0, 0.8 if family == "alien" else 1.0)
 	player.notify("%s WEAPONS REFILLED  (%d left)" % [family.to_upper(), refills])
-	_update_label()
+	_update_lights()
 
 
 ## Before a run starts: take the newly chosen difficulty's full refill count.
 func reset_refills() -> void:
 	max_refills = Difficulty.refills()
 	refills = max_refills
-	_update_label()
+	_update_lights()
 
 
 func on_wave_started(_wave: int) -> void:
 	max_refills = Difficulty.refills()
 	refills = mini(refills, max_refills)
-	_update_label()
+	_update_lights()
 
 
 ## Called in the break before every RESET_EVERY-th wave (see main.gd).
 func restock() -> void:
 	max_refills = Difficulty.refills()
 	refills = max_refills
-	_update_label()
+	_update_lights()

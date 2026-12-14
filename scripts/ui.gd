@@ -8,11 +8,13 @@ const Gamepad = preload("res://scripts/gamepad.gd")
 const Levels = preload("res://scripts/levels.gd")
 const Difficulty = preload("res://scripts/difficulty.gd")
 const SaveData = preload("res://scripts/save_data.gd")
+const Zones = preload("res://scripts/campaign/zones.gd")
+const CampaignUi = preload("res://scripts/campaign/campaign_ui.gd")
 
-const ACCENT := Color(1.0, 0.75, 0.25)
-const TEXT := Color(0.9, 0.97, 0.88)
-const DIM := Color(0.72, 0.82, 0.7, 0.8)
-const PANEL := Color(0.03, 0.07, 0.04, 0.88)
+const ACCENT := Color(1.0, 0.72, 0.32)
+const TEXT := Color(0.92, 0.97, 1.0)
+const DIM := Color(0.72, 0.83, 0.88, 0.95)
+const PANEL := Color(0.025, 0.059, 0.081, 0.96)
 
 ## [action, keyboard / mouse, controller]
 const CONTROLS := [
@@ -48,7 +50,12 @@ var mission_diff := "normal"
 var level_cards := {}       # id -> {"btn": Button, "best": Label}
 var diff_buttons := {}      # id -> Button
 var diff_desc: Label
+var graphics_info: Label
 var hint_labels: Array = []   # [Label, keyboard text, controller text]
+## Campaign screens (campaign/campaign_ui.gd).
+var cui: CampaignUi
+## The outpost the campaign death screen respawns at ("" in wave mode).
+var respawn_name := ""
 
 
 func _ready() -> void:
@@ -61,6 +68,12 @@ func _ready() -> void:
 	screens["controls"] = _build_controls()
 	screens["pause"] = _build_pause()
 	screens["dead"] = _build_dead()
+	cui = CampaignUi.new(self)
+	screens["campaign"] = cui.build_menu()
+	screens["map"] = cui.build_map()
+	screens["terminal"] = cui.build_terminal()
+	screens["log"] = cui.build_log()
+	screens["ending"] = cui.build_ending()
 	for k in screens:
 		add_child(screens[k])
 		screens[k].visible = false
@@ -94,7 +107,8 @@ func on_device_changed(using_pad: bool) -> void:
 	for h in hint_labels:
 		(h[0] as Label).text = h[2] if using_pad else h[1]
 	if redeploy_btn:
-		redeploy_btn.text = "REDEPLOY" if using_pad else "REDEPLOY  (R)"
+		var verb := "REDEPLOY" if respawn_name == "" else "RESPAWN AT " + respawn_name.to_upper()
+		redeploy_btn.text = verb if using_pad else verb + "  (R)"
 	if using_pad and current != "" and get_viewport().gui_get_focus_owner() == null:
 		_focus_first(screens[current])
 
@@ -129,8 +143,20 @@ func show_screen(name: String) -> void:
 		_refresh_mission()
 	elif name == "settings":
 		_sync_controls()
+	elif name == "campaign":
+		cui.refresh_menu()
+	elif name == "map":
+		cui.refresh_map()
+	elif name == "terminal":
+		cui.refresh_terminal()
+	elif name == "log":
+		cui.refresh_log()
+	elif name == "ending":
+		cui.refresh_ending()
 	if name == "":
 		get_viewport().gui_release_focus()
+	elif name == "terminal":
+		_focus_first.call_deferred(cui.terminal.actions[cui.terminal.tab])
 	elif screens.has(name):
 		# focus the first button so a controller (or arrow keys) can drive the menu
 		_focus_first.call_deferred(screens[name])
@@ -143,7 +169,9 @@ func _flat(bg: Color, border: Color, bw := 1, radius := 3) -> StyleBoxFlat:
 	sb.bg_color = bg
 	sb.border_color = border
 	sb.set_border_width_all(bw)
-	sb.set_corner_radius_all(radius)
+	sb.set_corner_radius_all(0)
+	sb.corner_radius_top_right = radius * 3
+	sb.corner_radius_bottom_left = radius * 3
 	sb.content_margin_left = 14
 	sb.content_margin_right = 14
 	sb.content_margin_top = 8
@@ -156,8 +184,8 @@ func _make_theme() -> Theme:
 	t.default_font_size = 18
 	t.set_color("font_color", "Label", TEXT)
 	for cls in ["Button", "OptionButton", "CheckButton"]:
-		t.set_stylebox("normal", cls, _flat(Color(0.08, 0.14, 0.08, 0.85), Color(0.5, 0.7, 0.4, 0.35)))
-		t.set_stylebox("hover", cls, _flat(Color(0.16, 0.24, 0.12, 0.95), ACCENT))
+		t.set_stylebox("normal", cls, _flat(Color(0.047, 0.104, 0.14, 0.84), Color(0.42, 0.71, 0.81, 0.35)))
+		t.set_stylebox("hover", cls, _flat(Color(0.09, 0.24, 0.29, 0.95), ACCENT))
 		t.set_stylebox("pressed", cls, _flat(Color(0.25, 0.2, 0.08, 0.95), ACCENT))
 		t.set_stylebox("hover_pressed", cls, _flat(Color(0.3, 0.24, 0.1, 0.95), ACCENT))
 		t.set_stylebox("focus", cls, _flat(Color(0, 0, 0, 0), Color(ACCENT.r, ACCENT.g, ACCENT.b, 0.6)))
@@ -165,14 +193,14 @@ func _make_theme() -> Theme:
 		t.set_color("font_hover_color", cls, ACCENT)
 		t.set_color("font_pressed_color", cls, ACCENT)
 		t.set_color("font_hover_pressed_color", cls, ACCENT)
-	t.set_stylebox("panel", "PanelContainer", _flat(PANEL, Color(0.5, 0.7, 0.4, 0.3), 1, 4))
-	t.set_stylebox("panel", "TabContainer", _flat(Color(0, 0, 0, 0.25), Color(0.5, 0.7, 0.4, 0.2)))
-	t.set_stylebox("tab_selected", "TabContainer", _flat(Color(0.16, 0.24, 0.12, 0.95), ACCENT))
-	t.set_stylebox("tab_unselected", "TabContainer", _flat(Color(0.06, 0.1, 0.06, 0.8), Color(0.5, 0.7, 0.4, 0.25)))
-	t.set_stylebox("tab_hovered", "TabContainer", _flat(Color(0.12, 0.18, 0.1, 0.9), ACCENT))
+	t.set_stylebox("panel", "PanelContainer", _flat(PANEL, Color(0.42, 0.71, 0.81, 0.3), 1, 4))
+	t.set_stylebox("panel", "TabContainer", _flat(Color(0, 0, 0, 0.25), Color(0.42, 0.71, 0.81, 0.2)))
+	t.set_stylebox("tab_selected", "TabContainer", _flat(Color(0.09, 0.24, 0.29, 0.95), ACCENT))
+	t.set_stylebox("tab_unselected", "TabContainer", _flat(Color(0.04, 0.09, 0.12, 0.8), Color(0.42, 0.71, 0.81, 0.25)))
+	t.set_stylebox("tab_hovered", "TabContainer", _flat(Color(0.06, 0.16, 0.21, 0.9), ACCENT))
 	t.set_color("font_selected_color", "TabContainer", ACCENT)
 	t.set_color("font_unselected_color", "TabContainer", TEXT)
-	t.set_stylebox("slider", "HSlider", _flat(Color(0.15, 0.2, 0.14), Color(0, 0, 0, 0), 0, 2))
+	t.set_stylebox("slider", "HSlider", _flat(Color(0.09, 0.18, 0.22), Color(0, 0, 0, 0), 0, 2))
 	t.set_stylebox("grabber_area", "HSlider", _flat(Color(0.6, 0.48, 0.15), Color(0, 0, 0, 0), 0, 2))
 	t.set_stylebox("grabber_area_highlight", "HSlider", _flat(ACCENT, Color(0, 0, 0, 0), 0, 2))
 	return t
@@ -226,8 +254,8 @@ func _build_home() -> Control:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var shade := TextureRect.new()
 	var g := Gradient.new()
-	g.set_color(0, Color(0.01, 0.03, 0.02, 0.92))
-	g.set_color(1, Color(0.01, 0.03, 0.02, 0.0))
+	g.set_color(0, Color(0.013, 0.035, 0.049, 0.92))
+	g.set_color(1, Color(0.013, 0.035, 0.049, 0.0))
 	var gt := GradientTexture2D.new()
 	gt.gradient = g
 	gt.width = 256
@@ -235,7 +263,7 @@ func _build_home() -> Control:
 	shade.texture = gt
 	shade.stretch_mode = TextureRect.STRETCH_SCALE
 	shade.anchor_bottom = 1.0
-	shade.anchor_right = 0.6
+	shade.anchor_right = 0.68
 	root.add_child(shade)
 	var m := MarginContainer.new()
 	m.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -246,15 +274,32 @@ func _build_home() -> Control:
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 14)
 	m.add_child(vb)
-	vb.add_child(_label("VERDANT HOLD", 76, ACCENT))
-	home_tagline = _label("", 20, DIM)
+	var heading := HBoxContainer.new()
+	heading.add_theme_constant_override("separation", 20)
+	var crest := Control.new()
+	crest.custom_minimum_size = Vector2(64, 88)
+	crest.draw.connect(_crest.bind(crest))
+	heading.add_child(crest)
+	var title := _label("VERDANT HOLD", 68, TEXT)
+	var display := FontVariation.new()
+	display.base_font = ThemeDB.fallback_font
+	display.variation_embolden = 0.6
+	display.spacing_glyph = 4
+	title.add_theme_font_override("font", display)
+	heading.add_child(title)
+	vb.add_child(heading)
+	home_tagline = _label("", 17, ACCENT)
 	vb.add_child(home_tagline)
 	home_blurb = _label("", 18, TEXT)
 	vb.add_child(home_blurb)
 	var sp := Control.new()
 	sp.custom_minimum_size.y = 30
 	vb.add_child(sp)
-	vb.add_child(_button("DEPLOY", open_mission))
+	var deploy_button := _button("DEPLOY", open_mission)
+	deploy_button.add_theme_color_override("font_color", Color("8cf0e9"))
+	vb.add_child(deploy_button)
+	if Zones.menu:
+		vb.add_child(_button("CAMPAIGN", open_campaign))
 	vb.add_child(_button("SETTINGS", func(): open_settings("home")))
 	vb.add_child(_button("CONTROLS", func(): open_controls("home")))
 	vb.add_child(_button("QUIT", func(): main.quit_game()))
@@ -269,6 +314,15 @@ func _build_home() -> Control:
 	return root
 
 
+func _crest(icon: Control) -> void:
+	# Twin leaves folded into the V of the field-service insignia.
+	var c := icon.size * 0.5
+	for s in [-1, 1]:
+		icon.draw_colored_polygon(PackedVector2Array([c + Vector2(32*s,-31), c + Vector2(27*s,8),
+			c + Vector2(2*s,33), c + Vector2(2*s,12)]), Color("7de4de"))
+		icon.draw_line(c + Vector2(24*s,-31), c + Vector2(2*s,0), ACCENT, 4.0, true)
+
+
 func _refresh_home() -> void:
 	var lv := Levels.info()
 	home_tagline.text = lv.tagline
@@ -281,6 +335,12 @@ func _refresh_home() -> void:
 
 
 # ---------------------------------------------------------------- mission select
+
+func open_campaign() -> void:
+	back_target = "home"
+	main.set_menu_state("campaign")
+	show_screen("campaign")
+
 
 func open_mission() -> void:
 	back_target = "home"
@@ -370,7 +430,7 @@ func _level_card(id: String, group: ButtonGroup) -> Button:
 	img.custom_minimum_size = Vector2(280, 158)
 	img.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(img)
-	var name_l := _label(str(lv.name).to_upper(), 20, TEXT)
+	var name_l := _label(str(lv.name).to_upper(), 20, Color("91e6e2"))
 	name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(name_l)
 	var blurb := _label(lv.card_blurb, 13, DIM)
@@ -401,7 +461,7 @@ func _build_loading() -> Control:
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var bg := ColorRect.new()
-	bg.color = Color(0.01, 0.03, 0.02, 0.94)
+	bg.color = Color(0.013, 0.035, 0.049, 0.94)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(bg)
 	var cc := CenterContainer.new()
@@ -463,9 +523,10 @@ func _build_settings() -> Control:
 	var root: Control = r[0]
 	var vb: VBoxContainer = r[1]
 	vb.add_child(_label("SETTINGS", 34, ACCENT))
-	var info := _label("This Mac: %s  ·  recommended preset: %s." % [
-		SettingsScript.chip_name(), SettingsScript.recommended_preset().capitalize()], 15, DIM)
-	vb.add_child(info)
+	graphics_info = _label("", 15, DIM)
+	vb.add_child(graphics_info)
+	get_viewport().size_changed.connect(_refresh_graphics_info)
+	_refresh_graphics_info()
 	vb.add_child(_hint("Hover an option's name for details.", "LB / RB switch tabs  ·  D-pad to move and change values  ·  A select  ·  B back"))
 	tabs = TabContainer.new()
 	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -568,7 +629,18 @@ func _on_change(key: String, v) -> void:
 	settings.set_v(key, v)
 
 
+func _refresh_graphics_info() -> void:
+	var output := get_viewport_rect().size
+	var scale_3d := SettingsScript.scale_for(output.x * output.y, settings.get_v("render_scale"), settings.get_v("pixel_limit"))
+	var buffer := (output * scale_3d).round()
+	graphics_info.text = "%s   ·   Recommended %s   ·   3D %d × %d   ·   Display %d × %d" % [
+		SettingsScript.chip_name(), SettingsScript.recommended_preset().capitalize(),
+		buffer.x, buffer.y, output.x, output.y]
+
+
 func _on_settings_changed(key: String) -> void:
+	if key in ["*", "render_scale", "pixel_limit"]:
+		_refresh_graphics_info()
 	if key == "*" or key == "preset":
 		_sync_controls()
 
@@ -604,7 +676,12 @@ func _build_controls() -> Control:
 	grid.add_theme_constant_override("v_separation", 6)
 	for h in ["", "KEYBOARD / MOUSE", "CONTROLLER"]:
 		grid.add_child(_label(h, 14, DIM))
-	for c in CONTROLS:
+	var rows_shown: Array = CONTROLS.duplicate()
+	if Zones.menu or Zones.current != "":
+		rows_shown.append_array([["Map (campaign)", "M", "View"], ["Track next objective", "N", "D-pad down"],
+			["Hold to use (campaign)", "E (hold)", "X (hold)"], ["Gadget (campaign)", "Z", "D-pad right"],
+			["Med-injector (campaign)", "H", "D-pad left"]])
+	for c in rows_shown:
 		var a := _label(c[0], 18, TEXT)
 		a.custom_minimum_size.x = 200
 		grid.add_child(a)
@@ -623,6 +700,8 @@ func _build_pause() -> Control:
 	var vb: VBoxContainer = r[1]
 	vb.add_child(_label("PAUSED", 40, ACCENT))
 	vb.add_child(_button("RESUME", func(): main.resume_game()))
+	if Zones.current != "":
+		vb.add_child(_button("CAMPAIGN LOG", func(): main.open_log()))
 	vb.add_child(_button("SETTINGS", func(): open_settings("pause")))
 	vb.add_child(_button("CONTROLS", func(): open_controls("pause")))
 	vb.add_child(_button("QUIT TO HOME", func(): main.go_home()))
@@ -646,6 +725,21 @@ func _build_dead() -> Control:
 	vb.add_child(redeploy_btn)
 	vb.add_child(_button("HOME", func(): main.go_home()))
 	return r[0]
+
+
+## Campaign death: respawn at the nearest outpost (R / the button).
+func show_campaign_dead(outpost_name: String) -> void:
+	respawn_name = outpost_name
+	dead_title.text = "YOU WENT DOWN"
+	dead_stats.text = "The clock kept running. Respawn to regroup."
+	if main.campaign.difficulty in ["easy", "normal"]:
+		dead_stats.text = "Hive damage and defeated guards carry over."
+	var salvage: String = main.campaign.death_text() if main.campaign != null else ""
+	dead_best.text = salvage
+	dead_best.modulate = Color(1.0, 0.85, 0.45)
+	dead_best.visible = salvage != ""
+	on_device_changed(Gamepad.active)
+	show_screen("dead")
 
 
 func show_dead(wave: int, kills: int, score: int, new_best: bool, prev_best: Vector2i) -> void:

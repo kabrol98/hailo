@@ -90,17 +90,7 @@ static func smoke(node: Node, pos: Vector3, amount := 14, size := 0.9, lifetime 
 	p.amount = amount
 	p.lifetime = lifetime
 	p.explosiveness = 0.9
-	var m := SphereMesh.new()
-	m.radius = size * 0.5
-	m.height = size
-	m.radial_segments = 8
-	m.rings = 4
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.18, 0.17, 0.15, 0.55)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.material = mat
-	p.mesh = m
+	preload("res://scripts/shaders.gd").smoke_cards(p, size*1.7)
 	p.direction = Vector3.UP
 	p.spread = 70.0
 	p.initial_velocity_min = 1.0
@@ -171,11 +161,15 @@ static func explode(node: Node, pos: Vector3, radius: float, damage: float, kind
 			continue
 		if n.has_method("is_alive") and not n.is_alive():
 			continue
+		# the player's own blasts spare the player's sentry turret (campaign)
+		if n.is_in_group("ally") and source != null and is_instance_valid(source) and source.is_in_group("player"):
+			continue
 		var center: Vector3 = (n as Node3D).global_position + Vector3.UP * 0.8
 		var d := center.distance_to(pos)
 		if d > radius + 0.5:
 			continue
-		var q := PhysicsRayQueryParameters3D.create(pos + Vector3.UP * 0.3, center, 1)
+		# 16: the campaign's shield dome shelters what's inside from blasts
+		var q := PhysicsRayQueryParameters3D.create(pos + Vector3.UP * 0.3, center, 1 | 16)
 		if n is CollisionObject3D:
 			q.exclude = [(n as CollisionObject3D).get_rid()]
 		var hit := space.intersect_ray(q)

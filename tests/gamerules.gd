@@ -76,9 +76,22 @@ func _run() -> void:
 	_waves()
 	_difficulty()
 	_cache_rule()
+	_render_scale()
 	Difficulty.level = _orig_diff
 	await _persistence()
 	_finish()
+
+
+func _render_scale() -> void:
+	var high: Dictionary = SettingsScript.PRESETS.high
+	var uhd := 3840 * 2160
+	_check("High keeps the requested 1080p render scale",
+		is_equal_approx(SettingsScript.scale_for(1920 * 1080, high.render_scale, high.pixel_limit), 0.9))
+	_check("High limits the 4K buffer to 2304 by 1296",
+		is_equal_approx(SettingsScript.scale_for(uhd, high.render_scale, high.pixel_limit), 0.6))
+	_check("Unlimited keeps the custom render scale", is_equal_approx(SettingsScript.scale_for(uhd, 0.83, 0), 0.83))
+	_check("oversized displays respect the 50 percent floor",
+		is_equal_approx(SettingsScript.scale_for(uhd * 4, 1.0, high.pixel_limit), 0.5))
 
 
 func _finish() -> void:

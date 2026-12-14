@@ -5,6 +5,8 @@ extends CharacterBody3D
 ## viewmodel.gd and the autotest bot in player_bot.gd.
 
 signal died
+## The shield just went down (campaign: the Shatter Core listens).
+signal shield_broken
 
 const Sfx = preload("res://scripts/sfx.gd")
 const Gamepad = preload("res://scripts/gamepad.gd")
@@ -70,6 +72,10 @@ var combat: PlayerCombat
 var weapons: Array = []
 ## Nearest weapon on the ground / rack within reach, or null.
 var interact_target: Node = null
+## Campaign autotest: where the bot heads (the tracked objective), or null.
+var bot_goal = null
+## Campaign autotest: bot_goal is an outpost to restock at (walk, don't fight).
+var bot_restock := false
 var in_interact := false
 var _x_hold := 0.0
 var _x_used := false
@@ -82,6 +88,16 @@ var sprinting := false
 var crouching := false
 var grenades := 2
 var max_grenades := 4
+## Campaign unlocks (campaign/progression.gd sets these; wave mode keeps the
+## defaults): the shield recharge delay, damage taken per kind, the grenade
+## type thrown and med-injectors carried.
+var shield_delay_base := SHIELD_DELAY
+## Campaign hazards scale the shield's recharge rate (Frost's cold: 0.7).
+var shield_rate_mult := 1.0
+var resist := {}
+var grenade_type := "frag"
+var injectors := 0
+var max_injectors := 0
 var recoil_pitch := 0.0
 var shake := 0.0
 var hitmarker := 0.0
@@ -141,7 +157,7 @@ func _ready() -> void:
 	camera = Camera3D.new()
 	camera.fov = BASE_FOV
 	camera.near = 0.03
-	camera.far = 450.0
+	camera.far = 920.0
 	head.add_child(camera)
 	camera.current = true
 	viewmodel = Viewmodel.new()
@@ -355,6 +371,7 @@ func _physics_process(delta: float) -> void:
 		spd = CROUCH_SPEED
 	if aiming:
 		spd *= 0.65
+	spd *= combat.move_mult()
 	var wish := transform.basis * Vector3(in_move.x, 0, in_move.y)
 	wish.y = 0.0
 	if wish.length() > 1.0:
@@ -393,7 +410,7 @@ func _update_shield(delta: float) -> void:
 		if not shield_charging:
 			shield_charging = true
 			Sfx.play_ui(self, "shield_charge", -6.0)
-		shield = minf(max_shield, shield + SHIELD_RATE * delta)
+		shield = minf(max_shield, shield + SHIELD_RATE * shield_rate_mult * delta)
 	else:
 		shield_charging = false
 
@@ -425,7 +442,8 @@ func take_damage(amount: float, _kind: String, from: Vector3, _hit_pos = null) -
 		return ""
 	if godmode:
 		amount *= 0.0
-	shield_delay = SHIELD_DELAY * Difficulty.v("shield_delay")
+	amount *= float(resist.get(_kind, 1.0))
+	shield_delay = shield_delay_base * Difficulty.v("shield_delay")
 	shield_charging = false
 	var had_shield := shield > 0.0
 	if shield > 0.0:
@@ -435,6 +453,7 @@ func take_damage(amount: float, _kind: String, from: Vector3, _hit_pos = null) -
 		if shield <= 0.0 and had_shield:
 			Sfx.play_ui(self, "shield_break", -2.0)
 			Gamepad.rumble(0.5, 0.7, 0.3)
+			shield_broken.emit()
 	if amount > 0.0:
 		health -= amount
 		Sfx.play_ui(self, "hurt", -2.0)
@@ -571,3 +590,32 @@ func _die() -> void:
 	tw.tween_property(head, "position:y", 0.35, 0.8).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 	tw.tween_property(head, "rotation:z", 0.6, 0.8)
 	tw.tween_property(viewmodel, "position:y", -0.8, 0.5)
+
+
+## Campaign respawn: back on its feet with full health and shields, the death
+## tweens undone (campaign.gd moves it to an outpost).
+func revive() -> void:
+	alive = true
+	health = max_health
+	shield = max_shield
+	shield_delay = 0.0
+	shield_charging = false
+	knock = Vector3.ZERO
+	velocity = Vector3.ZERO
+	damage_dirs.clear()
+	reloading = 0.0
+	head.position.y = capsule.height - 0.18
+	head.rotation.z = 0.0
+
+
+## Every weapon full, grenades and med-injectors topped up (a campaign outpost
+## visit, fast travel).
+func restock_all() -> void:
+	for st in weapons:
+		if Weapons.uses_mag(st):
+			st.ammo = st.mag
+			st.reserve = st.max_reserve
+		else:
+			st.battery = 1.0
+	grenades = maxi(grenades, max_grenades)
+	injectors = max_injectors

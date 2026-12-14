@@ -32,13 +32,19 @@ static func get_stream(sname: String) -> AudioStreamWAV:
 	return s
 
 
+# Fixed-FPS headless tests can emit hours of sound in minutes. Keep synthesis
+# and pitch RNG identical, but spare the real-time dummy mixer the backlog.
 static func play_at(node: Node, sname: String, pos: Vector3, vol_db := 0.0, pitch := 1.0) -> void:
 	if node == null or not node.is_inside_tree():
 		return
+	var stream := get_stream(sname)
+	var scale := pitch * randf_range(0.94, 1.06)
+	if DisplayServer.get_name() == "headless":
+		return
 	var p := AudioStreamPlayer3D.new()
-	p.stream = get_stream(sname)
+	p.stream = stream
 	p.volume_db = vol_db
-	p.pitch_scale = pitch * randf_range(0.94, 1.06)
+	p.pitch_scale = scale
 	p.unit_size = 10.0
 	p.max_distance = 150.0
 	p.finished.connect(p.queue_free)
@@ -50,10 +56,14 @@ static func play_at(node: Node, sname: String, pos: Vector3, vol_db := 0.0, pitc
 static func play_ui(node: Node, sname: String, vol_db := 0.0, pitch := 1.0) -> void:
 	if node == null or not node.is_inside_tree():
 		return
+	var stream := get_stream(sname)
+	var scale := pitch * randf_range(0.96, 1.04)
+	if DisplayServer.get_name() == "headless":
+		return
 	var p := AudioStreamPlayer.new()
-	p.stream = get_stream(sname)
+	p.stream = stream
 	p.volume_db = vol_db
-	p.pitch_scale = pitch * randf_range(0.96, 1.04)
+	p.pitch_scale = scale
 	p.finished.connect(p.queue_free)
 	node.get_tree().current_scene.add_child(p)
 	p.play()

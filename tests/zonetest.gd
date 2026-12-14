@@ -7,6 +7,8 @@ extends Node
 ##   godot --headless -- --test=zonetest --zone=jungle
 ## Prints PASS / FAIL per check and exits with the number of failures.
 
+const EnemyScript = preload("res://scripts/enemy.gd")
+
 var main: Node
 var fails := 0
 
@@ -29,6 +31,14 @@ func _run() -> void:
 		main.test_finished(fails)
 		return
 	print("Zone: %s" % main.Zones.current)
+	for defense in main.campaign.holdouts:
+		_check_defense(defense)
+	# the boss's signature unlock is a real catalogue item
+	if arena.has_method("apex"):
+		var Progression = preload("res://scripts/campaign/progression.gd")
+		var a: Dictionary = arena.apex()
+		var u := str(a.get("unlock", ""))
+		_check("the apex unlock '%s' is in the catalogue" % u, u == "" or Progression.ITEMS.has(u))
 	var pois: Dictionary = arena.pois()
 	var targets := pois.duplicate()
 	for c in get_tree().get_nodes_in_group("ammo_cache"):
@@ -66,9 +76,65 @@ func _run() -> void:
 			var end: Vector3 = path[path.size() - 1] if path.size() > 0 else from
 			_check(tag + "landing zone reaches %s" % name, path.size() > 1 and end.distance_to(goal) < 1.5,
 				"%d points, ends %.1f m away at %s, goal %s" % [path.size(), end.distance_to(goal), end.round(), goal.round()])
+	_check_posts(arena)
 	_chunk_bakes(arena)
+	await _hollows(arena)
 	print("ZONETEST DONE: %d failure(s)" % fails)
 	main.test_finished(fails)
+
+
+## A path to the nearest navmesh point can look valid even when the
+## actual spawn is inside cover. Match Squad.spawn's height and capsule.
+func _check_posts(arena: Node) -> void:
+	var world: World3D = arena.get_world_3d()
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.collision_mask = 1 | EnemyScript.ENEMY_ONLY_LAYER
+	var capsule := CapsuleShape3D.new()
+	query.shape = capsule
+	var blocked := PackedStringArray()
+	var off_nav := PackedStringArray()
+	for sq in arena.squads():
+		for member in sq.members:
+			var guard := EnemyScript.new()
+			guard.setup(member.type, 1)
+			capsule.radius = guard.radius
+			capsule.height = guard.height
+			var p: Vector3 = member.post
+			p.y = arena.height_at(p.x, p.z)
+			var label := "%s %s at %s" % [sq.id, member.type, p]
+			query.transform = Transform3D(Basis.IDENTITY, p + Vector3.UP * (0.3 + guard.height * 0.5))
+			var hits := world.direct_space_state.intersect_shape(query, 1)
+			if not hits.is_empty():
+				blocked.append("%s overlaps cover at %s" % [label, hits[0].collider.global_position])
+			if guard.speed > 0.0:
+				var map := EnemyScript.nav_map_for(world, guard.radius, guard.height)
+				var c := NavigationServer3D.map_get_closest_point(map, p)
+				if Vector2(c.x - p.x, c.z - p.z).length() > 0.75 or absf(c.y - p.y) > 1.5:
+					off_nav.append(label)
+			guard.free()
+	_check("squad spawns clear solid cover", blocked.is_empty(), ", ".join(blocked))
+	_check("mobile guards start on their navmesh", off_nav.is_empty(), ", ".join(off_nav))
+
+
+## Campaign defenses have a bounded opener regardless of the zone tier.
+## Check the actual queue used by the director, including difficulty scaling.
+func _check_defense(h: Node) -> void:
+	_check(h.id + " has its own wave plan", h.paced and h.wave_count == h.groups.size())
+	if not h.paced:
+		return
+	var first: Array = h.composition(0, 1.0)
+	_check(h.id + " opens with at most six light attackers", first.size() <= 6 and first.all(
+		func(t): return t in ["stalker", "trooper"]))
+	for i in h.wave_count:
+		var group: Array = h.groups[i]
+		for scale in [0.75, 1.0, 1.3, 1.5]:
+			var queue: Array = h.composition(i, scale)
+			var last_ok := true
+			if group[1] != "":
+				last_ok = group[1] in ["bulwark", "lancer"] and queue.pop_back() == group[1]
+			_check("%s wave %d at %.2fx has only lights before its closer" % [h.id, i + 1, scale],
+				last_ok and queue.size() == roundi(group[0] * scale) and queue.all(
+					func(t): return t in ["stalker", "trooper"]))
 
 
 func _ground(arena: Node, p: Vector3) -> Vector3:
@@ -141,3 +207,39 @@ func _chunk_bakes(arena: Node) -> void:
 			worst = maxf(worst, ms)
 			print("CHUNK nav r %.2f %s chunk (%d, %d): %.0f ms, %d polygons" % [base.agent_radius, name, x0, z0, ms, nm.get_polygon_count()])
 		print("CHUNK nav r %.2f: avg %.0f ms, max %.0f ms per %d m chunk (+%d m border)" % [base.agent_radius, total / spots.size(), worst, int(cs), int(border)])
+
+
+## The zone's navmesh is baked coarse (detail_sample_max_error 2 m) and floats
+## up to ~1 m over hollows. NavigationAgent3D counted a waypoint reached by 3D
+## distance (0.9 m), so an enemy standing under one never reached it and
+## circled there (STUCK in the creek bed and below the crash site).
+## zone.hollows(): [[start, post], ...], places like that; a trooper put at
+## each start has to walk to its post.
+func _hollows(arena: Node) -> void:
+	if not arena.has_method("hollows"):
+		return
+	var was_paused := get_tree().paused
+	get_tree().paused = false
+	var walkers: Array = []
+	for h in arena.hollows():
+		var start: Vector3 = _ground(arena, h[0])
+		var e: Node = EnemyScript.new()
+		e.setup("trooper", 1)
+		e.player = main.player
+		e.aware = true
+		e.awareness = "guard"
+		var map: RID = EnemyScript.nav_map_for(arena.get_world_3d(), 0.5, 2.0)
+		e.post = NavigationServer3D.map_get_closest_point(map, _ground(arena, h[1]))
+		e.leash_home = e.post
+		main.world.add_child(e)
+		e.global_position = start + Vector3.UP * 0.1
+		walkers.append([e, start])
+	for i in 60 * 12:
+		await get_tree().physics_frame
+	for w in walkers:
+		var e: Node = w[0]
+		var d: float = Vector2(e.global_position.x - e.post.x, e.global_position.z - e.post.z).length()
+		_check("a trooper at %s walks out to its post" % (w[1] as Vector3).round(), d < 2.5,
+			"%.1f m short, at %s" % [d, e.global_position.snapped(Vector3.ONE * 0.1)])
+		e.queue_free()
+	get_tree().paused = was_paused

@@ -40,11 +40,17 @@ func _run() -> void:
 	var arena: Node3D = main.arena
 	player = main.player
 	# navigation maps take their navmesh in on a background iteration; the
-	# watcher's notes (offnav, path to player) query them
+	# watcher's notes (offnav, path to player) query them. Wait for the mesh
+	# round the spawn, not just any closest point: on a loaded CI runner a
+	# map that wasn't fully in yet gave offnav=31 m beside the player.
+	var spawn: Vector3 = arena.player_spawn
 	for m in arena.nav_maps:
 		var waited := 0
-		while waited < 600 and (NavigationServer3D.map_get_iteration_id(m.map) == 0
-				or NavigationServer3D.map_get_closest_point(m.map, arena.player_spawn) == Vector3.ZERO):
+		while waited < 1200:
+			if NavigationServer3D.map_get_iteration_id(m.map) > 0:
+				var cp := NavigationServer3D.map_get_closest_point(m.map, spawn)
+				if cp != Vector3.ZERO and Vector2(cp.x - spawn.x, cp.z - spawn.z).length() < 4.0:
+					break
 			await get_tree().physics_frame
 			waited += 1
 	_base = player.global_position

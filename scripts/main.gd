@@ -2,8 +2,9 @@ extends Node3D
 ## Entry point: world assembly, settings application and game states. The
 ## input map is in input_map.gd, the save file in save_data.gd and the
 ## command-line test / debug hooks in test_hooks.gd.
-## States: home, mission, loading, settings, controls, playing, pause, dead
-## (and "card" while rendering a level card with --card=<level>)
+## States: home, mission, campaign, loading, settings, controls, playing,
+## pause, map (campaign), dead (and "card" while rendering a level card with
+## --card=<level>)
 
 const ModelKit = preload("res://scripts/model_kit.gd")
 const Levels = preload("res://scripts/levels.gd")
@@ -23,7 +24,9 @@ const InputMapSetup = preload("res://scripts/input_map.gd")
 const SaveData = preload("res://scripts/save_data.gd")
 const TestHooks = preload("res://scripts/test_hooks.gd")
 const Zones = preload("res://scripts/campaign/zones.gd")
-const DirectorScript = preload("res://scripts/campaign/director.gd")
+const CampaignScript = preload("res://scripts/campaign/campaign.gd")
+const CampaignHud = preload("res://scripts/campaign/campaign_hud.gd")
+const CampaignSave = preload("res://scripts/campaign/save.gd")
 
 var settings: Node
 var gamepad: Node
@@ -48,12 +51,16 @@ var _prev_best := Vector2i.ZERO
 var _orbit_t := 0.0
 
 var autotest := false
+## --zone= applies at launch only (fly_to() reloads the scene into another zone).
+static var _zone_arg_used := false
 var autotest_time := 0.0
 var autotest_limit := 90.0
 ## --test runner, autotest reporting, --shots / --showcase / --gallery / --card.
 var hooks: TestHooks
 ## Autotest only: reports enemies that stop making progress (STUCK lines).
-## Campaign zones only: squads, hives and holdouts (campaign/director.gd).
+## Campaign zones only: the mode controller (campaign/campaign.gd) and its
+## enemy population (campaign/director.gd).
+var campaign: Node
 var director: Node
 var stuck_watch: Node
 
@@ -89,14 +96,20 @@ func _ready() -> void:
 			settings.values["difficulty"] = a.get_slice("=", 1)
 		elif a.begins_with("--level="):
 			settings.values["level"] = a.get_slice("=", 1)
-		elif a.begins_with("--zone="):
-			# campaign zone (Phase 0: straight in, no menus or save yet)
+		elif a.begins_with("--zone=") and not _zone_arg_used:
+			# straight into a campaign zone (its save, if there is one); only
+			# at launch, so a dropship flight's reload keeps its destination
 			Zones.current = a.get_slice("=", 1)
+		elif a.begins_with("--campaign-save="):
+			CampaignSave.path = a.get_slice("=", 1)
+		elif a == "--campaign-menu":
+			Zones.menu = true
 		elif a.begins_with("--preset="):
 			var pn := a.get_slice("=", 1)
 			settings.values["preset"] = pn
 			for k in SettingsScript.PRESETS[pn].keys():
 				settings.values[k] = SettingsScript.PRESETS[pn][k]
+	_zone_arg_used = true
 	if hooks.card_level != "":
 		hooks.setup_card_render()
 	InputMapSetup.setup()
@@ -121,10 +134,20 @@ func _ready() -> void:
 	atmosphere = AtmosphereScript.new()
 	atmosphere.name = "Atmosphere"
 	atmosphere.overrides = Levels.info().atmosphere
+	if Zones.current != "" and Zones.info().has("atmosphere"):
+		# a zone's own tweaks over its level's (Meridian's thinner smog at 400 m)
+		var ov: Dictionary = (atmosphere.overrides as Dictionary).duplicate(true)
+		var zov: Dictionary = Zones.info().atmosphere
+		for k in zov:
+			var d: Dictionary = ov.get(k, {})
+			d.merge(zov[k], true)
+			ov[k] = d
+		atmosphere.overrides = ov
 	world.add_child(atmosphere)
 	var t0 := Time.get_ticks_msec()
 	arena = load(Zones.info().script if Zones.current != "" else Levels.info().script).new()
 	arena.name = "Arena"
+	arena.biome = Levels.current
 	arena.vegetation_style = settings.get_v("vegetation")
 	ModelKit.enabled = settings.get_v("models") == "kit" and ModelKit.available()
 	Shaders.use_hd = settings.get_v("materials") == "hd" and Shaders.hd_available()
@@ -162,18 +185,16 @@ func _ready() -> void:
 	if stuck_watch:
 		stuck_watch.waves = waves
 	if Zones.current != "":
-		director = DirectorScript.new()
-		director.name = "Director"
-		director.main = self
-		director.arena = arena
-		director.player = player
-		director.waves = waves
-		director.tier = int(Zones.info().tier)
-		world.add_child(director)
-		director.setup()
+		campaign = CampaignScript.new()
+		campaign.name = "Campaign"
+		campaign.main = self
+		campaign.arena = arena
+		campaign.player = player
+		campaign.waves = waves
+		world.add_child(campaign)
 	menu_cam = Camera3D.new()
 	menu_cam.fov = 60.0
-	menu_cam.far = 450.0
+	menu_cam.far = 920.0
 	menu_cam.process_mode = Node.PROCESS_MODE_ALWAYS
 	world.add_child(menu_cam)
 	var hud_layer := CanvasLayer.new()
@@ -182,7 +203,14 @@ func _ready() -> void:
 	hud.player = player
 	hud.waves = waves
 	hud.main = self
+	hud.campaign = campaign
 	hud_layer.add_child(hud)
+	if campaign:
+		var ch := CampaignHud.new()
+		ch.campaign = campaign
+		ch.player = player
+		ch.main = self
+		hud_layer.add_child(ch)
 	var ui_layer := CanvasLayer.new()
 	ui_layer.layer = 5
 	add_child(ui_layer)
@@ -190,11 +218,20 @@ func _ready() -> void:
 	ui.main = self
 	ui.settings = settings
 	ui_layer.add_child(ui)
-	waves.wave_started.connect(func(n): hud.show_banner("WAVE %d" % n, _wave_subtitle(n), 3.5 if n == 1 else 3.0))
+	if campaign:
+		campaign.setup()
+		director = campaign.director
+	waves.wave_started.connect(func(n):
+		if waves.defense != null:
+			var h: Node = waves.defense
+			hud.show_banner("WAVE %d / %d" % [h.waves_done + 1, h.wave_count], "%d hostiles inbound" % waves.remaining(), 2.0)
+		else:
+			hud.show_banner("WAVE %d" % n, _wave_subtitle(n), 3.5 if n == 1 else 3.0))
 	waves.wave_started.connect(_on_wave_started)
 	waves.wave_cleared.connect(_on_wave_cleared)
 	waves.announce.connect(func(t): hud.show_banner("WARNING", t, 4.0))
 	settings.changed.connect(apply_settings)
+	get_viewport().size_changed.connect(_apply_render_scale)
 	apply_settings("*")
 	hooks.start_tests()
 	if not hooks.showcase.is_empty():
@@ -252,6 +289,12 @@ func _menu_mouse_mode() -> int:
 const REBUILD_KEYS := ["vegetation", "models", "materials"]
 
 
+func _apply_render_scale() -> void:
+	var vp := get_viewport()
+	var pixels := vp.get_visible_rect().get_area()
+	vp.scaling_3d_scale = SettingsScript.scale_for(pixels, settings.get_v("render_scale"), settings.get_v("pixel_limit"))
+
+
 func apply_settings(key: String = "*") -> void:
 	var s := settings
 	if key == "level":
@@ -265,12 +308,17 @@ func apply_settings(key: String = "*") -> void:
 		get_tree().call_deferred("reload_current_scene")
 		return
 	atmosphere.apply_quality(s)
-	if key == "*" or key == "time_of_day":
+	if campaign:
+		# the campaign's clock sets the time of day
+		if key == "*" or key == "flashlight_auto":
+			if s.get_v("flashlight_auto"):
+				player.set_flashlight(campaign.clock.phase == "night")
+	elif key == "*" or key == "time_of_day":
 		var tod: String = s.get_v("time_of_day")
 		atmosphere.apply_time_of_day(tod)
 		if s.get_v("flashlight_auto"):
 			player.set_flashlight(tod == "night")
-	if key == "flashlight_auto" and s.get_v("flashlight_auto"):
+	if key == "flashlight_auto" and s.get_v("flashlight_auto") and not campaign:
 		player.set_flashlight(s.get_v("time_of_day") == "night")
 	arena.set_grass_density(s.get_v("grass_density"))
 	Shaders.set_wind(1.0 if s.get_v("wind") else 0.0)
@@ -282,7 +330,8 @@ func apply_settings(key: String = "*") -> void:
 		up -= 2   # MetalFX needs the Metal renderer: use the matching FSR
 	vp.scaling_3d_mode = [Viewport.SCALING_3D_MODE_BILINEAR, Viewport.SCALING_3D_MODE_FSR, Viewport.SCALING_3D_MODE_FSR2,
 		Viewport.SCALING_3D_MODE_METALFX_SPATIAL, Viewport.SCALING_3D_MODE_METALFX_TEMPORAL][up]
-	vp.scaling_3d_scale = s.get_v("render_scale")
+	_apply_render_scale()
+	vp.mesh_lod_threshold = 1.0 if s.get_v("fine_detail") else 4.0
 	var aa: int = s.get_v("aa")
 	# temporal upscalers do their own anti-aliasing
 	var temporal := up == 2 or up == 4
@@ -309,7 +358,8 @@ func apply_settings(key: String = "*") -> void:
 	player.mouse_sens = s.get_v("sensitivity")
 	player.invert_y = s.get_v("invert_y")
 	if key == "*" or key == "difficulty":
-		Difficulty.level = s.get_v("difficulty")
+		# a campaign keeps the difficulty it was started on
+		Difficulty.level = campaign.difficulty if campaign else s.get_v("difficulty")
 		if run_active():
 			run_difficulty = Difficulty.easier(run_difficulty, Difficulty.level)
 		_load_stats()
@@ -394,6 +444,9 @@ func run_active() -> bool:
 
 
 func restart() -> void:
+	if campaign:
+		campaign.respawn()
+		return
 	_record_run()
 	SettingsScript.quick_start = true
 	get_tree().paused = false
@@ -402,12 +455,25 @@ func restart() -> void:
 
 func go_home() -> void:
 	_record_run()
+	if campaign:
+		if player.is_alive():
+			campaign.save()
+		Zones.current = ""
 	SettingsScript.quick_start = false
 	get_tree().paused = false
 	get_tree().reload_current_scene()
 
 
 func _on_player_died() -> void:
+	if campaign:
+		state = "dead"
+		Input.mouse_mode = _menu_mouse_mode()
+		campaign.on_player_died()
+		if not autotest:
+			get_tree().create_timer(1.2).timeout.connect(func():
+				if state == "dead":
+					ui.show_campaign_dead(campaign.respawn_outpost().get("name", "outpost")))
+		return
 	state = "dead"
 	Input.mouse_mode = _menu_mouse_mode()
 	var prev := Vector2i(best_wave, best_score)
@@ -418,6 +484,81 @@ func _on_player_died() -> void:
 	else:
 		var t := get_tree().create_timer(1.2)
 		t.timeout.connect(_show_dead_screen)
+
+
+## campaign.respawn() put the player back on its feet.
+func on_campaign_respawned() -> void:
+	state = "playing"
+	get_tree().paused = false
+	ui.show_screen("")
+	if not autotest:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+# ---------------------------------------------------------------- campaign
+
+## Home screen > Campaign > Continue / New campaign: build the save's zone.
+func start_campaign(new: bool, diff: String) -> void:
+	var d: Dictionary = {} if new else CampaignSave.read()
+	if new:
+		CampaignSave.delete()
+	Zones.current = str(d.get("player", {}).get("zone", "jungle")) if not d.is_empty() else "jungle"
+	Zones.difficulty = diff if new else str(d.get("meta", {}).get("difficulty", diff))
+	CampaignScript.start_new = new
+	state = "loading"
+	ui.show_loading(Zones.info().name)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	SettingsScript.quick_start = true
+	get_tree().paused = false
+	get_tree().reload_current_scene()
+
+
+## Campaign won: the ending summary (campaign.finish()).
+func show_campaign_ending() -> void:
+	state = "ending"
+	get_tree().paused = true
+	Input.mouse_mode = _menu_mouse_mode()
+	ui.show_screen("ending")
+
+
+## Campaign: the dropship to another zone (campaign.fly() saved first).
+func fly_to(dest: String) -> void:
+	Zones.current = dest
+	state = "loading"
+	ui.show_loading("Dropship to " + Zones.info().name)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	SettingsScript.quick_start = true
+	get_tree().paused = false
+	get_tree().reload_current_scene()
+
+
+## Campaign: an outpost terminal (loadout, upgrades, wait).
+func open_terminal() -> void:
+	if state != "playing" or not campaign:
+		return
+	state = "terminal"
+	get_tree().paused = true
+	Input.mouse_mode = _menu_mouse_mode()
+	ui.show_screen("terminal")
+
+
+## Campaign log, from the pause menu.
+func open_log() -> void:
+	if state != "pause" or not campaign:
+		return
+	state = "log"
+	ui.show_screen("log")
+
+
+func open_map() -> void:
+	if state != "playing" or not campaign:
+		return
+	state = "map"
+	get_tree().paused = true
+	Input.mouse_mode = _menu_mouse_mode()
+	ui.show_screen("map")
 
 
 func _show_dead_screen() -> void:
@@ -452,11 +593,26 @@ func _unhandled_input(event: InputEvent) -> void:
 			if pause:
 				pause_game()
 				get_viewport().set_input_as_handled()
+			elif campaign and event.is_action_pressed("map"):
+				open_map()
+				get_viewport().set_input_as_handled()
+			elif campaign and event.is_action_pressed("track_next"):
+				campaign.track_next()
+				get_viewport().set_input_as_handled()
+		"map", "terminal":
+			if pause or back or event.is_action_pressed("map"):
+				resume_game()
+				get_viewport().set_input_as_handled()
+		"log":
+			if pause or back:
+				state = "pause"
+				ui.show_screen("pause")
+				get_viewport().set_input_as_handled()
 		"pause":
 			if pause or back:
 				resume_game()
 				get_viewport().set_input_as_handled()
-		"settings", "controls", "mission":
+		"settings", "controls", "mission", "campaign":
 			if pause or back:
 				ui.go_back()
 				get_viewport().set_input_as_handled()
@@ -470,10 +626,17 @@ func _notification(what: int) -> void:
 		pause_game()
 	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
 		_record_run()
+		_save_campaign()
+
+
+func _save_campaign() -> void:
+	if campaign and game_started and player.is_alive():
+		campaign.save()
 
 
 func quit_game() -> void:
 	_record_run()
+	_save_campaign()
 	get_tree().quit()
 
 
@@ -482,12 +645,15 @@ func _process(delta: float) -> void:
 		hooks.run_card_render(delta)
 		return
 	if not game_started and menu_cam.current:
-		_orbit_t += delta * 0.04
-		var orbit: Dictionary = Levels.info().menu_orbit
-		var c: Vector3 = orbit.center
-		var r: float = orbit.radius
-		menu_cam.global_position = Vector3(c.x + sin(_orbit_t) * r, float(orbit.height) + sin(_orbit_t * 0.7) * 3.0, c.z + cos(_orbit_t) * r)
-		menu_cam.look_at(c, Vector3.UP)
+		# Drift along a short arc centred on the authored card composition.
+		# A full orbit runs through trees, city blocks and the ship's ribs.
+		_orbit_t += delta * 0.085
+		var shot: Array = Levels.info().card_shot
+		var focus: Vector3 = shot[1]
+		var offset: Vector3 = shot[0] - focus
+		menu_cam.global_position = focus + offset.rotated(Vector3.UP, sin(_orbit_t) * 0.105)
+		menu_cam.look_at(focus, Vector3.UP)
+		menu_cam.rotate_y(0.18)  # leave room for the menu on the left
 	if not autotest:
 		return
 	hooks.process_autotest(delta)
@@ -526,11 +692,17 @@ func _on_wave_started(n: int) -> void:
 ## Between waves. Before every stalker swarm (each 5th wave) the armory and
 ## ammo caches restock, so the break before it is the time to resupply.
 func _on_wave_cleared(n: int) -> void:
-	var nxt := n + 1
-	if WeaponPickup.restocks_before(nxt):
+	var restocked := WeaponPickup.restocks_before(n + 1)
+	if restocked:
 		WeaponPickup.restock_rack(get_tree())
 		for c in get_tree().get_nodes_in_group("ammo_cache"):
 			c.restock()
+	if waves.defense != null:
+		var h: Node = waves.defense
+		if h.waves_done + 1 < h.wave_count:
+			hud.show_banner("WAVE CLEARED", "Caches refilled · Swarm inbound" if restocked else "Regroup and resupply", 2.5)
+		return
+	if restocked:
 		hud.show_banner("WAVE %d CLEARED" % n, "Armory restocked · ammo caches refilled\nStalker swarm next: resupply now", 5.0)
 	else:
 		hud.show_banner("WAVE %d CLEARED" % n, Levels.info().resupply, 3.5)

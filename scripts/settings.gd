@@ -20,6 +20,7 @@ const DEFAULTS := {
 	"models": "kit",
 	# graphics
 	"shadows": 3,
+	"fine_detail": false,
 	"ssao": true,
 	"ssil": false,
 	"ssr": true,
@@ -31,6 +32,7 @@ const DEFAULTS := {
 	"wind": true,
 	"decals": true,
 	"render_scale": 0.85,
+	"pixel_limit": 0,
 	"upscaler": 1,
 	"aa": 2,
 	# display
@@ -56,22 +58,22 @@ const DEFAULTS := {
 }
 
 ## Keys that presets control. Changing one of these switches the preset to "custom".
-const PRESET_KEYS := ["shadows", "ssao", "ssil", "ssr", "sdfgi", "volumetric_fog", "vol_fog_quality",
-	"glow", "grass_density", "wind", "decals", "render_scale", "upscaler", "aa"]
+const PRESET_KEYS := ["shadows", "fine_detail", "ssao", "ssil", "ssr", "sdfgi", "volumetric_fog", "vol_fog_quality",
+	"glow", "grass_density", "wind", "decals", "render_scale", "pixel_limit", "upscaler", "aa"]
 
 const PRESETS := {
-	"low": {"shadows": 1, "ssao": false, "ssil": false, "ssr": false, "sdfgi": false, "volumetric_fog": false,
+	"low": {"shadows": 1, "fine_detail": false, "ssao": false, "ssil": false, "ssr": false, "sdfgi": false, "volumetric_fog": false,
 		"vol_fog_quality": 0, "glow": true, "grass_density": 0.35, "wind": true, "decals": true,
-		"render_scale": 0.67, "upscaler": 1, "aa": 1},
-	"medium": {"shadows": 2, "ssao": true, "ssil": false, "ssr": false, "sdfgi": false, "volumetric_fog": false,
+		"pixel_limit": 1440000, "render_scale": 0.67, "upscaler": 1, "aa": 1},
+	"medium": {"shadows": 2, "fine_detail": false, "ssao": true, "ssil": false, "ssr": false, "sdfgi": false, "volumetric_fog": false,
 		"vol_fog_quality": 0, "glow": true, "grass_density": 0.7, "wind": true, "decals": true,
-		"render_scale": 0.8, "upscaler": 1, "aa": 5},
-	"high": {"shadows": 3, "ssao": true, "ssil": false, "ssr": true, "sdfgi": false, "volumetric_fog": true,
+		"pixel_limit": 2073600, "render_scale": 0.8, "upscaler": 1, "aa": 5},
+	"high": {"shadows": 3, "fine_detail": false, "ssao": true, "ssil": false, "ssr": false, "sdfgi": false, "volumetric_fog": true,
 		"vol_fog_quality": 0, "glow": true, "grass_density": 1.0, "wind": true, "decals": true,
-		"render_scale": 0.85, "upscaler": 1, "aa": 5},
-	"ultra": {"shadows": 4, "ssao": true, "ssil": true, "ssr": true, "sdfgi": true, "volumetric_fog": true,
+		"pixel_limit": 2985984, "render_scale": 0.9, "upscaler": 1, "aa": 5},
+	"ultra": {"shadows": 4, "fine_detail": true, "ssao": true, "ssil": true, "ssr": true, "sdfgi": true, "volumetric_fog": true,
 		"vol_fog_quality": 1, "glow": true, "grass_density": 1.6, "wind": true, "decals": true,
-		"render_scale": 1.0, "upscaler": 0, "aa": 4},
+		"pixel_limit": 0, "render_scale": 1.0, "upscaler": 0, "aa": 4},
 }
 
 ## UI description of every option. type: choice | toggle | slider
@@ -82,6 +84,8 @@ const OPTIONS := [
 	{"tab": "Graphics", "key": "shadows", "label": "Shadows", "type": "choice",
 		"choices": [["Off", 0], ["Low", 1], ["Medium", 2], ["High", 3], ["Ultra", 4]],
 		"hint": "Sun/moon shadow resolution, softness and distance. High+ also gives lamps shadows."},
+	{"tab": "Graphics", "key": "fine_detail", "label": "Fine detail", "type": "toggle",
+		"hint": "Use finer distant meshes and full resolution ambient occlusion when enabled."},
 	{"tab": "Graphics", "key": "ssao", "label": "Ambient occlusion (SSAO)", "type": "toggle",
 		"hint": "Contact shadows in corners and under foliage."},
 	{"tab": "Graphics", "key": "ssil", "label": "Indirect light (SSIL)", "type": "toggle",
@@ -89,7 +93,7 @@ const OPTIONS := [
 	{"tab": "Graphics", "key": "ssr", "label": "Screen-space reflections", "type": "toggle",
 		"hint": "Reflections on wet mud, puddles and metal. Moderate cost."},
 	{"tab": "Graphics", "key": "sdfgi", "label": "Global illumination (SDFGI)", "type": "toggle",
-		"hint": "Real-time bounced light from the sun, moon and lamps. Expensive: Ultra / M4 Pro."},
+		"hint": "Real-time bounced light from the sun, moon and lamps. Expensive at high resolutions."},
 	{"tab": "Graphics", "key": "volumetric_fog", "label": "Volumetric fog", "type": "toggle",
 		"hint": "Light shafts through the canopy and glowing halos around lamps at night."},
 	{"tab": "Graphics", "key": "vol_fog_quality", "label": "Volumetric fog quality", "type": "choice",
@@ -103,6 +107,9 @@ const OPTIONS := [
 	{"tab": "Graphics", "key": "render_scale", "label": "Render scale", "type": "slider",
 		"min": 0.5, "max": 1.0, "step": 0.01, "fmt": "%d%%", "fmt_mul": 100.0,
 		"hint": "Renders 3D below screen resolution and upscales. The biggest performance lever on Retina screens."},
+	{"tab": "Graphics", "key": "pixel_limit", "label": "3D resolution limit", "type": "choice",
+		"choices": [["Unlimited", 0], ["1.4 MP", 1440000], ["2.1 MP", 2073600], ["3 MP", 2985984]],
+		"hint": "Limits 3D resolution down to 50% scale. Menus and HUD stay at display resolution."},
 	{"tab": "Graphics", "key": "upscaler", "label": "Upscaler", "type": "choice",
 		"choices": [["Bilinear", 0], ["AMD FSR 1", 1], ["AMD FSR 2", 2], ["MetalFX Spatial", 3], ["MetalFX Temporal", 4]],
 		"hint": "FSR 2 and MetalFX Temporal look best below 100% scale and replace anti-aliasing. MetalFX is Apple's upscaler (Mac only; elsewhere it falls back to the matching FSR)."},
@@ -212,6 +219,14 @@ func save() -> void:
 	cf.save(PATH)
 
 
+## Re-evaluate after resizing. Limit just the 3D buffer, leaving the HUD at
+## display resolution and respecting the slider's lower bound.
+static func scale_for(pixels: float, requested: float, limit: int) -> float:
+	if limit <= 0 or pixels <= 0:
+		return requested
+	return minf(requested, maxf(0.5, sqrt(float(limit) / pixels)))
+
+
 static func chip_name() -> String:
 	var n := OS.get_processor_name()
 	return n if n != "" else "unknown CPU"
@@ -221,7 +236,7 @@ static func recommended_preset() -> String:
 	var cpu := OS.get_processor_name().to_lower()
 	if not cpu.contains("apple"):
 		return "medium"
-	for strong in ["m4 pro", "m4 max", "m3 max", "m2 max", "m2 ultra", "m1 ultra", "m3 ultra", "m5"]:
+	for strong in ["m4 max", "m3 max", "m2 max", "m2 ultra", "m1 ultra", "m3 ultra", "m5"]:
 		if cpu.contains(strong):
 			return "ultra"
 	for good in ["m1 pro", "m1 max", "m2 pro", "m3 pro", "m4"]:

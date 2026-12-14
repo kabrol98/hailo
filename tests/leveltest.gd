@@ -244,6 +244,7 @@ func _check_level(id: String) -> void:
 	var vp := _world()
 	var arena: Node3D = load(Levels.LEVELS[id].script).new()
 	arena.name = "Arena"
+	arena.biome = id
 	arena.vegetation_style = main.settings.get_v("vegetation")
 	vp.add_child(arena)
 	var t0 := Time.get_ticks_msec()
@@ -269,12 +270,44 @@ func _check_level(id: String) -> void:
 		_check_bake(id, arena)
 		await _check_clearance(id, arena, space)
 		await _check_overhangs(id, arena, space)
+	_check_grass(id, arena)
 	vp.queue_free()
 	await get_tree().process_frame
 
 
 func _ground(arena: Node3D, p: Vector3) -> Vector3:
 	return p + Vector3.UP * arena.height_at(p.x, p.z)
+
+
+func _check_grass(id: String, arena: Node3D) -> void:
+	var field := arena.deco.get_node_or_null("NearGrass") as MultiMeshInstance3D
+	_check("%s: near grass only on grassy levels" % id, (field != null) == (id in ["jungle", "city"]))
+	if field == null:
+		return
+	var mm := field.multimesh
+	arena.set_grass_density(0.0)
+	_check("%s: zero density hides near grass" % id, mm.visible_instance_count == 0)
+	arena.set_grass_density(0.35)
+	var low := mm.visible_instance_count
+	arena.set_grass_density(1.0)
+	var high := mm.visible_instance_count
+	arena.set_grass_density(1.6)
+	_check("%s: near grass scales with density" % id, low > 0 and low < high and high < mm.visible_instance_count)
+	var mat := field.material_override as ShaderMaterial
+	var ground: Image = mat.get_shader_parameter("ground").get_image()
+	var growing := 0
+	var outside := 0
+	for y in ground.get_height():
+		for x in ground.get_width():
+			if ground.get_pixel(x, y).g <= 0.0:
+				continue
+			growing += 1
+			var i := y * ground.get_width() + x
+			if id == "city" and arena.wet_mask[i] == 0.0:
+				outside += 1
+			elif id == "jungle" and (arena.wet_mask[i] >= 1.0 or arena.path_mask[i] >= 1.0):
+				outside += 1
+	_check("%s: ground cover stays inside the lawn mask" % id, growing > 0 and outside == 0)
 
 
 func _check_shape(id: String, arena: Node3D, maps: Array) -> void:

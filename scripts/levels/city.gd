@@ -152,7 +152,8 @@ func _make_materials() -> void:
 	mats["bus"] = Shaders.structure_material(Color(0.62, 0.42, 0.08), Color(0.78, 0.55, 0.12), 0.3, 0.3, 0.5, 0.3, 0.05, 1.0, c)
 	mats["burnt"] = Shaders.structure_material(Color(0.05, 0.045, 0.04), Color(0.2, 0.13, 0.09), 0.2, 0.6, 0.95, 0.2, 0.15, 6.0, c)
 	mats["yellow"] = Shaders.structure_material(Color(0.7, 0.5, 0.05), Color(0.85, 0.65, 0.1), 0.2, 0.3, 0.55, 0.4, 0.06, 2.0, c)
-	_std("glass", Color(0.06, 0.07, 0.08), 0.06, 0.6)
+	_std("glass", Color(0.09, 0.15, 0.18), 0.12, 0.5)
+	mats["window"] = Shaders.windows()
 	_std("hole", Color(0.015, 0.015, 0.015), 1.0)
 	_std("tyre", Color(0.04, 0.04, 0.04), 0.9)
 	_std("pole", Color(0.13, 0.14, 0.14), 0.5, 0.6)
@@ -172,12 +173,9 @@ func _make_materials() -> void:
 	sign_m.vertex_color_use_as_albedo = true
 	# night windows: drawn over the glass at dusk and night (atmosphere.gd shows
 	# the "lamp_bulb" group only then)
-	var lit := StandardMaterial3D.new()
-	lit.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	lit.vertex_color_use_as_albedo = true
-	lit.albedo_color = Color(1.6, 1.6, 1.6)
-	mats["lit"] = lit
-	for k in [["fire_glow", Color(4.0, 1.4, 0.35)], ["red", Color(3.0, 0.15, 0.08)], ["amber", Color(3.0, 1.6, 0.2)],
+	mats["lit"] = Shaders.windows(Color(1.0, 0.94, 0.8))
+	mats["fire_glow"] = Shaders.windows(Color.BLACK, true)
+	for k in [["red", Color(3.0, 0.15, 0.08)], ["amber", Color(3.0, 1.6, 0.2)],
 			["green", Color(0.2, 2.6, 0.8)], ["blue", Color(0.25, 0.5, 3.5)], ["sodium", Color(3.0, 2.0, 1.0)]]:
 		var m := StandardMaterial3D.new()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -216,10 +214,12 @@ func _batch(mesh: Mesh, mat: Material, xf: Transform3D, col := Color(1, 1, 1), s
 func _flush_batches() -> void:
 	for key in batches:
 		var b: Dictionary = batches[key]
-		var colored: bool = b.mat is StandardMaterial3D and (b.mat as StandardMaterial3D).vertex_color_use_as_albedo
+		var first := deco.get_child_count()
+		var colored: bool = b.mat == mats.lit or (b.mat is StandardMaterial3D and (b.mat as StandardMaterial3D).vertex_color_use_as_albedo)
 		_multimesh(b.mesh, b.mat, b.xf, b.col if colored else [], b.shadows)
 		if b.group != "":
-			deco.get_child(deco.get_child_count() - 1).add_to_group(b.group)
+			for i in range(first, deco.get_child_count()):
+				deco.get_child(i).add_to_group(b.group)
 	batches.clear()
 
 
@@ -500,7 +500,7 @@ func _building(r: Rect2, h: float, mat: Material, collide: bool) -> void:
 	else:
 		_batch(m_box, mat, _bxf(size + Vector3(0, 0.6, 0), pos))
 	var top := h
-	var near := maxf(absf(ctr.x), absf(ctr.y)) < 80.0
+	var near := _near_lot(ctr)
 	# parapet and coping
 	var pt := 0.3
 	for e in [[Vector3(r.size.x, 0.9, pt), Vector3(ctr.x, top + 0.45, r.position.y + pt * 0.5)], [Vector3(r.size.x, 0.9, pt), Vector3(ctr.x, top + 0.45, r.end.y - pt * 0.5)],
@@ -542,10 +542,22 @@ func _building(r: Rect2, h: float, mat: Material, collide: bool) -> void:
 		if _covered(Vector2(fc.x, fc.z) + Vector2(n.x, n.z) * 1.0):
 			continue
 		# far walls facing away from the district are never seen
-		if Vector2(fc.x, fc.z).dot(Vector2(n.x, n.z)) > 90.0:
+		if _unseen_wall(fc, n):
 			continue
 		_facade(fc, n, length, h, style, shops and near)
 		style.escape = false
+
+
+## A lot close enough to the play area for roof clutter, shop fronts, fire
+## escapes and burning floors.
+func _near_lot(ctr: Vector2) -> bool:
+	return maxf(absf(ctr.x), absf(ctr.y)) < 80.0
+
+
+## A wall the player never sees (`fc` its centre at ground level, `n` its
+## outward normal): far out and facing away from the district.
+func _unseen_wall(fc: Vector3, n: Vector3) -> bool:
+	return Vector2(fc.x, fc.z).dot(Vector2(n.x, n.z)) > 90.0
 
 
 ## Windows (glass, broken, boarded, lit at night) and shop fronts on one wall.
@@ -573,7 +585,7 @@ func _facade(fc: Vector3, n: Vector3, length: float, h: float, style: Dictionary
 		for f in floors:
 			var y := gf + fh * f + 1.5
 			var c := fc + Vector3.UP * y
-			_batch(m_box, mats.glass, _fxf(Vector3(length - 1.2, 1.55, 0.04), c + n * 0.02, t, n), Color(1, 1, 1), false)
+			_batch(m_box, mats.window, _fxf(Vector3(length - 1.2, 1.55, 0.04), c + n * 0.02, t, n), Color(1, 1, 1), false)
 			var segs := int((length - 1.2) / 1.5)
 			for k in segs + 1:
 				var u := -(length - 1.2) * 0.5 + k * (length - 1.2) / segs
@@ -610,7 +622,7 @@ func _facade(fc: Vector3, n: Vector3, length: float, h: float, style: Dictionary
 				elif roll < broken_p + 0.04:
 					_batch(m_box, mats.wood, _fxf(Vector3(ww + 0.05, wh + 0.05, 0.05), p + n * 0.03, t, n), Color(1, 1, 1), false)
 				else:
-					_batch(m_box, mats.glass, _fxf(Vector3(ww, wh, 0.04), p + n * 0.02, t, n), Color(1, 1, 1), false)
+					_batch(m_box, mats.window, _fxf(Vector3(ww, wh, 0.04), p + n * 0.02, t, n), Color(1, 1, 1), false)
 					if rng.randf() < lit_p:
 						_batch(m_box, mats.lit, _fxf(Vector3(ww - 0.06, wh - 0.06, 0.02), p + n * 0.045, t, n), _window_color(), false, "lamp_bulb")
 				_batch(m_box, mats.concrete, _fxf(Vector3(ww + 0.4, 0.14, 0.24), p + Vector3.DOWN * (wh * 0.5 + 0.07) + n * 0.08, t, n), Color(1, 1, 1), false)
@@ -647,7 +659,7 @@ func _facade(fc: Vector3, n: Vector3, length: float, h: float, style: Dictionary
 		if rng.randf() < 0.45:
 			_batch(m_box, mats.shutter, _fxf(Vector3(sstep - 0.6, 2.9, 0.1), p + Vector3.UP * 1.6 + n * 0.05, t, n))
 		else:
-			var gm: Material = mats.hole if rng.randf() < 0.3 else mats.glass
+			var gm: Material = mats.hole if rng.randf() < 0.3 else mats.window
 			_batch(m_box, gm, _fxf(Vector3(sstep - 0.7, 2.5, 0.04), p + Vector3.UP * 1.65 + n * 0.02, t, n), Color(1, 1, 1), false)
 			_batch(m_box, mats.metal_dark, _fxf(Vector3(sstep - 0.5, 0.12, 0.12), p + Vector3.UP * 2.95 + n * 0.06, t, n), Color(1, 1, 1), false)
 			if awning:
@@ -753,20 +765,12 @@ func _precinct() -> void:
 	# door, narrower than DOOR_W: only the smaller enemies path through them
 	var b := {"z": PZ, "hx": hx, "hz": hz, "y0": y0, "h": h, "t": t, "mat": c, "door": 3.0, "west_door": 0.0, "east_door": 2.4, "header": 1.0}
 	var top := _shell(b)
-	_box(Vector3(hx * 2, 0.02, hz * 2), Vector3(0, PAVE + 0.012, PZ), mats.metal_dark, Vector3.ZERO, false)
+	FieldKit.new().station(deco, b, "city")
+	_box(Vector3(hx * 2, 0.02, hz * 2), Vector3(0, PAVE + 0.012, PZ), Shaders.deck_material(), Vector3.ZERO, false)
 	var ex := hx + 0.45
 	# blue police band and the name over the door
 	for s in [-1.0, 1.0]:
 		_box(Vector3(hx * 2 + t + 0.06, 0.35, 0.05), Vector3(0, y0 + h - 0.12, PZ + s * (hz + t * 0.5 + 0.03)), mats.blue_band, Vector3.ZERO, false)
-	var name_l := Label3D.new()
-	name_l.text = "MERIDIAN PRECINCT 14"
-	name_l.font_size = 48
-	name_l.pixel_size = 0.009
-	name_l.outline_size = 0
-	name_l.modulate = Color(0.8, 0.82, 0.85)
-	name_l.shaded = true
-	name_l.position = Vector3(0, y0 + 3.45, z1 + t * 0.5 + 0.02)
-	deco.add_child(name_l)
 	# barred windows on the street walls
 	for s in [-1.0, 1.0]:
 		for k in 2:
@@ -926,13 +930,30 @@ func _car(pos: Vector3, yaw: float, paint: Material, kind := "car", roll := 0.0)
 	cab.get_child(1).visible = false
 	var xf := body.transform
 	var gm: Material = mats.hole if burnt else mats.glass
-	_batch(m_box, gm, xf * _bxf(Vector3(1.62, 0.52, 2.1), Vector3(0, 0.64, -0.25)), Color(1, 1, 1), false)
+	# Raked glass and roof pillars follow the rolled body, including wrecks.
+	_batch(m_box, gm, xf * _bxf(Vector3(1.62, 0.53, 1.65), Vector3(0, 0.64, -0.35)), Color.WHITE, false)
 	_batch(m_box, body_mat, xf * _bxf(Vector3(1.66, 0.09, 1.7), Vector3(0, 0.95, -0.35)))
+	for side in [-1.0, 1.0]:
+		var angle: float = side * -0.6
+		var rake := Basis(Vector3.RIGHT, angle)
+		var glass := Vector3(0, 0.64, -0.35+side*0.99)
+		_batch(m_box, gm, xf * Transform3D(rake.scaled_local(Vector3(1.61,0.68,0.045)), glass), Color.WHITE, false)
+		for edge in [-1, 1]:
+			_batch(m_box, body_mat, xf * Transform3D(rake.scaled_local(Vector3(0.072,0.68,0.08)),
+				glass + Vector3.RIGHT*edge*0.797))
+		_batch(m_box, mats.tyre, xf * _bxf(Vector3(1.88,0.16,0.15), Vector3(0,-0.22,side*2.18)))
+		_batch(m_box, body_mat, xf * _bxf(Vector3(0.065,0.55,0.095), Vector3(side*0.81,0.64,-0.34)))
+		_batch(m_box, mats.metal_dark, xf * _bxf(Vector3(0.18,0.1,0.12), Vector3(side*0.95,0.5,0.56)))
+		_batch(m_box, mats.metal_dark, xf * _bxf(Vector3(0.04,0.036,0.21), Vector3(side*0.94,0.23,-0.5)))
+	_batch(m_box, mats.tyre, xf * _bxf(Vector3(0.82,0.33,0.03),Vector3(0,0.06,2.21)))
+	for j in 4:
+		_batch(m_box, mats.metal_dark, xf * _bxf(Vector3(0.75,0.035,0.04),Vector3(0,-0.06+j*0.075,2.23)))
 	for wz in [1.35, -1.35]:
 		for s in [-1.0, 1.0]:
 			if burnt and rng.randf() < 0.4:
 				continue
 			_batch(m_cyl, mats.tyre, xf * Transform3D(Basis(Vector3.BACK, PI / 2) * Basis.from_scale(Vector3(0.36, 0.24, 0.36)), Vector3(s * 0.86, -0.3, wz)))
+			_batch(m_cyl, mats.metal, xf * Transform3D(Basis(Vector3.BACK, PI/2).scaled_local(Vector3(0.22,0.05,0.22)), Vector3(s*0.98,-0.3,wz)), Color.WHITE, false)
 	if not burnt:
 		for s in [-1.0, 1.0]:
 			_batch(m_box, mats.lamp, xf * _bxf(Vector3(0.35, 0.12, 0.04), Vector3(s * 0.62, 0.1, 2.2)), Color(1, 1, 1), false)
@@ -970,7 +991,8 @@ func _bus(pos: Vector3, yaw: float) -> void:
 	var dest := Label3D.new()
 	dest.text = "42  MERIDIAN"
 	dest.font_size = 48
-	dest.pixel_size = 0.006
+	dest.pixel_size = 0.0037
+	dest.outline_size = 0
 	dest.modulate = Color(2.0, 1.2, 0.3)
 	dest.position = xf * Vector3(0, 1.1, 5.81)
 	dest.rotation.y = yaw
@@ -1083,8 +1105,8 @@ func _barrels() -> void:
 
 ## Meridian Square: paved, with a dry fountain round an obelisk, planters,
 ## benches, a news kiosk, a bus shelter and the shuttered metro entrance.
-func _plaza() -> void:
-	var b := PLAZA
+func _plaza(o := Vector3.ZERO) -> void:
+	var b := PLAZA + o
 	var y := FLOOR_Y
 	_occupy(Vector2(b.x, b.z), Vector2(6, 6))
 	# fountain: basin wall, dark water, plinth and obelisk
@@ -1103,7 +1125,8 @@ func _plaza() -> void:
 		var lbl := Label3D.new()
 		lbl.text = "MERIDIAN\n1907"
 		lbl.font_size = 64
-		lbl.pixel_size = 0.008
+		lbl.pixel_size = 0.005
+		lbl.outline_size = 0
 		lbl.modulate = Color(0.25, 0.24, 0.22)
 		lbl.shaded = true
 		lbl.position = b + Vector3(0, y + 1.4, s * 1.22)
@@ -1111,39 +1134,42 @@ func _plaza() -> void:
 		deco.add_child(lbl)
 	_light(b + Vector3(0, y + 1.0, 2.6), Color(1.0, 0.8, 0.6), 0.6, 6.0)
 	# planters with trees
-	for p in [Vector3(-10, 0, -33), Vector3(10, 0, -33), Vector3(-10, 0, -46), Vector3(10, 0, -46)]:
+	for p0 in [Vector3(-10, 0, -33), Vector3(10, 0, -33), Vector3(-10, 0, -46), Vector3(10, 0, -46)]:
+		var p: Vector3 = p0 + o
 		_box(Vector3(3.2, 0.9, 3.2), p + Vector3.UP * (y + 0.45), mats.concrete)
 		_park_tree(Vector2(p.x, p.z), y + 0.85, 0.9)
 		_occupy(Vector2(p.x, p.z), Vector2(2.2, 2.2))
 	for p in [Vector3(-5, 0, -32), Vector3(5, 0, -32), Vector3(-5, 0, -47), Vector3(5, 0, -47)]:
-		_bench(p + Vector3.UP * y, 0.0)
+		_bench(p + o + Vector3.UP * y, 0.0)
 	# news kiosk
-	var kp := Vector3(12.0, y, -40.5)
+	var kp := Vector3(12.0, y, -40.5) + o
 	_box(Vector3(2.4, 2.6, 2.0), kp + Vector3.UP * 1.3, mats.olive)
 	_batch(m_box, mats.shutter, _bxf(Vector3(1.9, 1.4, 0.06), kp + Vector3(0, 1.4, -1.02)))
 	_batch(m_box, mats.olive, _bxf(Vector3(2.9, 0.12, 2.6), kp + Vector3.UP * 2.66))
 	_occupy(Vector2(kp.x, kp.z), Vector2(2, 2))
 	# bus shelter on the street edge
-	var bs := Vector3(-8.0, y, -28.4)
+	var bs := Vector3(-8.0, y, -28.4) + o
 	for s in [-1.0, 1.0]:
 		_rod(bs + Vector3(s * 1.8, 0, -0.5), bs + Vector3(s * 1.8, 2.4, -0.5), 0.05, mats.pole)
 	_batch(m_box, mats.glass, _bxf(Vector3(3.6, 1.8, 0.04), bs + Vector3(0, 1.3, -0.55)), Color(1, 1, 1), false)
 	_batch(m_box, mats.metal_dark, _bxf(Vector3(3.9, 0.08, 1.4), bs + Vector3(0, 2.45, -0.1)))
 	_bench(bs + Vector3(0, 0, -0.2), 0.0)
 	# the metro entrance: a glass pavilion, shuttered
-	var mp := Vector3(-11.5, y, -48.5)
+	var mp := Vector3(-11.5, y, -48.5) + o
 	_box(Vector3(5.0, 0.4, 3.0), mp + Vector3.UP * 3.2, mats.metal_dark)
 	for s in [-1.0, 1.0]:
 		_box(Vector3(0.3, 3.0, 3.0), mp + Vector3(s * 2.35, 1.5, 0), mats.metal_dark)
 		_batch(m_box, mats.glass, _bxf(Vector3(0.04, 2.6, 2.6), mp + Vector3(s * 2.12, 1.4, 0)), Color(1, 1, 1), false)
 	_box(Vector3(4.4, 2.9, 0.12), mp + Vector3(0, 1.45, -0.2), mats.shutter)
 	_batch(m_box, mats.hole, _bxf(Vector3(4.4, 0.02, 1.2), mp + Vector3(0, 0.02, 0.8)), Color(1, 1, 1), false)
+	_batch(m_box, mats.metal_dark, _bxf(Vector3(1.1, 0.96, 0.1), mp + Vector3(0, 3.65, 1.51)))
 	var ms := Label3D.new()
 	ms.text = "M"
 	ms.font_size = 128
-	ms.pixel_size = 0.008
+	ms.pixel_size = 0.005
+	ms.outline_size = 0
 	ms.modulate = Color(2.4, 0.6, 0.3)
-	ms.position = mp + Vector3(0, 3.7, 1.55)
+	ms.position = mp + Vector3(0, 3.65, 1.57)
 	deco.add_child(ms)
 	_cyl(0.06, 3.6, mp + Vector3(2.8, 1.8, 1.6), mats.pole, true)
 	_emit(mats.amber, mp + Vector3(2.8, 3.7, 1.6), 0.22)
@@ -1153,7 +1179,7 @@ func _plaza() -> void:
 	for x in range(-15, 16, 2):
 		if absi(x) < 4:
 			continue
-		_cyl(0.14, 0.9, Vector3(x, y + 0.45, -27.8), mats.concrete, true)
+		_cyl(0.14, 0.9, Vector3(x, y + 0.45, -27.8) + o, mats.concrete, true)
 
 
 func _bench(p: Vector3, yaw: float) -> void:
@@ -1184,8 +1210,9 @@ func _park_tree(p: Vector2, ground: float, sc: float) -> void:
 
 
 ## Mercer Park: lawn, trees, a bandstand, benches and a fallen tree.
-func _park() -> void:
-	var b := PARK
+func _park(o := Vector3.ZERO) -> void:
+	var b := PARK + o
+	var o2 := Vector2(o.x, o.z)
 	# bandstand: low octagonal stage, posts and a roof
 	_occupy(Vector2(b.x, b.z), Vector2(5, 5))
 	var stage := CylinderMesh.new()
@@ -1218,12 +1245,13 @@ func _park() -> void:
 	# trees in loose rows along the paths, plus a few on the lawn
 	var spots := [Vector2(-9, 33), Vector2(-4, 33), Vector2(5, 32.5), Vector2(10, 33.5), Vector2(-10, 46), Vector2(-4.5, 47),
 		Vector2(4, 46.5), Vector2(9.5, 46), Vector2(-11, 39.5), Vector2(11, 40)]
-	for sp in spots:
+	for sp0 in spots:
+		var sp: Vector2 = sp0 + o2
 		_park_tree(sp, height_at(sp.x, sp.y), rng.randf_range(0.95, 1.25))
 		_occupy(sp, Vector2(1.2, 1.2))
 	# hedges and shrubs
 	for i in 22:
-		var p := Vector2(rng.randf_range(-13, 13), rng.randf_range(31, 50))
+		var p := Vector2(rng.randf_range(-13, 13), rng.randf_range(31, 50)) + o2
 		if not _is_free(p, 0.8) or g_lawn[_gi(int(round(p.x)), int(round(p.y)))] < 0.5:
 			continue
 		if use_kit:
@@ -1232,35 +1260,37 @@ func _park() -> void:
 			_deco_mesh(m_sph, mats.leaf_city, Vector3(p.x, 0.4, p.y), Vector3(1.0, 0.7, 1.0))
 	if use_kit:
 		for i in 420:
-			var p := Vector2(rng.randf_range(-14, 14), rng.randf_range(30, 51))
+			var p := Vector2(rng.randf_range(-14, 14), rng.randf_range(30, 51)) + o2
 			if g_lawn[_gi(int(round(p.x)), int(round(p.y)))] < 0.8 or not _is_free(p, 0.3):
 				continue
 			_kit_add("Grass_Common_Short" if rng.randf() < 0.7 else "Grass_Wispy_Short", _ground_xf(p, rng.randf_range(0.5, 0.9), 0.03), "grass")
-	for p in [Vector3(-2.2, 0, 31.5), Vector3(2.2, 0, 47.5), Vector3(-7, 0, 39.5), Vector3(7, 0, 39.5)]:
-		_bench(p + Vector3.UP * height_at(p.x, p.z), 0.0 if p.z < 40 else PI)
+	for p0 in [Vector3(-2.2, 0, 31.5), Vector3(2.2, 0, 47.5), Vector3(-7, 0, 39.5), Vector3(7, 0, 39.5)]:
+		var p: Vector3 = p0 + o
+		_bench(p + Vector3.UP * height_at(p.x, p.z), 0.0 if p0.z < 40 else PI)
 	# a fallen tree across the lawn: cover
-	_cyl(0.45, 7.0, Vector3(-7.5, 0.4, 42.5), mats.bark, true, Vector3(PI / 2, 0.9, 0))
-	_occupy(Vector2(-7.5, 42.5), Vector2(3, 3))
+	_cyl(0.45, 7.0, Vector3(-7.5, 0.4, 42.5) + o, mats.bark, true, Vector3(PI / 2, 0.9, 0))
+	_occupy(Vector2(-7.5, 42.5) + o2, Vector2(3, 3))
 	# low railing on the park's street sides
 	for x in range(-13, 14):
 		if absi(x) < 2:
 			continue
-		_rod(Vector3(x, FLOOR_Y, 30.1), Vector3(x, FLOOR_Y + 0.9, 30.1), 0.025, mats.pole, false)
-	_rod(Vector3(-13, FLOOR_Y + 0.9, 30.1), Vector3(-2, FLOOR_Y + 0.9, 30.1), 0.03, mats.pole, false)
-	_rod(Vector3(2, FLOOR_Y + 0.9, 30.1), Vector3(13, FLOOR_Y + 0.9, 30.1), 0.03, mats.pole, false)
+		_rod(Vector3(x, FLOOR_Y, 30.1) + o, Vector3(x, FLOOR_Y + 0.9, 30.1) + o, 0.025, mats.pole, false)
+	_rod(Vector3(-13, FLOOR_Y + 0.9, 30.1) + o, Vector3(-2, FLOOR_Y + 0.9, 30.1) + o, 0.03, mats.pole, false)
+	_rod(Vector3(2, FLOOR_Y + 0.9, 30.1) + o, Vector3(13, FLOOR_Y + 0.9, 30.1) + o, 0.03, mats.pole, false)
 
 
 ## Construction site: hoarding, a two-storey concrete frame with scaffold
 ## ramps, a tower crane, a site cabin and stacked materials.
-func _site() -> void:
+func _site(o := Vector3.ZERO) -> void:
 	var y := 0.0
-	_occupy(Vector2(-45, -4), Vector2(6, 9))
+	var o2 := Vector2(o.x, o.z)
+	_occupy(Vector2(-45, -4) + o2, Vector2(6, 9))
 	# hoarding along the street sides, with gates
 	for seg in [[Vector3(-30.2, 0, -14), Vector3(-30.2, 0, -7.2)], [Vector3(-30.2, 0, -1.8), Vector3(-30.2, 0, 4)], [Vector3(-30.2, 0, 9), Vector3(-30.2, 0, 14)],
 			[Vector3(-52, 0, -13.8), Vector3(-42, 0, -13.8)], [Vector3(-36, 0, -13.8), Vector3(-30.2, 0, -13.8)],
 			[Vector3(-52, 0, 13.8), Vector3(-44, 0, 13.8)], [Vector3(-38, 0, 13.8), Vector3(-30.2, 0, 13.8)]]:
-		var a: Vector3 = seg[0]
-		var c: Vector3 = seg[1]
+		var a: Vector3 = seg[0] + o
+		var c: Vector3 = seg[1] + o
 		var mid := (a + c) * 0.5
 		var length := a.distance_to(c)
 		var yaw := atan2(c.x - a.x, c.z - a.z)
@@ -1274,70 +1304,71 @@ func _site() -> void:
 	var zs := [-11.75, -7.0, -2.0, 3.75]
 	for x in xs:
 		for z in zs:
-			_box(Vector3(0.5, 3.6, 0.5), Vector3(x, 1.8, z), mats.concrete)
-	_box(Vector3(10.0, 0.3, 16.0), Vector3(-45, 3.75, -4), mats.concrete)
+			_box(Vector3(0.5, 3.6, 0.5), Vector3(x, 1.8, z) + o, mats.concrete)
+	_box(Vector3(10.0, 0.3, 16.0), Vector3(-45, 3.75, -4) + o, mats.concrete)
 	var s1 := 3.9
 	for z in zs:
 		for x in [-49.75, -47.25]:
-			_box(Vector3(0.5, 3.3, 0.5), Vector3(x, s1 + 1.65, z), mats.concrete)
-	_box(Vector3(3.0, 0.3, 16.0), Vector3(-48.5, s1 + 3.45, -4), mats.concrete)
+			_box(Vector3(0.5, 3.3, 0.5), Vector3(x, s1 + 1.65, z) + o, mats.concrete)
+	_box(Vector3(3.0, 0.3, 16.0), Vector3(-48.5, s1 + 3.45, -4) + o, mats.concrete)
 	var s2 := s1 + 3.6
 	# bare columns with rebar where the next floor never came
 	for z in zs:
 		for x in [-45.0, -40.25]:
 			if z == 3.75 and x == -45.0:
 				continue
-			_box(Vector3(0.5, 1.2, 0.5), Vector3(x, s1 + 0.6, z), mats.concrete)
+			_box(Vector3(0.5, 1.2, 0.5), Vector3(x, s1 + 0.6, z) + o, mats.concrete)
 			for k in 4:
-				_rod(Vector3(x - 0.15 + (k % 2) * 0.3, s1 + 1.2, z - 0.15 + (k / 2) * 0.3), Vector3(x - 0.15 + (k % 2) * 0.3 + rng.randf_range(-0.2, 0.2), s1 + 2.2, z - 0.15 + (k / 2) * 0.3), 0.02, mats.metal_dark, false)
+				_rod(Vector3(x - 0.15 + (k % 2) * 0.3, s1 + 1.2, z - 0.15 + (k / 2) * 0.3) + o, Vector3(x - 0.15 + (k % 2) * 0.3 + rng.randf_range(-0.2, 0.2), s1 + 2.2, z - 0.15 + (k / 2) * 0.3) + o, 0.02, mats.metal_dark, false)
 		for k in 4:
-			_rod(Vector3(-49.75 - 0.15 + (k % 2) * 0.3, s2, z - 0.15 + (k / 2) * 0.3), Vector3(-49.75 - 0.15 + (k % 2) * 0.3, s2 + 1.0, z - 0.15 + (k / 2) * 0.3), 0.02, mats.metal_dark, false)
+			_rod(Vector3(-49.75 - 0.15 + (k % 2) * 0.3, s2, z - 0.15 + (k / 2) * 0.3) + o, Vector3(-49.75 - 0.15 + (k % 2) * 0.3, s2 + 1.0, z - 0.15 + (k / 2) * 0.3) + o, 0.02, mats.metal_dark, false)
 	# scaffold ramps: ground to the first slab, first to second
 	var rz := -4.6
-	_ramp(Vector3(-30.9, y, rz), Vector3(-1, 0, 0), 9.6, s1, 2.4, mats.wood)
-	_ramp(Vector3(-41.0, s1, 1.6), Vector3(-1, 0, 0), 6.2, s2 - s1, 2.2, mats.wood)
-	_occupy(Vector2(-35.5, rz), Vector2(5.5, 1.8))
+	_ramp(Vector3(-30.9, y, rz) + o, Vector3(-1, 0, 0), 9.6, s1, 2.4, mats.wood)
+	_ramp(Vector3(-41.0, s1, 1.6) + o, Vector3(-1, 0, 0), 6.2, s2 - s1, 2.2, mats.wood)
+	_occupy(Vector2(-35.5, rz) + o2, Vector2(5.5, 1.8))
 	for k in 6:
 		var px := -31.0 - k * 1.8
 		var py := s1 * (k * 1.8) / 9.6
 		for side in [-1.25, 1.25]:
-			_rod(Vector3(px, 0, rz + side), Vector3(px, py + 1.1, rz + side), 0.04, mats.pole, false)
-	_rod(Vector3(-31, 1.1, rz - 1.25), Vector3(-40.4, s1 + 1.1, rz - 1.25), 0.03, mats.pole, false)
-	_rod(Vector3(-31, 1.1, rz + 1.25), Vector3(-40.4, s1 + 1.1, rz + 1.25), 0.03, mats.pole, false)
+			_rod(Vector3(px, 0, rz + side) + o, Vector3(px, py + 1.1, rz + side) + o, 0.04, mats.pole, false)
+	_rod(Vector3(-31, 1.1, rz - 1.25) + o, Vector3(-40.4, s1 + 1.1, rz - 1.25) + o, 0.03, mats.pole, false)
+	_rod(Vector3(-31, 1.1, rz + 1.25) + o, Vector3(-40.4, s1 + 1.1, rz + 1.25) + o, 0.03, mats.pole, false)
 	# scaffold up the south face
 	for k in 6:
 		var px := -49.5 + k * 1.9
 		for zz in [4.4, 5.6]:
-			_rod(Vector3(px, 0, zz), Vector3(px, s2 + 1.2, zz), 0.035, mats.pole)
+			_rod(Vector3(px, 0, zz) + o, Vector3(px, s2 + 1.2, zz) + o, 0.035, mats.pole)
 	for yy in [1.0, 2.0, s1 + 0.1, s1 + 1.0, s1 + 2.0, s2 + 1.0]:
 		for zz in [4.4, 5.6]:
-			_rod(Vector3(-49.5, yy, zz), Vector3(-40.0, yy, zz), 0.03, mats.pole)
-	_box(Vector3(9.6, 0.08, 1.3), Vector3(-44.75, s1 - 0.03, 5.0), mats.wood)
+			_rod(Vector3(-49.5, yy, zz) + o, Vector3(-40.0, yy, zz) + o, 0.03, mats.pole)
+	_box(Vector3(9.6, 0.08, 1.3), Vector3(-44.75, s1 - 0.03, 5.0) + o, mats.wood)
 	# the lower board collides like the upper one: without a collider enemies
 	# walked through the scaffold with it at chest height. Under 2 m, it keeps
 	# every enemy's navmesh out from under it
-	_box(Vector3(9.6, 0.08, 1.3), Vector3(-44.75, 1.95, 5.0), mats.wood)
-	_deco_mesh(m_box, mats.netting, Vector3(-44.75, s1 + 1.2, 5.75), Vector3(9.6, 2.6, 0.02))
+	_box(Vector3(9.6, 0.08, 1.3), Vector3(-44.75, 1.95, 5.0) + o, mats.wood)
+	_deco_mesh(m_box, mats.netting, Vector3(-44.75, s1 + 1.2, 5.75) + o, Vector3(9.6, 2.6, 0.02))
 	# tower crane
-	_crane(Vector3(-36.0, 0, 9.0))
+	_crane(Vector3(-36.0, 0, 9.0) + o)
 	# site cabin, skip, pipes, bricks and a sand pile
-	var cp := Vector3(-48.5, 0, 9.5)
+	var cp := Vector3(-48.5, 0, 9.5) + o
 	_box(Vector3(6.0, 2.7, 2.6), cp + Vector3.UP * 1.45, mats.corrugated, Vector3(0, PI / 2, 0))
 	_box(Vector3(6.3, 0.15, 2.9), cp + Vector3.UP * 2.85, mats.metal_dark, Vector3(0, PI / 2, 0), false)
 	for k in 2:
 		_batch(m_box, mats.glass, _bxf(Vector3(0.04, 0.8, 1.2), cp + Vector3(1.32, 1.7, -1.4 + k * 2.6)), Color(1, 1, 1), false)
 	_light(cp + Vector3(1.6, 2.4, 0), Color(1.0, 0.85, 0.6), 0.6, 6.0)
 	_occupy(Vector2(cp.x, cp.z), Vector2(2.2, 3.5))
-	_box(Vector3(2.0, 1.4, 4.0), Vector3(-34.0, 0.7, -10.0), mats.olive, Vector3(0, 0.2, 0))
-	_occupy(Vector2(-34, -10), Vector2(2.4, 2.4))
+	_box(Vector3(2.0, 1.4, 4.0), Vector3(-34.0, 0.7, -10.0) + o, mats.olive, Vector3(0, 0.2, 0))
+	_occupy(Vector2(-34, -10) + o2, Vector2(2.4, 2.4))
 	for k in 3:
-		_cyl(0.35, 6.0, Vector3(-45.3, 0.35 + (k / 2) * 0.62, -13.3 + (k % 2) * 0.7 + (k / 2) * 0.35), mats.metal, k < 2, Vector3(0, 0, PI / 2))
-	_occupy(Vector2(-45.3, -12.8), Vector2(3.4, 1.2))
-	for p in [Vector3(-38, 0, -11.5), Vector3(-36.5, 0, -11.5)]:
+		_cyl(0.35, 6.0, Vector3(-45.3, 0.35 + (k / 2) * 0.62, -13.3 + (k % 2) * 0.7 + (k / 2) * 0.35) + o, mats.metal, k < 2, Vector3(0, 0, PI / 2))
+	_occupy(Vector2(-45.3, -12.8) + o2, Vector2(3.4, 1.2))
+	for p0 in [Vector3(-38, 0, -11.5), Vector3(-36.5, 0, -11.5)]:
+		var p: Vector3 = p0 + o
 		_box(Vector3(1.2, 1.0, 1.0), p + Vector3.UP * 0.5, mats.brick)
 		_batch(m_box, mats.wood, _bxf(Vector3(1.25, 0.12, 1.05), p + Vector3.UP * 0.06))
 	for k in 6:
-		var cn := Vector3(-31.5 - k * 0.9, 0, 2.6 - (k % 2) * 0.6)
+		var cn := Vector3(-31.5 - k * 0.9, 0, 2.6 - (k % 2) * 0.6) + o
 		_batch(m_cone, mats.sign, Transform3D(Basis.from_scale(Vector3(0.18, 0.6, 0.18)), cn + Vector3.UP * 0.3), Color(0.95, 0.35, 0.05))
 
 
@@ -1410,8 +1441,9 @@ func _crane(base: Vector3) -> void:
 
 ## The Thorn pod: a glowing seed half-buried in its crater, one spine driven
 ## into the tower block behind it. The alien cache grows at the crater rim.
-func _crash() -> void:
-	var b := CRASH
+func _crash(o := Vector3.ZERO) -> void:
+	var b := CRASH + o
+	var ex := EDGE + o.x
 	_occupy(Vector2(b.x, b.z), Vector2(9, 9))
 	var gy := height_at(b.x, b.z)
 	# pod body
@@ -1428,20 +1460,20 @@ func _crash() -> void:
 	_deco_mesh(m_sph, thorn, Vector3.ZERO, Vector3(2.5, 4.6, 2.5), Vector3.ZERO, pod)
 	for k in 7:
 		var a := TAU * k / 7.0
-		var o := Vector3(sin(a) * 1.8, rng.randf_range(-2.5, 2.5), cos(a) * 1.8)
-		_deco_mesh(m_cone, thorn, o * 1.25, Vector3(0.45, rng.randf_range(2.0, 3.6), 0.45), Vector3(cos(a) * 1.2, 0, -sin(a) * 1.2), pod, false)
+		var so := Vector3(sin(a) * 1.8, rng.randf_range(-2.5, 2.5), cos(a) * 1.8)
+		_deco_mesh(m_cone, thorn, so * 1.25, Vector3(0.45, rng.randf_range(2.0, 3.6), 0.45), Vector3(cos(a) * 1.2, 0, -sin(a) * 1.2), pod, false)
 	# the spine into the building: from the pod up through the facade at x = EDGE
 	var root := Vector3(b.x + 3.0, gy + 2.5, b.z - 1.5)
-	var tip := Vector3(EDGE + 7.0, 18.5, -5.0)
+	var tip := Vector3(ex + 7.0, 18.5, -5.0 + o.z)
 	var spine := _deco_mesh(m_cone, thorn, Vector3.ZERO, Vector3.ONE)
 	spine.transform = _rod_xf(root, tip, 1.9)
 	# a second, thinner spine alongside, and tendrils clinging to the facade
 	var spine2 := _deco_mesh(m_cone, mats.thorn_dim, Vector3.ZERO, Vector3.ONE)
-	spine2.transform = _rod_xf(root + Vector3(0, 0, 2.0), Vector3(EDGE + 2.0, 9.0, 3.0), 0.8)
+	spine2.transform = _rod_xf(root + Vector3(0, 0, 2.0), Vector3(ex + 2.0, 9.0, 3.0 + o.z), 0.8)
 	for k in 7:
 		var a := TAU * k / 7.0
-		var fp := Vector3(EDGE - 0.15, 0, 0)
-		var hit0 := root.lerp(tip, (EDGE - root.x) / (tip.x - root.x))
+		var fp := Vector3(ex - 0.15, 0, 0)
+		var hit0 := root.lerp(tip, (ex - root.x) / (tip.x - root.x))
 		fp.y = hit0.y + sin(a) * 2.0
 		fp.z = hit0.z + cos(a) * 2.0
 		var fe := fp + Vector3(0, sin(a), cos(a)) * rng.randf_range(2.5, 5.0)
@@ -1474,10 +1506,10 @@ func _crash() -> void:
 			continue
 		_batch(m_box, mats.thorn_dim, _bxf(Vector3(0.2, 0.05, rng.randf_range(2.0, 4.5)), p, a + rng.randf_range(-0.3, 0.3)), Color(1, 1, 1), false)
 	# the wound in the facade: dark hole, debris below, fire
-	var hit := root.lerp(tip, (EDGE - root.x) / (tip.x - root.x))
-	_batch(m_box, mats.hole, _fxf(Vector3(5.5, 5.0, 0.05), Vector3(EDGE - 0.03, hit.y, hit.z), Vector3(0, 0, 1), Vector3(-1, 0, 0)), Color(1, 1, 1), false)
-	_batch(m_box, mats.scorch, _fxf(Vector3(8.0, 9.0, 0.03), Vector3(EDGE - 0.02, hit.y + 2.0, hit.z), Vector3(0, 0, 1), Vector3(-1, 0, 0)), Color(1, 1, 1), false)
-	_wreck_fire(Vector3(EDGE - 0.4, hit.y - 1.2, hit.z - 1.5))
+	var hit := root.lerp(tip, (ex - root.x) / (tip.x - root.x))
+	_batch(m_box, mats.hole, _fxf(Vector3(5.5, 5.0, 0.05), Vector3(ex - 0.03, hit.y, hit.z), Vector3(0, 0, 1), Vector3(-1, 0, 0)), Color(1, 1, 1), false)
+	_batch(m_box, mats.scorch, _fxf(Vector3(8.0, 9.0, 0.03), Vector3(ex - 0.02, hit.y + 2.0, hit.z), Vector3(0, 0, 1), Vector3(-1, 0, 0)), Color(1, 1, 1), false)
+	_wreck_fire(Vector3(ex - 0.4, hit.y - 1.2, hit.z - 1.5))
 	_wreck_fire(Vector3(b.x + 3.0, gy + 2.0, b.z + 3.5))
 	var l := OmniLight3D.new()
 	l.light_color = Color(1.0, 0.25, 0.6)

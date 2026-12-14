@@ -22,7 +22,17 @@ var auto_start := true
 var in_wave := false
 var kills := 0
 var max_alive := 10
+## The campaign encounter owns the director through prep and intermissions.
+var defense: Node
 var _announced := {}
+
+
+func paced() -> bool:
+	return defense != null and defense.paced
+
+
+func waiting_for_finale() -> bool:
+	return paced() and to_spawn.size() == 1 and to_spawn.front() in ["bulwark", "lancer"]
 
 
 ## Every 5th wave doubles the stalkers.
@@ -55,13 +65,15 @@ func _physics_process(delta: float) -> void:
 		if intermission <= 0.0:
 			_start_wave()
 		return
-	if not to_spawn.is_empty() and alive_count < max_alive:
+	if waiting_for_finale() and alive_count > 0:
+		spawn_cd = 4.0
+	elif not to_spawn.is_empty() and alive_count < max_alive:
 		spawn_cd -= delta
 		if spawn_cd <= 0.0:
 			_spawn(to_spawn.pop_front())
-			spawn_cd = randf_range(0.4, 1.2)
+			spawn_cd = randf_range(1.7, 2.35) if paced() else randf_range(0.4, 1.2)
 	# stragglers stop sniping from the treeline and close in
-	if to_spawn.is_empty() and alive_count <= 2:
+	if (to_spawn.is_empty() or waiting_for_finale()) and alive_count <= 2:
 		for e in get_tree().get_nodes_in_group("enemy"):
 			if e.aware:
 				continue   # campaign squads aren't part of the wave
@@ -74,11 +86,24 @@ func _physics_process(delta: float) -> void:
 		wave_cleared.emit(wave)
 
 
+## Stop the wave now and remove its enemies (a campaign holdout reset when
+## the player dies). Wave mode never calls it.
+func abort() -> void:
+	for e in get_tree().get_nodes_in_group("enemy"):
+		if not e.aware:
+			e.remove_from_group("enemy")
+			e.queue_free()
+	to_spawn.clear()
+	alive_count = 0
+	in_wave = false
+	auto_start = false
+
+
 func _start_wave() -> void:
 	wave += 1
 	in_wave = true
-	max_alive = mini(8 + wave, 18)
-	to_spawn = _composition(wave)
+	max_alive = mini(2 + defense.waves_done, 3) if paced() else mini(8 + wave, 18)
+	to_spawn = defense.composition(defense.waves_done, Difficulty.v("wave")) if paced() else _composition(wave)
 	spawn_cd = 0.5
 	Sfx.play_ui(self, "wave", 0.0)
 	wave_started.emit(wave)
@@ -114,6 +139,11 @@ func _spawn(type: String) -> void:
 			candidates.append(sp)
 	if candidates.is_empty():
 		candidates = spawn_points.duplicate()
+		if paced():
+			var far := 0.0
+			for point in candidates:
+				far = maxf(far, player.global_position.distance_to(point))
+			candidates = candidates.filter(func(point): return player.global_position.distance_to(point) >= far - 3.0)
 	var sp: Vector3 = candidates[randi() % candidates.size()]
 	var e := EnemyScript.new()
 	e.setup(type, wave)

@@ -1,7 +1,7 @@
 extends RefCounted
 ## Level registry. Each entry describes one map: the script that builds it
 ## (extends scripts/arena.gd), the text and card image the mission screen
-## shows, where the menu camera circles, and any atmosphere overrides.
+## shows, the card and menu framing, and any atmosphere overrides.
 ##
 ## To add a level: write scripts/levels/<id>.gd, add an entry here, then
 ## render its card with `godot --path . -- --card=<id>` (see README).
@@ -23,9 +23,9 @@ const LEVELS := {
 		"resupply": "Resupply: ammo caches · armory on the bunker's back wall",
 		"intro": "Armory on the bunker's back wall · ammo caches by the east wall and at the crashed craft",
 		"fallen": "THE OUTPOST HAS FALLEN",
-		# menu camera circles `center` at `radius`, `height` metres up
+		# QA views circle `center` at `radius`, `height` metres up
 		"menu_orbit": {"center": Vector3(0, 2.5, -2), "radius": 46.0, "height": 20.0},
-		# camera [position, look target] and time of day for the card image
+		# card and home camera [position, look target] and card time of day
 		"card_shot": [Vector3(-15, 8, 21), Vector3(3, 1.5, -5)],
 		"card_tod": "day",
 		# optional QA stills for tests/views.gd / tools/shots.sh: [name, camera, look target(, fov)].
@@ -63,7 +63,7 @@ const LEVELS := {
 				"cloud_cover": 0.12, "ambient": Color(0.78, 0.7, 0.58), "ambient_energy": 0.9,
 				"fog": Color(0.84, 0.74, 0.58), "fog_density": 0.003, "fog_height_density": 0.05, "sun_scatter": 0.2,
 				"vfog_density": 0.007, "vfog_albedo": Color(1.0, 0.9, 0.75), "exposure": 0.92},
-			"dusk": {"sun_color": Color(1.0, 0.52, 0.26), "top": Color(0.16, 0.17, 0.36), "horizon": Color(1.0, 0.52, 0.26),
+			"dusk": {"sun_color": Color(1.0, 0.65, 0.42), "top": Color(0.16, 0.17, 0.36), "horizon": Color(0.94, 0.59, 0.37),
 				"cloud_cover": 0.22, "ambient": Color(0.62, 0.46, 0.42), "fog": Color(0.82, 0.5, 0.3), "fog_density": 0.0035,
 				"fog_height_density": 0.06, "vfog_density": 0.007, "vfog_albedo": Color(1.0, 0.75, 0.55)},
 			"night": {"ambient": Color(0.2, 0.24, 0.36), "cloud_cover": 0.15},
@@ -154,8 +154,8 @@ const LEVELS := {
 				"cloud": Color(0.86, 0.86, 0.85), "cloud_cover": 0.72, "ambient": Color(0.62, 0.64, 0.66), "ambient_energy": 0.95,
 				"fog": Color(0.6, 0.6, 0.58), "fog_density": 0.004, "fog_height_density": 0.06, "sun_scatter": 0.1,
 				"vfog_density": 0.01, "vfog_albedo": Color(0.85, 0.85, 0.82), "pollen": false},
-			"dusk": {"sun_color": Color(1.0, 0.5, 0.24), "top": Color(0.2, 0.2, 0.34), "horizon": Color(1.0, 0.5, 0.25),
-				"cloud": Color(0.95, 0.55, 0.4), "cloud_cover": 0.55, "ambient": Color(0.42, 0.42, 0.52),
+			"dusk": {"sun_color": Color(1.0, 0.71, 0.53), "top": Color(0.18, 0.23, 0.38), "horizon": Color(0.82, 0.62, 0.51),
+				"cloud": Color(0.78, 0.63, 0.57), "cloud_cover": 0.55, "ambient": Color(0.42, 0.42, 0.52),
 				"fog": Color(0.5, 0.4, 0.38), "fog_density": 0.0028, "fog_height_density": 0.05, "vfog_density": 0.006,
 				"vfog_albedo": Color(0.95, 0.75, 0.6), "exposure": 1.0, "pollen": false},
 			"night": {"ambient": Color(0.16, 0.19, 0.28), "fog": Color(0.07, 0.07, 0.09), "fog_density": 0.006,

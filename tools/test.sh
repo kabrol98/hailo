@@ -9,13 +9,18 @@
 #   quick (default)  script check, weapontest, padtest, gamerules, stucktest, and per level:
 #                    navtest, leveltest (when tests/leveltest.gd exists) and a
 #                    bot run from wave 3 (bulwarks and lancers); per campaign
-#                    zone: zonetest, awaretest and bot runs at its hive and its
-#                    holdout. About 30 s on an M-series Mac.
+#                    zone: zonetest, awaretest, elitetest, objtest, savetest, progtest, fieldtest, flytest, apextest,
+#                    eventtest and bot runs at its hive, through its holdout and from the
+#                    start (campaign-bot). About 40 s on an M-series Mac.
 #   full             quick + per level: a nightmare late-wave run and an easy
-#                    night run, and longer bot runs.
+#                    night run, and longer bot runs; per zone the whole loop
+#                    by day, from the first dusk and through a night of events.
 #   --level=a,b      only these levels (default: every id in Levels.ORDER)
 #   --only=REGEX     only jobs whose name matches (e.g. --only=navtest)
 #   -j N             parallel Godot processes (default 4)
+#   --shard=I/N      only every Nth job, starting at the Ith (CI splits the
+#                    full suite over N runners this way; the script check
+#                    runs in shard 1)
 #   --list           print the jobs and exit
 #
 # Env: GODOT (binary; default: `godot` on PATH, else /Applications/Godot.app),
@@ -74,6 +79,7 @@ fi
 suite=quick
 levels=""
 only=""
+shard=""
 jobs=4
 list=0
 while [ $# -gt 0 ]; do
@@ -81,6 +87,7 @@ while [ $# -gt 0 ]; do
 		quick|full) suite=$1 ;;
 		--level=*) levels=$(echo "${1#*=}" | tr ',' ' ') ;;
 		--only=*) only=${1#*=} ;;
+		--shard=*) shard=${1#*=} ;;
 		-j) shift; jobs=$1 ;;
 		-j*) jobs=${1#-j} ;;
 		--list) list=1 ;;
@@ -121,17 +128,91 @@ for l in $levels; do
 	fi
 done
 # campaign zones (scripts/campaign/zones.gd): navmesh reach and edge check,
-# awareness / squads / holdout / hive, and bot runs into the hive and through
-# the holdout (every zone has "hive approach" and "holdout" points)
+# awareness / squads / holdout / hive, objectives, the save, and bot runs into
+# the hive, through the holdout and from the start (every zone has "landing",
+# "hive approach" and "holdout" points and a hive with id "ruins")
 zones=$(sed -n 's/^	"\([a-z_]*\)": {$/\1/p' scripts/campaign/zones.gd)
 for z in $zones; do
 	add "zonetest-$z" 300 'ZONETEST DONE: 0 failure' "--headless -- --test=zonetest --zone=$z"
-	add "awaretest-$z" 300 'AWARETEST DONE: 0 failure' "$BOT --test=awaretest --zone=$z --at=landing"
-	add "bot-hive-$z" 300 'AUTOTEST DONE: .*kills=[1-9]' "$BOT --autotest --godmode --zone=$z --at=hive_approach --seconds=240"
-	add "bot-holdout-$z" 300 'HOLDOUT .* COMPLETE' "$BOT --autotest --godmode --zone=$z --at=holdout --holdout --seconds=360"
+	if [ "$z" = jungle ]; then
+		# campaign systems, tested on the jungle's own data (ids, spots):
+		# awareness, elites, objectives, the save, progression, the Brood
+		# Mother fight and world events. A zone's own systems (its boss,
+		# objective kinds, hazards) get their own tests in the zone's block.
+		add "awaretest-$z" 300 'AWARETEST DONE: 0 failure' "$BOT --test=awaretest --zone=$z --at=landing"
+		add "elitetest-$z" 300 'ELITETEST DONE: 0 failure' "$BOT --test=elitetest --zone=$z --at=landing"
+		add "objtest-$z" 300 'OBJTEST DONE: 0 failure' "$BOT --test=objtest --zone=$z --at=landing"
+		add "savetest-$z" 300 'SAVETEST DONE: 0 failure' "$BOT --test=savetest --zone=$z"
+		add "progtest-$z" 300 'PROGTEST DONE: 0 failure' "$BOT --test=progtest --zone=$z --at=landing"
+		add "fieldtest-$z" 300 'FIELDTEST DONE: 0 failure' "$BOT --test=fieldtest --zone=$z --at=landing"
+		# dropship flights: jungle -> desert -> jungle through real reloads
+		add "flytest-$z" 300 'FLYTEST DONE: 0 failure' "$BOT --test=flytest --zone=$z"
+		# the boss fight: start, leash and death resets, weak points,
+		# phases, payout and save; the signature weapon's sticky spores
+		add "apextest-$z" 300 'APEXTEST DONE: 0 failure' "$BOT --test=apextest --zone=$z --at=landing"
+		# world events, blight and hazards, from just before the first dusk
+		add "eventtest-$z" 300 'EVENTTEST DONE: 0 failure' "$BOT --test=eventtest --zone=$z --at=landing --clock=0.495"
+	fi
+	# zone-specific jobs go here, one block per zone
+	# (hold_secs / hold_limit: game seconds and wall-clock limit for
+	# bot-holdout, loop_secs / loop_limit the same for the loop jobs; a
+	# 5-wave capstone and a bigger zone need more)
+	hold_secs=360; hold_limit=300; loop_secs=2400; loop_limit=600
+	if [ "$z" = desert ]; then
+		# sandstorms, sabotage and the Lancer Spire
+		add "desertsystems-$z" 300 'DESERTSYSTEMS DONE: 0 failure' "$BOT --test=desertsystems --zone=$z --at=landing"
+		# (CI ran out at 640 with the last stragglers of wave 5 walking in)
+		hold_secs=900; hold_limit=450
+	fi
+	if [ "$z" = frost ]; then
+		# Frost's own systems: the escort objective, the cold and blizzards,
+		# and Rime (plates, weak points, shockwaves, mortars, leash, payout)
+		add "frosttest-$z" 300 'FROSTTEST DONE: 0 failure' "$BOT --test=frosttest --zone=$z --at=landing"
+		# a tier-3 capstone is five waves from wave 7 (~150 Thorn): the bot
+		# needs 10-15 game-minutes for it
+		hold_secs=1000; hold_limit=600
+		# and its 22 objectives (two escorts, three hives, Rime) 40-55 of them
+		loop_secs=4800; loop_limit=1500
+	fi
+	if [ "$z" = hulk ]; then
+		# the finale: locked until the main objectives are done, the heart
+		# gates, the Thorn Colossus's phases, the 7-wave last stand, the
+		# ending; and the hazards: membrane gates and acid pools
+		add "colossustest-$z" 300 'COLOSSUSTEST DONE: 0 failure' "$BOT --test=colossustest --zone=$z --at=landing"
+		add "gatetest-$z" 300 'GATETEST DONE: 0 failure' "$BOT --test=gatetest --zone=$z --at=landing"
+		# the Hulk ends with its finale, a long fight: an hour of game time
+		loop_secs=3600; loop_limit=900
+	fi
+	if [ "$z" = meridian ]; then
+		# the Spine up the Halvorsen tower; weak floors and fires
+		add "spinetest-$z" 300 'SPINETEST DONE: 0 failure' "$BOT --test=spinetest --zone=$z --at=landing"
+		add "meridiantest-$z" 300 'MERIDIANTEST DONE: 0 failure' "$BOT --test=meridiantest --zone=$z --at=landing"
+	fi
+	add "bot-hive-$z" 300 'AUTOTEST DONE: .*kills=[1-9]' "$BOT --autotest --godmode --zone=$z --at=hive_approach --track=hive.ruins --seconds=240"
+	# the campaign from the start: the bot follows the tracked objective
+	add "campaign-bot-$z" 300 'AUTOTEST DONE: .*objectives=[1-9]' "$BOT --autotest --godmode --zone=$z --seconds=300"
+	if [ "$suite" = full ]; then
+		long_secs=$(( loop_secs > 3600 ? loop_secs : 3600 ))
+		# the whole zone: every objective done within 40 game-minutes (the
+		# run ends when they are; ~90 s here)
+		add "campaign-loop-$z" $loop_limit 'AUTOTEST DONE: .*zone_done=true' "$BOT --autotest --godmode --zone=$z --seconds=$loop_secs"
+		# the same from just before the first dusk (the First Night at home),
+		# and from nightfall with every random event certain (a counterattack,
+		# a night hunt, pod drops) and the First Night already played
+		add "campaign-night-$z" $loop_limit 'AUTOTEST DONE: .*zone_done=true' "$BOT --autotest --godmode --zone=$z --clock=0.499 --seconds=$long_secs"
+		add "campaign-events-$z" $loop_limit 'AUTOTEST DONE: .*zone_done=true' "$BOT --autotest --godmode --zone=$z --clock=0.599 --event-odds=1 --no-first-night --seconds=$long_secs"
+	fi
+	add "bot-holdout-$z" $hold_limit 'HOLDOUT .* COMPLETE' "$BOT --autotest --godmode --zone=$z --at=holdout --holdout --seconds=$hold_secs"
 done
 if [ -n "$only" ]; then
 	grep -E "^[^	]*($only)" "$spec" > "$spec.f"; mv "$spec.f" "$spec"
+fi
+if [ -n "$shard" ]; then
+	si=${shard%/*}; sn=${shard#*/}
+	case "$si$sn" in *[!0-9]*|"") echo "test.sh: --shard wants I/N, e.g. 1/3" >&2; exit 2 ;; esac
+	# round robin: a zone's loop, night and events runs (the long ones) land
+	# in different shards
+	awk -v i="$si" -v n="$sn" '(NR - 1) % n == i - 1' "$spec" > "$spec.s"; mv "$spec.s" "$spec"
 fi
 n=$(wc -l < "$spec" | tr -d ' ')
 
@@ -167,7 +248,7 @@ fi
 # Script check runs alongside the Godot jobs.
 fail=0
 ran_scripts=0
-if [ -z "$only" ] || echo scripts | grep -qE "$only"; then
+if { [ -z "$only" ] || echo scripts | grep -qE "$only"; } && { [ -z "$shard" ] || [ "${shard%/*}" = 1 ]; }; then
 	mkdir -p "$ROOT/build/test-home/scripts"
 	( HOME="$ROOT/build/test-home/scripts" tools/ci/check_scripts.sh > "$LOG_DIR/scripts.out" 2>&1; echo $? > "$LOG_DIR/scripts.rc" ) &
 	scripts_pid=$!

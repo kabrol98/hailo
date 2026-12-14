@@ -1,16 +1,12 @@
 extends Node
-## Runs a campaign zone's objectives and enemy population: builds the squads,
-## hives and holdouts the zone script lists (squads(), hives(), holdouts()),
-## and twice a second applies the activation rings (squad.gd): spawn squads
-## the player comes near, nearest first, within MAX_ACTIVE live enemies;
-## despawn the ones left behind; calm enemies past squad.FULL m update at 2 Hz.
-##
-## --holdout (debug/tests): start the zone's first holdout as soon as the
-## navigation map is ready.
+## A campaign zone's enemy population: builds the squads the zone script lists
+## (squads()) and twice a second applies the activation rings (squad.gd):
+## spawn squads the player comes near, nearest first, within MAX_ACTIVE live
+## enemies; despawn the ones left behind; calm enemies past squad.FULL m update
+## at 2 Hz. Objectives (campaign.gd) hand it the other enemies they spawn
+## (hive pods, uplink waves) through add_extra(), so the budget counts them.
 
 const SquadScript = preload("res://scripts/campaign/squad.gd")
-const HiveScript = preload("res://scripts/campaign/hive.gd")
-const HoldoutScript = preload("res://scripts/campaign/holdout.gd")
 const EnemyScript = preload("res://scripts/enemy.gd")
 
 const MAX_ACTIVE := 40
@@ -19,23 +15,26 @@ const TICK := 0.5
 var main: Node
 var arena: Node
 var player: Node3D
-var waves: Node
 var tier := 1
 var squads: Array = []
-var hives: Array = []
-var holdouts: Array = []
+var by_id := {}
+## Enemies objectives spawned outside squads.
+var extras: Array = []
 ## Off: no squads spawn (tests that place their own enemies turn it off).
 var enabled := true
-## Campaign enemies killed (squads and hive pods).
+## Campaign enemies killed (squads, pods, uplink waves).
 var kills := 0
+## The navigation maps have synced (enemies can spawn).
+var nav_ready := false
+## Blight (shield recharge) and hazards (spore-fog sight), set by campaign.gd.
+var blight: Node
+var hazards: Node
 var _t := 0.0
-var _ready_nav := false
 
 
 func setup() -> void:
 	EnemyScript.exclusions.clear()
 	EnemyScript.cover = arena
-	var by_id := {}
 	if arena.has_method("squads"):
 		for spec in arena.squads():
 			var s := (spec as Dictionary).duplicate()
@@ -43,36 +42,15 @@ func setup() -> void:
 			var sq := SquadScript.new(s)
 			squads.append(sq)
 			by_id[sq.id] = sq
-	if arena.has_method("hives"):
-		for spec in arena.hives():
-			var h := HiveScript.new()
-			h.name = "Hive_" + str(spec.id)
-			h.player = player
-			add_child(h)
-			var s := (spec as Dictionary).duplicate()
-			s["tier"] = tier
-			h.setup(s, arena)
-			h.released.connect(func(e): e.died.connect(_on_enemy_died))
-			for sid in spec.get("squads", []):
-				var sq = by_id[sid]
-				sq.owner_obj = h
-				h.squads.append(sq)
-			hives.append(h)
-	if arena.has_method("holdouts"):
-		for spec in arena.holdouts():
-			var o := HoldoutScript.new()
-			o.name = "Holdout_" + str(spec.id)
-			o.player = player
-			o.waves = waves
-			add_child(o)
-			var s := (spec as Dictionary).duplicate()
-			s["tier"] = tier
-			o.setup(s, arena)
-			holdouts.append(o)
 	var n := 0
 	for sq in squads:
 		n += sq.size()
-	print("Campaign: %d squads (%d enemies), %d hive(s), %d holdout(s)" % [squads.size(), n, hives.size(), holdouts.size()])
+	print("Campaign: %d squads (%d enemies)" % [squads.size(), n])
+
+
+func add_extra(e: Node) -> void:
+	extras.append(e)
+	e.died.connect(_on_enemy_died)
 
 
 func active_count() -> int:
@@ -80,9 +58,8 @@ func active_count() -> int:
 	for sq in squads:
 		if sq.spawned:
 			n += sq.members.size()
-	for h in hives:
-		n += h.pod_enemies.size()
-	return n
+	extras = extras.filter(func(e): return is_instance_valid(e) and e.alive)
+	return n + extras.size()
 
 
 ## Despawn every squad and stop spawning (tests).
@@ -97,22 +74,18 @@ func _physics_process(delta: float) -> void:
 	if _t > 0.0:
 		return
 	_t = TICK
-	if not _ready_nav:
+	if not nav_ready:
 		# enemies query their navigation maps as soon as they spawn
 		var map: RID = get_viewport().get_world_3d().navigation_map
 		if NavigationServer3D.map_get_iteration_id(map) == 0:
 			return
-		_ready_nav = true
-		if OS.get_cmdline_user_args().has("--holdout") and not holdouts.is_empty():
-			holdouts[0].activate()
+		nav_ready = true
 	if player == null or not is_instance_valid(player):
 		return
-	var pp := player.global_position
-	for h in hives:
-		h.tick(TICK)
+	_world_effects()
 	if not enabled:
 		return
-	EnemyScript.night = main.settings.get_v("time_of_day") == "night"
+	var pp := player.global_position
 	if main.autotest and Engine.get_physics_frames() % 600 < 30:
 		_report()
 	for sq in squads:
@@ -141,6 +114,26 @@ func _physics_process(delta: float) -> void:
 				e.think_slow = _flat(e.global_position, pp) > SquadScript.FULL
 
 
+## Every live Thorn enemy (squads, objectives' and waves'): shields recharge
+## faster inside blight, spore fog halves sight (theirs or the player's), and
+## a sandstorm halves everyone's and keeps lancers from locking on far out;
+## a blizzard cuts it (hazards.weather_sight()).
+func _world_effects() -> void:
+	var fogged: bool = hazards != null and hazards.in_fog(player.global_position)
+	var storm: float = hazards.storm_sight() if hazards != null else 1.0
+	var lock: float = hazards.lock_range() if hazards != null else 0.0
+	var weather: float = hazards.weather_sight() if hazards != null else 1.0
+	for e in get_tree().get_nodes_in_group("enemy"):
+		if not e.alive:
+			continue
+		var p: Vector3 = e.global_position
+		if blight != null:
+			e.shield_boost = blight.shield_mult(p)
+		if hazards != null:
+			e.sight_mult = (hazards.SIGHT if fogged or hazards.in_fog(p) else 1.0) * storm * weather
+			e.lock_range = lock
+
+
 ## Autotest: one line on what the campaign's enemies are doing.
 func _report() -> void:
 	var states := {}
@@ -153,8 +146,19 @@ func _report() -> void:
 		player.global_position.snapped(Vector3.ONE)])
 
 
+## Salvage per kill (design doc "Currencies"); elites pay ELITE_MULT times.
+const KILL_SALVAGE := {"stalker": 5, "trooper": 10, "lancer": 20, "bulwark": 30, "howler": 10, "sentry": 20}
+const ELITE_MULT := 3
+
+
 func _on_enemy_died(e: Node) -> void:
 	kills += 1
+	var camp := get_parent()
+	if camp != null and camp.has_method("pay"):
+		var s: int = KILL_SALVAGE.get(e.type, 5)
+		if str(e.get("elite")) not in ["", "<null>"]:
+			s *= ELITE_MULT
+		camp.pay(s)
 	if player != null and is_instance_valid(player):
 		player.add_score(int(e.score_value * (1.5 if e.headshot_kill else 1.0)), e.headshot_kill)
 

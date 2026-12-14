@@ -200,6 +200,7 @@ func _run() -> void:
 	var bi: int = p.combat.slot_of("breacher")
 	p.weapons[bi].reserve = 0
 	var r0: int = hc.refills
+	_check("supply cases have no floating text", hc.find_children("*", "Label3D", true, false).is_empty())
 	await _stand_at(hc, 0.3)
 	await _secs(0.3)
 	_check("human cache refills human weapons", p.weapons[bi].reserve == p.weapons[bi].max_reserve)

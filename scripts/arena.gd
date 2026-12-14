@@ -17,6 +17,8 @@ const AmmoCache = preload("res://scripts/ammo_cache.gd")
 const WeaponPickup = preload("res://scripts/weapon_pickup.gd")
 const Weapons = preload("res://scripts/weapons.gd")
 const Shaders = preload("res://scripts/shaders.gd")
+const Horizon = preload("res://scripts/horizon.gd")
+const FieldKit = preload("res://scripts/field_kit.gd")
 const NatureKit = preload("res://scripts/nature_kit.gd")
 
 ## [sway, sway_height, leaf tint, casts shadows, visual layer, follows grass density]
@@ -79,6 +81,7 @@ var mats := {}
 var tree_spots: Array = []
 var grass_mm: MultiMesh
 var grass_total := 0
+var biome := "jungle"
 ## "kit" uses the stylized asset pack when it has been fetched; "procedural" never does.
 var vegetation_style := "kit"
 var use_kit := false
@@ -100,6 +103,10 @@ var hnoise := FastNoiseLite.new()
 var hnoise2 := FastNoiseLite.new()
 
 # shared unit meshes
+var bag_mesh: ArrayMesh
+var cargo_trim: Array = []
+var freight_trim: Array = []
+var lamp_trim: Array = []
 var m_box := BoxMesh.new()
 var m_sph: SphereMesh
 var m_rock: SphereMesh
@@ -132,6 +139,7 @@ func build() -> void:
 	use_kit = vegetation_style == "kit" and NatureKit.available()
 	if use_kit:
 		kit = NatureKit.new()
+		kit.frost = biome == "arctic"
 	print("Vegetation: %s" % ("stylized asset pack" if use_kit else "procedural"))
 	_make_materials()
 	nav_region = NavigationRegion3D.new()
@@ -144,6 +152,19 @@ func build() -> void:
 	_layout()
 	var t1 := Time.get_ticks_msec()
 	_kit_flush()
+	NatureKit.ground_cover(self, biome)
+	if biome in ["jungle", "city"]:
+		Shaders.understory(self, biome == "city")
+	Horizon.build(self, biome)
+	if not cargo_trim.is_empty():
+		_multimesh(FieldKit.new().cargo_mesh(), null, cargo_trim, [], false)
+		cargo_trim.clear()
+	if not freight_trim.is_empty():
+		_multimesh(FieldKit.new().freight_mesh(), null, freight_trim, [], false)
+		freight_trim.clear()
+	if not lamp_trim.is_empty():
+		_multimesh(FieldKit.new().lamp_mesh(), null, lamp_trim, [], false)
+		lamp_trim.clear()
 	var t2 := Time.get_ticks_msec()
 	if chunk_size > 0.0:
 		_apply_draw_ranges()
@@ -163,7 +184,7 @@ func build() -> void:
 ## grows with their size, small-vegetation cells (layer 2) at
 ## SMALL_VEG_RANGE, and lights fade out past LIGHT_RANGE. Large things
 ## (terrain cells, buildings, tree cells) always draw.
-const SMALL_VEG_RANGE := 90.0
+const SMALL_VEG_RANGE := 62.0
 const LIGHT_RANGE := 70.0
 const RANGE_PER_METRE := 60.0
 
@@ -212,7 +233,7 @@ func _std(key: String, color: Color, rough := 0.9, metal := 0.0) -> StandardMate
 ## Photoscanned surfaces (Poly Haven): name, repeats per metre, albedo tint,
 ## moss, roughness scale, metalness scale.
 func _make_hd_materials() -> void:
-	mats["concrete"] = Shaders.hd_structure_material("concrete_wall_004", 0.33, Color(1.25, 1.24, 1.18), 0.4, 1.0, 0.0, 0.22, 1.0, cover_color)
+	mats["concrete"] = Shaders.hd_structure_material("concrete_wall_004", 0.33, Color(1.12, 1.13, 1.12), 0.25, 1.0, 0.0, 0.22, 1.0, cover_color)
 	mats["stone"] = Shaders.hd_structure_material("mossy_stone_wall", 0.4, Color(0.95, 0.97, 0.9), 0.75, 1.0, 0.0, 0.3, 1.0, cover_color)
 	mats["wood"] = Shaders.hd_structure_material("weathered_planks", 0.45, Color(0.95, 0.85, 0.75), 0.3, 1.0, 0.0, 0.3, 1.0, cover_color)
 	mats["metal"] = Shaders.hd_structure_material("green_metal_rust", 0.4, Color(0.85, 0.9, 0.85), 0.2, 1.0, 1.0, 0.25, 1.0, cover_color)
@@ -322,12 +343,18 @@ func _box(size: Vector3, pos: Vector3, mat: Material, rot := Vector3.ZERO, colli
 		root = Node3D.new()
 	var mi := MeshInstance3D.new()
 	mi.mesh = m_box
+	if mat == mats.sandbag and size.x > size.y:
+		if bag_mesh == null:
+			bag_mesh = FieldKit.bags()
+		mi.mesh = bag_mesh
 	mi.scale = size
 	mi.material_override = mat
 	root.add_child(mi)
 	root.position = pos
 	root.rotation = rot
 	parent.add_child(root)
+	if mat == mats.crate and parent == nav_region:
+		cargo_trim.append(root.transform.scaled_local(size))
 	return root
 
 
@@ -390,7 +417,7 @@ func _light(pos: Vector3, color: Color, energy: float, rng_m: float, can_shadow 
 	l.set_meta("base_energy", energy)
 	l.set_meta("can_shadow", can_shadow)
 	deco.add_child(l)
-	_deco_mesh(m_sph, mats.lamp, pos + Vector3.UP * 0.1, Vector3.ONE * 0.12, Vector3.ZERO, null, false)
+	_deco_mesh(m_sph, mats.lamp, pos + Vector3.UP * 0.1, Vector3.ONE * 0.07, Vector3.ZERO, null, false)
 
 
 # ---------------------------------------------------------------- terrain
@@ -551,14 +578,7 @@ func _armory(wall_z: float) -> void:
 	_box(Vector3(8.0, 1.5, 0.08), Vector3(0, 1.45, wall_z + 0.05), mats.metal_dark, Vector3.ZERO, false)
 	_box(Vector3(8.0, 0.06, 0.25), Vector3(0, 0.72, wall_z + 0.14), mats.metal, Vector3.ZERO, false)
 	_light(Vector3(0, 2.6, wall_z + 0.8), Color(1.0, 0.9, 0.75), 0.9, 5.0)
-	var sign := Label3D.new()
-	sign.text = "ARMORY\nrestocks before every %dth wave" % WeaponPickup.RESTOCK_EVERY
-	sign.font_size = 44
-	sign.pixel_size = 0.004
-	sign.outline_size = 8
-	sign.modulate = Color(1.0, 0.85, 0.55)
-	sign.position = Vector3(0, 2.55, wall_z + 0.12)
-	nav_region.add_child(sign)
+	FieldKit.new()._stencil(nav_region, Vector3(0, 2.08, wall_z + 0.096), "ARMORY", 0.14)
 	var n := Weapons.RACK.size()
 	for i in n:
 		var p := WeaponPickup.new()
@@ -598,6 +618,7 @@ func _crate_stacks(points: Array, tall := false, occupy := true) -> void:
 ## A 4 m lamp post at each point, its lamp casting shadows.
 func _lamp_posts(points: Array, color: Color) -> void:
 	for lp in points:
+		lamp_trim.append(Transform3D(Basis.IDENTITY, lp))
 		_cyl(0.08, 4.0, lp + Vector3.UP * 2.0, mats.metal_dark, true)
 		_light(lp + Vector3(0, 4.05, 0), color, 1.4, 12.0, true)
 
@@ -610,8 +631,7 @@ func _container(pos: Vector3, yaw: float, mat: Material) -> void:
 		var x := -2.75 + i * 0.5
 		for s in [-1.0, 1.0]:
 			_box(Vector3(0.18, 2.3, 0.06), Vector3(x, 0, s * (size.z * 0.5 + 0.02)), mat, Vector3.ZERO, false, body)
-	for k in 4:
-		_box(Vector3(0.05, 2.2, 0.06), Vector3(size.x * 0.5 + 0.03, 0, -0.9 + k * 0.6), mats.metal_dark, Vector3.ZERO, false, body)
+	freight_trim.append(body.transform)
 	_occupy(Vector2(pos.x, pos.z), Vector2(3.4, 3.4))
 
 
@@ -691,6 +711,7 @@ func _tower(base: Vector3, ramp_dir: Vector3) -> void:
 	_box(Vector3(s * 2, 0.35, s * 2), base + Vector3(0, ph, 0), mats.wood)
 	var top := ph + 0.175
 	var ramp_side := Vector3(signf(ramp_dir.x) if absf(ramp_dir.x) > 0.5 else 0.0, 0, signf(ramp_dir.z) if absf(ramp_dir.z) > 0.5 else 0.0)
+	FieldKit.new().tower(deco, base, -ramp_side, biome)
 	for d in [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)]:
 		if d == -ramp_side:
 			continue
@@ -743,17 +764,7 @@ func _wreck_fire(fire_pos: Vector3) -> void:
 	p.amount = 40
 	p.lifetime = 5.0
 	p.preprocess = 5.0
-	var sm := SphereMesh.new()
-	sm.radius = 0.8
-	sm.height = 1.6
-	sm.radial_segments = 8
-	sm.rings = 4
-	var smat := StandardMaterial3D.new()
-	smat.albedo_color = Color(0.12, 0.12, 0.11, 0.35)
-	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	sm.material = smat
-	p.mesh = sm
+	Shaders.smoke_cards(p, 2.6)
 	p.direction = Vector3.UP
 	p.spread = 12.0
 	p.initial_velocity_min = 1.5
@@ -940,10 +951,10 @@ func _comms_desk(x: float, z: float, screen: Material) -> void:
 
 # ---------------------------------------------------------------- batching
 
-func _multimesh(mesh: Mesh, mat: Material, transforms: Array, colors: Array = [], shadows := true, layer := 1) -> MultiMesh:
+func _multimesh(mesh: Mesh, mat: Material, transforms: Array, colors: Array = [], shadows := true, layer := 1, proxy: Mesh = null) -> MultiMesh:
 	last_mms = []
 	if chunk_size <= 0.0:
-		return _multimesh_one(mesh, mat, transforms, colors, shadows, layer)
+		return _multimesh_one(mesh, mat, transforms, colors, shadows, layer, proxy)
 	# one MultiMesh per cell, so the camera culls the cells it can't see
 	var cells := {}
 	for i in transforms.size():
@@ -956,13 +967,13 @@ func _multimesh(mesh: Mesh, mat: Material, transforms: Array, colors: Array = []
 			cells[key][1].append(colors[i])
 	var first: MultiMesh = null
 	for key in cells:
-		var mm := _multimesh_one(mesh, mat, cells[key][0], cells[key][1], shadows, layer)
+		var mm := _multimesh_one(mesh, mat, cells[key][0], cells[key][1], shadows, layer, proxy)
 		if first == null:
 			first = mm
 	return first
 
 
-func _multimesh_one(mesh: Mesh, mat: Material, transforms: Array, colors: Array, shadows: bool, layer: int) -> MultiMesh:
+func _multimesh_one(mesh: Mesh, mat: Material, transforms: Array, colors: Array, shadows: bool, layer: int, proxy: Mesh) -> MultiMesh:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = not colors.is_empty()
@@ -979,6 +990,22 @@ func _multimesh_one(mesh: Mesh, mat: Material, transforms: Array, colors: Array,
 	if not shadows:
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	deco.add_child(mmi)
+	if proxy != null:
+		# The parent is only visible in the distance. Godot draws its
+		# dependency (the original trees) when closer, with hysteresis.
+		var stand := MultiMesh.new()
+		stand.transform_format = MultiMesh.TRANSFORM_3D
+		stand.mesh = proxy
+		stand.instance_count = transforms.size()
+		for i in transforms.size():
+			stand.set_instance_transform(i, transforms[i])
+		var far := MultiMeshInstance3D.new()
+		far.multimesh = stand
+		far.visibility_range_begin = 106.0
+		far.visibility_range_begin_margin = 6.0
+		far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		deco.add_child(far)
+		mmi.visibility_parent = mmi.get_path_to(far)
 	last_mms.append([mm, transforms.size()])
 	return mm
 
@@ -1054,6 +1081,7 @@ func _bake_nav() -> void:
 			NavigationServer3D.parse_source_geometry_data(nm, src, nav_region)
 			if chunk_size > 0.0:
 				nav_source = src
+				_extend_nav_source(src)
 		NavigationServer3D.bake_from_source_geometry_data(nm, src)
 		var region := nav_region
 		var map := world_map
@@ -1084,6 +1112,13 @@ func _bake_nav() -> void:
 		region.navigation_mesh = nm
 		nav_maps.append({"map": map, "mesh": nm, "region": region})
 	get_world_3d().set_meta(NAV_MAPS_META, nav_maps)
+
+
+## Zones only: add geometry the navmesh bakes from that isn't under nav_region
+## (Meridian's weak floors, which have to come out of a rebake when they
+## collapse). Called once, after the parse, before the bakes.
+func _extend_nav_source(_src: NavigationMeshSourceGeometryData3D) -> void:
+	pass
 
 
 func _exit_tree() -> void:
@@ -1121,7 +1156,10 @@ func _kit_flush() -> void:
 			var xfs: Array = []
 			for x in b.xf:
 				xfs.append((x as Transform3D) * (part.xform as Transform3D))
-			_multimesh(part.mesh, kit_mat_override.get(b.cat), xfs, [], cfg[3], cfg[4])
+			var proxy: Mesh
+			if chunk_size > 0 and biome == "jungle" and b.cat in ["tree", "twisted"]:
+				proxy = kit.distant_tree(part.mesh)
+			_multimesh(part.mesh, kit_mat_override.get(b.cat), xfs, [], cfg[3], cfg[4], proxy)
 			if cfg[5]:
 				density_mms.append_array(last_mms)
 	kit_batches.clear()

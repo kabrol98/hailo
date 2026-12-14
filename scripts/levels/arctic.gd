@@ -181,11 +181,8 @@ func _make_materials() -> void:
 	_std("snowcap", Color(0.8, 0.84, 0.9), 0.85)
 	var flag := _std("flag", Color(0.85, 0.18, 0.08), 0.8)
 	flag.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_std("window", Color(0.05, 0.065, 0.08), 0.1, 0.4)
-	var lit := StandardMaterial3D.new()
-	lit.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	lit.albedo_color = Color(1.5, 1.05, 0.62)
-	mats["lit"] = lit
+	mats["window"] = Shaders.windows()
+	mats["lit"] = Shaders.windows(Color(1.0, 0.78, 0.48))
 	var glacier := _std("glacier", Color(0.36, 0.56, 0.7), 0.2)
 	glacier.rim_enabled = true
 	glacier.rim = 0.4
@@ -262,39 +259,6 @@ func _kit_cfg(cat: String) -> Array:
 		"bush":
 			c[2] = Color(0.8, 0.75, 1.0)
 	return c
-
-
-## Snow on the pack's needles and leaves: its foliage shader plus a white
-## layer on whatever faces up.
-func _kit_flush() -> void:
-	super()
-	var code: String = Shaders.FOLIAGE.replace("uniform float translucency = 0.6;", """uniform float translucency = 0.6;
-uniform vec3 snow_col : source_color = vec3(0.8, 0.84, 0.9);
-uniform float snow = 0.85;""").replace("	ALBEDO = t.rgb * tint * COLOR.rgb;", """	vec3 n0 = (INV_VIEW_MATRIX * vec4(FRONT_FACING ? NORMAL : -NORMAL, 0.0)).xyz;
-	float s = smoothstep(-0.2, 0.3, n0.y + (t.g - 0.35) * 0.8) * snow;
-	ALBEDO = mix(t.rgb * tint * COLOR.rgb, snow_col, s);""").replace("	BACKLIGHT = t.rgb * tint * translucency;", "	BACKLIGHT = t.rgb * tint * translucency * (1.0 - s);")
-	var sh := Shader.new()
-	sh.code = code
-	var done := {}
-	for c in deco.get_children():
-		var mmi := c as MultiMeshInstance3D
-		if mmi == null or mmi.material_override != null or mmi.multimesh.mesh.get_surface_count() != 1:
-			continue
-		var fm := mmi.multimesh.mesh.surface_get_material(0) as ShaderMaterial
-		if fm == null or fm.get_shader_parameter("leaf_tex") == null:
-			continue
-		var path: String = (fm.get_shader_parameter("leaf_tex") as Texture2D).resource_path.to_lower()
-		if path.contains("grass"):
-			continue
-		if not done.has(fm):
-			var m := ShaderMaterial.new()
-			m.shader = sh
-			for k in ["leaf_tex", "tint", "sway", "translucency", "sway_height", "wind_strength"]:
-				m.set_shader_parameter(k, fm.get_shader_parameter(k))
-			m.set_shader_parameter("snow_col", cover_color)
-			Shaders._wind_mats.append(m)
-			done[fm] = m
-		mmi.material_override = done[fm]
 
 
 # ---------------------------------------------------------------- terrain
@@ -408,11 +372,12 @@ func _station() -> void:
 	var b := {"z": STATION_Z, "hx": hx, "hz": hz, "h": h, "t": t, "mat": c, "side_door": 2.4, "roof_mat": mats.white}
 	_occupy(Vector2(0, STATION_Z), Vector2(10, 8))
 	var top := _shell(b)
+	FieldKit.new().station(deco, b, "arctic")
 	# corner posts and a white trim band
 	for s in [-1.0, 1.0]:
 		for zc in [z0, z1]:
 			_box(Vector3(0.7, h + 0.1, 0.7), Vector3(s * hx, (h + 0.1) / 2, zc), mats.white, Vector3.ZERO, false)
-	_box(Vector3(hx * 2, 0.12, hz * 2), Vector3(0, 0.06, STATION_Z), mats.concrete, Vector3.ZERO, false)
+	_box(Vector3(hx * 2, 0.12, hz * 2), Vector3(0, 0.06, STATION_Z), Shaders.deck_material(), Vector3.ZERO, false)
 	# window bands on every outside face
 	for s in [-1.0, 1.0]:
 		for i in 2:
@@ -451,7 +416,7 @@ func _station() -> void:
 	var post := porch_lo + (porch_hi - porch_lo) * 0.15 - 0.1
 	for s in [-1.0, 1.0]:
 		_cyl(0.09, post, Vector3(s * 2.3, post * 0.5, z1 + 2.3), mats.metal_dark, true)
-	# its bulb (0.12 m sphere, 0.1 m above the light) just under the roof,
+	# its bulb (0.07 m sphere, 0.1 m above the light) just under the roof,
 	# still above the bulwark's 2.7 m
 	_light(Vector3(0, porch_hi - 0.37, z1 + 0.8), Color(1.0, 0.8, 0.55), 1.1, 9.0)
 	# roof: radome, lattice mast and a small dish
@@ -573,6 +538,10 @@ func _snowcat(pos: Vector3, yaw: float, wrecked: bool, roll := 0.0) -> void:
 		_box(Vector3(0.75, 0.85, 5.6), Vector3(s * 1.15, 0.45, 0), mats.tread, Vector3.ZERO, false, root)
 		for k in 4:
 			_deco_mesh(m_cyl, mats.metal_dark, Vector3(s * 1.53, 0.45, -1.9 + k * 1.27), Vector3(0.3, 0.04, 0.3), Vector3(0, 0, PI / 2), root, false)
+		for k in 7:
+			_box(Vector3(0.07,0.12,0.15),Vector3(s*1.51,0.81,k*0.81-2.43),mats.metal_dark,Vector3.ZERO,false,root)
+		for k in 3:
+			_box(Vector3(0.05,1.39,0.085),Vector3(s*1.18,2.4,-2.22+k),mats.metal_dark,Vector3.ZERO,false,root)
 		_box(Vector3(0.05, 0.55, 1.5), Vector3(s * 1.16, 2.45, 1.2), mats.glass, Vector3.ZERO, false, root)
 	if not wrecked:
 		_box(Vector3(1.4, 0.15, 0.25), Vector3(0, 2.98, 1.6), mats.metal_dark, Vector3.ZERO, false, root)
@@ -602,14 +571,16 @@ func _barrels() -> void:
 # ---------------------------------------------------------------- landmarks
 
 ## The frozen lake: one disc of cracked, glossy ice with snow on the shore.
-func _lake() -> void:
-	_deco_mesh(m_cyl, mats.ice, Vector3(LAKE.x, ICE_Y, LAKE.y), Vector3(LAKE_R.x * 1.08, 0.02, LAKE_R.y * 1.08), Vector3.ZERO, null, false)
+## (The campaign's Frost zone builds it at its own spot: `c`, `r`, and the
+## ship frozen into it at `ship` / `ship_yaw`.)
+func _lake(c := LAKE, r := LAKE_R, ship := SHIP, ship_yaw := SHIP_YAW) -> void:
+	_deco_mesh(m_cyl, mats.ice, Vector3(c.x, ICE_Y, c.y), Vector3(r.x * 1.08, 0.02, r.y * 1.08), Vector3.ZERO, null, false)
 	# pressure ridges: slabs of lake ice pushed up along a few cracks
 	for k in 26:
 		var a := rng.randf() * TAU
-		var r := rng.randf_range(0.35, 0.9)
-		var p := LAKE + Vector2(cos(a) * LAKE_R.x, sin(a) * LAKE_R.y) * r
-		var sl := _ship_local(Vector3(p.x, 0, p.y))
+		var rr := rng.randf_range(0.35, 0.9)
+		var p := c + Vector2(cos(a) * r.x, sin(a) * r.y) * rr
+		var sl := _ship_local(Vector3(p.x, 0, p.y), ship, ship_yaw)
 		if absf(sl.x) < 6.5 and absf(sl.z) < 16.0:
 			continue
 		var s := Vector3(rng.randf_range(0.5, 1.2), rng.randf_range(0.2, 0.45), rng.randf_range(0.4, 0.9))
@@ -617,21 +588,22 @@ func _lake() -> void:
 			Vector3(rng.randf_range(-0.5, 0.5), rng.randf() * TAU, rng.randf_range(-0.5, 0.5)))
 
 
-func _ship_local(w: Vector3) -> Vector3:
-	return Basis(Vector3.UP, SHIP_YAW).inverse() * (w - SHIP)
+func _ship_local(w: Vector3, ship := SHIP, ship_yaw := SHIP_YAW) -> Vector3:
+	return Basis(Vector3.UP, ship_yaw).inverse() * (w - ship)
 
 
 ## An icebreaker frozen in at the lake's edge, bow towards the station. A
-## gangway on the north side leads up to the deck.
-func _ship() -> void:
-	var b := Basis(Vector3.UP, SHIP_YAW)
-	var yaw := Vector3(0, SHIP_YAW, 0)
-	var base := Vector3(SHIP.x, ICE_Y, SHIP.z)
+## gangway on the north side leads up to the deck. (The Frost zone builds it
+## at its own `at` / `ship_yaw`.)
+func _ship(at := SHIP, ship_yaw := SHIP_YAW) -> void:
+	var b := Basis(Vector3.UP, ship_yaw)
+	var yaw := Vector3(0, ship_yaw, 0)
+	var base := Vector3(at.x, ICE_Y, at.z)
 	var beam := 7.0
 	var length := 20.0
 	var hh := 4.9
 	var deck := base.y - 1.0 + hh
-	_occupy(Vector2(SHIP.x, SHIP.z), Vector2(13, 6))
+	_occupy(Vector2(at.x, at.z), Vector2(13, 6))
 	_box(Vector3(beam, hh, length), base + b * Vector3(0, hh / 2 - 1.0, 0), mats.hull, yaw)
 	# raked bow and a rounded stern
 	var bs := beam / sqrt(2.0)
@@ -692,9 +664,8 @@ func _ship() -> void:
 
 
 ## Fuel depot: a Quonset hangar, tanks on cradles, a burnt-out snowcat and
-## one tipped on its side.
-func _depot() -> void:
-	var c := DEPOT
+## one tipped on its side. (The Frost zone builds it at its own `c`.)
+func _depot(c := DEPOT) -> void:
 	_occupy(Vector2(c.x, c.z), Vector2(11, 11))
 	# half-buried arched hangar
 	var hut := c + Vector3(5.0, 0, -5.0)
@@ -737,9 +708,8 @@ func _depot() -> void:
 
 
 ## Radio mast field: masts of several heights on guy wires, equipment huts
-## and a big ground-station dish.
-func _mast_field() -> void:
-	var c := MASTS
+## and a big ground-station dish. (The Frost zone builds it at its own `c`.)
+func _mast_field(c := MASTS) -> void:
 	_occupy(Vector2(c.x, c.z), Vector2(11, 11))
 	var spots := [Vector3(-6, 0, -5), Vector3(5, 0, -7), Vector3(-7, 0, 6), Vector3(7, 0, 4), Vector3(0, 0, -1)]
 	var hs := [16.0, 20.0, 12.0, 14.0, 24.0]
@@ -763,8 +733,9 @@ func _mast_field() -> void:
 
 ## The Thorn seed: an alien pod that came down in the ice and froze in,
 ## still glowing through the shards around it. Its cache grows beside it.
-func _seed() -> void:
-	var c := SEED
+## (The Frost zone builds it at its own `at`.)
+func _seed(at := SEED) -> void:
+	var c := at
 	c.y = height_at(c.x, c.z)
 	_occupy(Vector2(c.x, c.z), Vector2(9, 9))
 	var body := StaticBody3D.new()

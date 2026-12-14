@@ -90,17 +90,27 @@ func _teleport(p: Vector3) -> void:
 
 ## A spot `dist` m from the player with a clear line of sight to them, tried
 ## around the compass.
-func _clear_spot(dist: float) -> Vector3:
-	var space: PhysicsDirectSpaceState3D = player.get_world_3d().direct_space_state
+## A spot `dist` m from the player on open ground with a clear line to them.
+## `beyond` > 0 also wants open ground that far further out (a second enemy).
+func _clear_spot(dist: float, beyond := 0.0) -> Vector3:
 	var pp: Vector3 = player.global_position
 	for i in 24:
 		var a := TAU * i / 24.0
-		var p := _ground(pp + Vector3(cos(a), 0, sin(a)) * dist)
-		var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 1.45, pp + Vector3.UP * 1.3, 1)
-		var q2 := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.5, p + Vector3.UP * 3.0, 1)
-		if space.intersect_ray(q).is_empty() and space.intersect_ray(q2).is_empty():
+		var out := Vector3(cos(a), 0, sin(a))
+		var p := _ground(pp + out * dist)
+		if _open(p, pp) and (beyond <= 0.0 or _open(_ground(pp + out * (dist + beyond)), pp)):
 			return p
 	return Vector3.INF
+
+
+func _open(p: Vector3, pp: Vector3) -> bool:
+	var space: PhysicsDirectSpaceState3D = player.get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 1.45, pp + Vector3.UP * 1.3, 1)
+	# down from above, so a rock or prop the spot is inside (whose top is
+	# above it) counts too
+	var q2 := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 6.0, p + Vector3.DOWN * 1.0, 1)
+	var floor_hit := space.intersect_ray(q2)
+	return space.intersect_ray(q).is_empty() and (floor_hit.is_empty() or floor_hit.position.y < p.y + 0.5)
 
 
 func _run() -> void:
@@ -127,6 +137,7 @@ func _run() -> void:
 	await _noise()
 	await _damage()
 	await _squad()
+	await _stalker()
 	await _leash()
 	await _holdout()
 	await _hive()
@@ -142,7 +153,7 @@ func _wave_mode() -> void:
 	e.global_position = _ground(player.global_position + Vector3(0, 0, -30)) + Vector3.UP * 0.3
 	await _secs(0.2)
 	_check("wave-mode enemy starts in combat and stays out of the aware group",
-		not e.aware and e.awareness == "combat" and not e.is_in_group("aware") and e.marker == null)
+		not e.aware and e.awareness == "combat" and not e.is_in_group("aware") and e.hud_cue() == "" and e.find_children("*", "Label3D", true, false).is_empty())
 	e.queue_free()
 	await _secs(0.1)
 
@@ -163,7 +174,7 @@ func _sight() -> void:
 	_check("a guard facing the player at 20 m detects them", t > 0.3 and t < 3.5, "combat after %.2f s via %s" % [t, states])
 	_check("detection passes through investigate first", states.has("investigate"), str(states))
 	await _secs(0.1)
-	_check("combat shows the red ! marker", e.marker.visible and e.marker.text == "!")
+	_check("combat requests a HUD chevron", e.hud_cue() == "combat")
 	await _clear()
 	# facing away: nothing
 	e = _spawn("trooper", p, _yaw_to(p, pp) + PI)
@@ -289,14 +300,39 @@ func _squad() -> void:
 	await _secs(0.1)
 
 
+func _stalker() -> void:
+	var pp: Vector3 = player.global_position
+	var p := _clear_spot(15.0)
+	if p == Vector3.INF:
+		_check("found a clear spot for the Stalker test", false)
+		return
+	var e := _spawn("stalker", p, _yaw_to(p, pp))
+	e.alert(pp)
+	var t := await _until(func(): return e.spitter_recovery > 0.0, 1.4)
+	_check("Stalker fires before leaping", t >= 0.0 and not e.leaping and e.leap_cd > 0.0 and e.speed < 7.2, "after %.2f s" % t)
+	# Keep line of sight while both have crossed the patrol boundary.
+	e.leash_home = p + (p - pp).normalized() * 30.0
+	e.leash = 18.0
+	e.los = true
+	e._aware(0.2, 10.0, true)
+	_check("Stalker gives up across open terrain", e.awareness == "return" and e.goal == e.post)
+	e.alert(pp)
+	e.hear(pp, 100.0)
+	_check("distant alerts cannot restart the chase", e.awareness != "combat")
+	e.alert(e.leash_home)
+	_check("it can defend its patrol again", e.awareness == "combat")
+	await _clear()
+
+
 func _leash() -> void:
 	var pp: Vector3 = player.global_position
-	var p := _clear_spot(22.0)
+	var p := _clear_spot(22.0, 3.0)
 	if p == Vector3.INF:
 		_check("found a clear spot for the leash test", false)
 		return
 	var e := _spawn("trooper", p, _yaw_to(p, pp))
-	var tight := _spawn("trooper", p + (p - pp).normalized() * 3.0, _yaw_to(p, pp))
+	var tp := _ground(p + Vector3(p.x - pp.x, 0, p.z - pp.z).normalized() * 3.0)
+	var tight := _spawn("trooper", tp, _yaw_to(tp, pp))
 	tight.leash = 0.0
 	await _secs(0.2)
 	e.alert(pp)
@@ -320,11 +356,11 @@ func _leash() -> void:
 
 
 func _holdout() -> void:
-	var h: Node = main.director.holdouts[0]
+	var h: Node = main.campaign.holdouts[0]
 	await _teleport(arena.pois()["holdout"])
 	h.request_start()
 	await _secs(0.5)
-	_check("the holdout asks before raising the barriers", h.phase == "idle" and h.walls.is_empty())
+	_check("the holdout asks before raising the barriers", h.state == "dormant" and h.walls.is_empty())
 	h.activate()
 	await _secs(2.5)
 	var space: PhysicsDirectSpaceState3D = player.get_world_3d().direct_space_state
@@ -339,8 +375,8 @@ func _holdout() -> void:
 			blocked += 1
 	_check("holdout barriers are up all round", blocked == 8, "%d/8 rays blocked" % blocked)
 	var waves: Node = main.waves
-	var t := await _until(func(): return waves.in_wave, 5.0)
-	_check("the first holdout wave starts", t >= 0.0 and waves.wave == 2 * h.tier + 1, "wave %d" % waves.wave)
+	var t := await _until(func(): return waves.in_wave, 9.0)
+	_check("the first holdout wave starts", t >= 5.0 and waves.wave == 1 and waves.max_alive == 2 and waves.remaining() == 5, "wave %d" % waves.wave)
 	var escaped := 0
 	var done := await _until(func():
 		for e in get_tree().get_nodes_in_group("enemy"):
@@ -351,17 +387,17 @@ func _holdout() -> void:
 			# let them walk in a little before they go down
 			if e.global_position.distance_to(player.global_position) < 18.0 or randf() < 0.01:
 				e.take_damage(1e6, "ballistic", player.global_position, null)
-		return h.phase == "done", 300.0)
+		return h.state == "complete", 300.0)
 	_check("the holdout runs its waves and completes", done >= 0.0 and h.waves_done == h.wave_count,
 		"%d/%d waves, %.0f s" % [h.waves_done, h.wave_count, done])
 	_check("no wave enemy got outside the barriers", escaped == 0, "%d samples outside" % escaped)
-	_check("waves stop after the holdout", not waves.auto_start and EnemyScript.exclusions.is_empty())
+	_check("waves stop after the holdout", not waves.auto_start and waves.defense == null and EnemyScript.exclusions.is_empty())
 	await _secs(2.5)
 	_check("barriers drop", h.walls.is_empty() and get_tree().get_nodes_in_group("enemy").is_empty())
 
 
 func _hive() -> void:
-	var hive: Node = main.director.hives[0]
+	var hive: Node = main.campaign.hives[0]
 	await _teleport(arena.pois()["hive approach"])
 	for sq in hive.squads:
 		sq.spawn(main.world, player, arena)
@@ -374,6 +410,13 @@ func _hive() -> void:
 			calm = calm and e.awareness in ["guard", "patrol"]
 	_check("the garrison starts calm (the approach is out of sight)", calm)
 	var first: Node = hive.squads[0].members[0]
+	# the zone's hives have alarm spores (only a howler reaching one rouses
+	# them; elitetest covers that): check the rule for hives without them
+	hive.alarm_only = false
+	for sq in hive.squads:
+		for e in sq.members:
+			if e.type == "howler":
+				e.howled = true   # (so it doesn't raise the alarm first)
 	first.alert(player.global_position)
 	var t := await _until(func(): return hive.full_alert, 8.0)
 	_check("5 s of fighting puts the hive on full alert", t > 4.0 and t < 7.0, "%.1f s" % t)
@@ -383,8 +426,8 @@ func _hive() -> void:
 		for e in sq.members:
 			all_combat = all_combat and e.awareness == "combat"
 	_check("full alert brings the whole garrison", all_combat)
-	t = await _until(func(): return not hive.pod_enemies.is_empty(), 4.0)
-	_check("spawner pods release reinforcements", t >= 0.0)
+	t = await _until(func(): return not hive.pod_enemies.is_empty(), 12.0)
+	_check("spawner pods give the opening fight breathing room", t >= 8.0)
 	hive.heart.take_damage(1e6, "explosive", player.global_position, null)
 	await _secs(0.6)
 	_check("heart destroyed (not unseen: the hive was on alert)", hive.heart_down and not hive.unseen and not hive.done)
@@ -399,4 +442,4 @@ func _hive() -> void:
 		return hive.done, 30.0)
 	_check("killing the garrison clears the hive", cleared >= 0.0 and hive.garrison_left() == 0)
 	await _secs(0.6)
-	_check("its pods break with it", get_tree().get_nodes_in_group("hive_part").is_empty())
+	_check("its pods break with it", hive.get_children().filter(func(c): return c.is_in_group("hive_part") and not c.is_queued_for_deletion()).is_empty())

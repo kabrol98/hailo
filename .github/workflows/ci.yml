@@ -72,13 +72,16 @@ jobs:
         run: bash -n install.sh
 
   test:
-    name: test (${{ matrix.assets && 'asset packs' || 'procedural fallback' }})
+    name: test (${{ matrix.assets && 'asset packs' || 'procedural fallback' }}, ${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         assets: [true, false]
+        # the full suite in three round-robin shards (tools/test.sh --shard):
+        # every zone's loop, night and events runs land on different runners
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
 
@@ -103,13 +106,13 @@ jobs:
         # Levels.ORDER: navtest, leveltest (when present) and bot play-throughs
         # (god mode, nightmare late waves, easy night). Bot runs use
         # --fixed-fps 60, so game time runs faster than real time.
-        run: tools/test.sh full -j 4
+        run: tools/test.sh full -j 4 --shard=${{ matrix.shard }}/3
 
       - name: Upload logs
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: logs-test-${{ matrix.assets && 'assets' || 'procedural' }}
+          name: logs-test-${{ matrix.assets && 'assets' || 'procedural' }}-${{ matrix.shard }}
           path: |
             build/ci-logs
             build/test-logs

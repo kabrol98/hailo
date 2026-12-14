@@ -143,7 +143,15 @@ glow, and the hit flash. That's what makes the two robot packs look like one
 faction. The four alien weapons are procedural (veined, glowing organic
 guns), and so are palms and all buildings.
 
-Assets are **not stored in git**. Instead:
+Station decks and landing pads use a custom panel surface. Jungle grass
+and city lawns have a layer of windblown blades near the camera. The grass
+density and wind settings control this layer, including in procedural mode.
+The two detail maps in `assets/surfaces/` ship with the game. To regenerate
+them, run `godot --headless --script tools/bake_surfaces.gd` and reimport.
+Keep mipmaps enabled and alpha border repair off. The deck's alpha channel
+stores exposed metal.
+
+The optional third-party packs are downloaded separately.
 
 - `assets/manifest.json` (committed) pins each pack's URL, SHA-256, size,
   author and license.
@@ -176,24 +184,30 @@ custom models or audio) to LFS once they add up to tens of megabytes.
 
 ## Settings & graphics
 
-On first launch the game reads your chip and picks a preset: **High** for an
-M1/M2/M3 Pro or a base M4, **Ultra** for an M4 Pro/Max or M2/M3 Max, otherwise
-**Medium**. You can change it anytime from the home screen or the pause menu.
-Every option saves to `user://settings.cfg`.
+On first launch the game recommends **High** on M1–M4 Pro, M1 Max and
+base M4, **Ultra** on M2–M4 Max, Ultra chips and M5, and **Medium** elsewhere.
+Change it from the home screen or the pause menu. Every option saves to
+`user://settings.cfg`. A saved named preset follows its current definition.
+Custom settings keep their individual values.
 
-| Preset | Main differences | Aimed at |
+| Preset | Lighting and vegetation | 3D rendering |
 |---|---|---|
-| Low | Low shadows, no SSAO/volumetric fog, 35% grass, 67% render scale + FSR 1, FXAA | Base M1 / Air |
-| Medium | Medium shadows, SSAO, 70% grass, 80% scale + FSR 1, SMAA | Base M2/M3 |
-| High | High soft shadows, SSAO, screen-space reflections, volumetric fog, 100% grass, 85% scale + FSR 1, SMAA | M1 Pro laptop |
-| Ultra | Ultra shadows, SSAO + SSIL, reflections, SDFGI global illumination, high-res volumetric fog, 160% grass, native res, TAA | M4 Pro Mac mini |
+| Low | Low shadows, no SSAO or volumetric fog, 35% grass | 67%, 1.4 MP target, FSR 1, FXAA |
+| Medium | Medium shadows, SSAO, 70% grass | 80%, 2.1 MP target, FSR 1, SMAA |
+| High | High shadows, SSAO, volumetric fog, 100% grass | 90%, 3 MP target, FSR 1, SMAA |
+| Ultra | Fine detail, ultra shadows, SSAO, SSIL, reflections, SDFGI, high-res volumetric fog, 160% grass | Native resolution, TAA |
 
-Each option can also be set by hand: shadows, SSAO, SSIL, screen-space
-reflections, SDFGI, volumetric fog, glow, grass density, wind animation,
-decals, render scale, upscaler (bilinear / FSR 1 / FSR 2 / MetalFX Spatial /
-MetalFX Temporal), anti-aliasing (FXAA / SMAA / MSAA / TAA), FPS cap, V-Sync,
-fullscreen and an FPS counter. **Render scale** is the main performance
-setting on Retina displays. Turn on *Show FPS counter* to compare.
+**Render scale** sets the desired 3D resolution. On larger displays the
+**3D resolution limit** reduces the scale further, down to a floor of 50%.
+For example, High renders at 1728×972 on a 1920×1080 display and 2304×1296
+on a 3840×2160 display. The HUD and menus stay at display resolution.
+Choose **Unlimited** to use the scale alone. **Fine detail** keeps more
+mesh detail in the distance and uses full-resolution ambient occlusion when
+SSAO is on. Screen-space reflections can be turned on independently.
+
+You can also adjust shadow quality, indirect lighting, fog, glow, grass
+density, wind, decals, upscaling, anti-aliasing, the frame cap, V-Sync and
+fullscreen mode. Turn on *Show FPS counter* to compare.
 
 **MetalFX** is Apple's own upscaler, and Godot 4.7 renders through Metal on
 Macs. MetalFX Temporal also anti-aliases, like FSR 2. On a machine without
@@ -283,6 +297,8 @@ weapon), then switch and finish with a human gun.
 
 The single infinite supply cache has been replaced by two limited ones:
 
+Looking at a nearby cache shows its family and remaining refills in the HUD.
+
 - **Human ammo cache** (crate by the bunker's east wall). It refills human
   magazines and reserves, the Arc Caster's battery and frags (to 3).
 - **Alien ammo cache** (a glowing Thorn pod grown out of the crashed craft,
@@ -349,6 +365,40 @@ Every enemy carries its weapon (in hand, on its back, or slung under the
 drone) and drops it when killed. Every 5th wave is a stalker swarm with twice
 the stalkers, announced at the end of the wave before it. Waves are endless.
 
+### Campaign
+
+Home screen > CAMPAIGN starts (or continues) an open-world campaign across
+five zones built from the maps below at 400 m: the Jungle, the Desert, Frost,
+Meridian and the Thorn Hulk. Each zone has hives to clear, holdouts to defend,
+uplinks that reveal the map, intel logs, minor sites and an apex boss. The
+Desert adds sabotage, Frost escorts and cold, the Hulk membrane gates and the
+finale.
+
+- **Tracker and map.** The compass marks what you know about; the tracker
+  picks the nearest open objective, with the zone's big fights (its capstone
+  holdout and its boss) after the rest. N / D-pad down picks another; M / View
+  opens the map.
+- **Outposts.** Cleared hives and held holdouts become outposts: ammo, a
+  terminal (hold E / X) for the stash and upgrades, and fast travel. You
+  respawn at the nearest one. Salvage you carry is banked at an outpost; die
+  and you drop it in a case.
+- **Moving on.** Beating a zone's boss gives its key. Dropships at a landing
+  pad fly to any zone whose route is open: the Desert and Frost need the
+  jungle key, Meridian the Desert and Frost capstones (their main holdouts),
+  and the Hulk all four keys.
+- **Difficulty** is chosen when the campaign starts and can be changed at a
+  terminal. The table above applies, plus salvage (1.25x on Easy), the chance
+  of a night raid (15/25/35/45% times the fraction of hives left), whether an
+  undefended outpost can fall, and how many enemies a hive's pods keep alive
+  at full alert (2/2/5/6). A completion counts at the easiest difficulty you
+  played on.
+- **Hives.** On Easy and Normal, defeated guards, broken growths and damage
+  to the heart survive death. Larger hives outside Jungle call in reserves
+  one squad at a time. Pushing through the perimeter can still alert several
+  groups by sight or sound. On Hard and Nightmare the garrison mobilizes
+  together and the hive resets on death. Stop howlers before they reach an
+  alarm spore to keep the hive off full alert.
+
 ### Levels
 
 **Deploy** on the home screen opens the mission screen: pick a level card and
@@ -391,7 +441,7 @@ To add a level:
    Set `cover_color` (what creeps up walls: moss, sand...) and `level_seed`
    in `_init()`. `scripts/levels/desert.gd` is a compact example.
 2. Add an entry to `LEVELS` and its id to `ORDER` in `scripts/levels.gd`. The
-   entry holds the name and text, the menu camera orbit, the card camera, and
+   entry holds the name and text, the QA camera orbit, the card camera, and
    any atmosphere overrides: per time of day (or `"*"` for all), any key of
    `TOD` in `scripts/atmosphere.gd`, such as fog colour or the sun, plus
    `pollen_color` / `firefly_color` to recolour the drifting motes.
@@ -400,7 +450,8 @@ To add a level:
    `--headless`). To try framings without editing the entry, add
    `--card-shot=x,y,z,tx,ty,tz`, `--card-tod=day|dusk|night` and
    `--card-out=/tmp/try.jpg`. Until a card is rendered, the mission screen
-   shows a gradient in the entry's `card_colors`.
+   shows a gradient in the entry's `card_colors`. The home camera moves on a
+   short arc around the card shot. Keep its foreground clear on both sides.
 4. Run the game once in the editor (or `godot --headless --import`) so the
    JPEG gets its `.import` file, and commit both.
 5. Check the enemies can get in: `godot --headless -- --navtest --level=<id>`
@@ -532,6 +583,8 @@ install.sh           curl | bash installer for the release builds
 export_presets.cfg   macOS (arm64) export preset
 .github/workflows/release.yml  builds + attaches the app on each release
 scripts/arena.gd     shared level builder: terrain, navmesh bake, materials, outpost props, building kit
+scripts/field_kit.gd  batched meshes for outposts, freight, the landing pad and convoy
+scripts/horizon.gd   distant ridgelines, city skyline and broken hull spires
 scripts/levels.gd    level registry (names, card images, menu camera, atmosphere overrides)
 scripts/levels/jungle.gd  the Jungle Outpost level
 scripts/levels/desert.gd  the Desert Relay level
@@ -563,13 +616,58 @@ tests/leveltest.gd   registry, layout and enemy clearance per level (godot --hea
 scripts/stuck_watch.gd  autotest: reports enemies that stop making progress and waves that stall (STUCK / STALL lines, stuck=N stalls=M)
 tests/stucktest.gd   the stuck detector against scripted enemies, plus a bulwark at a corner it used to dither at (godot --headless --fixed-fps 60 -- --test=stucktest --level=city)
 scripts/campaign/zones.gd     campaign zone registry (in development; --zone=<id>)
-scripts/campaign/zones/*.gd   zone builders (a level script at zone scale, plus its squads, hives, holdouts)
-scripts/campaign/director.gd  a zone's squads (activation rings), hives and holdouts
+scripts/campaign/zones/*.gd   zone builders (a level script at zone scale, plus its squads, objectives, outposts)
+scripts/campaign/campaign.gd  campaign mode controller: objectives, outposts, fast travel, death, tracking, save
+scripts/campaign/director.gd  a zone's squads (activation rings) and its enemy budget
 scripts/campaign/squad.gd     a squad: home, leash, roster, shared alerts
+scripts/campaign/objective.gd objective base: id, state (dormant/active/complete), reveal, reset, save
 scripts/campaign/hive.gd, hive_part.gd  hive: garrison, heart, spawner pods, clear condition
 scripts/campaign/holdout.gd   holdout: beacon, barrier ring, waves through breaches
+scripts/campaign/uplink.gd    uplink: hold the ring 60 s through light waves; reveals, fast travel
+scripts/campaign/site.gd      minor sites: lancer nest, seed pod, supply cache, intel log
+scripts/campaign/apex.gd      apex hunt: a boss in its arena; starts on entry, resets past 80 m or on death; key, unlock, cores
+scripts/campaign/bosses/*.gd  one script per boss (brood_mother.gd: egg sacs, brood, charge and acid phases)
+                              (spine.gd: Meridian's tower boss: roots per floor, lashes, lancers at the windows)
+scripts/campaign/bosses/rime.gd  Frost's boss: armour plates over weak points, shockwave rings, mortars
+scripts/campaign/escort.gd    escort: a vehicle down a road, waits for the player, ambushes, wreck and respawn
+scripts/campaign/cold.gd      Frost's cold (slower shields away from heat at night) and blizzards
+scripts/campaign/clock.gd     40-minute day/night clock (drives atmosphere.apply_clock)
+scripts/campaign/save.gd      campaign save (user://campaign.cfg + .bak, versioned)
+scripts/hud_layer.gd             shared HUD scaling and native-resolution type
+scripts/campaign/campaign_hud.gd  compass, boss vitals, clock, prompts, radio lines, fades
+scripts/campaign/bosses/feedback.gd  confirmed damage and part breaks
+scripts/campaign/field_screen.gd  responsive layout for campaign screens
+scripts/campaign/campaign_map.gd, relief.gdshader  terrain, trails, markers and navigation
+scripts/campaign/terminal.gd      loadout, upgrade catalogue, waiting and flights
+scripts/campaign/campaign_ui.gd   campaign menu, map screen, outpost terminal, campaign log (for ui.gd)
+scripts/campaign/progression.gd   the catalogue (costs, zone gates, effects), stash, loadout, mods
+scripts/campaign/gadgets.gd       gadgets (motion sensor, dash, shield dome, sentry turret, grapple-dash), Shatter Core, med-injector
+scripts/campaign/dome.gd, turret.gd  the shield dome and sentry turret those gadgets deploy
+scripts/campaign/fire.gd      burns and the incendiary grenade's burning area (Incinerator, incendiary)
+scripts/campaign/raid.gd      raiding party, route, interception and occupation
+scripts/campaign/events.gd    world events: First Night, counterattacks (outposts fall), pod drops, night hunts, patrols at dawn, threat/adaptation
+scripts/campaign/blight.gd    blight per pocket: shield bonus, ground veins, spores, map overlay
+scripts/campaign/hazards.gd   biome hazards: the jungle's spore fog (halves sight both ways); Frost's cold and blizzards; Meridian's (city_hazards.gd) (cold.gd)
+scripts/campaign/sabotage.gd  sabotage: charge three Thorn structures, hold 45 s, weaken the hive or apex they feed
+scripts/campaign/zones/desert.gd  the Desert zone (tier 2): relay capstone, three hives, the Lancer Spire, sandstorms
+scripts/campaign/membranes.gd the Hulk's hazards: membrane gates (their pylons open them; navmesh links across) and acid pools
+scripts/campaign/finale.gd    the Hulk's finale: locked until its main objectives are done; heart gates, the Thorn Colossus, the last stand, the ending
+scripts/campaign/bosses/colossus.gd  the Thorn Colossus: walks a circle round the heart; knees, topple, shield pylons, regeneration
+scripts/campaign/city_hazards.gd  Meridian's hazards: weak floors (collapse, navmesh rebake) and fires
 tests/zonetest.gd    zone navmesh reach + edge check (godot --headless -- --test=zonetest --zone=<id>)
 tests/awaretest.gd   enemy awareness, squads, holdout, hive (godot --headless --fixed-fps 60 -- --test=awaretest --zone=<id> --at=landing)
+tests/objtest.gd     every objective type: start, complete, reset on death; outposts, fast travel, clock
+tests/savetest.gd    campaign save round trip, the v1 fixture (tests/fixtures/), backup fallback
+tests/progtest.gd    catalogue, buying, upgrades on and off, mods, gadgets, every Phase 3 item, rewards, salvage case, economy save
+tests/apextest.gd    apex hunt: start, leash and death resets, weak points, brood, phases, payout, save; sticky spores
+tests/elitetest.gd   elite modifiers, howlers and alarm spores, sentries, elite chance by tier (godot --headless --fixed-fps 60 -- --test=elitetest --zone=<id> --at=landing)
+tests/frosttest.gd   Frost: escorts, cold and blizzards, Rime (godot --headless --fixed-fps 60 -- --test=frosttest --zone=frost --at=landing)
+tests/spinetest.gd   the Spine: reveal, tower navmesh, roots and core, lashes, lancers, resets, phases, payout (--zone=meridian --at=landing)
+tests/meridiantest.gd  Meridian's weak floors (bulwark, blast, rebake, pit) and fires (--zone=meridian --at=landing)
+tests/eventtest.gd   world events, waiting, blight and spore fog, and their save (godot --headless --fixed-fps 60 -- --test=eventtest --zone=jungle --at=landing --clock=0.495)
+tests/desertsystems.gd  sandstorms, sabotage and the Lancer Spire (godot --headless --fixed-fps 60 -- --test=desertsystems --zone=desert --at=landing)
+tests/colossustest.gd  the Hulk's finale: lock rule, heart gates, Colossus phases, resets, the 7-wave last stand, the ending, save (godot --headless --fixed-fps 60 -- --test=colossustest --zone=hulk --at=landing)
+tests/gatetest.gd    the Hulk's membrane gates (movement, shots, navmesh, pylons, save) and acid pools (godot --headless --fixed-fps 60 -- --test=gatetest --zone=hulk --at=landing)
 tests/views.gd       fixed-camera stills, every view x time of day (godot -- --autotest --godmode --views --shots=<dir> --level=<id>)
 ```
 
@@ -810,21 +908,239 @@ Weapon test: `godot --headless -- --weapontest` checks:
 
 Add `--difficulty=easy|normal|hard|nightmare` and `--level=<id>` to any run.
 
-Campaign zones (in development, no menu entry yet): `--zone=<id>` loads a
-zone from `scripts/campaign/zones.gd` instead of a level, `--at=<point>`
-starts the player at one of its points (`zone.pois()`; `_` for spaces, as in
-`--at=hive_approach`) and `--holdout` starts its first holdout straight away.
+Campaign (home screen > CAMPAIGN, or straight in with): `--zone=<id>`
+loads a zone from `scripts/campaign/zones.gd` instead of a level, with the
+campaign save if there is one, `--at=<point>` starts the player at one of its
+points (`zone.pois()`; `_` for spaces, as in `--at=hive_approach`),
+`--holdout` starts its first holdout straight away, `--track=<kind.id>`
+tracks (and reveals) an objective (`--track=hive.ruins`), `--clock=<0..1>`
+sets the time of day (0 day, 0.5 dusk, 0.6 night, 0.9 dawn),
+`--clock-scale=<n>` speeds the clock up and `--campaign-save=<path>` uses
+another save file. In a zone, M / View opens the map. Zoom with the wheel
+or LB / RB and pan by dragging or using the right stick. Select an objective
+on the map or in the list to track it. Selecting a travel marker focuses its
+destination in the list so you can confirm before leaving. N / D-pad down
+cycles the tracked objective during play. Objectives and kills pay
+salvage (carried until you visit an outpost, dropped in a case where you die)
+and Thorn cores; hold E / X at an outpost terminal for the loadout (stash
+weapons, mods, gadget, grenade type), upgrades, waiting and flights.
+Use LB / RB to switch tabs. Equip & refill applies the draft loadout. Z / D-pad right
+uses the gadget, H / D-pad left a med-injector. The bot buys upgrades at each
+outpost visit (`CAMPAIGN bot bought` lines).
+Later-zone items work already (the terminal sells them once their zone is
+reached): the Incinerator (8 m flame cone, 3 s burn, fuel tank), RG-2
+Railgun (hold to charge, 140 damage through four enemies), Mauler (100-round
+belt, 0.6 s spin-up, slow walk while it spins), Hive Lance (charged beam
+that arcs to two more enemies), Plasma Rounds (1.4x shield, 0.85x health
+damage), the shield dome (stops enemy fire and blasts for 6 s, not yours),
+the sentry turret (30 s, 200 HP; enemies nearer it shoot it), the
+grapple-dash (pulls you to a surface up to 25 m away), the incendiary
+grenade (4 m of fire for 6 s) and the Shatter Core (your shield breaking
+stuns enemies within 6 m for 1.5 s). None of them reach wave mode: its
+racks, drops and loadout never hand them out. The campaign save is
+`user://campaign.cfg`, so keep `HOME` isolated for manual runs too.
+The bot (`--autotest`) follows the tracked objective along the navmesh,
+respawns when it dies, and the `AUTOTEST DONE` line adds `objectives=`,
+`deaths=` and `zone_done=` (the run ends early once every objective is done;
+`tools/test.sh full` runs the whole jungle loop as `campaign-loop-jungle`,
+again from just before the first dusk as `campaign-night-jungle`, and from
+nightfall with every event certain as `campaign-events-jungle`);
+`CAMPAIGN objectives=` lines report progress.
+
+The CI campaigns use `--godmode` for route coverage. The
+[rebalance skill](.claude/skills/rebalance/SKILL.md) runs the bot with
+damage enabled and an isolated user directory for each zone.
+
+```bash
+python3 .claude/skills/rebalance/scripts/run.py                  # every zone, Normal
+python3 .claude/skills/rebalance/scripts/run.py --scenario holdout desert frost
+python3 .claude/skills/rebalance/scripts/run.py --scenario night jungle
+python3 .claude/skills/rebalance/scripts/run.py --scenario raid meridian
+```
+
+Check the printed folder in `build/rebalance/` for logs. Read the active
+encounter and death location alongside the tracked destination. Runs start
+fresh in each zone. The route, combat decisions and events can vary.
+
+**Campaign defense and raids**
+
+- Confirm at a beacon to seal the yard. You have eight seconds to take
+  cover. Up to two wave attackers enter at once in the first wave and
+  three thereafter. A closing heavy waits for the light enemies to fall.
+  There are twelve seconds to regroup between waves.
+- On Normal the northern Jungle Relay sends 5, 7 and 10 enemies. Desert
+  Relay and Frost Array have five waves each. Meridian has two in Mercer
+  Park and three at Precinct 14. The Hulk has three at Forward Base and
+  seven at the Reactor Heart. Each defense has its own composition.
+- In Jungle, First Night is optional until dawn. Choose **Defense → Volunteer** at
+  the home terminal to intercept three scouts. There are no barriers.
+  Skip, withdraw or die and the garrison takes over without losing the base.
+- Later nights can bring a raid from a surviving hive. The map shows
+  the attackers and their route. Intercept them, clear the source hive
+  or defend at the outpost. The garrison can handle two survivors. More
+  attackers have to stay inside the perimeter to capture it. Fighting
+  alongside the garrison slows capture. A major objective pauses the raid.
+- A lost defense damages a captured outpost. On Normal a second loss
+  cuts travel and supplies until you clear the occupying squad. Winning
+  a defense repairs the damage. Spend 150 banked salvage in **Defense**
+  at a vulnerable outpost to cover one loss. Starting bases never fall.
+
+Seed pods drop by day or night. Destroy them within five minutes for cores,
+or they grow into small hives at dawn. Some nights a pack of elites hunts
+around an outpost. Patrols respawn at dawn. Blight covers each pocket until its hive is cleared
+(Thorn shields recharge 25% faster in it; veins, spores, a map overlay), and
+spore fog in the creek bed halves sight for both sides. Dev flags:
+`--threat=<n>` overrides the threat level, `--event-odds=<0..1>` sets the
+chance of every random event roll, `--no-first-night` skips the First Night,
+`--no-world-fx[=haze,fogvol,veins,spores]` leaves out the fog and blight
+visuals (all, or the named ones) for perf A/B.
+`EVENT` lines log them (`BLIGHT` lines the blight). `campaign.wait_until(phase)`
+skips the clock to the next dawn, dusk or night at an outpost.
+Meridian (`--zone=meridian`, tier 4, `scripts/campaign/zones/meridian.gd`) is
+the wave city at 400 m: the street grid out to +-154 m, five pockets split by
+built-over streets (gates between them, and a burning arcade north of the
+centre), Precinct 14 (the capstone holdout) in the middle, Mercer Park (a
+minor holdout) by the landing zone, hives in the construction site, Meridian
+Square and the pod's crater, uplinks on a rubble hill and a raised terrace,
+and lancer nests on raised roofs (the roofs are terrain, so objectives and
+the navmesh sit on them). Its hazards: weak street sections over the metro
+cave in under a bulwark (after a creak) or a blast, hurting whoever is on
+them, and the zone rebakes both navmeshes without the slab (the pit's ramp
+leads out; collapses aren't saved); fires in the burning buildings burn
+player and Thorn alike. Its apex, the Spine (hidden until the Crater Survey),
+grows up the gutted Halvorsen tower: cut the root on each of three floors to
+crack the core at the top while tendrils lash across your floor (a glowing
+band first) and lancers climb in above you; it drops the Meridian key and
+unlocks the grapple. An apex boss with `bot_resupply()` (the Spine: the cache
+at the tower's foot) sends the bot there when it runs dry mid-fight, so the
+fight doesn't reset. A zone entry's `"atmosphere"` overrides its level's
+(Meridian thins the city smog for 400 m). The map uses the terrain height,
+path and wetness grids. Meridian supplies the street masks and solid lots. The bake reads a building's collider as surfaces,
+so the ground inside each block came out as a navmesh island; Meridian drops
+islands under 2500 m² (`NAV_ISLAND`) and keeps its roofs joined up by ramps.
+A holdout's breaches move round its ring until enemies can walk in from them
+without leaving it, and event squads' posts stay on the navmesh (by the outer ring, half of a circle is buildings).
+Pods release onto the navmesh at its height, not inside a wreck or under a
+rise in the ground. In a zone the bot steps back from a heart or pod inside
+7 m and shoots it, rather than strafing round it at arm's length and clubbing.
 Zone enemies have awareness: they guard and patrol, notice you by sight (a
 110° cone to 35 m, shorter at night unless your flashlight is on, slower
 against a crouching player and slower again in undergrowth), by noise (shots,
-blasts) and by damage, show a `?` / `!` marker, search when they lose you and
-walk back to their posts. Squads spawn within 150 m of the player and despawn
+blasts) and by damage, search when they lose you and walk back to their posts.
+Visible enemies show a small detection arc, then a short combat chevron.
+Stalkers slow briefly to fire on approach and stop pursuing beyond their
+patrol boundary even with a clear view of the player. Squads spawn within 150 m of the player and despawn
 past 170 m; survivors keep their health. A holdout's beacon asks for a second
 press before the barriers trap you. A zone build prints per-chunk costs
 (`Zone chunks:`) and zonetest times one chunk's navmesh bake (`CHUNK nav`).
 `AUTOTEST` runs in a zone add `CAMPAIGN` lines (squads active, enemy states)
-and `HIVE` / `HOLDOUT` lines. Wave mode is unchanged: its enemies start in
-combat and always know where you are.
+and `HIVE` / `HOLDOUT` / `APEX` lines.
+Apex hunt: the jungle's boss, the Brood Mother, sleeps in a clearing in the
+south-west (`--at=apex_approach` starts outside it, `--at=apex` inside); the
+Temple Recorder reveals it. Walking in starts the fight and disables fast travel.
+Walking 80 m out or dying resets her. The boss panel replaces the compass
+and shows body health, phase boundaries and the remaining health of each part.
+A short readout below the reticle shows the actual damage or a blocked hit.
+Her four egg sacs birth Stalker pairs. On Normal she has 1,600 HP and each
+sac has 150 HP. On Easy and Normal each intact sac absorbs 20% of body damage.
+Hard and Nightmare retain 90% reduction until all four burst. She charges
+at 50% and spits acid pools at 25%. The kill pays the jungle key, 10 cores and the Brood
+Launcher (an alien battery weapon whose spores stick to what they hit and
+burst 1.5 s later), dropped on the spot. `tools/test.sh` runs `apextest-jungle` and
+the later zones check their bosses in their own suites. The jungle
+`fieldtest` covers map and terminal interactions. Add
+`--field-shots=<absolute directory>` to a windowed `--test=fieldtest` run
+to capture the screens and that zone’s boss. Wave enemies start in combat and always know where you are.
+Zones also have elites, howlers and sentries (`scripts/enemy.gd`). An elite
+is an ordinary enemy with one modifier (regenerating, warden, splitter,
+cloaked, volatile or reflective), gold veins and a HUD name when centred, worth 3x score
+and salvage. Squads roll them from the threat tier (none at tier 1, 3% at 2,
+6% at 3, 10% at 4, 14% at 5), a squad member spec can force one
+(`"elite": "warden"`), a hive from tier 3 always has one, and the choice is
+kept on the roster, so it survives despawns and the save. A howler is
+unarmed and fast: when it spots you it runs for its hive's nearest alarm
+spore (the hive spec's `alarms`), and reaching one puts the hive on full
+alert (`HIVE <id> ALARM raised by howler`). A hive with alarm spores goes on
+full alert no other way, so killing its howlers first, or breaking the
+spores, keeps it split into squads. A sentry (`"type": "sentry"` in a squad)
+is a rooted growth that spits bolts across the 180° in front of it, has 300
+HP and a weak point on its back that takes 3x damage. The `elitetest-<zone>`
+job (`tools/test.sh`) runs the scripted cases.
+The Desert (`--zone=desert`, tier 2, reached from the jungle with its key) is
+a 400 m canyon basin: the Desert Relay (the capstone, 5 waves) near the
+centre, the landing zone on the west edge, ridges splitting it into pockets
+with passes between, three hives (the Sandstone Ruins, the buried Dropship,
+the Pumping Station), two uplinks, nests, a pod crater and five intel logs.
+Sandstorms come at random by day (3-5 min, only when they can blow out
+before dusk): the fog turns to sand, sight halves for both sides and lancers
+can't lock on past 25 m (`HAZARD sandstorm` lines; `--sandstorm` starts one
+at once, for stills). Sabotage sites (`scripts/campaign/sabotage.gd`, a
+zone's `sabotages()`): hold E / X 2 s at each of three Thorn structures to
+plant charges, then stay within 30 m for 45 s while waves come; walking 75 m
+off or dying resets it, and fast travel is off meanwhile. Blowing it weakens
+what it feeds: the Dropship Hive gets no reinforcements, the Lancer Spire
+loses its last phase (`SABOTAGE` lines). The Lancer Spire, the desert's apex,
+is a 15 m tower on a mesa in the north-east (`--at=apex_approach` is the
+ramp's foot), revealed by the Sandstone Ruins log: three shield pylons, each
+with a guard squad, keep it shielded; with them down its core opens for 10 s
+at a time and only the open core takes damage. Its lance beams lock on like a
+lancer's (break line of sight); at 60% it fires faster, at 30% twin beams.
+The kill pays the desert key, 10 cores and the Hive Lance unlock.
+`desertsystems-desert` (`tools/test.sh`) runs the scripted cases.
+
+Frost (`--zone=frost`, tier 3, built on the arctic level) is a 400 m ice shelf
+split by ice ridges and seracs into five pockets: the Frost Array (the
+capstone holdout) in the middle, the landing zone on the south edge, the fuel
+depot hive to the east, the mast field hive to the north-east and the seed
+hive in the north-west glacier, the frozen lake and its icebreaker to the
+south-west. It adds:
+- Escorts (`scripts/campaign/escort.gd`, a zone's `escorts()`): hold E / X by
+  the vehicle to start it; it drives its road at 4 m/s, stops while you're
+  more than 30 m off or standing in front of it, and Thorn ambushes spring
+  at set points along the way. Thorn in combat near it chip its 1,500 HP
+  hull; wrecked, or if you die, a new one waits at the start of the road.
+  The vehicle is on its own collision layer (16), which the player collides
+  with and enemies don't, so it never wedges them. The spec (`road`,
+  `vehicle`, `hp`, `speed`, `ambushes: [{at, from, types}]`) is data, so other
+  zones can reuse it. `ESCORT` lines log it.
+- Cold (`scripts/campaign/cold.gd`, under `hazards.gd`, when the zone has
+  `heat_sources()`): at night or in a blizzard, away from heat (fire drums,
+  burning wrecks, heaters, captured outposts), your shields recharge 30%
+  slower; the HUD shows COLD or WARM by the compass. Blizzards (`blizzards()`:
+  odds, roll interval, length) thicken the fog and snow and cut enemy sight
+  to 55%. `--blizzard` holds one for the whole run, `--no-blizzard` turns
+  them off, `--blizzard-odds=<0..1>` sets the roll.
+- Rime, the Siege Bulwark (`bosses/rime.gd`, `--at=apex_approach`): a 1.6x
+  bulwark on the frozen lake, hidden until the Glaciologist's Recorder in the
+  seed hive. Four armour plates (shoulders and chest) keep its body at a
+  tenth of the damage; each one shot off bares a weak point that takes double.
+  Its slam sends a shockwave ring across the ice that you jump; at 50% each
+  slam sends two, at 25% it adds mortar volleys (marked where they land). The
+  kill pays the frost key, 12 cores and the shatter_core unlock.
+`frosttest-frost` (`tools/test.sh`) runs the scripted cases for all three.
+
+The Hulk (`--zone=hulk`, tier 5) is the last zone: the inside of the crashed
+Thorn ship at zone scale (400 m), bulkhead walls splitting it into a southern
+deck (the landing zone, the Hatchery Hive, a dropship wreck), the middle deck
+(the forward base, both uplinks) and the north (the Bulkhead and Spine hives),
+with the corridor to the reactor heart between them. Its hazards
+(`scripts/campaign/membranes.gd`): acid pools burn the player (12 a second);
+membrane gates block a pass or the corridor (movement, shots and the navmesh)
+until the pylons feeding them fall, then open for good (saved; links carry
+the navmesh across) and let out whatever waited behind them. The finale
+(`scripts/campaign/finale.gd`) is locked, with the rule in the campaign log,
+until the three hives, both uplinks and the forward base are done; then the
+heart gate's pylons lose their shields, three gates lead down the corridor,
+and in the chamber the Thorn Colossus walks a circle round the heart. Break
+its four knees and it topples; destroy the three shield pylons and it starts
+to regenerate; hold the overload switch and survive 7 waves at the heart
+(every wave held burns it back) and the heart overloads, killing it, and the
+campaign ends (`campaign.finish()`, the ending screen with the run's play
+time, completion, difficulty, kills, deaths and a verdict). Leaving the
+chamber or dying resets the fight; the gates stay open. `colossustest-hulk`
+and `gatetest-hulk` (`tools/test.sh`) test both; `campaign-loop-hulk` plays
+it through to the ending (within an hour of game time, not the other zones'
+40 minutes).
 
 `--test=<name>[,<name>...]` runs tests/<name>.gd (one after another); `--test=leveltest [--level=<id>]` checks each level's registry entry, layout, navmesh bakes and that the biggest enemies fit along every spawn path on the navmesh they use.
 

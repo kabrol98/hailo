@@ -1,4 +1,4 @@
-extends Control
+extends "res://scripts/hud_layer.gd"
 ## All HUD + menu drawing, done immediate-mode in _draw().
 
 const Weapons = preload("res://scripts/weapons.gd")
@@ -8,26 +8,24 @@ const Gamepad = preload("res://scripts/gamepad.gd")
 var player: Node3D
 var waves: Node
 var main: Node
-var font: Font
+## campaign.gd in a campaign zone, else null.
+var campaign: Node
 var banner := ""
 var banner_sub := ""
 var banner_t := 0.0
 var _last_shield := 100.0
 var _shield_flash := 0.0
 
-const C_TEXT := Color(0.9, 0.97, 0.88)
-const C_DIM := Color(0.75, 0.85, 0.72, 0.75)
+const C_DIM := Color(0.76, 0.86, 0.91, 0.92)
 const C_SHIELD := Color(0.35, 0.85, 1.0)
-const C_HEALTH := Color(0.55, 0.95, 0.4)
+const C_HEALTH := Color(0.48, 0.94, 0.71)
 const C_WARN := Color(1.0, 0.3, 0.2)
-const C_ACCENT := Color(1.0, 0.75, 0.25)
+const C_ACCENT := Color(1.0, 0.72, 0.32)
 const C_HEAD := Color(1.0, 0.85, 0.2)
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	font = ThemeDB.fallback_font
+	super()
 	add_child(WeaponIcons.new())
 
 
@@ -38,7 +36,6 @@ func show_banner(t: String, sub := "", dur := 3.0) -> void:
 
 
 func _process(delta: float) -> void:
-	size = get_viewport_rect().size
 	banner_t = maxf(banner_t - delta, 0.0)
 	_shield_flash = maxf(_shield_flash - delta, 0.0)
 	if player != null and player.shield < _last_shield - 0.5:
@@ -46,11 +43,6 @@ func _process(delta: float) -> void:
 	if player != null:
 		_last_shield = player.shield
 	queue_redraw()
-
-
-func _text(pos: Vector2, t: String, sz := 18, col := C_TEXT, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
-	draw_string(font, pos + Vector2(2, 2), t, align, width, sz, Color(0, 0, 0, col.a * 0.6))
-	draw_string(font, pos, t, align, width, sz, col)
 
 
 func _ctext(y: float, t: String, sz := 18, col := C_TEXT) -> void:
@@ -63,6 +55,7 @@ func _draw() -> void:
 	_draw_vignette()
 	if player.alive:
 		_draw_crosshair()
+		_draw_contacts()
 		_draw_damage_dirs()
 	_draw_bars()
 	_draw_weapon()
@@ -70,22 +63,40 @@ func _draw() -> void:
 	_draw_wave_info()
 	_draw_radar()
 	if banner_t > 0.0:
-		var a := clampf(banner_t, 0.0, 1.0)
-		_ctext(size.y * 0.28, banner, 46, Color(C_ACCENT.r, C_ACCENT.g, C_ACCENT.b, a))
-		var lines := banner_sub.split("\n", false)
-		for i in lines.size():
-			# first line is the subtitle; any further lines are smaller tips
-			_ctext(size.y * 0.28 + 38 + i * 26, lines[i], 20 if i == 0 else 17,
-				Color(C_TEXT.r, C_TEXT.g, C_TEXT.b, a * (1.0 if i == 0 else 0.8)))
+		_announcement()
 	if player.msg_t > 0.0:
-		_ctext(size.y * 0.62, player.msg, 18, Color(C_TEXT.r, C_TEXT.g, C_TEXT.b, clampf(player.msg_t, 0.0, 1.0)))
+		var alpha := clampf(player.msg_t * 2.0, 0.0, 1.0)
+		var w := minf(font.get_string_size(player.msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 32, size.x - 48)
+		draw_rect(Rect2(24, 120, w, 34), Color(0.01, 0.028, 0.046, alpha * 0.8))
+		draw_rect(Rect2(24, 120, 3, 34), Color(C_SHIELD, alpha))
+		_text(Vector2(38, 142), player.msg, 15, Color(C_TEXT, alpha))
 	if main.settings.get_v("show_fps"):
 		_text(Vector2(size.x - 120, 30), "%d FPS" % Engine.get_frames_per_second(), 16, C_DIM)
 
 
+func _announcement() -> void:
+	var a := clampf(banner_t * 1.6, 0.0, 1.0)
+	var lines := banner_sub.split("\n", false)
+	var w := font.get_string_size(banner, HORIZONTAL_ALIGNMENT_LEFT, -1, 27).x
+	for line in lines:
+		w = maxf(w, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x)
+	w = minf(w + 48.0, size.x - 48)
+	var p := Vector2((size.x - w) * 0.5, maxf(178, size.y * 0.2))
+	draw_rect(Rect2(p, Vector2(w, 50 + 22 * lines.size())), Color(0.01, 0.027, 0.04, a * 0.77))
+	draw_line(p, p + Vector2(w, 0), Color(C_ACCENT, a * 0.75), 1.5)
+	_ctext(p.y + 34, banner, 27, Color(C_ACCENT, a))
+	for i in lines.size():
+		_ctext(p.y + 57 + i * 22, lines[i], 16, Color(C_TEXT, a))
+
+
 func _panel(r: Rect2, a := 0.55) -> void:
-	draw_rect(r, Color(0.02, 0.05, 0.03, a))
-	draw_rect(r, Color(0.6, 0.8, 0.5, 0.25), false, 1.0)
+	var p := r.position
+	var e := r.end
+	var outline := PackedVector2Array([p, Vector2(e.x-14, p.y), Vector2(e.x, p.y+14),
+		e, Vector2(p.x+10, e.y), Vector2(p.x, e.y-10), p])
+	draw_colored_polygon(outline, Color(0.012, 0.044, 0.065, a + 0.12))
+	draw_polyline(outline, Color(0.39, 0.83, 0.92, 0.32), 1.15, true)
+	draw_line(p, p+Vector2(48, 0), C_SHIELD, 2.0)
 
 
 func _draw_vignette() -> void:
@@ -161,12 +172,16 @@ func _draw_damage_dirs() -> void:
 
 
 func _draw_bars() -> void:
-	var w := 460.0
+	var w := 392.0
 	var x := size.x * 0.5 - w * 0.5
-	var y := 26.0
-	_panel(Rect2(x - 10, y - 10, w + 20, 52))
+	var y := 25.0
+	# Narrow, tapered surround keeps the centre of the visor clear.
+	var cap := PackedVector2Array([Vector2(x-29,y-6), Vector2(x+w+29,y-6),
+		Vector2(x+w+8,y+31), Vector2(x-8,y+31)])
+	draw_colored_polygon(cap, Color(0.01,0.035,0.065,0.77))
+	draw_polyline(cap, Color(0.48,0.83,0.96,0.53),1.0,true)
 	# shield: segmented
-	var segs := 20
+	var segs := 10
 	var sf: float = player.shield / player.max_shield
 	var sw := (w - (segs - 1) * 3.0) / segs
 	for i in segs:
@@ -179,7 +194,10 @@ func _draw_bars() -> void:
 				col = Color(1, 1, 1)
 			elif player.shield_charging:
 				col = C_SHIELD.lerp(Color(1, 1, 1), 0.3 + 0.3 * sin(Time.get_ticks_msec() * 0.02))
-			draw_rect(Rect2(r.position, Vector2(r.size.x * fill, r.size.y)), col)
+			var dx := r.size.x * fill
+			draw_colored_polygon(PackedVector2Array([r.position+Vector2(4,0), r.position+Vector2(dx+4,0),
+				r.position+Vector2(dx,16), r.position+Vector2(0,16)]), col)
+			draw_line(r.position+Vector2(4,1),r.position+Vector2(dx+4,1),Color(1,1,1,0.65),1.5)
 	if player.shield <= 0.0 and player.alive and fmod(Time.get_ticks_msec() * 0.001, 0.6) < 0.35:
 		draw_rect(Rect2(x, y, w, 16), Color(1, 0.2, 0.15, 0.5), false, 2.0)
 		_text(Vector2(x, y + 13), "SHIELDS DOWN", 14, C_WARN, HORIZONTAL_ALIGNMENT_CENTER, w)
@@ -189,7 +207,7 @@ func _draw_bars() -> void:
 	var bw := (w - (blocks - 1) * 4.0) / blocks
 	for i in blocks:
 		var fill := clampf(hf * blocks - i, 0.0, 1.0)
-		var r := Rect2(x + i * (bw + 4.0), y + 22, bw, 8)
+		var r := Rect2(x + i * (bw + 4.0), y + 21, bw, 4)
 		draw_rect(r, Color(0.2, 0.3, 0.2, 0.5))
 		if fill > 0.0:
 			draw_rect(Rect2(r.position, Vector2(r.size.x * fill, r.size.y)), C_HEALTH if hf > 0.35 else C_WARN)
@@ -248,7 +266,9 @@ func _draw_weapon() -> void:
 	for i in player.max_grenades:
 		var gc := C_HEALTH if i < player.grenades else Color(0.3, 0.35, 0.3, 0.6)
 		draw_circle(r.position + Vector2(240 + i * 20, 118), 6, gc)
-	_text(r.position + Vector2(196, 123), "FRAG", 11, C_DIM)
+	# right-aligned up to the pips, so a longer name (INCENDIARY) doesn't run into them
+	_text(r.position + Vector2(110, 123), "FRAG" if player.grenade_type == "frag" else str(player.grenade_type).to_upper(), 11, C_DIM,
+		HORIZONTAL_ALIGNMENT_RIGHT, 118.0)
 	# carried weapon: smaller, above
 	if player.weapons.size() > 1:
 		var o: Dictionary = player.weapons[1 - player.current]
@@ -281,39 +301,148 @@ func _draw_pickup_prompt() -> void:
 
 
 func _draw_wave_info() -> void:
-	var r := Rect2(24, 20, 260, 92)
+	var r := Rect2(24, 20, 260 if campaign == null else 360, 92)
 	_panel(r)
-	if waves.in_wave:
+	if waves.defense != null:
+		var h: Node = waves.defense
+		_text(r.position + Vector2(14, 30), h.title.to_upper(), 21, C_ACCENT, HORIZONTAL_ALIGNMENT_LEFT, 334)
+		var status := "%d hostiles left" % waves.remaining() if waves.in_wave else "Incoming in %d s" % ceili(waves.intermission)
+		_text(r.position + Vector2(14, 56), "Wave %d / %d   ·   %s" % [h.waves_done + 1, h.wave_count, status], 16, C_TEXT)
+	elif waves.in_wave:
 		_text(r.position + Vector2(14, 32), "WAVE %d" % waves.wave, 28, C_ACCENT)
 		_text(r.position + Vector2(14, 58), "Hostiles remaining: %d" % waves.remaining(), 16, C_TEXT)
-	elif not waves.auto_start:
-		# campaign zone between holdouts: no wave is coming
-		_text(r.position + Vector2(14, 32), "CAMPAIGN", 28, C_DIM)
-		_text(r.position + Vector2(14, 58), "Phase 0 test zone", 16, C_TEXT)
+	elif campaign != null:
+		_draw_tracker(r)
 	else:
 		_text(r.position + Vector2(14, 32), "WAVE %d" % (waves.wave + 1), 28, C_DIM)
 		_text(r.position + Vector2(14, 58), "Incoming in %d s" % ceili(maxf(waves.intermission, 0.0)), 16, C_TEXT)
 	_text(r.position + Vector2(14, 82), "Score %d   ·   Kills %d" % [player.score, player.kills], 15, C_DIM)
 
 
+## Campaign: the tracked objective and its next step, in the wave panel.
+func _draw_tracker(r: Rect2) -> void:
+	var o: Node = campaign.tracked
+	if o == null or not is_instance_valid(o):
+		_text(r.position + Vector2(14, 30), "NO OBJECTIVE", 22, C_DIM)
+		_text(r.position + Vector2(14, 56), "Open the map (%s) to pick one" % ("Back" if Gamepad.active else "M"), 15, C_TEXT)
+		return
+	var d := Vector2(o.center.x - player.global_position.x, o.center.z - player.global_position.z).length()
+	_text(r.position + Vector2(14, 30), o.title.to_upper(), 22, C_ACCENT, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 20)
+	_text(r.position + Vector2(14, 56), "%s  ·  %d m" % [o.step_text(), int(d)], 15, C_TEXT, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 20)
+
+
 func _draw_radar() -> void:
-	var rad := 82.0
+	var rad := 74.0
 	var c := Vector2(24 + rad, size.y - 24 - rad)
-	draw_circle(c, rad, Color(0.02, 0.06, 0.03, 0.6))
-	draw_arc(c, rad, 0, TAU, 48, Color(0.6, 0.8, 0.5, 0.35), 1.5, true)
-	draw_arc(c, rad * 0.5, 0, TAU, 32, Color(0.6, 0.8, 0.5, 0.15), 1.0, true)
-	draw_line(c - Vector2(rad, 0), c + Vector2(rad, 0), Color(0.6, 0.8, 0.5, 0.12))
-	draw_line(c - Vector2(0, rad), c + Vector2(0, rad), Color(0.6, 0.8, 0.5, 0.12))
+	draw_circle(c, rad, Color(0.012, 0.044, 0.065, 0.6))
+	draw_arc(c, rad, 0, TAU, 48, Color(0.39, 0.83, 0.92, 0.35), 1.5, true)
+	draw_arc(c, rad * 0.5, 0, TAU, 32, Color(0.39, 0.83, 0.92, 0.15), 1.0, true)
+	draw_line(c - Vector2(rad, 0), c + Vector2(rad, 0), Color(0.39, 0.83, 0.92, 0.12))
+	draw_line(c - Vector2(0, rad), c + Vector2(0, rad), Color(0.39, 0.83, 0.92, 0.12))
+	for i in 36:
+		var dir := Vector2.from_angle(i * TAU / 36)
+		draw_line(c + dir*(rad-3), c + dir*(rad-(11 if i%9 == 0 else 6)), Color(0.56,0.9,1,0.7),1.4,true)
+	draw_arc(c, rad+2, -PI*0.75, -PI*0.25, 32, C_SHIELD, 2.0, true)
 	var rng := 35.0
 	for e in get_tree().get_nodes_in_group("enemy"):
+		if e.aware and e.awareness != "combat" and float(e.get_meta(&"marked_until", -1.0)) <= Time.get_ticks_msec() / 1000.0:
+			continue   # campaign: only enemies fighting you (or marked by the motion sensor) show up
 		var v := _local_dir((e as Node3D).global_position)
 		var dist := v.length()
 		var p := c + v / rng * rad
 		if dist > rng:
-			if waves.remaining() > 3:
+			if waves.remaining() > 3 or e.aware:
 				continue
 			p = c + v.normalized() * rad  # last stragglers pinned to the radar edge
 		var big: bool = e.type == "bulwark"
 		draw_circle(p, 6.0 if big else 4.0, Color(1.0, 0.25, 0.2, 0.9))
 	draw_colored_polygon(PackedVector2Array([c + Vector2(0, -7), c + Vector2(5, 5), c + Vector2(-5, 5)]), C_ACCENT)
 	_text(Vector2(c.x - rad, c.y + rad + 18), "35 m", 12, C_DIM, HORIZONTAL_ALIGNMENT_CENTER, rad * 2)
+
+
+# Scan at 10 Hz, then project the selected objects at display rate. The
+# motion sensor is the only overlay that deliberately sees through cover.
+var _scan_cd := 0.0
+var _contacts: Array[Node3D] = []
+var _cache: Node3D
+
+
+func _physics_process(delta: float) -> void:
+	if not visible or not main.game_started or main.state != "playing" or not player.alive:
+		return
+	_scan_cd -= delta
+	if _scan_cd > 0:
+		return
+	_scan_cd = 0.1
+	_contacts.clear()
+	_cache = null
+	var cam: Camera3D = player.camera
+	var eye := cam.global_position
+	var space := cam.get_world_3d().direct_space_state
+	var ray := PhysicsRayQueryParameters3D.create(eye, eye, 1)
+	for e in get_tree().get_nodes_in_group("enemy"):
+		if not e.alive or (not e.aware and e.elite == "") or e.hud_cue() == "":
+			continue
+		if e.awareness == "combat" and e.aware_t > 1.5 and e.elite == "":
+			continue
+		ray.to = e.global_position + Vector3.UP * e.height * 0.8
+		if eye.distance_squared_to(ray.to) > 38 * 38 or not cam.is_position_in_frustum(ray.to):
+			continue
+		if space.intersect_ray(ray).is_empty():
+			_contacts.append(e)
+	var best := 12.0 * 12.0
+	for box in get_tree().get_nodes_in_group("ammo_cache"):
+		ray.to = box.global_position + Vector3.UP * 0.7
+		var d := eye.distance_squared_to(ray.to)
+		if d >= best or not cam.is_position_in_frustum(ray.to):
+			continue
+		if d > 9.0 and (-cam.global_basis.z).dot(eye.direction_to(ray.to)) < 0.965:
+			continue
+		if space.intersect_ray(ray).is_empty():
+			best = d
+			_cache = box
+
+
+func _draw_contacts() -> void:
+	var cam: Camera3D = player.camera
+	var u := clampf(size.y / 960.0, 0.86, 2.0)
+	var focused: Node3D
+	var nearest := size.y * 0.085
+	var ink := Color(0.01, 0.04, 0.06, 0.85)
+	for e in _contacts:
+		if not is_instance_valid(e) or e.hud_cue() == "":
+			continue
+		var top: Vector3 = e.global_position + Vector3.UP * e.height * (e.SPLIT_SCALE if e.minion else 1.0)
+		if cam.is_position_behind(top):
+			continue
+		var at := cam.unproject_position(top) / scale - Vector2.DOWN * 14 * u
+		if e.elite != "":
+			var offset := (cam.unproject_position(top.lerp(e.global_position, 0.42)) / scale).distance_to(size * 0.5)
+			if offset < nearest:
+				nearest = offset
+				focused = e
+		var cue: String = e.hud_cue()
+		if cue == "combat" or cue == "elite":
+			var alpha := 1.0 if e.elite != "" else clampf((1.5 - e.aware_t) * 2, 0, 1)
+			var points := PackedVector2Array([at - Vector2(7, 4) * u, at + Vector2.DOWN * 2 * u, at + Vector2(7, -4) * u])
+			draw_polyline(points, Color(ink, alpha * 0.75), 4 * u, true)
+			draw_polyline(points, Color(C_HEAD if e.elite != "" else C_WARN, alpha), 2 * u, true)
+		else:
+			var fill := 1.0 if cue == "search" else clampf(e.detect, 0, 1)
+			draw_arc(at, 8 * u, PI * 1.12, PI * 1.88, 16, ink, 4 * u, true)
+			draw_arc(at, 8 * u, PI * 1.12, PI * (1.12 + 0.76 * fill), 16, C_ACCENT if cue == "search" else C_TEXT, 2 * u, true)
+	if is_instance_valid(focused):
+		_readout(focused.elite_name(), C_HEAD, u)
+	elif is_instance_valid(_cache) and player.interact_target == null and (campaign == null or campaign.current_prompt() == ""):
+		var title := "Human ammo" if _cache.family == "human" else "Thorn ammo"
+		var tint := C_SHIELD if _cache.family == "human" else Color("fa94db")
+		_readout("%s    %d / %d" % [title, _cache.refills, _cache.max_refills], tint if _cache.refills > 0 else C_DIM, u)
+
+
+func _readout(title: String, tint: Color, u: float) -> void:
+	var fs := roundi(16 * u)
+	var w := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 42 * u
+	var origin := Vector2((size.x - w) * 0.5, size.y * 0.61)
+	_panel(Rect2(origin, Vector2(w, 34 * u)), 0.68)
+	draw_rect(Rect2(origin + Vector2(10, 9) * u, Vector2(3, 16) * u), tint)
+	_text(origin + Vector2(22, 23) * u, title, fs, tint)

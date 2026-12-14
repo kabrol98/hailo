@@ -222,7 +222,8 @@ func _station() -> void:
 	var b := {"z": STATION_Z, "hx": hx, "hz": hz, "h": h, "t": t, "mat": c, "door": 3.0, "side_door": 2.4, "header": 0.4}
 	_occupy(Vector2(0, STATION_Z), Vector2(10, 8))
 	var top := _shell(b)
-	_box(Vector3(hx * 2, 0.12, hz * 2), Vector3(0, 0.06, STATION_Z), c, Vector3.ZERO, false)
+	FieldKit.new().station(deco, b, "desert")
+	_box(Vector3(hx * 2, 0.12, hz * 2), Vector3(0, 0.06, STATION_Z), Shaders.deck_material(), Vector3.ZERO, false)
 	# back parapet leaves a gap where the ramp arrives
 	_parapet(b, top, 3.4, 6.6)
 	_roof_ramp(b, 5.0, top, mats.metal)
@@ -285,9 +286,18 @@ func _truck(pos: Vector3, yaw: float) -> void:
 	_box(Vector3(2.0, 0.6, 0.06), Vector3(0, 0.45, 1.02), mats.glass, Vector3(-0.15, 0, 0), false, cab)
 	var bed := _box(Vector3(2.4, 0.5, 4.6), pos + b * Vector3(0, 1.0, -0.9), mats.olive, Vector3(0, yaw, 0))
 	_box(Vector3(2.5, 1.7, 4.4), Vector3(0, 1.1, 0), mats.canvas, Vector3.ZERO, true, bed)
+	_box(Vector3(1.38, 0.65, 0.06), Vector3(0,-0.3,1.02), mats.tyre, Vector3.ZERO, false, cab)
+	for k in 5:
+		_box(Vector3(1.25,0.05,0.06), Vector3(0,-0.55+0.12*k,1.065), mats.metal_dark, Vector3.ZERO, false, cab)
+	for s in [-1, 1]:
+		_box(Vector3(0.045,0.59,1.33), Vector3(s*1.15,0.44,0.05), mats.glass, Vector3.ZERO, false, cab)
+		_box(Vector3(0.28,0.16,0.045), Vector3(s*0.9,-0.28,1.02), mats.lamp, Vector3.ZERO, false, cab)
+		for k in 5:
+			_box(Vector3(0.048,1.78,0.09), Vector3(1.26*s,1.1,k-2.0), mats.metal_dark, Vector3.ZERO, false, bed)
 	for z in [2.4, -0.4, -2.2]:
 		for s in [-1.0, 1.0]:
 			_deco_mesh(m_cyl, mats.tyre, pos + b * Vector3(s * 1.1, 0.5, z), Vector3(0.5, 0.35, 0.5), Vector3(0, yaw, PI / 2))
+			_deco_mesh(m_cyl, mats.metal, pos + b * Vector3(s*1.28,0.5,z), Vector3(0.3,0.08,0.3),Vector3(0,yaw,PI/2))
 	_occupy(Vector2(pos.x, pos.z), Vector2(3.5, 3.5))
 
 
@@ -311,8 +321,8 @@ func _barrels() -> void:
 # ---------------------------------------------------------------- landmarks
 
 ## A sandstone temple platform: broken colonnade, a gateway and fallen drums.
-func _ruins() -> void:
-	var base := RUINS
+## `base` defaults to the wave map's spot (the campaign zone places it too).
+func _ruins(base := RUINS) -> void:
 	_occupy(Vector2(base.x, base.z), Vector2(10, 8))
 	var ph := 1.0
 	_box(Vector3(14, ph, 10), base + Vector3(0, ph / 2, 0), mats.stone)
@@ -348,9 +358,8 @@ func _ruins() -> void:
 
 
 ## A dropship nose-down in a dune, still smoking. The Thorn grew an ammo pod
-## out of the wreck.
-func _wreck() -> void:
-	var base := WRECK
+## out of the wreck. `base` defaults to the wave map's spot.
+func _wreck(base := WRECK) -> void:
 	_occupy(Vector2(base.x, base.z), Vector2(10, 9))
 	var yaw := -0.7
 	var b := Basis(Vector3.UP, yaw)
@@ -380,7 +389,7 @@ func _wadi() -> void:
 		var c: Vector2 = wadi_pts[i + 1]
 		for k in 5:
 			var sp := a.lerp(c, rng.randf()) + Vector2(rng.randf_range(-1, 1), rng.randf_range(-2.2, 2.2))
-			if absf(sp.x) > HALF or absf(sp.y) > HALF:
+			if absf(sp.x) > half or absf(sp.y) > half:
 				continue
 			_deco_mesh(m_rock, mats.rock, Vector3(sp.x, height_at(sp.x, sp.y) + 0.05, sp.y),
 				Vector3(rng.randf_range(0.3, 0.7), 0.25, rng.randf_range(0.3, 0.7)), Vector3(0, rng.randf() * TAU, 0))
@@ -388,10 +397,16 @@ func _wadi() -> void:
 
 # ---------------------------------------------------------------- rocks & plants
 
+## Whether scatter may go at `p` (a campaign zone keeps it off cliffs; the
+## wave map takes everywhere the other checks allow).
+func _ground_ok(_p: Vector2) -> bool:
+	return true
+
+
 func _rocks() -> void:
-	for i in 30:
-		var p := Vector2(rng.randf_range(-56, 56), rng.randf_range(-56, 56))
-		if not _is_free(p, 2.0) or p.length() < 22.0 or _mask_at(path_mask, p.x, p.y) > 0.5:
+	for i in _count(30):
+		var p := Vector2(rng.randf_range(-(half - 4), half - 4), rng.randf_range(-(half - 4), half - 4))
+		if not _is_free(p, 2.0) or p.length() < 22.0 or _mask_at(path_mask, p.x, p.y) > 0.5 or not _ground_ok(p):
 			continue
 		var s := rng.randf_range(0.8, 2.6)
 		var body := StaticBody3D.new()
@@ -408,9 +423,9 @@ func _rocks() -> void:
 			_deco_mesh(m_rock, mats.rock, Vector3.ZERO, Vector3(s * 1.2, s * 0.8, s), Vector3(rng.randf() * 0.3, rng.randf() * TAU, 0), body)
 		_occupy(p, Vector2(s, s))
 	# scree along the foot of the cliffs
-	for i in 160:
-		var t := rng.randf_range(-HALF, HALF)
-		var d := HALF - rng.randf_range(0.5, 3.0)
+	for i in int(160 * half / HALF):
+		var t := rng.randf_range(-half, half)
+		var d := half - rng.randf_range(0.5, 3.0)
 		var p := [Vector2(t, d), Vector2(t, -d), Vector2(d, t), Vector2(-d, t)][i % 4] as Vector2
 		var near_spawn := false
 		for sp in spawn_points:
@@ -429,10 +444,10 @@ func _rocks() -> void:
 func _hoodoos() -> void:
 	var placed := 0
 	var tries := 0
-	while placed < 5 and tries < 400:
+	while placed < _count(5) and tries < _count(400):
 		tries += 1
-		var p := Vector2(rng.randf_range(-50, 50), rng.randf_range(-50, 50))
-		if p.length() < 26.0 or not _is_free(p, 4.0) or _mask_at(path_mask, p.x, p.y) > 0.3 or _wadi_dist(p) < 6.0:
+		var p := Vector2(rng.randf_range(-(half - 10), half - 10), rng.randf_range(-(half - 10), half - 10))
+		if p.length() < 26.0 or not _is_free(p, 4.0) or _mask_at(path_mask, p.x, p.y) > 0.3 or _wadi_dist(p) < 6.0 or not _ground_ok(p):
 			continue
 		placed += 1
 		var gy := height_at(p.x, p.y)
@@ -457,10 +472,10 @@ func _hoodoos() -> void:
 func _dead_trees() -> void:
 	var placed := 0
 	var tries := 0
-	while placed < 16 and tries < 1500:
+	while placed < _count(16) and tries < _count(1500):
 		tries += 1
-		var p := Vector2(rng.randf_range(-56, 56), rng.randf_range(-56, 56))
-		if p.length() < 24.0 or not _is_free(p, 2.5) or _mask_at(path_mask, p.x, p.y) > 0.4:
+		var p := Vector2(rng.randf_range(-(half - 4), half - 4), rng.randf_range(-(half - 4), half - 4))
+		if p.length() < 24.0 or not _is_free(p, 2.5) or _mask_at(path_mask, p.x, p.y) > 0.4 or not _ground_ok(p):
 			continue
 		var ok := true
 		for t in tree_spots:
@@ -498,10 +513,11 @@ func _dead_trees() -> void:
 func _cacti() -> void:
 	var placed := 0
 	var tries := 0
-	while placed < 34 and tries < 3000:
+	while placed < _count(34) and tries < _count(3000):
 		tries += 1
-		var p := Vector2(rng.randf_range(-57, 57), rng.randf_range(-57, 57))
-		if p.length() < 20.0 or not _is_free(p, 1.0) or _mask_at(path_mask, p.x, p.y) > 0.35 or _mask_at(wet_mask, p.x, p.y) > 0.5:
+		var p := Vector2(rng.randf_range(-(half - 3), half - 3), rng.randf_range(-(half - 3), half - 3))
+		if p.length() < 20.0 or not _is_free(p, 1.0) or _mask_at(path_mask, p.x, p.y) > 0.35 or _mask_at(wet_mask, p.x, p.y) > 0.5 \
+				or not _ground_ok(p):
 			continue
 		placed += 1
 		var hgt := rng.randf_range(1.6, 4.2)
@@ -553,13 +569,13 @@ func _cactus_arm_collider(body: StaticBody3D, pos: Vector3, rot: Vector3, radius
 ## Dry bushes and tufts of straw-coloured grass.
 func _scrub() -> void:
 	var spots: Array = tree_spots.duplicate()
-	for i in 90:
-		spots.append(Vector2(rng.randf_range(-HALF, HALF), rng.randf_range(-HALF, HALF)))
+	for i in _count(90):
+		spots.append(Vector2(rng.randf_range(-half, half), rng.randf_range(-half, half)))
 	var bushes: Array = []
 	for t in spots:
 		for k in 2:
 			var p: Vector2 = t + Vector2(rng.randf_range(-3.0, 3.0), rng.randf_range(-3.0, 3.0))
-			if not _is_free(p, 0.5) or _mask_at(path_mask, p.x, p.y) > 0.4 or absf(p.x) > HALF or absf(p.y) > HALF:
+			if not _is_free(p, 0.5) or _mask_at(path_mask, p.x, p.y) > 0.4 or absf(p.x) > half or absf(p.y) > half or not _ground_ok(p):
 				continue
 			if use_kit:
 				_kit_add("Bush_Common", _ground_xf(p, rng.randf_range(0.6, 1.1), 0.15), "bush")
@@ -572,10 +588,10 @@ func _scrub() -> void:
 		return
 	var placed := 0
 	var tries := 0
-	while placed < 1100 and tries < 8000:
+	while placed < int(_count(1100) * grass_scale) and tries < _count(8000):
 		tries += 1
-		var p := Vector2(rng.randf_range(-HALF, HALF), rng.randf_range(-HALF, HALF))
-		if not _is_free(p, 0.4) or _mask_at(path_mask, p.x, p.y) > 0.4 or _mask_at(wet_mask, p.x, p.y) > 0.6:
+		var p := Vector2(rng.randf_range(-half, half), rng.randf_range(-half, half))
+		if not _is_free(p, 0.4) or _mask_at(path_mask, p.x, p.y) > 0.4 or _mask_at(wet_mask, p.x, p.y) > 0.6 or not _ground_ok(p):
 			continue
 		# clumps: denser in the dune hollows, thin on the crests
 		if rng.randf() < height_at(p.x, p.y) * 0.18:
@@ -587,16 +603,15 @@ func _scrub() -> void:
 
 ## Sparse procedural grass blades, sun-bleached.
 func _grass() -> void:
-	var blade := PrismMesh.new()
-	blade.size = Vector3(0.12, 0.45, 0.01)
+	var blade := Shaders.grass_clump(0.45)
 	var tufts: Array = []
 	var cols: Array = []
-	var target := int(GRASS_BASE_COUNT * GRASS_MAX_DENSITY * 0.3)
+	var target := int(_count(GRASS_BASE_COUNT) * GRASS_MAX_DENSITY * 0.3 * grass_scale)
 	var tries := 0
 	while tufts.size() < target and tries < target * 4:
 		tries += 1
-		var p := Vector2(rng.randf_range(-HALF, HALF), rng.randf_range(-HALF, HALF))
-		if not _is_free(p, 0.3) or _mask_at(path_mask, p.x, p.y) > 0.4 or _mask_at(wet_mask, p.x, p.y) > 0.6:
+		var p := Vector2(rng.randf_range(-half, half), rng.randf_range(-half, half))
+		if not _is_free(p, 0.3) or _mask_at(path_mask, p.x, p.y) > 0.4 or _mask_at(wet_mask, p.x, p.y) > 0.6 or not _ground_ok(p):
 			continue
 		if rng.randf() < height_at(p.x, p.y) * 0.22:
 			continue
@@ -606,3 +621,5 @@ func _grass() -> void:
 		cols.append(Color(0.52, 0.44, 0.26).lerp(Color(0.72, 0.62, 0.38), rng.randf()))
 	grass_total = tufts.size()
 	grass_mm = _multimesh(blade, mats.grass, tufts, cols, false, 2)
+	if chunk_size > 0.0:
+		grass_mms = last_mms

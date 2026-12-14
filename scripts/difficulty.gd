@@ -31,9 +31,28 @@ const DESCRIPTIONS := {
 	"nightmare": "Hard, and then some: your shield waits longer to recharge, clearing a wave heals only 15, and each cache has 1 refill.",
 }
 
+## Campaign additions (design doc "Difficulty presets"), read with campaign():
+##   salvage        multiplier on salvage earned
+##   counterattack  chance per night that the Thorn hit a captured outpost
+##   death_case     carried salvage on death: "keep" (recoverable, kept if you
+##                  die again), "once" (recoverable once), "lost"
+##   fall_after     failed (undefended) counterattacks before an outpost
+##                  falls; 0: outposts never fall
+const CAMPAIGN := {
+	"easy":      {"salvage": 1.25, "counterattack": 0.15, "death_case": "keep", "fall_after": 0},
+	"normal":    {"salvage": 1.0, "counterattack": 0.25, "death_case": "once", "fall_after": 2},
+	"hard":      {"salvage": 1.0, "counterattack": 0.35, "death_case": "once", "fall_after": 1},
+	"nightmare": {"salvage": 1.0, "counterattack": 0.45, "death_case": "lost", "fall_after": 1},
+}
+
 
 static func v(key: String) -> float:
 	return float(LEVELS.get(level, LEVELS.normal)[key])
+
+
+## A campaign key for the current level (see CAMPAIGN).
+static func campaign(key: String) -> Variant:
+	return CAMPAIGN.get(level, CAMPAIGN.normal)[key]
 
 
 static func refills() -> int:
