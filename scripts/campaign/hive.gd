@@ -178,12 +178,16 @@ func garrison_left() -> int:
 			n += sq.size()
 			continue
 		for e in sq.members:
-			if is_instance_valid(e) and e.alive and _flat(e.global_position) <= radius + 10.0:
+			if _defending(e):
 				n += 1
 	for e in pod_enemies:
-		if is_instance_valid(e) and e.alive and _flat(e.global_position) <= radius + 10.0:
+		if _defending(e):
 			n += 1
 	return n
+
+
+func _defending(e) -> bool:
+	return is_instance_valid(e) and e.alive and _flat(e.global_position) <= radius + 10.0
 
 
 func _flat(p: Vector3) -> float:
@@ -351,7 +355,26 @@ func _on_heart_destroyed(_n: Node) -> void:
 
 ## Where the autotest bot heads (campaign._drive_bot).
 func bot_target() -> Vector3:
-	return bot_at if bot_at != Vector3.INF and not heart_down and state != "complete" else center
+	if is_complete():
+		return center
+	if not heart_down:
+		return bot_at if bot_at != Vector3.INF else center
+	# The marker can be out of sight of an entire guard squad (Frost's
+	# fuel tanks). Sweep for defenders instead of waiting for a rush that
+	# only starts once the garrison is down to STRAGGLERS.
+	var candidates := pod_enemies.duplicate()
+	for sq in squads:
+		if sq.spawned:
+			candidates.append_array(sq.members)
+	var nearest := center
+	var best := INF
+	for e in candidates:
+		if _defending(e):
+			var d := player.global_position.distance_squared_to(e.global_position)
+			if d < best:
+				best = d
+				nearest = e.global_position
+	return nearest
 
 
 func step_text() -> String:

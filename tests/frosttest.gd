@@ -104,6 +104,7 @@ func _run() -> void:
 	await _escort()
 	await _cold()
 	await _rime()
+	await _depot_guards()
 	print("FROSTTEST DONE: %d failure(s)" % fails)
 	main.test_finished(fails)
 
@@ -523,3 +524,26 @@ func _kill(apex: Node, b: Node) -> void:
 	await _secs(0.2)
 	_check("loaded from the save it stays dead", a2.is_complete() and (a2.boss == null or not is_instance_valid(a2.boss)))
 	a2.queue_free()
+
+
+## Four guards left behind the tanks: too many to trigger the last-three
+## rush, all hidden from a bot standing on the destroyed heart's marker.
+func _depot_guards() -> void:
+	var hive: Node = camp.by_id["frost.hive.ruins"]
+	var gate: RefCounted = camp.director.by_id["depot_gate"]
+	for sq in hive.squads:
+		if sq != gate:
+			sq.roster.clear()
+	gate.roster.resize(4)
+	await _teleport(hive.center)
+	gate.spawn(main.world, player, arena)
+	for part in hive.pods + hive.alarms + [hive.heart]:
+		part.take_damage(1e6, "explosive", player.global_position)
+	hive.reveal()
+	camp.track(hive)
+	await _secs(0.6)
+	_check("depot heart down with four gate guards", hive.heart_down and hive.garrison_left() == 4)
+	player.autobot = true
+	var elapsed := await _until(func(): return hive.garrison_left() < 4, 30.0)
+	player.autobot = false
+	_check("bot finds the gate guards beyond the tanks", elapsed >= 0.0, "at %s" % player.global_position)
