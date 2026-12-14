@@ -99,7 +99,6 @@ var prompt_fill := 0.0
 ## Radio lines playing (intel logs): [[speaker, text], ...]
 var radio: Array = []
 var radio_t := 0.0
-var map_image: Image
 var _prompt_frame := -1
 var _t := 0.0
 var _at_outpost := ""
@@ -957,11 +956,15 @@ func _fade_to(v: float, dur: float) -> void:
 # ---------------------------------------------------------------- death
 
 func respawn_outpost() -> Dictionary:
+	return nearest_outpost(_death_pos)
+
+
+func nearest_outpost(at: Vector3) -> Dictionary:
 	var best := {}
 	var bd := 1e9
 	for o in outposts:
-		if o.captured and _flat(o.at, _death_pos) < bd:
-			bd = _flat(o.at, _death_pos)
+		if o.captured and _flat(o.at, at) < bd:
+			bd = _flat(o.at, at)
 			best = o
 	return best
 
@@ -969,7 +972,12 @@ func respawn_outpost() -> Dictionary:
 func on_player_died() -> void:
 	_death_pos = player.global_position
 	deaths += 1
-	print("CAMPAIGN player died at %s" % _death_pos.snapped(Vector3.ONE))
+	var encounters := PackedStringArray()
+	for o in objectives:
+		if o.state == "active":
+			encounters.append(o.id)
+	print("CAMPAIGN player died at %s tracked=%s active=%s" % [_death_pos.snapped(Vector3.ONE),
+		tracked.id if tracked != null else "-", ",".join(encounters) if not encounters.is_empty() else "-"])
 	_drop_salvage()
 	if main.autotest:
 		get_tree().create_timer(RESPAWN_DELAY).timeout.connect(respawn)
@@ -1061,6 +1069,8 @@ func respawn() -> void:
 	_at_outpost = op.id
 	print("CAMPAIGN respawn at %s" % op.id)
 	main.on_campaign_respawned()
+	# Persist retry progress only after the player is safely back on their feet.
+	save()
 	await get_tree().create_timer(0.4).timeout
 	await _fade_to(0.0, 0.8)
 	player.notify("RESPAWNED AT %s" % str(op.name).to_upper())

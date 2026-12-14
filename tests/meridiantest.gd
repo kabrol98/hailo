@@ -98,6 +98,15 @@ func _run() -> void:
 	if fails > 0:
 		main.test_finished(fails)
 		return
+	var windows := 0
+	var grouped := 0
+	for child in arena.deco.get_children():
+		if child is MultiMeshInstance3D and child.material_override == arena.mats.lit:
+			windows += 1
+			if child.is_in_group("lamp_bulb") and child.multimesh.use_colors:
+				grouped += 1
+	_check("every lit window batch follows the clock and retains its room colours", windows > 0 and grouped == windows,
+		"%d of %d batches" % [grouped, windows])
 	camp.director.disable()
 	main.start_game()
 	player.godmode = true

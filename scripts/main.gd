@@ -147,6 +147,7 @@ func _ready() -> void:
 	var t0 := Time.get_ticks_msec()
 	arena = load(Zones.info().script if Zones.current != "" else Levels.info().script).new()
 	arena.name = "Arena"
+	arena.biome = Levels.current
 	arena.vegetation_style = settings.get_v("vegetation")
 	ModelKit.enabled = settings.get_v("models") == "kit" and ModelKit.available()
 	Shaders.use_hd = settings.get_v("materials") == "hd" and Shaders.hd_available()
@@ -193,7 +194,7 @@ func _ready() -> void:
 		world.add_child(campaign)
 	menu_cam = Camera3D.new()
 	menu_cam.fov = 60.0
-	menu_cam.far = 450.0
+	menu_cam.far = 920.0
 	menu_cam.process_mode = Node.PROCESS_MODE_ALWAYS
 	world.add_child(menu_cam)
 	var hud_layer := CanvasLayer.new()
@@ -220,11 +221,17 @@ func _ready() -> void:
 	if campaign:
 		campaign.setup()
 		director = campaign.director
-	waves.wave_started.connect(func(n): hud.show_banner("WAVE %d" % n, _wave_subtitle(n), 3.5 if n == 1 else 3.0))
+	waves.wave_started.connect(func(n):
+		if waves.defense != null:
+			var h: Node = waves.defense
+			hud.show_banner("WAVE %d / %d" % [h.waves_done + 1, h.wave_count], "%d hostiles inbound" % waves.remaining(), 2.0)
+		else:
+			hud.show_banner("WAVE %d" % n, _wave_subtitle(n), 3.5 if n == 1 else 3.0))
 	waves.wave_started.connect(_on_wave_started)
 	waves.wave_cleared.connect(_on_wave_cleared)
 	waves.announce.connect(func(t): hud.show_banner("WARNING", t, 4.0))
 	settings.changed.connect(apply_settings)
+	get_viewport().size_changed.connect(_apply_render_scale)
 	apply_settings("*")
 	hooks.start_tests()
 	if not hooks.showcase.is_empty():
@@ -282,6 +289,12 @@ func _menu_mouse_mode() -> int:
 const REBUILD_KEYS := ["vegetation", "models", "materials"]
 
 
+func _apply_render_scale() -> void:
+	var vp := get_viewport()
+	var pixels := vp.get_visible_rect().get_area()
+	vp.scaling_3d_scale = SettingsScript.scale_for(pixels, settings.get_v("render_scale"), settings.get_v("pixel_limit"))
+
+
 func apply_settings(key: String = "*") -> void:
 	var s := settings
 	if key == "level":
@@ -317,7 +330,8 @@ func apply_settings(key: String = "*") -> void:
 		up -= 2   # MetalFX needs the Metal renderer: use the matching FSR
 	vp.scaling_3d_mode = [Viewport.SCALING_3D_MODE_BILINEAR, Viewport.SCALING_3D_MODE_FSR, Viewport.SCALING_3D_MODE_FSR2,
 		Viewport.SCALING_3D_MODE_METALFX_SPATIAL, Viewport.SCALING_3D_MODE_METALFX_TEMPORAL][up]
-	vp.scaling_3d_scale = s.get_v("render_scale")
+	_apply_render_scale()
+	vp.mesh_lod_threshold = 1.0 if s.get_v("fine_detail") else 4.0
 	var aa: int = s.get_v("aa")
 	# temporal upscalers do their own anti-aliasing
 	var temporal := up == 2 or up == 4
@@ -631,12 +645,15 @@ func _process(delta: float) -> void:
 		hooks.run_card_render(delta)
 		return
 	if not game_started and menu_cam.current:
-		_orbit_t += delta * 0.04
-		var orbit: Dictionary = Levels.info().menu_orbit
-		var c: Vector3 = orbit.center
-		var r: float = orbit.radius
-		menu_cam.global_position = Vector3(c.x + sin(_orbit_t) * r, float(orbit.height) + sin(_orbit_t * 0.7) * 3.0, c.z + cos(_orbit_t) * r)
-		menu_cam.look_at(c, Vector3.UP)
+		# Drift along a short arc centred on the authored card composition.
+		# A full orbit runs through trees, city blocks and the ship's ribs.
+		_orbit_t += delta * 0.085
+		var shot: Array = Levels.info().card_shot
+		var focus: Vector3 = shot[1]
+		var offset: Vector3 = shot[0] - focus
+		menu_cam.global_position = focus + offset.rotated(Vector3.UP, sin(_orbit_t) * 0.105)
+		menu_cam.look_at(focus, Vector3.UP)
+		menu_cam.rotate_y(0.18)  # leave room for the menu on the left
 	if not autotest:
 		return
 	hooks.process_autotest(delta)
@@ -675,11 +692,17 @@ func _on_wave_started(n: int) -> void:
 ## Between waves. Before every stalker swarm (each 5th wave) the armory and
 ## ammo caches restock, so the break before it is the time to resupply.
 func _on_wave_cleared(n: int) -> void:
-	var nxt := n + 1
-	if WeaponPickup.restocks_before(nxt):
+	var restocked := WeaponPickup.restocks_before(n + 1)
+	if restocked:
 		WeaponPickup.restock_rack(get_tree())
 		for c in get_tree().get_nodes_in_group("ammo_cache"):
 			c.restock()
+	if waves.defense != null:
+		var h: Node = waves.defense
+		if h.waves_done + 1 < h.wave_count:
+			hud.show_banner("WAVE CLEARED", "Caches refilled · Swarm inbound" if restocked else "Regroup and resupply", 2.5)
+		return
+	if restocked:
 		hud.show_banner("WAVE %d CLEARED" % n, "Armory restocked · ammo caches refilled\nStalker swarm next: resupply now", 5.0)
 	else:
 		hud.show_banner("WAVE %d CLEARED" % n, Levels.info().resupply, 3.5)

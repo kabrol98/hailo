@@ -304,6 +304,8 @@ func _pump_station() -> void:
 	var b := {"x": c.x, "z": c.z, "hx": 6.0, "hz": 4.5, "mat": mats.concrete}
 	_occupy(Vector2(c.x, c.z), Vector2(8, 7))
 	_shell(b)
+	b.merge({"sign": "BASIN   /   PUMPS", "number": "P"})
+	FieldKit.new().station(deco, b, "desert")
 	_box(Vector3(12, 0.12, 9), Vector3(c.x, 0.06, c.z), mats.concrete, Vector3.ZERO, false)
 	_awning(b, mats.canvas, Color(1.0, 0.75, 0.45), 1.0)
 	# the pump inside
@@ -331,7 +333,8 @@ func _pump_station() -> void:
 func _landing_pad() -> void:
 	var c := LANDING
 	_occupy(Vector2(c.x, c.z), Vector2(10, 10))
-	_box(Vector3(16, 0.2, 16), c + Vector3.UP * 0.1, mats.concrete, Vector3.ZERO, false)
+	_box(Vector3(16, 0.2, 16), c + Vector3.UP * 0.1, Shaders.deck_material(true), Vector3.ZERO, false)
+	FieldKit.new().landing(deco, c)
 	for s in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
 		_light(c + Vector3(s.x * 7.4, 0.35, s.y * 7.4), Color(1.0, 0.55, 0.2), 0.8, 6.0)
 	_sandbag_arc(c, 11.0, -0.6, 0.6, 5)
@@ -602,7 +605,8 @@ func holdouts() -> Array:
 	# the waves come in at the front and the sides: behind the station the
 	# yard is too tight for a bulwark to walk round inside the ring. Within
 	# 18 m of the centre (waves.gd scatters spawns 2.5 m), clear of the props.
-	return [{"id": "relay", "title": "Desert Relay", "center": RELAY, "radius": HOLDOUT_R, "waves": 5, "breaches": 4,
+	return [{"id": "relay", "title": "Desert Relay", "center": RELAY, "radius": HOLDOUT_R, "breaches": 4,
+		"groups": [[5, ""], [6, ""], [6, "bulwark"], [7, ""], [8, "lancer"]],
 		"breach_points": [Vector3(-16, 0, 0), Vector3(16, 0, 0), Vector3(-6, 0, 24), Vector3(13, 0, 19)],
 		"capstone": true, "revealed": true, "outpost": {"name": "Desert Relay", "at": RELAY + Vector3(0, 0, 14), "pad": true}}]
 
@@ -672,7 +676,7 @@ func sites() -> Array:
 func apex() -> Dictionary:
 	return {"id": "spire", "title": "The Lancer Spire", "center": APEX, "radius": APEX_R, "boss": "lancer_spire",
 		"yaw": atan2(-RAMP_DIR.x, -RAMP_DIR.y), "unlock": "hive_lance", "cores": 10, "pylons": pylons(), "cache": spire_cache(),
-		"squads": ["pylon_a", "pylon_b", "pylon_c"]}
+		"guard_watch": 24.0, "squads": ["pylon_a", "pylon_b", "pylon_c"]}
 
 
 ## Spots where the coarse zone navmesh floats over a dip, each with a post to

@@ -628,7 +628,8 @@ func _wall_runs(cells: Array, axis: int, roof_h: float, style: Dictionary) -> vo
 func _landing_pad() -> void:
 	var c := LANDING
 	_occupy(Vector2(c.x, c.z), Vector2(10, 10))
-	_box(Vector3(16, 0.2, 16), c + Vector3.UP * 0.1, mats.concrete, Vector3.ZERO, false)
+	_box(Vector3(16, 0.2, 16), c + Vector3.UP * 0.1, Shaders.deck_material(true), Vector3.ZERO, false)
+	FieldKit.new().landing(deco, c)
 	for s in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
 		_light(c + Vector3(s.x * 7.4, 0.35, s.y * 7.4), Color(1.0, 0.55, 0.2), 0.8, 6.0)
 	_sandbag_arc(c + Vector3(0, 0, 2), 11.0, -0.6, 0.6, 5)
@@ -673,14 +674,9 @@ func _arcade() -> void:
 		var p: Vector3 = f[0]
 		_wreck_fire(p + Vector3.UP * 0.6)
 		_box(Vector3(2.2, 0.5, 1.6), p + Vector3(1.8, 0.25, 0.5), mats.burnt, Vector3(0, 0.6, 0.1), false)
-	var sign_l := Label3D.new()
-	sign_l.text = "HALVORSEN ARCADE"
-	sign_l.font_size = 64
-	sign_l.pixel_size = 0.01
-	sign_l.modulate = Color(0.85, 0.8, 0.7)
-	sign_l.shaded = true
-	sign_l.position = Vector3(c.x, 3.75, z1 + 0.27)
-	deco.add_child(sign_l)
+	var fascia := Vector3(c.x, 3.82, z1 + 0.22)
+	_batch(m_box, mats.metal_dark, _bxf(Vector3(7.6, 0.68, 0.16), fascia))
+	FieldKit.new()._stencil(deco, fascia + Vector3.BACK * 0.09, "HALVORSEN ARCADE", 0.42)
 	_occupy(Vector2(c.x, c.z), Vector2(7, 15))
 
 
@@ -747,14 +743,9 @@ func _spine_tower() -> void:
 			_box(Vector3(0.6, stub, 0.6), t + Vector3(x, top + stub * 0.5, z), c)
 			for r in 3:
 				_rod(t + Vector3(x + rng.randf_range(-0.2, 0.2), top + stub, z), t + Vector3(x + rng.randf_range(-0.4, 0.4), top + stub + rng.randf_range(0.6, 1.4), z + rng.randf_range(-0.3, 0.3)), 0.02, mats.metal_dark, false)
-	var name_l := Label3D.new()
-	name_l.text = "HALVORSEN"
-	name_l.font_size = 96
-	name_l.pixel_size = 0.012
-	name_l.modulate = Color(0.55, 0.5, 0.45)
-	name_l.shaded = true
-	name_l.position = t + Vector3(0, fh - 0.9, hw + 0.05)
-	deco.add_child(name_l)
+	var fascia := t + Vector3(0, fh - 0.44, hw + 0.04)
+	_batch(m_box, mats.metal_dark, _bxf(Vector3(5.8, 0.82, 0.14), fascia))
+	FieldKit.new()._stencil(deco, fascia + Vector3.BACK * 0.08, "HALVORSEN", 0.52)
 	# a human ammo cache at the foot of the tower
 	_ammo_cache("human", t + Vector3(-hw - 3.0, FLOOR_Y, 0.0), PI / 2)
 
@@ -1184,10 +1175,10 @@ func _patrol(types: Array, route: Array) -> Array:
 func hives() -> Array:
 	return [
 		{"id": "ruins", "title": "Site Hive", "center": SITE_C + Vector3(0, 0, -9), "radius": 30.0, "heart": SITE_HEART,
-			"pods": SITE_PODS, "alarms": SITE_ALARMS, "squads": ["site_gate", "site_roof", "site_patrol", "site_core"],
+			"guard_watch": 22.0, "pods": SITE_PODS, "alarms": SITE_ALARMS, "squads": ["site_gate", "site_roof", "site_patrol", "site_core"],
 			"outpost": {"name": "Site Outpost", "at": Vector3(-112, 0, -4)}},
 		{"id": "square", "title": "Square Hive", "center": SQUARE + Vector3(0, 0, -2), "radius": 30.0, "heart": SQUARE_HEART,
-			"pods": SQUARE_PODS, "alarms": SQUARE_ALARMS, "squads": ["square_gate", "square_roof", "square_patrol", "square_core"],
+			"guard_watch": 22.0, "pods": SQUARE_PODS, "alarms": SQUARE_ALARMS, "squads": ["square_gate", "square_roof", "square_patrol", "square_core"],
 			"outpost": {"name": "Square Outpost", "at": Vector3(0, 0, -118)}},
 		{"id": "crater", "title": "Crater Hive", "center": CRATER, "radius": 30.0, "heart": CRATER_HEART,
 			"pods": CRATER_PODS, "alarms": CRATER_ALARMS, "squads": ["crater_guard", "crater_lancers", "crater_core"],
@@ -1195,14 +1186,16 @@ func hives() -> Array:
 	]
 
 
-## Mercer Park, a minor holdout near the landing zone (two waves at tier 2),
-## and Precinct 14, the capstone: three tier-4 waves through six breaches in
+## Mercer Park, a two-wave holdout near the landing zone,
+## and Precinct 14, the capstone: three waves through six breaches in
 ## the streets round the precinct block.
 func holdouts() -> Array:
 	return [
-		{"id": "park", "title": "Mercer Park", "center": PARK_HOLD, "radius": 18.0, "waves": 2, "breaches": 4, "tier": 1,
+		{"id": "park", "title": "Mercer Park", "center": PARK_HOLD, "radius": 18.0, "breaches": 4, "tier": 1,
+			"groups": [[5, ""], [7, "bulwark"]],
 			"revealed": true, "outpost": {"name": "Park Outpost", "at": PARK_HOLD + Vector3(0, 0, -6)}},
-		{"id": "precinct", "title": "Precinct 14", "center": HOLDOUT, "radius": HOLDOUT_R, "waves": 3, "breaches": 6, "tier": 3,
+		{"id": "precinct", "title": "Precinct 14", "center": HOLDOUT, "radius": HOLDOUT_R, "breaches": 6, "tier": 3,
+			"groups": [[6, ""], [7, "lancer"], [9, "bulwark"]],
 			"capstone": true, "revealed": true, "outpost": {"name": "Precinct 14", "at": Vector3(0, 0, 10), "pad": true}},
 	]
 
@@ -1296,37 +1289,4 @@ func fires() -> Array:
 
 ## The First Night (campaign/events.gd): at the landing zone.
 func world_events() -> Dictionary:
-	return {"first_night": {"outpost": "landing", "title": "First Night", "center": LANDING + Vector3(0, 0, -4),
-		"radius": 14.0, "waves": 2, "breaches": 4}}
-
-
-## The campaign map (campaign_ui.gd): the terrain alone shows nothing of a
-## city, so draw the streets, pavements, park, raised roofs and buildings.
-func render_map(px := 256) -> Image:
-	var img := Image.create(px, px, false, Image.FORMAT_RGB8)
-	var span := half + 8.0
-	for py in px:
-		for pxx in px:
-			var x := -span + (pxx + 0.5) / px * span * 2.0
-			var z := -span + (py + 0.5) / px * span * 2.0
-			var i := _gi(clampi(int(round(x)), -grid_half, grid_half), clampi(int(round(z)), -grid_half, grid_half))
-			var col := Color(0.2, 0.2, 0.21)
-			if g_lawn[i] > 0.5:
-				col = Color(0.22, 0.32, 0.17)
-			elif g_roof[i] == 1:
-				col = Color(0.42, 0.36, 0.3).lerp(Color(0.55, 0.5, 0.42), clampf(g_h[i] / 6.0, 0.0, 1.0))
-			elif g_h[i] > 0.1:
-				col = Color(0.36, 0.36, 0.35)
-			elif g_h[i] < -0.5 or g_rub[i] > 0.6:
-				col = Color(0.3, 0.27, 0.22)
-			if _covered(Vector2(x, z)):
-				col = Color(0.5, 0.47, 0.44)
-				# shade the south-east edges so blocks read as raised
-				if not _covered(Vector2(x - 1.5, z - 1.5)):
-					col = col.lightened(0.15)
-				elif not _covered(Vector2(x + 1.5, z + 1.5)):
-					col = col.darkened(0.3)
-			if absf(x) > half or absf(z) > half:
-				col = col * 0.45
-			img.set_pixel(pxx, py, Color(col.r, col.g, col.b))
-	return img
+	return {"first_night": {"outpost": "landing", "title": "First Night", "center": LANDING + Vector3(0, 0, -4)}}

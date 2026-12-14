@@ -64,6 +64,8 @@ const TORSO_AT := Vector3(0, 2.2, 0)
 const PLATE_SPOTS := [[Vector3(-0.62, 2.95, -1.05), 0.55], [Vector3(0.62, 2.95, -1.05), 0.55],
 	[Vector3(-1.6, 3.6, -0.15), 0.62], [Vector3(1.6, 3.6, -0.15), 0.62]]
 
+const Feedback = preload("res://scripts/campaign/bosses/feedback.gd")
+var feedback := Feedback.new()
 var boss_name := BOSS_NAME
 var player: Node3D
 var arena: Node
@@ -140,6 +142,10 @@ func armoured() -> bool:
 	return plates_left() > 0
 
 
+func hud_parts() -> Array:
+	return plates
+
+
 func health_frac() -> float:
 	return clampf(health / max_health, 0.0, 1.0)
 
@@ -150,7 +156,7 @@ func status_text() -> String:
 		return ""
 	var bits: Array = []
 	if armoured():
-		bits.append("ARMOURED  ·  shoot the plates off (%d left)" % plates_left())
+		bits.append("90%% armour  ·  Break plates (%d left)" % plates_left())
 	else:
 		bits.append("BARE")
 	if mode == "slam_windup":
@@ -349,6 +355,7 @@ func engage() -> void:
 
 ## Back to how it started: full health, four plates, at home, asleep.
 func reset_fight() -> void:
+	feedback = Feedback.new()
 	if not alive:
 		return
 	fighting = false
@@ -380,6 +387,7 @@ func _player_ok() -> bool:
 
 
 func _physics_process(delta: float) -> void:
+	feedback.tick(delta)
 	if not alive:
 		return
 	if not fighting and player != null and is_instance_valid(player) \
@@ -559,7 +567,9 @@ func take_damage(amount: float, _kind: String, _from: Vector3, hit_pos = null) -
 	if not fighting:
 		provoked.emit()
 	var armour := armoured()
-	health -= amount * (ARMOUR if armour else 1.0)
+	var dealt := amount * (ARMOUR if armour else 1.0)
+	feedback.record("armour" if armour else "body", dealt, health)
+	health -= dealt
 	var at: Vector3 = hit_pos if hit_pos is Vector3 else global_position + Vector3.UP * size
 	if armour:
 		if _spark_cd <= 0.0:
@@ -578,6 +588,7 @@ func weak_hit(amount: float, at: Vector3) -> String:
 		return ""
 	if not fighting:
 		provoked.emit()
+	feedback.record("weak point", amount * WEAK_MULT, health)
 	health -= amount * WEAK_MULT
 	_flash = 0.1
 	Effects.burst(self, at, Vector3.UP, Color(0.5, 0.95, 1.0), 8, 5.0, 0.35, 0.07)
@@ -699,6 +710,8 @@ class Plate extends StaticBody3D:
 	func take_damage(amount: float, _kind: String, _from: Vector3, hit_pos = null) -> String:
 		if not alive:
 			return ""
+		if is_instance_valid(boss):
+			boss.feedback.record("plate", amount, health, boss.plates.find(self))
 		health -= amount
 		if hit_pos is Vector3:
 			Fx.burst(self, hit_pos, Vector3.UP, Color(0.8, 0.95, 1.0), 5, 4.0, 0.3, 0.05)

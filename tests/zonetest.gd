@@ -29,6 +29,8 @@ func _run() -> void:
 		main.test_finished(fails)
 		return
 	print("Zone: %s" % main.Zones.current)
+	for defense in main.campaign.holdouts:
+		_check_defense(defense)
 	# the boss's signature unlock is a real catalogue item
 	if arena.has_method("apex"):
 		var Progression = preload("res://scripts/campaign/progression.gd")
@@ -76,6 +78,27 @@ func _run() -> void:
 	await _hollows(arena)
 	print("ZONETEST DONE: %d failure(s)" % fails)
 	main.test_finished(fails)
+
+
+## Campaign defenses have a bounded opener regardless of the zone tier.
+## Check the actual queue used by the director, including difficulty scaling.
+func _check_defense(h: Node) -> void:
+	_check(h.id + " has its own wave plan", h.paced and h.wave_count == h.groups.size())
+	if not h.paced:
+		return
+	var first: Array = h.composition(0, 1.0)
+	_check(h.id + " opens with at most six light attackers", first.size() <= 6 and first.all(
+		func(t): return t in ["stalker", "trooper"]))
+	for i in h.wave_count:
+		var group: Array = h.groups[i]
+		for scale in [0.75, 1.0, 1.3, 1.5]:
+			var queue: Array = h.composition(i, scale)
+			var last_ok := true
+			if group[1] != "":
+				last_ok = group[1] in ["bulwark", "lancer"] and queue.pop_back() == group[1]
+			_check("%s wave %d at %.2fx has only lights before its closer" % [h.id, i + 1, scale],
+				last_ok and queue.size() == roundi(group[0] * scale) and queue.all(
+					func(t): return t in ["stalker", "trooper"]))
 
 
 func _ground(arena: Node, p: Vector3) -> Vector3:

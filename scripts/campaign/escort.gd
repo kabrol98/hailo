@@ -430,6 +430,7 @@ func _snowcat() -> void:
 	var tread := _mat("tread", Color(0.05, 0.05, 0.055), 0.9, 0.0)
 	var glass := _mat("glass", Color(0.08, 0.1, 0.12), 0.08, 0.3)
 	var v := vehicle
+	preload("res://scripts/field_kit.gd").new().convoy(v)
 	_part(v, Vector3(2.4, 1.0, 5.0), Vector3(0, 1.2, 0), orange)
 	_part(v, Vector3(2.3, 1.25, 2.0), Vector3(0, 2.3, -1.2), orange)
 	_part(v, Vector3(2.0, 0.6, 0.05), Vector3(0, 2.5, -2.21), glass, Vector3(0.15, 0, 0))
@@ -478,17 +479,7 @@ func _snowcat() -> void:
 	_smoke.amount = 24
 	_smoke.lifetime = 2.5
 	_smoke.emitting = false
-	var sm := SphereMesh.new()
-	sm.radius = 0.5
-	sm.height = 1.0
-	sm.radial_segments = 6
-	sm.rings = 3
-	var smat := StandardMaterial3D.new()
-	smat.albedo_color = Color(0.1, 0.1, 0.1, 0.45)
-	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	sm.material = smat
-	_smoke.mesh = sm
+	preload("res://scripts/shaders.gd").smoke_cards(_smoke, 1.8)
 	_smoke.direction = Vector3.UP
 	_smoke.initial_velocity_min = 1.5
 	_smoke.initial_velocity_max = 2.5
@@ -498,4 +489,3 @@ func _snowcat() -> void:
 	_smoke.position = Vector3(0, 2.6, 0.6)
 	_smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	v.add_child(_smoke)
-

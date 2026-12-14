@@ -11,6 +11,7 @@ extends Node
 ## dead; a sticky spore sticks to an enemy, rides along and bursts.
 ## Prints PASS / FAIL per check, then "APEXTEST DONE: N failure(s)".
 
+const Difficulty = preload("res://scripts/difficulty.gd")
 const EnemyScript = preload("res://scripts/enemy.gd")
 const ApexScript = preload("res://scripts/campaign/apex.gd")
 const Weapons = preload("res://scripts/weapons.gd")
@@ -116,6 +117,16 @@ func _reveal() -> void:
 	_check("the arena floor is flat and open", absf(arena.height_at(apex.center.x + 20.0, apex.center.z) - apex.center.y) < 0.3
 		and absf(arena.height_at(apex.center.x, apex.center.z - 20.0) - apex.center.y) < 0.3)
 	_check("she has four egg sacs and full health", b.sacs_left() == 4 and b.health == b.max_health)
+	# Check real collision shapes from eye height, first the front pair
+	# and then the rear pair after the two front sacs have burst.
+	var eye: Vector3 = b.to_global(Vector3(0, 1.65, -15))
+	var space: PhysicsDirectSpaceState3D = b.get_world_3d().direct_space_state
+	var excluded: Array[RID] = []
+	for sac in b.sacs:
+		var at: Vector3 = sac.global_position + Vector3.UP * sac.size
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, at, 4, excluded))
+		_check("visible %s centre is hittable" % sac.name, hit.get("collider") == sac, str(hit.get("collider")))
+		excluded.append(sac.get_rid())
 
 
 func _start_and_leash() -> void:
@@ -143,6 +154,7 @@ func _start_and_leash() -> void:
 	_check("past 80 m she resets to full health", t >= 0.0 and b.health == b.max_health and b.sacs_left() == 4
 		and not b.fighting and b.brood.is_empty(), "health %.0f/%.0f, sacs %d" % [b.health, b.max_health, b.sacs_left()])
 	_check("fast travel works again", camp.travel_blocked() == "", camp.travel_blocked())
+	_check("reset clears hit feedback", b.feedback.remaining == 0 and b.feedback.kind == "" and b.break_time == 0)
 	_check("the boss bar is gone", main.get_tree().root.find_children("*", "Control", true, false).filter(
 		func(c): return c.has_method("boss_fight") and c.boss_fight() != null).is_empty())
 
@@ -152,8 +164,15 @@ func _armour_and_births() -> void:
 	await _teleport(apex.center + Vector3(apex.radius - 4.0, 0, 6.0))
 	await _until(func(): return apex.state == "active", 2.0)
 	var h0: float = b.health
+	var intro := Difficulty.level in ["easy", "normal"]
+	if Difficulty.level == "normal":
+		_check("normal hunt budget", b.max_health == 1600 and b.sacs[0].max_health == 150)
+		var starter: Dictionary = Weapons.DEFS.carbine
+		var hits := ceili(b.max_health / starter.damage) + 4 * ceili(b.sacs[0].max_health / starter.damage)
+		_check("normal leaves at least one magazine for brood and misses", hits <= starter.start_reserve, "%d direct hits" % hits)
 	var res: String = b.take_damage(100.0, "ballistic", player.global_position, null)
-	_check("armoured: the body takes a tenth while sacs live", absf((h0 - b.health) - 100.0 * b.ARMOUR) < 0.01 and res != "hit",
+	_check("armour feedback shows the reduced damage", absf((h0 - b.health) - (20.0 if intro else 10.0)) < 0.01
+		and res == "armour" and b.feedback.remaining > 0 and b.feedback.kind == res and is_equal_approx(b.feedback.amount, h0 - b.health),
 		"%.1f damage, '%s'" % [h0 - b.health, res])
 	var t := await _until(func(): return b.births >= 2, b.BIRTH_EVERY + 2.0)
 	_check("a sac births a stalker pair", t >= 0.0 and b.brood.size() >= 2, "%d born" % b.births)
@@ -164,9 +183,17 @@ func _armour_and_births() -> void:
 	_check("the live brood is capped", b.brood.size() <= b.BROOD_MAX, "%d alive" % b.brood.size())
 	var hp: float = b.sacs[0].health
 	b.sacs[0].take_damage(50.0, "ballistic", player.global_position, null)
+	_check("the sac hit has its own readout", b.feedback.kind == "sac" and b.feedback.amount == 50 and b.feedback.index == 0)
 	_check("sacs take full damage", absf((hp - b.sacs[0].health) - 50.0) < 0.01)
 	for s in b.sacs.duplicate():
+		var total: float = s.max_health
 		s.take_damage(1e6, "ballistic", player.global_position, null)
+		_check("combined hits exclude overkill", is_equal_approx(b.feedback.amount, total) and b.break_time > 0)
+		if b.sacs_left() > 0:
+			var expected: float = 100 - b.sacs_left() * 20 if intro else 10
+			h0 = b.health
+			b.take_damage(100, "ballistic", player.global_position)
+			_check("damage with %d sacs left" % b.sacs_left(), is_equal_approx(h0 - b.health, expected), "%.1f" % (h0 - b.health))
 	await _secs(0.3)
 	_check("with the sacs burst she's exposed (and a bot target)", b.sacs_left() == 0 and not b.armoured() and b.is_in_group("hive_part"))
 	for e in b.brood:
@@ -176,7 +203,7 @@ func _armour_and_births() -> void:
 	_check("births stop when the sacs are down", b.births == born, "%d -> %d" % [born, b.births])
 	h0 = b.health
 	res = b.take_damage(100.0, "ballistic", player.global_position, null)
-	_check("exposed: the body takes full damage", absf((h0 - b.health) - 100.0) < 0.01 and res == "hit")
+	_check("exposed: the body takes full damage", absf((h0 - b.health) - 100.0) < 0.01 and res == "hit" and b.feedback.kind == "body" and b.feedback.amount == 100)
 
 
 func _death_resets() -> void:

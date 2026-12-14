@@ -98,6 +98,13 @@ func tick(_dt: float) -> void:
 		reset()
 
 
+## Keep separate guard posts from collapsing onto the same approach.
+func tune_guard(e: Node) -> void:
+	if campaign != null and campaign.difficulty in ["easy", "normal"] and _spec.has("guard_watch"):
+		e.watch_radius = float(_spec.guard_watch)
+		e.sentry_range = minf(e.sentry_range, e.watch_radius)
+
+
 func _engage() -> void:
 	if state != "dormant" or boss == null or not boss.alive:
 		return

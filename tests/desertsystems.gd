@@ -101,6 +101,7 @@ func _run() -> void:
 	if apex == null:
 		main.test_finished(fails)
 		return
+	_garrison()
 	await _sandstorm()
 	await _reveal()
 	await _sabotage_reset()
@@ -111,6 +112,33 @@ func _run() -> void:
 	_capstone()
 	print("DESERTSYSTEMS DONE: %d failure(s)" % fails)
 	main.test_finished(fails)
+
+
+## Probe the actual guards without advancing a frame or touching a save.
+func _garrison() -> void:
+	var hive: Node = camp.by_id["desert.hive.ruins"]
+	var original: String = camp.difficulty
+	for mode in ["easy", "normal", "hard", "nightmare"]:
+		camp.difficulty = mode
+		for sq in hive.squads:
+			sq.spawn(main, player, arena)
+		var core: Node = hive.squads.back().members.front()
+		var standard: bool = mode in ["easy", "normal"]
+		core.hear(core.global_position + Vector3.RIGHT * 40.0, 60.0)
+		_check(mode + " inner guards respect their watch radius", (core.awareness == "guard") == standard)
+		hive.raise_alarm()
+		_check(mode + " alarm dispatch", (not hive._reserves.is_empty()) == standard and
+			(core.alert_in < 0.0) == standard)
+		if standard:
+			_check(mode + " pods wait for the reserves", not hive._can_reinforce())
+			hive._dispatch(hive.center)
+			var called := 0
+			for sq in hive.squads:
+				if sq.members.any(func(e): return e.alert_in >= 0.0):
+					called += 1
+			_check(mode + " sends one reserve squad at a time", called == 1)
+		hive._reset()
+	camp.difficulty = original
 
 
 # ---------------------------------------------------------------- sandstorm
@@ -210,6 +238,10 @@ func _reveal() -> void:
 	var b := _boss()
 	_check("three pylons, full health, shielded", b.pylons_left() == 3 and b.health == b.max_health and b.armoured())
 	_check("each pylon has a guard squad", apex.squads.size() == 3)
+	var post: RefCounted = apex.squads.front()
+	post.spawn(main, player, arena)
+	_check("pylon guards cover their own approach", post.members.front().watch_radius == 24.0)
+	post.despawn()
 
 
 # ---------------------------------------------------------------- sabotage
@@ -285,6 +317,7 @@ func _spire_fight() -> void:
 	_check("the HUD's boss bar shows it", hud != null and hud.boss_fight() == apex)
 	var res: String = b.take_damage(100.0, "ballistic", player.global_position, null)
 	var res2: String = b.core.take_damage(100.0, "ballistic", player.global_position, null)
+	_check("sealed hits show blocked", b.feedback.label() == "BLOCKED")
 	_check("shielded: neither tower nor core takes damage", b.health == b.max_health and res == "armour" and res2 == "armour")
 	_check("pylons are bot targets", b.pylons.all(func(p): return p.is_in_group("hive_part")))
 	# a beam: the lock warning shows, then it hits
@@ -309,6 +342,7 @@ func _spire_fight() -> void:
 	player.godmode = true
 	# leash
 	b.pylons[0].take_damage(1e6, "ballistic", player.global_position, null)
+	_check("pylon readout", b.feedback.kind == "pylon" and b.feedback.broken)
 	await _secs(0.2)
 	_check("a pylon breaks", b.pylons_left() == 2)
 	var out: Vector3 = (spot - apex.center).normalized()

@@ -2,6 +2,7 @@ extends Node3D
 ## Sky, sun/moon, environment post-processing, time of day and ambient particles.
 ## All visual quality settings that live on the Environment / lights are applied here.
 
+const Levels = preload("res://scripts/levels.gd")
 const Shaders = preload("res://scripts/shaders.gd")
 
 var env: Environment
@@ -19,11 +20,11 @@ var overrides := {}
 
 const TOD := {
 	"day": {
-		"sun_rot": Vector3(-50, -35, 0), "sun_color": Color(1.0, 0.94, 0.82), "sun_energy": 1.3,
-		"top": Color(0.22, 0.42, 0.68), "horizon": Color(0.72, 0.77, 0.68), "ground": Color(0.12, 0.15, 0.08),
+		"sun_rot": Vector3(-36, -46, 0), "sun_color": Color(1.0, 0.94, 0.82), "sun_energy": 1.3,
+		"top": Color(0.105, 0.36, 0.68), "horizon": Color(0.8, 0.87, 0.91), "ground": Color(0.12, 0.15, 0.08),
 		"cloud": Color(1.0, 1.0, 0.98), "cloud_cover": 0.42, "sun_size": 0.035, "disk": 14.0, "stars": 0.0, "moon": 0.0,
 		"ambient": Color(0.6, 0.7, 0.55), "ambient_energy": 0.85, "sky_contrib": 0.75,
-		"fog": Color(0.58, 0.66, 0.52), "fog_density": 0.0045, "fog_height_density": 0.08, "sun_scatter": 0.12,
+		"fog": Color(0.55, 0.69, 0.75), "fog_density": 0.0045, "fog_height_density": 0.08, "sun_scatter": 0.12,
 		"vfog_density": 0.012, "vfog_albedo": Color(0.85, 0.92, 0.8), "vfog_emission": Color(0, 0, 0),
 		"exposure": 1.0, "lamps": 0.35, "flood": 0.0, "pollen": true, "fireflies": false, "glow_threshold": 1.0,
 	},
@@ -54,8 +55,9 @@ func _ready() -> void:
 	env.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
 	sky_mat = Shaders.sky_material()
+	sky_mat.set_shader_parameter("planet", 1.0 if Levels.current == "ship" else 0.0)
 	sky.sky_material = sky_mat
-	sky.radiance_size = Sky.RADIANCE_SIZE_256
+	sky.radiance_size = Sky.RADIANCE_SIZE_128
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
@@ -65,10 +67,10 @@ func _ready() -> void:
 	env.tonemap_agx_white = 12.0
 	env.tonemap_agx_contrast = 1.15
 	env.fog_enabled = true
-	env.fog_sky_affect = 0.3
-	env.fog_height = 1.5
-	env.glow_intensity = 0.75
-	env.glow_bloom = 0.04
+	env.fog_sky_affect = 0.08
+	env.fog_height = -1.0
+	env.glow_intensity = 0.5
+	env.glow_bloom = 0.012
 	env.glow_hdr_scale = 2.0
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	env.set_glow_level(2, 1.0)
@@ -88,16 +90,16 @@ func _ready() -> void:
 	env.volumetric_fog_anisotropy = 0.55
 	env.volumetric_fog_length = 70.0
 	env.volumetric_fog_detail_spread = 2.0
-	env.volumetric_fog_sky_affect = 0.15
+	env.volumetric_fog_sky_affect = 0.06
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.12
-	env.adjustment_contrast = 1.05
+	env.adjustment_saturation = 1.04
+	env.adjustment_contrast = 1.09
 	world_env = WorldEnvironment.new()
 	world_env.environment = env
 	add_child(world_env)
 	sun = DirectionalLight3D.new()
 	sun.shadow_enabled = true
-	sun.shadow_blur = 1.2
+	sun.shadow_blur = 1.0
 	sun.directional_shadow_blend_splits = true
 	sun.light_angular_distance = 0.5
 	add_child(sun)
@@ -289,6 +291,33 @@ func _tod_values(name: String) -> Dictionary:
 	var t: Dictionary = TOD[name].duplicate()
 	t.merge(overrides.get("*", {}), true)
 	t.merge(overrides.get(name, {}), true)
+	# Grade the endpoints before blending. Storms and the campaign clock
+	# both read these same values, including while fading back to clear air.
+	t.fog_height_density *= 0.2
+	match name:
+		"day":
+			t.sun_energy *= 1.47
+			t.ambient_energy *= 0.76
+			t.ambient = t.ambient.lerp(Color("a7c5ec"), 0.55)
+			t.vfog_density *= 0.49
+			t.sun_size *= 0.52
+		"dusk":
+			t.ambient = Color("8693bf")
+			t.ambient_energy = 0.72
+			t.sky_contrib = 0.36
+			t.fog = t.fog.lerp(Color("736d85"), 0.55)
+			t.vfog_density *= 0.39
+			t.fog_density *= 0.68
+			t.sun_size *= 0.62
+			t.sun_energy *= 1.38
+		"night":
+			t.vfog_density *= 0.46
+			t.fog_density *= 0.7
+			t.sun_color = Color("b3caff")
+			t.sun_energy = 0.39
+			t.ambient_energy = 0.66
+			t.ambient = Color("687fa0")
+			t.lamps *= 0.8
 	return t
 
 
@@ -315,12 +344,16 @@ func apply_quality(s) -> void:
 	_apply_fog_density()
 	var q: int = s.get_v("shadows")
 	sun.shadow_enabled = q > 0
+	sun.light_angular_distance = 0.5 if q == 4 else 0.0
+	var fine: bool = s.get_v("fine_detail")
+	var ao_quality := RenderingServer.ENV_SSAO_QUALITY_MEDIUM if fine else RenderingServer.ENV_SSAO_QUALITY_LOW
+	RenderingServer.environment_set_ssao_quality(ao_quality, not fine, 0.5, 2, 50, 300)
 	var atlas := [1024, 2048, 4096, 4096, 8192]
 	RenderingServer.directional_shadow_atlas_set_size(atlas[q], true)
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if q <= 1 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	sun.directional_shadow_max_distance = [40.0, 55.0, 80.0, 110.0, 150.0][q]
+	sun.directional_shadow_max_distance = [40.0, 55.0, 70.0, 84.0, 150.0][q]
 	var soft := [RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW,
-		RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM,
+		RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW,
 		RenderingServer.SHADOW_QUALITY_SOFT_HIGH]
 	RenderingServer.directional_soft_shadow_filter_set_quality(soft[q])
 	RenderingServer.positional_soft_shadow_filter_set_quality(soft[q])

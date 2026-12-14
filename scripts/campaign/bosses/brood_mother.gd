@@ -2,8 +2,8 @@ extends CharacterBody3D
 ## The Brood Mother, the jungle's apex (design doc "Apex hunts"): a slow,
 ## armoured quadruped with four egg sacs.
 ##
-## - Weak points: while any sac lives, the body's chitin takes ARMOUR of the
-##   damage (sparks, no hit marker, "ARMOURED" on the boss bar). Sacs are
+## - Weak points: on Easy and Normal each intact sac absorbs 20% of
+##   body damage. Hard and Nightmare retain their full plate gate. Sacs are
 ##   bright, pulsing and take full damage; with all four burst the plates crack
 ##   open, glowing, and the body takes full damage.
 ## - Brood: while any sac lives, every BIRTH_EVERY s a sac births a stalker
@@ -36,7 +36,10 @@ const Difficulty = preload("res://scripts/difficulty.gd")
 const BOSS_NAME := "THE BROOD MOTHER"
 const BASE_HP := 2000.0
 const SAC_HP := 250.0
-## Share of damage the body takes while any sac lives.
+## Hard and Nightmare keep the original encounter budget. The introductory
+## fight leaves room for misses and brood even with just the starting gear.
+const INTRO_HP := 1600.0
+const INTRO_SAC_HP := 150.0
 const ARMOUR := 0.1
 const BIRTH_EVERY := 8.0
 const BROOD_MAX := 6
@@ -65,6 +68,8 @@ const POOLS_MAX := 4
 const SAC_SPOTS := [[Vector3(-1.85, 2.35, -0.9), 0.62], [Vector3(1.85, 2.35, -0.9), 0.62],
 	[Vector3(-2.15, 2.85, 2.4), 0.72], [Vector3(2.15, 2.85, 2.4), 0.72]]
 
+const Feedback = preload("res://scripts/campaign/bosses/feedback.gd")
+var feedback := Feedback.new()
 var boss_name := BOSS_NAME
 var player: Node3D
 ## Her arena: she stays within arena_r of home and stands on arena.height_at().
@@ -112,6 +117,8 @@ var _flash := 0.0
 var _spark_cd := 0.0
 var _t := 0.0
 var _exposed := false
+var _intro := false
+var break_time := 0.0
 
 
 func _ready() -> void:
@@ -119,17 +126,26 @@ func _ready() -> void:
 	add_to_group("boss")
 	collision_layer = 4
 	collision_mask = 0
-	max_health = BASE_HP * (1.0 + 0.5 * (tier - 1)) * Difficulty.v("hp")
+	_intro = Difficulty.level in ["easy", "normal"]
+	max_health = (INTRO_HP if _intro else BASE_HP) * (1.0 + 0.5 * (tier - 1)) * Difficulty.v("hp")
 	health = max_health
 	dmg_mult = Difficulty.v("dmg") * (1.0 + 0.15 * (tier - 1))
-	var cs := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(3.2, 2.8, 8.1)
-	cs.shape = box
-	cs.position = Vector3(0, 2.6, 0.65)
-	add_child(cs)
+	# A single abdomen-width box used to intercept rays aimed at the
+	# bright sacs well before they reached the visible thorax.
+	_body_shape(Vector3(0, 2.45, -3.05), Vector3(1.45, 1.35, 1.8))
+	_body_shape(Vector3(0, 2.50, -0.8), Vector3(2.55, 2.3, 3.4))
+	_body_shape(Vector3(0, 2.70, 2.7), Vector3(3.25, 2.85, 4.4))
 	_build_visual()
 	_grow_sacs()
+
+
+func _body_shape(at: Vector3, dimensions: Vector3) -> void:
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = dimensions
+	cs.shape = box
+	cs.position = at
+	add_child(cs)
 
 
 func is_alive() -> bool:
@@ -144,6 +160,16 @@ func armoured() -> bool:
 	return sacs_left() > 0
 
 
+func body_multiplier() -> float:
+	if _intro:
+		return 1.0 - 0.2 * sacs_left()
+	return ARMOUR if armoured() else 1.0
+
+
+func hud_parts() -> Array:
+	return sacs
+
+
 func health_frac() -> float:
 	return clampf(health / max_health, 0.0, 1.0)
 
@@ -153,7 +179,7 @@ func status_text() -> String:
 	if not alive:
 		return ""
 	if armoured():
-		return "ARMOURED  ·  burst the egg sacs (%d left)" % sacs_left()
+		return "Armour blocks %d%%   ·   Burst the green egg sacs" % roundi(100 * (1.0 - body_multiplier()))
 	match mode:
 		"charge_windup", "charge":
 			return "CHARGING"
@@ -268,7 +294,7 @@ func _grow_sacs() -> void:
 		if is_instance_valid(s):
 			s.queue_free()
 	sacs.clear()
-	var hp := SAC_HP * (1.0 + 0.5 * (tier - 1)) * Difficulty.v("hp")
+	var hp := (INTRO_SAC_HP if _intro else SAC_HP) * (1.0 + 0.5 * (tier - 1)) * Difficulty.v("hp")
 	for i in SAC_SPOTS.size():
 		var sac := Sac.new()
 		sac.size = SAC_SPOTS[i][1]
@@ -314,12 +340,14 @@ func engage() -> void:
 
 ## Back to how she started: full health, four sacs, no brood, asleep at home.
 func reset_fight() -> void:
+	feedback = Feedback.new()
 	if not alive:
 		return
 	fighting = false
 	mode = "walk"
 	mode_t = 0.0
 	phase = 0
+	break_time = 0.0
 	health = max_health
 	births = 0
 	charges = 0
@@ -353,6 +381,7 @@ func _player_ok() -> bool:
 
 
 func _physics_process(delta: float) -> void:
+	feedback.tick(delta)
 	if not alive:
 		return
 	if not fighting and player != null and is_instance_valid(player) \
@@ -361,6 +390,7 @@ func _physics_process(delta: float) -> void:
 	_t += delta
 	_flash = maxf(_flash - delta, 0.0)
 	_spark_cd -= delta
+	break_time = maxf(0, break_time - delta)
 	brood = brood.filter(func(e): return is_instance_valid(e) and e.alive)
 	pools = pools.filter(func(p): return is_instance_valid(p))
 	var moving := 0.0
@@ -602,7 +632,9 @@ func take_damage(amount: float, _kind: String, _from: Vector3, hit_pos = null) -
 	if not fighting:
 		provoked.emit()
 	var armour := armoured()
-	health -= amount * (ARMOUR if armour else 1.0)
+	var dealt := minf(health, amount * body_multiplier())
+	health -= dealt
+	feedback.record("armour" if armour else "body", dealt)
 	var at: Vector3 = hit_pos if hit_pos is Vector3 else global_position + Vector3.UP * size
 	if armour:
 		# sparks off the chitin, no flesh: the sacs are what to shoot
@@ -639,6 +671,7 @@ func _check_phase() -> void:
 
 
 func _on_sac_destroyed(_s: Node) -> void:
+	break_time = 0.9
 	Sfx.play_at(self, "roar", global_position + Vector3.UP * 3.0, 8.0, 0.8)
 	print("APEX sac burst, %d left" % sacs_left())
 	if sacs_left() == 0:
@@ -770,13 +803,16 @@ class Sac extends StaticBody3D:
 	func take_damage(amount: float, _kind: String, _from: Vector3, hit_pos = null) -> String:
 		if not alive:
 			return ""
-		health -= amount
+		var dealt := minf(health, amount)
+		health -= dealt
 		_flash = 0.08
 		if hit_pos is Vector3:
 			Fx.burst(self, hit_pos, Vector3.UP, Color(0.7, 1.0, 0.3), 5, 4.0, 0.3, 0.06)
 		var boss := get_parent().get_parent() if get_parent() != null else null
-		if boss != null and boss.has_signal("provoked") and not boss.fighting:
-			boss.provoked.emit()
+		if boss != null:
+			if not boss.fighting:
+				boss.provoked.emit()
+			boss.feedback.record("sac", dealt, health + dealt, boss.sacs.find(self))
 		if health > 0.0:
 			return "hit"
 		alive = false

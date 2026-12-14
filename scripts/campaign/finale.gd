@@ -18,8 +18,8 @@ extends "res://scripts/campaign/objective.gd"
 ## - pylons: down, it raises a shield fed by pylons round the chamber.
 ## - overload: shield down, it regenerates; hold the heart's overload switch
 ##   to start the last stand.
-## - holdout: a holdout ring (holdout.gd) round the heart, `waves` waves
-##   from waves.gd's wave start_wave + 1, while the Colossus regenerates
+## - holdout: a holdout ring (holdout.gd) round the heart, with waves
+##   from the zone's defense groups, while the Colossus regenerates
 ##   (every wave held surges through it). The last wave held, the heart
 ##   overloads and burns it out: the objective completes and, a few seconds
 ##   later, campaign.finish() shows the ending.
@@ -32,7 +32,7 @@ extends "res://scripts/campaign/objective.gd"
 ## Spec (the zone script's apex(), with "script" set to this file):
 ##   {id, title, center (the heart), radius, revealed, requires: [kind.id],
 ##    gates: [membrane gate ids, in order], entry: Vector3, path_r, hold_r,
-##    waves, breaches, start_wave, pylons: [Vector3]}
+##    groups, breaches, pylons: [Vector3]}
 
 const ColossusScript = preload("res://scripts/campaign/bosses/colossus.gd")
 const HoldoutScript = preload("res://scripts/campaign/holdout.gd")
@@ -60,9 +60,9 @@ var heart := Vector3.ZERO
 var entry := Vector3.ZERO
 var path_r := 32.0
 var hold_r := 18.0
-var wave_count := 7
+var wave_count := 0
 var breach_count := 4
-var start_wave := 0
+var groups: Array = []
 var pylon_spots: Array = []
 var holdout: Node
 var caches: Array = []
@@ -86,9 +86,9 @@ func _build(spec: Dictionary) -> void:
 	entry = Vector3(e.x, arena.height_at(e.x, e.z), e.z)
 	path_r = float(spec.get("path_r", path_r))
 	hold_r = float(spec.get("hold_r", hold_r))
-	wave_count = int(spec.get("waves", wave_count))
+	groups = spec["groups"]
+	wave_count = groups.size()
 	breach_count = int(spec.get("breaches", breach_count))
-	start_wave = int(spec.get("start_wave", start_wave))
 	pylon_spots = spec.get("pylons", [])
 	_spawn_boss()
 
@@ -312,8 +312,9 @@ func start_holdout() -> void:
 	h.campaign = campaign
 	h.name = "HeartHoldout"
 	add_child(h)
-	h.setup({"id": id + ".heart", "title": "The Heart", "center": heart, "radius": hold_r, "waves": wave_count,
-		"breaches": breach_count, "tier": tier, "start_wave": start_wave}, arena)
+	h.setup({"id": id + ".heart", "title": "The Heart", "center": heart, "radius": hold_r,
+		"groups": groups,
+		"breaches": breach_count, "tier": tier}, arena)
 	for c in h.get_children():
 		c.queue_free()   # its beacon: the switch is the beacon here
 	h.completed.connect(_on_holdout_done)

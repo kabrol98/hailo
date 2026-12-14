@@ -57,6 +57,8 @@ const PLINTH := 1.2
 const GLOW := Color(1.0, 0.32, 0.12)
 const SHIELD_COL := Color(0.45, 0.55, 1.0)
 
+const Feedback = preload("res://scripts/campaign/bosses/feedback.gd")
+var feedback := Feedback.new()
 var boss_name := BOSS_NAME
 var intro_hint := "Break the three shield pylons, then hit the core when it opens"
 var retreat_text := "THE LANCER SPIRE'S SHIELD RISES AGAIN"
@@ -162,6 +164,10 @@ func pylons_left() -> int:
 ## Grey on the boss bar while nothing can hurt it.
 func armoured() -> bool:
 	return pylons_left() > 0 or not core_open
+
+
+func hud_parts() -> Array:
+	return pylons
 
 
 func health_frac() -> float:
@@ -444,6 +450,7 @@ func engage() -> void:
 
 ## Back to how it started: full health, three pylons, the core shut.
 func reset_fight() -> void:
+	feedback = Feedback.new()
 	if not alive:
 		return
 	fighting = false
@@ -464,6 +471,7 @@ func _player_ok() -> bool:
 
 
 func _physics_process(delta: float) -> void:
+	feedback.tick(delta)
 	if not alive:
 		return
 	if not fighting and player != null and is_instance_valid(player) \
@@ -631,6 +639,7 @@ func take_damage(_amount: float, _kind: String, _from: Vector3, hit_pos = null) 
 
 
 func _spark(hit_pos) -> void:
+	feedback.record("blocked", 0)
 	if _spark_cd > 0.0:
 		return
 	_spark_cd = 0.12
@@ -652,6 +661,7 @@ func hurt_core(amount: float, hit_pos) -> String:
 	if pylons_left() > 0 or not core_open:
 		_spark(hit_pos)
 		return "armour"
+	feedback.record("core", amount, health)
 	health -= amount
 	_flash = 0.08
 	var at: Vector3 = hit_pos if hit_pos is Vector3 else global_position + Vector3.UP * CORE_Y
@@ -841,6 +851,8 @@ class Pylon extends StaticBody3D:
 			return ""
 		if boss != null and is_instance_valid(boss) and not boss.fighting:
 			boss.provoked.emit()
+		if is_instance_valid(boss):
+			boss.feedback.record("pylon", amount, health, boss.pylons.find(self))
 		health -= amount
 		_flash = 0.08
 		if hit_pos is Vector3:

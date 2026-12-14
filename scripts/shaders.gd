@@ -2,15 +2,19 @@ extends RefCounted
 ## Shaders, procedural textures and procedural meshes shared by the world.
 
 static var _cache: Dictionary = {}
-static var _wind_mats: Array = []
+static var _wind_mats: Array[WeakRef] = []
 static var wind_strength := 1.0
 
 
 static func set_wind(v: float) -> void:
 	wind_strength = v
-	for m in _wind_mats:
-		if is_instance_valid(m):
-			(m as ShaderMaterial).set_shader_parameter("wind_strength", v)
+	# Campaign travel unloads the previous biome and its foliage textures.
+	for i in range(_wind_mats.size() - 1, -1, -1):
+		var m := _wind_mats[i].get_ref() as ShaderMaterial
+		if m == null:
+			_wind_mats.remove_at(i)
+		else:
+			m.set_shader_parameter("wind_strength", v)
 
 
 static func _shader(key: String, code: String) -> Shader:
@@ -36,6 +40,8 @@ uniform float sun_glow = 1.0;
 uniform float disk_energy = 12.0;
 uniform float stars = 0.0;
 uniform float moon = 0.0;
+uniform sampler2D weather : filter_linear_mipmap, repeat_enable;
+uniform float planet = 0.0;
 // aurora curtains (0 = off); set per level through the atmosphere overrides
 uniform float aurora = 0.0;
 
@@ -55,13 +61,14 @@ float fbm(vec2 p) {
 void sky() {
 	vec3 d = EYEDIR;
 	float h = d.y;
-	vec3 col = mix(horizon_color, top_color, pow(clamp(h, 0.0, 1.0), 0.45));
+	vec3 col = mix(horizon_color, top_color, pow(clamp(h * 1.55, 0.0, 1.0), 0.62));
 	if (h < 0.0) {
 		col = mix(horizon_color, ground_color, clamp(-h * 5.0, 0.0, 1.0));
 	}
 	if (LIGHT0_ENABLED) {
 		float sd = dot(d, LIGHT0_DIRECTION);
-		float halo = pow(max(sd, 0.0), 6.0) * 0.25 + pow(max(sd, 0.0), 80.0) * 0.6;
+		float halo = pow(max(sd, 0.0), 8.0) * 0.18 + pow(max(sd, 0.0), 120.0) * 0.68;
+		halo *= mix(1.0, 0.08, moon);
 		col += LIGHT0_COLOR * halo * sun_glow;
 		if (!AT_CUBEMAP_PASS) {
 			float disk = smoothstep(cos(sun_size), cos(sun_size * 0.8), sd);
@@ -75,11 +82,37 @@ void sky() {
 		}
 	}
 	if (h > 0.0) {
-		vec2 uv = d.xz / (h + 0.12);
-		float n = fbm(uv * 1.2 + vec2(TIME * 0.004, TIME * 0.002));
-		float c = smoothstep(1.0 - cloud_cover, 1.0 - cloud_cover + 0.35, n);
-		float shade = 0.75 + 0.25 * fbm(uv * 2.4 + 3.0);
-		col = mix(col, cloud_color * shade, c * smoothstep(0.0, 0.18, h) * 0.85);
+		// The breached hull opens onto a close, banded planet.
+		if (planet > 0.0 && !AT_CUBEMAP_PASS) {
+			vec3 center = normalize(vec3(0.42,0.53,-1.0));
+			vec3 q = (d - center) / 0.26;
+			float rr = dot(q,q);
+			if (rr < 1.0) {
+				float z = sqrt(1.0-rr);
+				float storm = texture(weather, q.xy * vec2(0.18,0.64)).r;
+				float belts = texture(weather, vec2(q.x*0.1, q.y + q.x*0.23 + storm*0.07)).r;
+				vec3 gas = mix(vec3(0.14,0.09,0.23),vec3(1.1,0.65,0.49),belts);
+				float light = smoothstep(-0.05,0.8,dot(q, LIGHT0_DIRECTION) + z*0.18);
+				vec3 limb = vec3(0.29,0.66,0.87)*pow(1.0-z,2.0);
+				col = mix(col, col*0.37 + gas*(light+0.06)+limb, smoothstep(0.0,0.018,1.0-rr));
+			}
+		}
+		// Sample a seamless noise field at two cloud heights. Offset toward
+		// the sun for shaded cloud bases and silver edges.
+		vec2 uv = d.xz / (h + 0.18) * 0.15 + TIME * vec2(0.00062,0.00019);
+		float billow = texture(weather, uv).r;
+		float detail = texture(weather, uv*3.9 + billow*0.105).r;
+		float density = billow * 0.76 + detail * 0.24;
+		float edge = 0.69 - cloud_cover * 0.42;
+		float c = smoothstep(edge - 0.07, edge + 0.105, density) * smoothstep(0.01,0.17,h);
+		float shadow = texture(weather, uv + LIGHT0_DIRECTION.xz * 0.034).r;
+		float silver = clamp((billow-shadow)*2.4,0.0,1.0);
+		float forward = pow(max(dot(d,LIGHT0_DIRECTION),0.0),8.0);
+		vec3 shade = mix(top_color*0.52,cloud_color,clamp(0.9-shadow*0.94+silver*0.68,0.0,1.0));
+		shade += cloud_color * forward * (0.35 + silver*1.6);
+		float haze = texture(weather, uv*vec2(0.76,2.55) + vec2(0.54,0.27)).r;
+		col = mix(col,cloud_color,0.31*smoothstep(0.53,0.77,haze)*smoothstep(0.0,0.28,h));
+		col = mix(col, shade, c*0.93);
 		if (stars > 0.0 && !AT_CUBEMAP_PASS) {
 			vec3 p = d * 240.0;
 			vec3 i = floor(p);
@@ -131,7 +164,7 @@ uniform float wind_strength = 1.0;
 uniform vec3 tip_tint : source_color = vec3(1.25, 1.2, 0.85);
 varying float hgt;
 void vertex() {
-	float h = clamp((VERTEX.y + 0.275) / 0.55, 0.0, 1.0);
+	float h = UV.y;
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float w = sin(TIME * 1.7 + wp.x * 0.35 + wp.z * 0.25) * 0.6 + sin(TIME * 3.3 + wp.x * 0.9 - wp.z * 0.4) * 0.25;
 	vec3 disp = vec3(w, 0.0, w * 0.6) * wind_strength * h * h * 0.22;
@@ -140,10 +173,12 @@ void vertex() {
 	hgt = h;
 }
 void fragment() {
-	ALBEDO = COLOR.rgb * mix(vec3(0.5), tip_tint, hgt);
-	ROUGHNESS = 0.85;
-	SPECULAR = 0.2;
-	BACKLIGHT = vec3(0.25, 0.35, 0.1) * hgt;
+	float fold = abs(UV.x * 2.0 - 1.0);
+	ALBEDO = pow(COLOR.rgb, vec3(1.58)) * mix(vec3(0.18,0.24,0.19), tip_tint, hgt) * (1.16 - fold * 0.36);
+	NORMAL = normalize(mix(FRONT_FACING ? NORMAL : -NORMAL, VIEW_MATRIX[1].xyz, 0.64));
+	ROUGHNESS = 0.76 - 0.17 * hgt;
+	SPECULAR = 0.28;
+	BACKLIGHT = ALBEDO * (0.22 + 0.4 * hgt);
 }
 """
 
@@ -153,12 +188,18 @@ render_mode cull_disabled;
 uniform float wind_strength = 1.0;
 uniform float sway = 1.0;
 uniform float sway_height = 0.0;
+varying vec3 leaf_grade;
 uniform sampler2D leaf_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec3 tint : source_color = vec3(1.0);
 uniform float translucency = 0.6;
+uniform float snow = 0.0;
+uniform vec3 snow_color : source_color = vec3(0.8, 0.84, 0.9);
 void vertex() {
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float w = sin(TIME * 1.3 + wp.x * 0.2 + wp.y * 0.3) * 0.5 + sin(TIME * 2.9 + wp.z * 0.5 + wp.x * 0.2) * 0.2;
+	float grove = 0.5 + 0.5 * sin(wp.x * 0.39 + wp.z * 0.56);
+	float scatter = sin(dot(wp, vec3(3.6,5.4,2.3)));
+	leaf_grade = mix(vec3(0.54,0.67,0.85),vec3(1.04,0.92,0.65),grove) * (0.9+0.22*scatter);
 	vec3 disp = vec3(w, w * 0.25, w * 0.7) * wind_strength * sway * 0.12;
 	if (sway_height > 0.0) {
 		disp *= clamp(VERTEX.y / sway_height, 0.0, 1.5);
@@ -168,7 +209,12 @@ void vertex() {
 }
 void fragment() {
 	vec4 t = texture(leaf_tex, UV);
-	ALBEDO = t.rgb * tint * COLOR.rgb;
+	float frost = 0.0;
+	if (snow > 0.0) {
+		vec3 up = (INV_VIEW_MATRIX * vec4(FRONT_FACING ? NORMAL : -NORMAL, 0.0)).xyz;
+		frost = smoothstep(-0.12, 0.47, up.y + (t.g - 0.35) * 0.8) * snow;
+	}
+	ALBEDO = mix(t.rgb * tint * COLOR.rgb * leaf_grade, snow_color, frost);
 	ALPHA = t.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.45;
 	if (!FRONT_FACING) {
@@ -176,12 +222,28 @@ void fragment() {
 	}
 	ROUGHNESS = 0.7;
 	SPECULAR = 0.25;
-	BACKLIGHT = t.rgb * tint * translucency;
+	BACKLIGHT = ALBEDO * translucency * (1.0 - frost);
+}
+"""
+
+## Both terrain paths use the same small-scale thatch. The sculpted channels
+## fade to neutral in the mip chain. Only lawns get the extra sample.
+const TURF := """
+uniform sampler2D thatch : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec2 lawn_layer = vec2(0.0);
+vec3 turf_detail(vec2 world, float amount, inout vec3 color) {
+	if (lawn_layer == vec2(0.0)) { return vec3(0.0); }
+	vec3 relief = texture(thatch, world * 0.64).rgb;
+	float blade = relief.b - 0.42;
+	vec3 tint = mix(vec3(0.39, 0.81, 0.62), vec3(0.96, 1.24, 0.81), smoothstep(0.31, 0.74, relief.b));
+	color *= mix(vec3(1.0), tint * (1.0 + blade * 1.55), amount);
+	return vec3((relief.rg * 2.0 - 1.0) * amount * 0.85, blade * amount);
 }
 """
 
 const TERRAIN := """
 shader_type spatial;
+""" + TURF + """
 uniform sampler2D grass_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D dirt_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D mud_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -200,7 +262,7 @@ void fragment() {
 	vec2 uv = wpos.xz * tile;
 	vec3 g = texture(grass_tex, uv).rgb;
 	vec3 g2 = texture(grass_tex, uv * 0.27 + 0.5).rgb;
-	g = mix(g, g2, 0.4);
+	g = mix(g, g2, 0.17);
 	vec3 d = texture(dirt_tex, uv * 0.8).rgb;
 	vec3 m = texture(mud_tex, uv * 1.3).rgb;
 	float n = texture(mask_tex, wpos.xz * 0.011).r;
@@ -210,10 +272,12 @@ void fragment() {
 	float mud = COLOR.g;
 	vec3 col = mix(g, d, clamp(dirt, 0.0, 1.0));
 	col = mix(col, m, mud);
+	float lawn = dot(lawn_layer, vec2((1.0 - clamp(dirt, 0.0, 1.0)) * (1.0 - mud), mud));
+	vec3 detail = turf_detail(wpos.xz, lawn, col);
 	ALBEDO = col;
 	ROUGHNESS = mix(0.95, 0.3, mud * wet_amount);
 	SPECULAR = mix(0.3, 0.6, mud * wet_amount);
-	NORMAL_MAP = texture(normal_tex, uv * 1.7).rgb;
+	NORMAL_MAP = texture(normal_tex, uv * 1.7).rgb + vec3(detail.xy * 0.5, 0.0);
 	NORMAL_MAP_DEPTH = mix(1.2, 0.4, mud * wet_amount);
 }
 """
@@ -244,11 +308,15 @@ vec3 tri_w(vec3 n) {
 }
 // triplanar sample (a macro: samplers with different hints can't share a function)
 #define TRI(t, p, b) (texture(t, vec2((p).z, -(p).y)) * (b).x + texture(t, vec2((p).x, -(p).z)) * (b).y + texture(t, vec2((p).x, -(p).y)) * (b).z)
+vec3 surface_n(vec2 rg) {
+	vec2 xy = rg * 2.0 - 1.0;
+	return vec3(xy, sqrt(max(0.0, 1.0 - dot(xy, xy))));
+}
 // Triplanar normal mapping with a whiteout blend, in world space.
 vec3 tri_normal(sampler2D t, vec3 p, vec3 n, vec3 b, float k) {
-	vec3 tx = texture(t, vec2(p.z, -p.y)).xyz * 2.0 - 1.0;
-	vec3 ty = texture(t, vec2(p.x, -p.z)).xyz * 2.0 - 1.0;
-	vec3 tz = texture(t, vec2(p.x, -p.y)).xyz * 2.0 - 1.0;
+	vec3 tx = surface_n(texture(t, vec2(p.z, -p.y)).rg);
+	vec3 ty = surface_n(texture(t, vec2(p.x, -p.z)).rg);
+	vec3 tz = surface_n(texture(t, vec2(p.x, -p.y)).rg);
 	tx.xy *= k; ty.xy *= k; tz.xy *= k;
 	tx = vec3(tx.xy + n.zy, abs(tx.z) * n.x);
 	ty = vec3(ty.xy + n.xz, abs(ty.z) * n.y);
@@ -257,7 +325,7 @@ vec3 tri_normal(sampler2D t, vec3 p, vec3 n, vec3 b, float k) {
 }
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	wn = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 }
 void fragment() {
 	vec3 n = normalize(wn);
@@ -267,18 +335,19 @@ void fragment() {
 	float mn = TRI(moss_noise, wpos * 0.17, bw).r;
 	float up = smoothstep(0.35, 0.95, n.y);
 	float low = 1.0 - smoothstep(0.0, 1.4, wpos.y);
-	float moss = (up * 0.9 + low * 0.75) * moss_amount + (mn - 0.5) * 0.9;
+	float moss = (up * 0.74 + low * (1.0 - up) * 0.82) * moss_amount + (mn - 0.5) * 0.68;
 	moss = smoothstep(0.3, 0.75, moss);
 	// rain streaks / grime darken toward the ground
 	float streak = TRI(moss_noise, vec3(wpos.x * 2.0, wpos.y * 0.15, wpos.z * 2.0), bw).r;
-	col *= 1.0 - grime * (low * 0.6 + streak * 0.4);
+	col *= 1.0 - grime * (low * 0.48 + streak * 0.46);
+	col *= mix(0.74, 1.19, mn);
 #ifdef PBR
 	vec3 orm = TRI(orm_tex, p, bw).rgb;
 	// moss keeps some of the surface detail underneath
 	float lum = dot(col, vec3(0.3, 0.55, 0.15));
 	vec3 moss_col = mix(moss_color * (0.55 + mn * 0.35 + lum * 1.1), moss_color * (0.88 + mn * 0.14), cover_flat);
 	ALBEDO = mix(col, moss_col, moss);
-	ROUGHNESS = mix(orm.g * rough, 0.95, moss);
+	ROUGHNESS = mix(clamp(orm.g * rough * (0.78 + 0.33 * mn), 0.18, 1.0), 0.95, moss);
 	METALLIC = orm.b * metal * (1.0 - moss);
 	AO = orm.r;
 	AO_LIGHT_AFFECT = 0.3;
@@ -301,6 +370,7 @@ void fragment() {
 ## low-frequency tint break up visible tiling.
 const TERRAIN_PBR := """
 shader_type spatial;
+""" + TURF + """
 uniform sampler2D grass_alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D grass_nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D grass_orm : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -318,14 +388,18 @@ uniform float grass_tile = 0.36;
 uniform float dirt_tile = 0.42;
 uniform float mud_tile = 0.33;
 uniform float rock_tile = 0.25;
-uniform vec3 grass_tint : source_color = vec3(0.78, 1.0, 0.5);
-uniform float grass_saturation = 1.35;
+uniform vec3 grass_tint : source_color = vec3(0.75, 0.91, 0.63);
+uniform float grass_saturation = 1.08;
 uniform float wet_amount = 1.0;   // 0: the mud layer is dry, cracked ground
 uniform float macro_dirt = 0.45;   // how much trail dirt shows in big random patches
 varying vec3 wpos;
 varying vec3 wnorm;
 
-vec3 unpack_n(vec3 t) { return t * 2.0 - 1.0; }
+// Imported normal maps can store only RG. Reconstruct the missing axis.
+vec3 unpack_n(vec3 t) {
+	vec2 xy = t.rg * 2.0 - 1.0;
+	return vec3(xy, sqrt(max(0.0, 1.0 - dot(xy,xy))));
+}
 // Blend weight t (0 = a, 1 = b) nudged by the layers' heights.
 float hblend(float ha, float hb, float t) {
 	float k = clamp(t + (hb - ha) * t * (1.0 - t) * 4.0, 0.0, 1.0);
@@ -341,34 +415,40 @@ void fragment() {
 	float macro = texture(mask_tex, wpos.xz * 0.011).r;
 	float macro2 = texture(mask_tex, wpos.xz * 0.043 + 0.37).r;
 	// grass: two scales to hide repetition
-	vec2 gu = p * grass_tile;
+	// Break up the grid on broad expanses without swimming as the camera moves.
+	vec2 drift = vec2(macro,macro2) * 0.41;
+	vec2 gu = p * grass_tile + drift;
 	vec3 ga = texture(grass_alb, gu).rgb;
 	vec3 ga2 = texture(grass_alb, gu * 0.23 + 0.5).rgb;
-	ga = mix(ga, ga2, 0.35);
+	// Keep the primary scan sharp. Use the broad sample as a tint.
+	ga *= clamp(0.85 + ga2 * 0.84, vec3(0.87), vec3(1.14));
 	// lusher than the scan: push the green and vary it in large patches
 	ga = mix(vec3(dot(ga, vec3(0.3, 0.55, 0.15))), ga, grass_saturation) * grass_tint * mix(0.75, 1.05, macro2);
 	vec3 gn = unpack_n(texture(grass_nrm, gu).xyz);
 	vec3 go = texture(grass_orm, gu).rgb;
-	vec2 du = p * dirt_tile;
-	vec3 da = texture(dirt_alb, du).rgb;
-	vec3 dn = unpack_n(texture(dirt_nrm, du).xyz);
-	vec3 dor = texture(dirt_orm, du).rgb;
-	vec2 mu = p * mud_tile;
-	vec3 ma = texture(mud_alb, mu).rgb;
-	vec3 mnr = unpack_n(texture(mud_nrm, mu).xyz);
-	vec3 mo = texture(mud_orm, mu).rgb;
-	// layer weights, as painted by the arena
-	float dirt = smoothstep(0.6, 0.75, macro) * macro_dirt;
-	dirt = max(dirt, COLOR.r);
-	float mud = COLOR.g;
-	float tdirt = hblend(go.r, dor.r, clamp(dirt, 0.0, 1.0));
-	vec3 col = mix(ga, da, tdirt);
-	vec3 tn = mix(gn, dn, tdirt);
-	vec3 orm = mix(go, dor, tdirt);
-	float tmud = hblend(orm.r, mo.r, mud);
-	col = mix(col, ma * 0.85, tmud);
-	tn = mix(tn, mnr, tmud);
-	orm = mix(orm, mo, tmud);
+	// Skip unpainted layers. Compute gradients before the branches so the
+	// mip choice is continuous across trail and pool edges.
+	vec2 du = p * dirt_tile + drift.yx;
+	vec2 mu = p * mud_tile + drift;
+	vec2 dx = dFdx(du), dy = dFdy(du);
+	vec2 mx = dFdx(mu), my = dFdy(mu);
+	float dirt = max(smoothstep(0.6, 0.75, macro) * macro_dirt, COLOR.r);
+	float tdirt = 0.0, tmud = 0.0;
+	vec3 col = ga, tn = gn, orm = go;
+	if (dirt > 0.0) {
+		vec3 dor = textureGrad(dirt_orm, du, dx, dy).rgb;
+		tdirt = hblend(go.r, dor.r, clamp(dirt, 0.0, 1.0));
+		col = mix(col, textureGrad(dirt_alb, du, dx, dy).rgb, tdirt);
+		tn = mix(tn, unpack_n(textureGrad(dirt_nrm, du, dx, dy).xyz), tdirt);
+		orm = mix(orm, dor, tdirt);
+	}
+	if (COLOR.g > 0.0) {
+		vec3 mo = textureGrad(mud_orm, mu, mx, my).rgb;
+		tmud = hblend(orm.r, mo.r, COLOR.g);
+		col = mix(col, textureGrad(mud_alb, mu, mx, my).rgb * 0.85, tmud);
+		tn = mix(tn, unpack_n(textureGrad(mud_nrm, mu, mx, my).xyz), tmud);
+		orm = mix(orm, mo, tmud);
+	}
 	float wet = tmud * wet_amount;
 	// steep ground turns to mossy rock (triplanar on the two side planes)
 	float slope = smoothstep(0.12, 0.32, 1.0 - n.y);
@@ -386,13 +466,18 @@ void fragment() {
 		tn = mix(tn, unpack_n(texture(rock_nrm, uy).xyz), tr);
 		wet *= 1.0 - tr;
 	}
-	ALBEDO = col * mix(1.0, 0.75, wet * 0.6);
-	ROUGHNESS = mix(orm.g, orm.g * 0.45, wet);
+	float lawn = dot(lawn_layer, vec2((1.0 - tdirt) * (1.0 - tmud), tmud)) * (1.0 - slope);
+	vec3 detail = turf_detail(wpos.xz, lawn, col);
+	tn.xy = tn.xy * 1.12 + detail.xy;
+	float patch = texture(mask_tex, wpos.xz*0.0031).r;
+	col *= mix(vec3(0.69,0.73,0.78), vec3(1.2,1.14,1.06), smoothstep(0.2,0.77,patch));
+	ALBEDO = col * mix(1.0, 0.65, wet);
+	ROUGHNESS = clamp(orm.g * (0.94 - wet * 0.51) - detail.z * 0.22, 0.18, 1.0);
 	SPECULAR = mix(0.4, 0.6, wet);
 	AO = orm.r;
 	AO_LIGHT_AFFECT = 0.25;
 	// tangent-space (top-down) normal to world, then view space
-	vec3 nw = normalize(vec3(tn.x + n.x, abs(tn.z) * n.y, tn.y + n.z));
+	vec3 nw = normalize(vec3(tn.x + n.x, max(0.35, abs(tn.z)) * n.y, tn.y + n.z));
 	NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
 }
 """
@@ -411,8 +496,10 @@ void fragment() {
 	NORMAL_MAP = mix(a, b, 0.5);
 	NORMAL_MAP_DEPTH = 0.6;
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	ALBEDO = mix(deep, shallow, 0.35);
-	ALPHA = mix(0.7, 0.96, fres);
+	float ripples = (a.r + b.g) - 1.0;
+	ALBEDO = mix(deep, shallow, clamp(0.74 - fres + ripples*0.8,0.0,1.0));
+	ALBEDO *= vec3(0.64,1.16,1.43);
+	ALPHA = mix(0.54, 0.97, fres);
 	ROUGHNESS = 0.04;
 	SPECULAR = 0.7;
 }
@@ -425,22 +512,28 @@ uniform vec3 glow : source_color = vec3(1.0, 0.2, 0.8);
 uniform float glow_amount = 1.0;
 uniform float flash = 0.0;
 uniform float pulse_speed = 2.2;
+uniform sampler2D cells : filter_linear_mipmap, repeat_enable;
 varying vec3 wp;
 void vertex() {
-	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - NODE_POSITION_WORLD * 0.85;
+	// Object-locked coordinates keep the skin attached as limbs articulate.
+	wp = VERTEX * vec3(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz),length(MODEL_MATRIX[2].xyz));
 }
 void fragment() {
-	vec3 p = wp * 3.0;
+	vec2 membrane_uv = vec2(wp.x + wp.z*0.71, wp.y + wp.x*0.35);
+	float cell = texture(cells, membrane_uv*0.27).r;
+	float tissue = texture(cells, membrane_uv*1.38).r;
+	vec3 p = wp * 3.0 + (cell-0.5)*1.9;
 	float v = abs(sin(p.x * 2.1 + 1.6 * sin(p.y * 1.7)) * cos(p.z * 2.3 + 1.4 * sin(p.y * 1.3 + p.x)));
-	float vein = 1.0 - smoothstep(0.0, 0.09, v);
+	float vein = 1.0 - smoothstep(0.0, 0.092 + min(fwidth(v),0.12), v);
 	float pulse = 0.55 + 0.45 * sin(TIME * pulse_speed - wp.y * 5.0);
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	float bands = 0.82 + 0.18 * sin(wp.y * 26.0 + sin(wp.x * 9.0));
-	ALBEDO = albedo * bands;
-	ROUGHNESS = 0.32;
+	float shell = smoothstep(0.35,0.71,cell);
+	ALBEDO = albedo * bands * (0.56+tissue) + vec3(0.016,0.043,0.052)*shell*fres;
+	ROUGHNESS = 0.16 + tissue*0.38;
 	METALLIC = 0.25;
 	SPECULAR = 0.6;
-	EMISSION = glow * (vein * pulse * 1.6 + fres * 0.5) * glow_amount + vec3(flash * 2.5);
+	EMISSION = glow * (vein * pulse * 1.6 + fres * 0.38 + shell * pulse * 0.32) * glow_amount + vec3(flash * 2.5);
 }
 """
 
@@ -468,7 +561,7 @@ void vertex() {
 }
 void fragment() {
 	vec4 c = texture(albedo_tex, UV);
-	ALBEDO = c.rgb * albedo_mul;
+	ALBEDO = c.rgb * albedo_mul * vec3(0.72,0.82,0.89);
 	if (use_orm) {
 		vec3 orm = texture(orm_tex, UV).rgb;
 		AO = orm.r;
@@ -485,7 +578,9 @@ void fragment() {
 	float v = abs(sin(p.x * 2.1 + 1.6 * sin(p.y * 1.7)) * cos(p.z * 2.3 + 1.4 * sin(p.y * 1.3 + p.x)));
 	float vein = 1.0 - smoothstep(0.0, 0.07, v);
 	float n = sin(lp.x * 4.7 + lp.z * 3.1) * sin(lp.y * 3.9 - lp.x * 2.3);
-	vein *= step(1.0 - coverage, 0.5 + 0.5 * n);
+	vein *= smoothstep(0.9 - coverage, 1.1 - coverage, 0.5 + 0.5 * n);
+	ROUGHNESS = clamp(ROUGHNESS*0.78 + n*0.095,0.2,0.84);
+	METALLIC = mix(METALLIC,0.68,0.38);
 	float pulse = 0.55 + 0.45 * sin(TIME * pulse_speed - lp.y * 5.0);
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	EMISSION = glow * (vein * pulse * 2.2 + fres * 0.25) * glow_amount + vec3(flash * 1.8);
@@ -519,14 +614,95 @@ static func thorn_robot(base: BaseMaterial3D, glow: Color, unit_scale: float, co
 static func sky_material() -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = _shader("sky", SKY)
+	m.set_shader_parameter("weather", noise_tex(Color.BLACK, Color.WHITE, 0.012, 1024, 6))
 	return m
+
+
+## A crown of arched leaves and short satellite blades, all opaque. Store
+## relative height in UV so the wind pins both short grass and reeds at the root.
+static func grass_clump(height: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 14:
+		var dir := Vector3(cos(i * 2.4), 0, sin(i * 2.4))
+		var tall := i < 4
+		var radius := 0.035 + 0.019 * i
+		var axis := dir.cross(Vector3.UP)
+		var across := axis * (0.021 if tall else 0.015)
+		var root := dir * radius - Vector3.UP * (height * 0.5 + radius * 0.22)
+		var h := height * ((0.85 if tall else 0.52) + 0.16 * sin(i * 1.8 + 0.6))
+		var tip := root + Vector3.UP * h + dir * (0.16 + 0.07 * sin(i * 2.8))
+		var bend := root.lerp(tip, 0.56) + Vector3.UP * 0.06 - dir * 0.045
+		st.set_normal((Vector3.UP * 0.67 - dir + axis * 0.4).normalized())
+		var verts := [root - across, root + across, bend - across * 0.67, bend + across * 0.67, tip]
+		var uv := [Vector2.ZERO, Vector2.RIGHT, Vector2(0, 0.52), Vector2(1, 0.52), Vector2(0.5, 1)]
+		for j in ([0, 1, 2, 2, 1, 3, 2, 3, 4] if tall else [0, 1, 4]):
+			st.set_uv(uv[j] * Vector2(1.0, h / height))
+			st.add_vertex(verts[j])
+	st.index()
+	return st.commit()
+
+
+## Short blades in the near field. Each texel stores terrain elevation and
+## growth at the corresponding one-metre terrain vertex. No CPU updates,
+## per-chunk nodes or shadow passes as the player crosses the map.
+static func understory(arena: Node, park: bool) -> void:
+	var offset: Vector2i = Vector2i.ONE * arena.grid_half
+	var size: int = arena.grid_half * 2 + 1
+	var data := PackedFloat32Array()
+	data.resize(size * size * 2)
+	var heights: PackedFloat32Array = arena.heights
+	var path: PackedFloat32Array = arena.path_mask
+	var wet: PackedFloat32Array = arena.wet_mask
+	for i in heights.size():
+		data[i * 2] = heights[i]
+		data[i * 2 + 1] = wet[i] if park else 1.0 - maxf(wet[i], path[i])
+	# Keep structures clear, letting grass creep up to their edges.
+	for rect: Rect2 in arena.occupied:
+		var clear := rect.grow(-minf(1.65, minf(rect.size.x, rect.size.y) * 0.1))
+		if not clear.has_area():
+			continue
+		var start := Vector2i(clear.position.ceil()) + offset
+		var end := Vector2i(clear.end.floor()) + offset
+		for z in range(maxi(start.y, 0), mini(end.y + 1, size)):
+			for x in range(maxi(start.x, 0), mini(end.x + 1, size)):
+				data[(z * size + x) * 2 + 1] = 0.0
+	var image := Image.create_from_data(size, size, false, Image.FORMAT_RGF, data.to_byte_array())
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://scripts/understory.gdshader")
+	mat.set_shader_parameter("ground", ImageTexture.create_from_image(image))
+	mat.set_shader_parameter("wind_strength", wind_strength)
+	_wind_mats.append(weakref(mat))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 6:
+		var dir := Vector3.RIGHT.rotated(Vector3.UP, i * 2.4)
+		var width := dir.cross(Vector3.UP) * 0.014
+		var root := dir * (0.01 * i)
+		st.set_uv(Vector2.ZERO)
+		st.add_vertex(root - width)
+		st.add_vertex(root + width)
+		st.set_uv(Vector2.DOWN)
+		st.add_vertex(root + dir * (0.038 + 0.012 * i) + Vector3.UP * (0.205 - 0.018 * i))
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = st.commit()
+	mm.instance_count = 128 * 128
+	var field := MultiMeshInstance3D.new()
+	field.name = "NearGrass"
+	field.multimesh = mm
+	field.material_override = mat
+	field.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	field.custom_aabb = AABB(Vector3(-arena.half, -4, -arena.half), Vector3(arena.half * 2, 40, arena.half * 2))
+	arena.deco.add_child(field)
+	arena.density_mms.append([mm, mm.instance_count])
 
 
 static func grass_material() -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = _shader("grass", GRASS)
 	m.set_shader_parameter("wind_strength", wind_strength)
-	_wind_mats.append(m)
+	_wind_mats.append(weakref(m))
 	return m
 
 
@@ -539,7 +715,7 @@ static func foliage_material(tex: Texture2D, tint: Color, sway := 1.0, transluce
 	m.set_shader_parameter("sway", sway)
 	m.set_shader_parameter("translucency", translucency)
 	m.set_shader_parameter("wind_strength", wind_strength)
-	_wind_mats.append(m)
+	_wind_mats.append(weakref(m))
 	return m
 
 
@@ -581,8 +757,12 @@ static func terrain_material(cfg: Dictionary = {}) -> ShaderMaterial:
 	var c := JUNGLE_TERRAIN.duplicate()
 	c.merge(cfg, true)
 	var m := ShaderMaterial.new()
+	m.shader = _shader("terrain_pbr", TERRAIN_PBR) if use_hd else _shader("terrain", TERRAIN)
+	var lawn := Vector2(float(c.hd_layers.grass == "leafy_grass"), float(c.hd_layers.mud == "leafy_grass"))
+	if lawn != Vector2.ZERO:
+		m.set_shader_parameter("thatch", load("res://assets/surfaces/thatch.png"))
+		m.set_shader_parameter("lawn_layer", lawn)
 	if use_hd:
-		m.shader = _shader("terrain_pbr", TERRAIN_PBR)
 		for layer in ["grass", "dirt", "mud", "rock"]:
 			var maps := hd_maps(c.hd_layers[layer])
 			m.set_shader_parameter(layer + "_alb", maps[0])
@@ -592,7 +772,6 @@ static func terrain_material(cfg: Dictionary = {}) -> ShaderMaterial:
 		for k in c.hd_params:
 			m.set_shader_parameter(k, c.hd_params[k])
 		return m
-	m.shader = _shader("terrain", TERRAIN)
 	var pc: Dictionary = c.proc_colors
 	m.set_shader_parameter("grass_tex", noise_tex(pc.grass[0], pc.grass[1], 0.05, 512, 3, true))
 	m.set_shader_parameter("dirt_tex", noise_tex(pc.dirt[0], pc.dirt[1], 0.08, 256, 4, true))
@@ -646,6 +825,17 @@ static func structure_material(c0: Color, c1: Color, moss := 0.5, scale_f := 0.3
 	return m
 
 
+static func deck_material(exterior := false) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://scripts/deck.gdshader")
+	mat.set_shader_parameter("plate", preload("res://assets/surfaces/deck.png"))
+	mat.set_shader_parameter("patina", noise_tex(Color.BLACK, Color.WHITE, 0.065, 512, 5, true))
+	mat.set_shader_parameter("exterior", exterior)
+	if exterior:
+		mat.set_shader_parameter("enamel", Color(0.51, 0.53, 0.52))
+	return mat
+
+
 static func water_material() -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = _shader("water", WATER)
@@ -656,6 +846,7 @@ static func water_material() -> ShaderMaterial:
 static func enemy_skin(albedo: Color, glow: Color, glow_amount := 1.0) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = _shader("enemy_skin", ENEMY_SKIN)
+	m.set_shader_parameter("cells", noise_tex(Color.BLACK, Color.WHITE, 0.06))
 	m.set_shader_parameter("albedo", albedo)
 	m.set_shader_parameter("glow", glow)
 	m.set_shader_parameter("glow_amount", glow_amount)
@@ -923,3 +1114,97 @@ static func fern_mesh() -> ArrayMesh:
 	var mesh := st.commit()
 	_cache["fern"] = mesh
 	return mesh
+
+
+## Opaque parallax behind a recessed pane. Use local box coordinates so
+## panes batched into wall-length ribbons still have room-sized subdivisions.
+const WINDOWS := """
+shader_type spatial;
+uniform vec3 room_light : source_color = vec3(0.0);
+uniform bool burning = false;
+varying vec3 local;
+varying vec3 dims;
+varying vec3 world;
+void vertex() {
+	local = VERTEX;
+	dims = vec3(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz),length(MODEL_MATRIX[2].xyz));
+	world = MODEL_MATRIX[3].xyz;
+}
+void fragment() {
+	bool side = dims.x < dims.z;
+	float width = side ? dims.z : dims.x;
+	float panes = max(1.0, round(width / 1.5));
+	vec2 uv = vec2(fract(((side ? local.z : local.x)+0.5)*panes),local.y+0.5);
+	float seed = fract(sin(dot(floor(world),vec3(13.1,49.5,72.8))) * 751.45);
+	vec2 ray = vec2(dot(VIEW,TANGENT),dot(VIEW,BINORMAL))/max(dot(VIEW,NORMAL),0.25);
+	vec2 interior = uv - ray*0.28;
+	float frame = min(min(uv.x,1.0-uv.x),min(uv.y,1.0-uv.y));
+	float behind = step(0.0,interior.x)*step(interior.x,1.0)*step(0.0,interior.y)*step(interior.y,1.0);
+	float blind = step(0.54+seed*0.51,uv.y) * (0.72 + 0.28*step(0.4,fract(uv.y*19.0)));
+	vec3 room = mix(vec3(0.013,0.027,0.044),vec3(0.079,0.118,0.144),behind);
+	room = mix(room,vec3(0.19,0.21,0.21),blind);
+	float pane = smoothstep(0.018, 0.042, frame);
+	float stile = smoothstep(0.009, 0.022, abs(uv.x - 0.5));
+	float rail = smoothstep(0.012, 0.03, abs(uv.y - 0.7));
+	pane *= min(stile, rail);
+	float shade = 0.25 + 0.75 * behind * (1.0 - 0.67 * blind);
+	EMISSION = room_light * COLOR.rgb * shade * pane * (0.45 + 1.25 * uv.y);
+	if (burning) {
+		float flicker = sin(uv.x * 17.0 + TIME * 5.0 + seed * 23.0) * 0.13;
+		float heat = 1.0 - smoothstep(0.0, 0.94, uv.y + flicker + 0.09*sin(TIME * 13.0 + uv.x * 31.0));
+		EMISSION = pane * vec3(3.6, 0.73 * heat, 0.055) * heat;
+		room *= 0.14;
+	}
+	ALBEDO = mix(vec3(0.035),room,pane);
+	ROUGHNESS = mix(0.55,0.11,pane);
+	METALLIC = 0.34;
+	SPECULAR = 0.83;
+}
+"""
+
+
+static func windows(room_light := Color.BLACK, burning := false) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = _shader("windows", WINDOWS)
+	m.set_shader_parameter("room_light", room_light)
+	m.set_shader_parameter("burning", burning)
+	return m
+
+
+## Soft smoke cards. Keep the emitter scale and offset while facing the
+## camera. The noise drifts at two rates, and the particle ramp fades it out.
+const PLUME := """
+shader_type spatial;
+render_mode unshaded, depth_draw_never, cull_disabled;
+uniform sampler2D cloud : filter_linear_mipmap, repeat_enable;
+varying vec2 drift;
+void vertex() {
+	float size = length(MODEL_MATRIX[0].xyz);
+	drift = MODEL_MATRIX[3].xz * 0.071;
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0]*size, INV_VIEW_MATRIX[1]*size,
+		INV_VIEW_MATRIX[2]*size, MODEL_MATRIX[3]);
+}
+void fragment() {
+	float a = texture(cloud,UV*0.38+drift+vec2(0.0,TIME*0.042)).r;
+	float b = texture(cloud,UV*0.82-drift+vec2(TIME*0.021,TIME*0.064)).r;
+	float density = smoothstep(0.31,0.71,a*0.68+b*0.32);
+	float edge = 1.0-smoothstep(0.09,0.49,length(UV-0.5)+(b-0.5)*0.14);
+	ALBEDO = mix(vec3(0.025,0.023,0.022),vec3(0.105,0.093,0.081),density);
+	ALPHA = edge * density * COLOR.a * 0.78;
+}
+"""
+
+
+static func smoke_cards(p: CPUParticles3D, size: float) -> void:
+	var m := ShaderMaterial.new()
+	m.shader = _shader("plume", PLUME)
+	m.set_shader_parameter("cloud", noise_tex(Color.BLACK, Color.WHITE, 0.033, 256, 5))
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE * size
+	quad.material = m
+	p.mesh = quad
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(1, 1, 1, 0.42))
+	ramp.add_point(0.18, Color.WHITE)
+	ramp.set_color(2, Color(1, 1, 1, 0))
+	p.color_ramp = ramp

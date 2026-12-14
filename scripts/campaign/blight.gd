@@ -9,9 +9,10 @@ extends Node3D
 ## (director.gd sets enemy.shield_boost from shield_mult()). Visible as
 ## glowing veins on the ground (one mesh per pocket, faded with its level) and
 ## spores in the air around the player instead of fireflies. The map screen
-## draws each pocket's level (draw_map()). Saved per pocket in
+## draws each pocket's level (campaign_map.gd). Saved per pocket in
 ## zone.<id>.blight.
 
+const Shaders = preload("res://scripts/shaders.gd")
 const HazardsScript = preload("res://scripts/campaign/hazards.gd")
 
 const SHIELD_BONUS := 1.25
@@ -21,6 +22,25 @@ const VEINS := 320
 const VEIN_SQM := 180.0
 const NEAR_SHARE := 0.6
 const VEIN_COL := Color(0.95, 0.25, 0.8)
+const FILAMENT := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never;
+uniform vec3 tint : source_color;
+uniform float strength;
+varying vec3 wp;
+void vertex() {
+	wp = VERTEX;
+}
+void fragment() {
+	float u = COLOR.r * 2.0 - 1.0;
+	float wave = sin(dot(wp.xz, vec2(2.1,3.4)) - TIME*1.8);
+	float strand = abs(u + wave*0.18 + sin(wp.x*13.0 + wp.z*11.0)*0.09);
+	float pulse = 0.58 + wave*0.26;
+	float core = 1.0 - smoothstep(0.03,0.22 + fwidth(u),strand);
+	ALBEDO = mix(vec3(0.055,0.009,0.045),tint * pulse * 2.0,core);
+	ALPHA = (1.0-smoothstep(0.39,1.0,abs(u))) * COLOR.a * strength;
+}
+"""
 const SPORE_COL := Color(1.6, 0.6, 1.5, 0.8)
 
 var campaign: Node
@@ -133,7 +153,7 @@ func _show(pk: Dictionary) -> void:
 		return
 	var lv := float(pk.level)
 	mi.visible = lv > 0.005
-	(pk.mat as StandardMaterial3D).albedo_color = Color(VEIN_COL.r, VEIN_COL.g, VEIN_COL.b, 0.9 * lv)
+	(pk.mat as ShaderMaterial).set_shader_parameter("strength", lv)
 
 
 ## Glowing veins over a pocket's ground: short crooked strips that follow the
@@ -175,11 +195,9 @@ func _veins(pk: Dictionary, near: Vector3, rng: RandomNumberGenerator) -> void:
 	arr[Mesh.ARRAY_COLOR] = cols
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.vertex_color_use_as_albedo = true
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mat := ShaderMaterial.new()
+	mat.shader = Shaders._shader("blight", FILAMENT)
+	mat.set_shader_parameter("tint", VEIN_COL)
 	var mi := MeshInstance3D.new()
 	mi.name = "Blight_" + str(pk.id)
 	mi.mesh = mesh
@@ -209,7 +227,9 @@ func _vein(p: Vector2, rng: RandomNumberGenerator, verts: PackedVector3Array, co
 		var cb := Color(1, 1, 1, 1.0 - 0.6 * float(i + 1) / n)
 		for k in [0, 1, 2, 1, 3, 2]:
 			verts.append(q[k])
-			cols.append(ca if k < 2 else cb)
+			var col := ca if k < 2 else cb
+			col.r = float(k % 2)
+			cols.append(col)
 		a = b
 
 
@@ -266,29 +286,7 @@ func _spores() -> void:
 	spores = p
 
 
-# ---------------------------------------------------------------- map and save
-
-## The map screen's overlay (campaign_ui.gd MapView): each blighted pocket
-## tinted by its level, with a label. `to_map` maps a world point into `r`.
-func draw_map(canvas: CanvasItem, r: Rect2, to_map: Callable) -> void:
-	var font := ThemeDB.fallback_font
-	for pk in pockets:
-		var lv := float(pk.level)
-		if lv <= 0.005:
-			continue
-		var pts := PackedVector2Array()
-		for v in pk.poly:
-			pts.append(to_map.call(Vector3(v.x, 0, v.y), r))
-		# under the owner's marker
-		var mid: Vector2 = to_map.call(pk.label, r) + Vector2(0, 26)
-		canvas.draw_colored_polygon(pts, Color(0.8, 0.15, 0.65, 0.22 * lv))
-		var loop := pts.duplicate()
-		loop.append(pts[0])
-		canvas.draw_polyline(loop, Color(0.95, 0.3, 0.8, 0.5 * lv), 1.5)
-		var t := "BLIGHT %d%%" % int(round(lv * 100.0))
-		canvas.draw_string(font, mid + Vector2(-36, 1), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0, 0, 0, 0.7))
-		canvas.draw_string(font, mid + Vector2(-37, 0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.55, 0.9, 0.9))
-
+# ---------------------------------------------------------------- save
 
 func save_state() -> Dictionary:
 	var d := {}

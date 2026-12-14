@@ -369,7 +369,8 @@ func _fire_drum(at: Vector3) -> void:
 func _landing_pad() -> void:
 	var c := LANDING
 	_occupy(Vector2(c.x, c.z), Vector2(10, 10))
-	_box(Vector3(16, 0.2, 16), c + Vector3.UP * 0.1, mats.concrete, Vector3.ZERO, false)
+	_box(Vector3(16, 0.2, 16), c + Vector3.UP * 0.1, Shaders.deck_material(true), Vector3.ZERO, false)
+	FieldKit.new().landing(deco, c)
 	for s in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
 		_light(c + Vector3(s.x * 7.4, 0.35, s.y * 7.4), Color(1.0, 0.55, 0.2), 0.8, 6.0)
 	_sandbag_arc(c, 11.0, -0.6, 0.6, 5)
@@ -652,8 +653,9 @@ func _tussocks() -> void:
 
 ## Squads for campaign/director.gd (see campaign/squad.gd for the format).
 ## Facing: yaw 0 looks north (-z), PI south, PI / 2 west, -PI / 2 east.
-## Tier 3: hives hold 20 or so with lancers on the snow banks behind them, a
-## bulwark at the gate and the heart, sentries, a howler, and forced elites.
+## Tier 3: fourteen guards per hive, including a pair of lancers on the
+## bank, a sentry at the gate and a warden at the heart. The east
+## uplink trail runs past the depot, so its gate has no guaranteed regenerating elite.
 func squads() -> Array:
 	var d := DEPOT_AT
 	var m := MASTS_AT
@@ -661,55 +663,52 @@ func squads() -> Array:
 	var out: Array = [
 		# ---- the fuel depot hive: its gate faces the trail in from the pass
 		{"id": "depot_gate", "home": d + Vector3(-22, 0, -4), "leash": 45.0, "members": [
-			_m("bulwark", d + Vector3(-22, 0, -4), PI / 2).merged({"elite": "regenerating"}),
+			_m("bulwark", d + Vector3(-22, 0, -4), PI / 2),
 			_m("trooper", d + Vector3(-20, 0, -10), PI / 2), _m("trooper", d + Vector3(-20, 0, 2), PI / 2),
 			_m("stalker", d + Vector3(-26, 0, -2), PI / 2), _m("howler", d + Vector3(-16, 0, -6), PI / 2)]},
 		{"id": "depot_sentries", "home": d + Vector3(-18, 0, 6), "leash": 45.0, "members": [
-			_m("sentry", d + Vector3(-18, 0, 10), PI * 0.6), _m("sentry", d + Vector3(-16, 0, -16), PI * 0.4)]},
+			_m("sentry", d + Vector3(-18, 0, 10), PI * 0.6)]},
 		{"id": "depot_bank", "home": Vector3(162, 0, 80), "leash": 45.0, "members": [
-			_m("lancer", Vector3(160, 0, 78), PI * 0.75), _m("lancer", Vector3(165, 0, 82), PI * 0.8),
-			_m("lancer", Vector3(158, 0, 84), PI * 0.6), _m("trooper", Vector3(156, 0, 76), PI * 0.7)]},
-		{"id": "depot_patrol", "home": d, "leash": 45.0, "members": _patrol(["stalker", "trooper", "trooper", "stalker"], [
-			d + Vector3(-24, 0, 16), d + Vector3(8, 0, 24), d + Vector3(26, 0, 2), d + Vector3(6, 0, -24)])},
+			_m("lancer", Vector3(160, 0, 78), PI * 0.75), _m("lancer", Vector3(165, 0, 82), PI * 0.8)]},
+		# Screen the east bank instead of doubling the west gate on the uplink trail.
+		{"id": "depot_patrol", "home": d, "leash": 45.0, "members": _patrol(["stalker", "trooper"], [
+			d + Vector3(8, 0, 24), d + Vector3(26, 0, 2), d + Vector3(6, 0, -24), d + Vector3(26, 0, 2)])},
 		{"id": "depot_core", "home": DEPOT_HEART, "leash": 45.0, "members": [
 			_m("bulwark", DEPOT_HEART + Vector3(-6, 0, 0), PI / 2),
 			_m("trooper", DEPOT_HEART + Vector3(-4, 0, 6), PI * 0.6).merged({"elite": "warden"}),
-			_m("trooper", DEPOT_HEART + Vector3(-4, 0, -6), PI * 0.4), _m("stalker", DEPOT_HEART + Vector3(4, 0, 6), PI * 0.5),
-			_m("stalker", DEPOT_HEART + Vector3(4, 0, -6), PI * 0.5), _m("lancer", DEPOT_HEART + Vector3(6, 0, 0), PI / 2)]},
+			_m("trooper", DEPOT_HEART + Vector3(-4, 0, -6), PI * 0.4), _m("stalker", DEPOT_HEART + Vector3(4, 0, 6), PI * 0.5)]},
 		# ---- the mast field hive: its gate faces south, to the trail from the pass
 		{"id": "masts_gate", "home": m + Vector3(0, 0, 18), "leash": 45.0, "members": [
 			_m("bulwark", m + Vector3(0, 0, 20), PI), _m("trooper", m + Vector3(-6, 0, 18), PI),
 			_m("trooper", m + Vector3(6, 0, 18), PI).merged({"elite": "reflective"}),
 			_m("stalker", m + Vector3(-10, 0, 22), PI), _m("howler", m + Vector3(4, 0, 14), PI)]},
 		{"id": "masts_sentries", "home": m + Vector3(0, 0, 24), "leash": 45.0, "members": [
-			_m("sentry", m + Vector3(-14, 0, 22), PI * 0.9), _m("sentry", m + Vector3(14, 0, 22), PI * 1.1)]},
+			_m("sentry", m + Vector3(-14, 0, 22), PI * 0.9)]},
 		{"id": "masts_bank", "home": Vector3(150, 0, -168), "leash": 45.0, "members": [
-			_m("lancer", Vector3(148, 0, -166), PI * 0.8), _m("lancer", Vector3(153, 0, -170), PI * 0.85),
-			_m("lancer", Vector3(146, 0, -172), PI * 0.7), _m("trooper", Vector3(144, 0, -164), PI * 0.8)]},
-		{"id": "masts_patrol", "home": m, "leash": 45.0, "members": _patrol(["trooper", "stalker", "stalker", "trooper"], [
-			m + Vector3(-22, 0, 10), m + Vector3(-18, 0, -22), m + Vector3(20, 0, -22), m + Vector3(24, 0, 10)])},
+			_m("lancer", Vector3(148, 0, -166), PI * 0.8), _m("lancer", Vector3(153, 0, -170), PI * 0.85)]},
+		# Keep the patrol on the north and east flanks. The southwest
+		# recorder already sits inside the sentry's arc and the gate watch.
+		{"id": "masts_patrol", "home": m, "leash": 45.0, "members": _patrol(["trooper", "stalker"], [
+			m + Vector3(-18, 0, -22), m + Vector3(20, 0, -22), m + Vector3(24, 0, 10), m + Vector3(20, 0, -22)])},
 		{"id": "masts_core", "home": MASTS_HEART, "leash": 45.0, "members": [
 			_m("bulwark", MASTS_HEART + Vector3(-6, 0, 4), PI * 0.7),
 			_m("trooper", MASTS_HEART + Vector3(-2, 0, 8), PI).merged({"elite": "warden"}),
-			_m("trooper", MASTS_HEART + Vector3(-8, 0, -2), PI / 2), _m("stalker", MASTS_HEART + Vector3(4, 0, 6), PI),
-			_m("lancer", MASTS_HEART + Vector3(6, 0, -4), PI * 0.8)]},
+			_m("trooper", MASTS_HEART + Vector3(-8, 0, -2), PI / 2), _m("stalker", MASTS_HEART + Vector3(4, 0, 6), PI)]},
 		# ---- the seed hive: its gate faces south, to the trail from the west pass
 		{"id": "seed_gate", "home": s + Vector3(0, 0, 18), "leash": 45.0, "members": [
 			_m("bulwark", s + Vector3(-2, 0, 20), PI), _m("trooper", s + Vector3(-8, 0, 18), PI),
 			_m("trooper", s + Vector3(6, 0, 18), PI), _m("stalker", s + Vector3(10, 0, 22), PI).merged({"elite": "cloaked"}),
 			_m("howler", s + Vector3(0, 0, 14), PI)]},
 		{"id": "seed_sentries", "home": s + Vector3(0, 0, 22), "leash": 45.0, "members": [
-			_m("sentry", s + Vector3(-14, 0, 20), PI * 1.1), _m("sentry", s + Vector3(14, 0, 22), PI * 0.9)]},
+			_m("sentry", s + Vector3(-14, 0, 20), PI * 1.1)]},
 		{"id": "seed_bank", "home": Vector3(-150, 0, -166), "leash": 45.0, "members": [
-			_m("lancer", Vector3(-148, 0, -164), PI * 1.2), _m("lancer", Vector3(-153, 0, -168), PI * 1.15),
-			_m("lancer", Vector3(-146, 0, -170), PI * 1.3), _m("trooper", Vector3(-144, 0, -162), PI * 1.2)]},
-		{"id": "seed_patrol", "home": s, "leash": 45.0, "members": _patrol(["stalker", "trooper", "stalker", "trooper"], [
+			_m("lancer", Vector3(-148, 0, -164), PI * 1.2), _m("lancer", Vector3(-153, 0, -168), PI * 1.15)]},
+		{"id": "seed_patrol", "home": s, "leash": 45.0, "members": _patrol(["stalker", "trooper"], [
 			s + Vector3(22, 0, 10), s + Vector3(20, 0, -22), s + Vector3(-20, 0, -22), s + Vector3(-24, 0, 10)])},
 		{"id": "seed_core", "home": SEED_HEART, "leash": 45.0, "members": [
 			_m("bulwark", SEED_HEART + Vector3(0, 0, 7), PI),
 			_m("trooper", SEED_HEART + Vector3(6, 0, 4), PI * 0.8).merged({"elite": "warden"}),
-			_m("trooper", SEED_HEART + Vector3(-6, 0, 4), PI * 1.2), _m("stalker", SEED_HEART + Vector3(6, 0, -4), PI / 2),
-			_m("lancer", SEED_HEART + Vector3(8, 0, -2), PI * 0.6)]},
+			_m("trooper", SEED_HEART + Vector3(-6, 0, 4), PI * 1.2), _m("stalker", SEED_HEART + Vector3(6, 0, -4), PI / 2)]},
 		# ---- sentries on the uplinks' approaches
 		{"id": "uplink_east_sentries", "home": UPLINK_E + Vector3(-22, 0, 4), "leash": 30.0, "members": [
 			_m("sentry", UPLINK_E + Vector3(-24, 0, 12), PI / 2), _m("sentry", UPLINK_E + Vector3(-20, 0, -6), PI / 2)]},
@@ -768,22 +767,23 @@ func hives() -> Array:
 		# (each centre, where the bot walks, is open ground with the heart in
 		# sight: the depot's hangar and the mast field's hut stood in the way)
 		{"id": "ruins", "title": "Fuel Depot Hive", "center": DEPOT_HEART + Vector3(-3, 0, 8), "radius": 34.0, "heart": DEPOT_HEART,
-			"pods": DEPOT_PODS, "alarms": DEPOT_ALARMS,
+			"guard_watch": 20.0, "pods": DEPOT_PODS, "alarms": DEPOT_ALARMS,
 			"squads": ["depot_gate", "depot_sentries", "depot_bank", "depot_patrol", "depot_core"],
 			"outpost": {"name": "Depot Outpost", "at": DEPOT_AT + Vector3(-14, 0, 2)}},
 		{"id": "masts", "title": "Mast Field Hive", "center": MASTS_HEART + Vector3(-6, 0, 8), "radius": 34.0, "heart": MASTS_HEART,
-			"pods": MASTS_PODS, "alarms": MASTS_ALARMS,
+			"guard_watch": 20.0, "pods": MASTS_PODS, "alarms": MASTS_ALARMS,
 			"squads": ["masts_gate", "masts_sentries", "masts_bank", "masts_patrol", "masts_core"],
 			"outpost": {"name": "Mast Field Outpost", "at": MASTS_AT + Vector3(0, 0, 14)}},
 		{"id": "seed", "title": "Seed Hive", "center": SEED_HEART + Vector3(-2, 0, 8), "radius": 32.0, "heart": SEED_HEART,
-			"pods": SEED_PODS, "alarms": SEED_ALARMS,
+			"guard_watch": 26.0, "pods": SEED_PODS, "alarms": SEED_ALARMS,
 			"squads": ["seed_gate", "seed_sentries", "seed_bank", "seed_patrol", "seed_core"],
 			"outpost": {"name": "Seed Outpost", "at": SEED_AT + Vector3(0, 0, 16)}},
 	]
 
 
 func holdouts() -> Array:
-	return [{"id": "array", "title": "Frost Array", "center": ARRAY, "radius": HOLDOUT_R, "waves": 5, "breaches": 4,
+	return [{"id": "array", "title": "Frost Array", "center": ARRAY, "radius": HOLDOUT_R, "breaches": 4,
+		"groups": [[5, ""], [6, "lancer"], [7, ""], [7, "bulwark"], [8, "lancer"]],
 		"capstone": true, "revealed": true, "outpost": {"name": "Frost Array", "at": ARRAY + Vector3(0, 0, 10), "pad": true}}]
 
 

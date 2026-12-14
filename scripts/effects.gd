@@ -90,17 +90,7 @@ static func smoke(node: Node, pos: Vector3, amount := 14, size := 0.9, lifetime 
 	p.amount = amount
 	p.lifetime = lifetime
 	p.explosiveness = 0.9
-	var m := SphereMesh.new()
-	m.radius = size * 0.5
-	m.height = size
-	m.radial_segments = 8
-	m.rings = 4
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.18, 0.17, 0.15, 0.55)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.material = mat
-	p.mesh = m
+	preload("res://scripts/shaders.gd").smoke_cards(p, size*1.7)
 	p.direction = Vector3.UP
 	p.spread = 70.0
 	p.initial_velocity_min = 1.0

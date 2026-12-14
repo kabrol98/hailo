@@ -72,6 +72,8 @@ const REGEN_CAP := 0.97
 const REGEN_HP := 2500.0
 const SURGE := 0.1
 
+const Feedback = preload("res://scripts/campaign/bosses/feedback.gd")
+var feedback := Feedback.new()
 var boss_name := BOSS_NAME
 var player: Node3D
 var arena: Node
@@ -173,27 +175,26 @@ func armoured() -> bool:
 	return mode != "exposed"
 
 
+## Destroyed parts leave the tree. They still count towards the original
+## phase budget, otherwise each deletion makes the bar jump back to full.
+func hud_parts() -> Array:
+	return knees if mode == "walk" else pylons
+
+
 func health_frac() -> float:
-	match mode:
-		"walk":
-			var hp := 0.0
-			var mx := 0.0
-			for k in knees:
-				if is_instance_valid(k):
-					hp += maxf(k.health, 0.0)
-					mx += k.max_health
-			return 0.5 + 0.5 * (hp / mx if mx > 0.0 else 0.0)
-		"toppled":
-			var hp := 0.0
-			var mx := 0.0
-			for p in pylons:
-				if is_instance_valid(p):
-					hp += maxf(p.health, 0.0) if p.alive else 0.0
-					mx += p.max_health
-			return 0.25 + 0.25 * (hp / mx if mx > 0.0 else 0.0)
-		"exposed":
-			return regen
-	return 0.0
+	if mode == "exposed":
+		return regen
+	var parts := hud_parts()
+	var fill := 0.0
+	for part in parts:
+		if is_instance_valid(part) and part.alive:
+			fill += clampf(part.health / part.max_health, 0, 1)
+	fill /= maxi(parts.size(), 1)
+	return 0.5 + 0.5 * fill if mode == "walk" else 0.25 + 0.25 * fill
+
+
+func hud_value() -> String:
+	return "%d%% %s" % [ceili(health_frac() * 100), "REGEN" if mode == "exposed" else "REMAINING"]
 
 
 func status_text() -> String:
@@ -354,13 +355,14 @@ func engage() -> void:
 		return
 	fighting = true
 	_spit_cd = 3.0
-	_drop_cd = 6.0
+	_drop_cd = 10.0 if Difficulty.level in ["easy", "normal"] else 6.0
 	Sfx.play_at(self, "roar", global_position + Vector3.UP * BODY_Y, 14.0, 0.35)
 	print("COLOSSUS engaged")
 
 
 ## Back to how it started: on its feet, four knees, no shield or pylons.
 func reset_fight() -> void:
+	feedback = Feedback.new()
 	if not alive:
 		return
 	fighting = false
@@ -416,6 +418,7 @@ func _player_ok() -> bool:
 
 
 func _physics_process(delta: float) -> void:
+	feedback.tick(delta)
 	if not alive:
 		return
 	if not fighting and player != null and is_instance_valid(player) \
@@ -484,7 +487,8 @@ func _attack(delta: float) -> void:
 		_spit(pp)
 	if _drop_cd <= 0.0:
 		_drop_cd = DROP_EVERY
-		if brood.size() + 2 <= DROP_MAX:
+		var limit := 2 if Difficulty.level in ["easy", "normal"] else DROP_MAX
+		if brood.size() + 2 <= limit:
 			_drop()
 
 
@@ -587,6 +591,11 @@ func surge() -> void:
 
 func _on_knee_destroyed(k: Node) -> void:
 	_broken[int(k.leg)] = true
+	# Breaking a leg interrupts attacks. A clean topple gives the player
+	# time for a shield recharge before the first shot at the pylons.
+	if Difficulty.level in ["easy", "normal"]:
+		_spit_cd = maxf(_spit_cd, 7.0 if knees_left() == 0 else 3.0)
+		_drop_cd = maxf(_drop_cd, 5.0)
 	Sfx.play_at(self, "roar", global_position + Vector3.UP * BODY_Y, 12.0, 0.6)
 	print("COLOSSUS knee broken, %d left" % knees_left())
 	if player != null and is_instance_valid(player) and knees_left() > 0:
@@ -623,6 +632,7 @@ func _topple() -> void:
 		py.global_position = _ground(spot)
 		py.set_shielded(false)
 		py.destroyed.connect(_on_pylon_destroyed)
+		py.damaged.connect(_pylon_hit.bind(pylons.size()))
 		pylons.append(py)
 		var beam := MeshInstance3D.new()
 		var cm := CylinderMesh.new()
@@ -645,6 +655,10 @@ func _topple() -> void:
 	print("COLOSSUS TOPPLED: %d shield pylons" % pylons.size())
 	phase_changed.emit(1)
 	toppled.emit()
+
+
+func _pylon_hit(amount: float, hp: float, i: int) -> void:
+	feedback.record("pylon", amount, hp, i)
 
 
 func _on_pylon_destroyed(py: Node) -> void:
@@ -783,12 +797,15 @@ func take_damage(amount: float, _kind: String, _from: Vector3, hit_pos = null) -
 		provoked.emit()
 	var at: Vector3 = hit_pos if hit_pos is Vector3 else global_position + Vector3.UP * size
 	if mode != "exposed":
+		feedback.record("blocked", 0)
 		if _spark_cd <= 0.0:
 			_spark_cd = 0.12
 			Effects.burst(self, at, Vector3.UP, Color(1.0, 0.9, 0.6) if mode == "walk" else Color(1.0, 0.5, 0.85), 6, 6.0, 0.25, 0.04)
 			Sfx.play_at(self, "shield_hit", at, -4.0, 0.5)
 		return "armour"
+	var before := regen
 	regen = maxf(regen - amount / (REGEN_HP * Difficulty.v("hp")), 0.02)
+	feedback.record("regen", (before - regen) * 100)
 	_regen_q = mini(_regen_q, int(regen * 4.0))
 	_flash = 0.08
 	Effects.burst(self, at, Vector3.UP, Color(1.0, 0.35, 0.6), 6, 4.0, 0.35, 0.07)
@@ -868,6 +885,7 @@ class Knee extends StaticBody3D:
 	func take_damage(amount: float, _kind: String, _from: Vector3, hit_pos = null) -> String:
 		if not alive:
 			return ""
+		get_parent().feedback.record("knee", amount, health, leg)
 		health -= amount
 		_flash = 0.08
 		if hit_pos is Vector3:

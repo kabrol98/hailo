@@ -222,7 +222,8 @@ func _station() -> void:
 	var b := {"z": STATION_Z, "hx": hx, "hz": hz, "h": h, "t": t, "mat": c, "door": 3.0, "side_door": 2.4, "header": 0.4}
 	_occupy(Vector2(0, STATION_Z), Vector2(10, 8))
 	var top := _shell(b)
-	_box(Vector3(hx * 2, 0.12, hz * 2), Vector3(0, 0.06, STATION_Z), c, Vector3.ZERO, false)
+	FieldKit.new().station(deco, b, "desert")
+	_box(Vector3(hx * 2, 0.12, hz * 2), Vector3(0, 0.06, STATION_Z), Shaders.deck_material(), Vector3.ZERO, false)
 	# back parapet leaves a gap where the ramp arrives
 	_parapet(b, top, 3.4, 6.6)
 	_roof_ramp(b, 5.0, top, mats.metal)
@@ -285,9 +286,18 @@ func _truck(pos: Vector3, yaw: float) -> void:
 	_box(Vector3(2.0, 0.6, 0.06), Vector3(0, 0.45, 1.02), mats.glass, Vector3(-0.15, 0, 0), false, cab)
 	var bed := _box(Vector3(2.4, 0.5, 4.6), pos + b * Vector3(0, 1.0, -0.9), mats.olive, Vector3(0, yaw, 0))
 	_box(Vector3(2.5, 1.7, 4.4), Vector3(0, 1.1, 0), mats.canvas, Vector3.ZERO, true, bed)
+	_box(Vector3(1.38, 0.65, 0.06), Vector3(0,-0.3,1.02), mats.tyre, Vector3.ZERO, false, cab)
+	for k in 5:
+		_box(Vector3(1.25,0.05,0.06), Vector3(0,-0.55+0.12*k,1.065), mats.metal_dark, Vector3.ZERO, false, cab)
+	for s in [-1, 1]:
+		_box(Vector3(0.045,0.59,1.33), Vector3(s*1.15,0.44,0.05), mats.glass, Vector3.ZERO, false, cab)
+		_box(Vector3(0.28,0.16,0.045), Vector3(s*0.9,-0.28,1.02), mats.lamp, Vector3.ZERO, false, cab)
+		for k in 5:
+			_box(Vector3(0.048,1.78,0.09), Vector3(1.26*s,1.1,k-2.0), mats.metal_dark, Vector3.ZERO, false, bed)
 	for z in [2.4, -0.4, -2.2]:
 		for s in [-1.0, 1.0]:
 			_deco_mesh(m_cyl, mats.tyre, pos + b * Vector3(s * 1.1, 0.5, z), Vector3(0.5, 0.35, 0.5), Vector3(0, yaw, PI / 2))
+			_deco_mesh(m_cyl, mats.metal, pos + b * Vector3(s*1.28,0.5,z), Vector3(0.3,0.08,0.3),Vector3(0,yaw,PI/2))
 	_occupy(Vector2(pos.x, pos.z), Vector2(3.5, 3.5))
 
 
@@ -593,8 +603,7 @@ func _scrub() -> void:
 
 ## Sparse procedural grass blades, sun-bleached.
 func _grass() -> void:
-	var blade := PrismMesh.new()
-	blade.size = Vector3(0.12, 0.45, 0.01)
+	var blade := Shaders.grass_clump(0.45)
 	var tufts: Array = []
 	var cols: Array = []
 	var target := int(_count(GRASS_BASE_COUNT) * GRASS_MAX_DENSITY * 0.3 * grass_scale)

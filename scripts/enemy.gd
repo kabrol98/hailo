@@ -1,6 +1,6 @@
 extends CharacterBody3D
 ## "The Thorn" — biomechanical jungle invaders. Four wave types:
-##  stalker  : fast melee leaper, no shield
+##  stalker  : Spitter on approach, then a melee leap, no shield
 ##  trooper  : shielded, fires plasma bursts, strafes, retreats to recharge
 ##  bulwark  : heavy, huge shield, lobs explosive mortar blobs, ground slam
 ##  lancer   : long-range charged beam with a visible targeting laser
@@ -91,6 +91,7 @@ const SLAM_WINDUP := 0.5
 const SLAM_RANGE := 3.4   # starts the wind-up
 const SLAM_REACH := 4.0   # still hit when it lands, so backing off dodges it
 var leap_cd := 2.0
+var spitter_recovery := 0.0
 var leaping := false
 var leap_t := 0.0
 var charge_t := 0.0
@@ -157,7 +158,6 @@ const REFLECT_DAMAGE := 0.6
 const REFLECT_SPEED := 42.0
 ## "" or one of ELITE_MODS.
 var elite := ""
-var name_tag: Label3D
 ## Seconds of warden boost left (set by a warden nearby).
 var warded_t := 0.0
 ## A small stalker a splitter burst into: no drops.
@@ -186,6 +186,8 @@ var weak_point: Node3D
 var _weak_mat: StandardMaterial3D
 const SENTRY_ARC := PI / 2.0     # either side of its facing: a 180 deg arc
 const SENTRY_RANGE := 40.0
+var sentry_range := SENTRY_RANGE
+var sentry_burst := 3
 const WEAK_REACH := 0.55
 const WEAK_MULT := 3.0
 
@@ -205,7 +207,7 @@ var post_yaw := 0.0
 var route: Array = []
 var route_i := 0
 ## Gives up the chase past leash + LEASH_SLACK m from `leash_home`.
-var leash_home := Vector3.ZERO
+var leash_home := Vector3.INF
 var leash := 40.0
 ## The squad.gd that owns it (squad alerts), or null.
 var squad = null
@@ -223,6 +225,9 @@ var think_slow := false
 ## Campaign hazards, set by campaign/director.gd (1.0 in wave mode): sight
 ## range (spore fog) and shield recharge (blight) multipliers.
 var sight_mult := 1.0
+## Garrison posts can have a smaller watch area. Direct hits and relayed
+## alerts still work at full range.
+var watch_radius := INF
 var shield_boost := 1.0
 ## A lancer only starts a lock on a player this close (m); 0 = no limit. Set
 ## by the director during a sandstorm (campaign/hazards.gd).
@@ -230,9 +235,7 @@ var lock_range := 0.0
 var _slow_acc := 0.0
 var _pause_t := 0.0
 var _sweep_t := 0.0
-## Debug marker over its head: "?" while detecting, "!" in combat.
-var marker: Label3D
-var _marker_key := ""
+
 ## Campaign items (opt-in; wave mode never sets them):
 ## - stun(): Shatter Core. While stun_t > 0 the enemy stands still, holds
 ##   its fire and drops any wind-up (a lancer's charge, a bulwark's slam).
@@ -291,7 +294,7 @@ func setup(t: String, w: int) -> void:
 		"stalker":
 			max_health = 50.0
 			max_shield = 0.0
-			speed = 7.2
+			speed = 6.35
 			accel = 32.0
 			radius = 0.4
 			height = 1.25
@@ -358,7 +361,7 @@ func setup(t: String, w: int) -> void:
 	weapon_id = Weapons.ENEMY_WEAPON.get(type, "")
 	health = max_health
 	shield = max_shield
-	fire_cd = randf_range(1.0, 2.5)
+	fire_cd = randf_range(0.45, 0.75) if type == "stalker" else randf_range(1.0, 2.5)
 
 
 func is_alive() -> bool:
@@ -396,7 +399,6 @@ func _ready() -> void:
 	if aware:
 		add_to_group("aware")
 		known_pos = global_position
-		_make_marker()
 	if elite != "":
 		_elite_look()
 	if type == "bulwark":
@@ -810,8 +812,6 @@ func apply_knockback(v: Vector3) -> void:
 
 func _die(_from: Vector3) -> void:
 	alive = false
-	if marker != null:
-		marker.visible = false
 	if elite != "":
 		_elite_died()
 	remove_from_group("aware")
@@ -961,6 +961,8 @@ func _physics_process(delta: float) -> void:
 		spd *= float(CALM_SPEED[awareness])
 	if state == "retreat":
 		spd *= 1.25
+	if spitter_recovery > 0.0:
+		spd *= 0.35
 	if type == "lancer" and charge_t > 0.0:
 		spd *= 0.2
 	if slam_t > 0.0:
@@ -988,8 +990,6 @@ func _physics_process(delta: float) -> void:
 			rotation.y = lerp_angle(rotation.y, yaw, 8.0 * delta)
 	if player_alive and awareness == "combat":
 		_combat(delta, dist)
-	if marker != null:
-		_update_marker()
 	_animate(delta)
 
 
@@ -1022,8 +1022,6 @@ func _stunned(delta: float) -> void:
 	stuck_t = 0.0
 	_prog_t = 0.0
 	_prog_pos = global_position
-	if marker != null:
-		_update_marker()
 	_animate(delta)
 
 
@@ -1115,6 +1113,7 @@ func _timers(delta: float) -> void:
 	strafe_t -= delta
 	melee_cd -= delta
 	leap_cd -= delta
+	spitter_recovery = maxf(0.0, spitter_recovery - delta)
 	vocal_cd -= delta
 	shield_delay -= delta
 	if shield_delay <= 0.0 and shield < max_shield:
@@ -1168,7 +1167,7 @@ func sight_range() -> float:
 		r *= 1.4 if lit else 0.6
 	if awareness == "dormant":
 		r *= 0.35
-	return r * sight_mult
+	return minf(r * sight_mult, watch_radius)
 
 
 ## Whether the player is inside its sight range and view cone (the ray test
@@ -1203,12 +1202,30 @@ func detect_rate(dist: float) -> float:
 	return rate
 
 
+## Stalkers can keep continuous sight of a fleeing player. Once outside
+## their patrol area, ignore distant sightings, noises and relayed alerts
+## until the player comes back. Scripted pursuits set their own long leash.
+func _outside_patrol(target: Vector3) -> bool:
+	return type == "stalker" and leash_home.is_finite() and _flat(target, leash_home) > leash + LEASH_SLACK
+
+
 func _aware(delta: float, dist: float, player_alive: bool) -> void:
+	# Enemies promoted to campaign awareness after spawning can lack a
+	# squad. Anchor them where they joined the encounter, never at (0,0,0).
+	if not leash_home.is_finite():
+		leash_home = global_position
+		post = global_position
 	aware_t += delta
 	if alert_in >= 0.0:
 		alert_in -= delta
 		if alert_in < 0.0:
 			alert(alert_pos)
+	if player_alive and _outside_patrol(player.global_position):
+		if awareness == "combat" and _flat(global_position, leash_home) >= leash:
+			_set_awareness("return")
+			goal = post
+		if awareness != "combat":
+			los = false
 	if awareness == "combat":
 		if los and player_alive:
 			known_pos = player.global_position
@@ -1287,7 +1304,7 @@ func _set_awareness(s: String) -> void:
 ## Straight into combat, aimed at `pos` (a sighting, the shooter, a noise up
 ## close); the squad follows.
 func alert(pos: Vector3) -> void:
-	if not aware or not alive:
+	if not aware or not alive or _outside_patrol(pos):
 		return
 	known_pos = pos
 	unseen_t = 0.0
@@ -1309,7 +1326,7 @@ func alert_later(pos: Vector3, delay := SQUAD_ALERT_DELAY) -> void:
 
 ## Go and look at `pos` (a glimpse or a distant noise).
 func investigate(pos: Vector3) -> void:
-	if not aware or not alive or awareness == "combat":
+	if not aware or not alive or awareness == "combat" or _outside_patrol(pos):
 		return
 	known_pos = pos
 	detect = maxf(detect, 0.5)
@@ -1326,6 +1343,7 @@ func hear(pos: Vector3, radius: float) -> void:
 	if not alive or not aware:
 		return
 	var d := global_position.distance_to(pos)
+	radius = minf(radius, watch_radius)
 	if awareness == "dormant":
 		radius *= 0.5
 	if d > radius:
@@ -1378,45 +1396,19 @@ static func _flat(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()
 
 
-func _make_marker() -> void:
-	marker = Label3D.new()
-	marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	marker.no_depth_test = true
-	marker.fixed_size = true
-	marker.pixel_size = 0.0018
-	marker.font_size = 64
-	marker.outline_size = 12
-	marker.position = Vector3.UP * (height + 0.6)
-	marker.visible = false
-	add_child(marker)
-
-
-## Debug detection feedback (the final HUD chevron comes later): a white "?"
-## that firms up as detection fills, yellow while investigating or searching,
-## red "!" in combat.
-func _update_marker() -> void:
-	var key := ""
-	if not alive:
-		key = ""
-	elif awareness == "combat":
-		key = "!"
-	elif awareness in ["investigate", "search"]:
-		key = "?y"
-	elif detect > 0.04:
-		key = "?%d" % int(detect * 5.0)
-	if key == _marker_key:
-		return
-	_marker_key = key
-	marker.visible = key != ""
-	if key == "!":
-		marker.text = "!"
-		marker.modulate = Color(1.0, 0.2, 0.15)
-	elif key == "?y":
-		marker.text = "?"
-		marker.modulate = Color(1.0, 0.8, 0.2)
-	elif key != "":
-		marker.text = "?"
-		marker.modulate = Color(1, 1, 1, 0.35 + 0.65 * detect)
+## The HUD projects cues only for visible enemies. A cloak suppresses
+## both the awareness cue and the focused elite identification.
+func hud_cue() -> String:
+	if not alive or _cloak >= 0.5:
+		return ""
+	if aware:
+		if awareness == "combat":
+			return "combat"
+		if awareness in ["investigate", "search"]:
+			return "search"
+		if detect > 0.04:
+			return "detect"
+	return "elite" if elite != "" else ""
 
 
 func _think(_delta: float, dist: float, to_p: Vector3) -> void:
@@ -1495,17 +1487,19 @@ func _combat(delta: float, dist: float) -> void:
 	match type:
 		"stalker":
 			# Spitter shots on the approach, then the pounce
-			if los and dist > 6.0 and dist < 26.0 and not leaping:
+			if los and dist > 4.5 and dist < 26.0 and not leaping:
 				fire_cd -= delta
 				if fire_cd <= 0.0:
-					fire_cd = randf_range(1.1, 2.0) * Difficulty.v("fire_delay")
+					fire_cd = randf_range(1.6, 2.4) * Difficulty.v("fire_delay")
+					spitter_recovery = 0.45
+					leap_cd = maxf(leap_cd, 0.8)
 					_shoot_bolt(Color(1.0, 0.7, 0.15), 5.0, 48.0)
 			if dist < 1.8 and melee_cd <= 0.0:
 				melee_cd = 1.0
 				_anim_action("melee", 0.35)
 				player.take_damage(18.0 * dmg_mult, "melee", global_position, null)
 				Sfx.play_at(self, "melee", global_position, 0.0)
-			elif los and dist > 3.0 and dist < 9.0 and leap_cd <= 0.0 and is_on_floor():
+			elif los and dist > 3.0 and dist < 7.0 and leap_cd <= 0.0 and is_on_floor():
 				leap_cd = randf_range(2.5, 4.0)
 				var d: Vector3 = (player.global_position - global_position)
 				d.y = 0.0
@@ -1746,17 +1740,6 @@ func _elite_look() -> void:
 	if glow_light != null:
 		glow_light.light_color = ELITE_GOLD
 		glow_light.light_energy = 1.0
-	name_tag = Label3D.new()
-	name_tag.text = elite_name()
-	name_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	name_tag.pixel_size = 0.009
-	name_tag.font_size = 30
-	name_tag.outline_size = 8
-	name_tag.modulate = ELITE_GOLD
-	name_tag.outline_modulate = Color(0.1, 0.05, 0.0, 0.9)
-	name_tag.visibility_range_end = 32.0
-	name_tag.position = Vector3.UP * (height * (SPLIT_SCALE if minion else 1.0) + 0.3)
-	add_child(name_tag)
 	if elite == "cloaked":
 		_cloak_meshes = visual.find_children("*", "GeometryInstance3D", true, false)
 		_cloak = CLOAK_FAR_ALPHA   # starts unseen; fades in up close
@@ -1773,8 +1756,6 @@ func _elite_tick(delta: float, dist: float) -> void:
 			_ward(delta)
 		"cloaked":
 			_cloak_update(delta, dist)
-	if name_tag != null:
-		name_tag.visible = _cloak < 0.5
 
 
 ## Warden: every ally within WARDEN_RANGE m recharges its shield faster while
@@ -1853,8 +1834,6 @@ func cloak_alpha() -> float:
 
 
 func _elite_died() -> void:
-	if name_tag != null:
-		name_tag.visible = false
 	for t in _tethers:
 		(t as Node3D).visible = false
 	_warded.clear()
@@ -2038,8 +2017,6 @@ func _sentry(delta: float, dist: float, to_p: Vector3, player_alive: bool) -> vo
 	if player_alive and awareness == "combat":
 		_sentry_fire(delta, dist, arc)
 	_weak_mat.albedo_color = Color(1.0, 0.25, 0.1) * (3.0 + 1.5 * sin(Time.get_ticks_msec() * 0.006))
-	if marker != null:
-		_update_marker()
 
 
 ## `p` is in front of it, within SENTRY_ARC of its facing.
@@ -2057,9 +2034,9 @@ func _sentry_fire(delta: float, dist: float, arc: bool) -> void:
 			if arc and los:
 				_shoot_bolt(Color(1.0, 0.62, 0.12), 7.0, 44.0)
 		return
-	if los and arc and dist < SENTRY_RANGE:
+	if los and arc and dist < sentry_range:
 		fire_cd -= delta
 		if fire_cd <= 0.0:
 			fire_cd = randf_range(1.6, 2.4) * Difficulty.v("fire_delay")
-			burst_left = 3
+			burst_left = sentry_burst
 			burst_cd = 0.0

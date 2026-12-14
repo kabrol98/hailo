@@ -2,23 +2,22 @@ extends "res://scripts/campaign/objective.gd"
 ## A holdout (design doc "Holdouts"): hold the beacon's interact button for
 ## HOLD_TIME s, then press it again within CONFIRM_TIME s to confirm (the
 ## barriers trap you until the holdout ends), and membrane barriers rise in a
-## ring around it; the wave
-## director (waves.gd) then runs `wave_count` waves whose enemies come in
+## ring around it. The wave director (waves.gd) then runs `wave_count` waves
 ## through breaches in the ring. Survive them all and the barriers drop.
 ##
-## Strength: the first wave is waves.gd's wave 2 x tier + 1, so a tier-1
-## holdout opens like endless wave 3.
+## All campaign beacons supply groups. They give the player eight seconds
+## to prepare and cap simultaneous attackers independently of zone tier.
 ##
 ## The player's death resets it: the wave's enemies vanish and the barriers
 ## drop. Fast travel is blocked while it runs.
 ##
 ## Spec (from the zone script's holdouts()):
-##   {id, title, center: Vector3, radius, waves, breaches, tier, outpost,
+##   {id, title, center: Vector3, radius, groups, breaches, tier, outpost,
 ##    breach_points: [Vector3] (optional: where the waves come in, instead
 ##    of `breaches` spots evenly round the ring; for a yard where the ring
 ##    leaves no room to walk round the building)}
-##    start_wave (optional: open like waves.gd's wave start_wave + 1 instead
-##    of 2 x tier + 1; the Hulk keeps its holdouts short this way)}
+## groups: [[light count, closing type or ""], ...]. Specs without groups
+## retain the old waves/start_wave format for the endless wave director.
 
 signal started(h: Node)
 
@@ -34,6 +33,10 @@ const SEG_LEN := 4.0
 var wave_count := 3
 var breach_count := 4
 var start_wave := -1
+## Each entry names the closing heavy, or "" for a light-only wave.
+## Counts are the light attackers on Normal. Difficulty scales those only.
+var groups: Array = []
+var paced := false
 ## The zone's main installation (spec `capstone`): capturing it pays the
 ## capstone reward and opens routes (campaign._reward()).
 var capstone := false
@@ -62,8 +65,24 @@ func _build(spec: Dictionary) -> void:
 	breach_count = int(spec.get("breaches", 4))
 	breach_points = spec.get("breach_points", [])
 	start_wave = int(spec.get("start_wave", -1))
+	groups = spec.get("groups", [])
+	paced = not groups.is_empty()
+	if paced:
+		wave_count = groups.size()
+		start_wave = 0
 	capstone = bool(spec.get("capstone", false))
 	_beacon()
+
+
+func composition(index: int, size: float) -> Array:
+	var group: Array = groups[index]
+	var result := []
+	for i in maxi(2, roundi(float(group[0]) * size)):
+		result.append("stalker" if i % 2 == 0 else "trooper")
+	result.shuffle()
+	if group[1] != "":
+		result.append(group[1])
+	return result
 
 
 func _beacon() -> void:
@@ -136,7 +155,7 @@ func _physics_process(delta: float) -> void:
 			player.notify("HOLDOUT CANCELLED")
 		return
 	if near and campaign != null:
-		campaign.set_prompt("HOLD E / X · Start holdout: %d waves" % wave_count, _hold / HOLD_TIME)
+		campaign.set_prompt("HOLD E / X · %d waves · %d s prep · barriers" % [wave_count, 8 if paced else 3], _hold / HOLD_TIME)
 	if down:
 		_hold += delta
 		if _hold >= HOLD_TIME:
@@ -156,23 +175,21 @@ func request_start() -> void:
 
 ## Raise the barriers and start the first wave.
 func activate() -> void:
-	if state != "dormant":
+	if state != "dormant" or waves.auto_start or waves.in_wave:
 		return
+	waves.defense = self
 	set_state("active")
 	waves_done = 0
 	_raise_walls()
 	_exclusion = [center, radius]
-	if _has_walls():
-		# enemies outside wait at the barrier. Not without one: a ring with
-		# no walls kept wave enemies spawned just outside it standing still.
-		EnemyScript.exclusions.append(_exclusion)
+	EnemyScript.exclusions.append(_exclusion)
 	_out_t = 0.0
 	_saved_spawns = waves.spawn_points
 	waves.spawn_points = breaches
 	waves.wave = start_wave if start_wave >= 0 else 2 * tier
 	waves.wave_cleared.connect(_on_wave_cleared)
 	waves.auto_start = true
-	waves.intermission = RISE_TIME + 1.0
+	waves.intermission = 8.0 if paced else RISE_TIME + 1.0
 	print("HOLDOUT %s STARTED  waves=%d from wave %d" % [id, wave_count, waves.wave + 1])
 	started.emit(self)
 
@@ -190,6 +207,7 @@ func _on_wave_cleared(_n: int) -> void:
 ## Hand the wave director back and drop the barriers.
 func _stop() -> void:
 	waves.auto_start = false
+	waves.defense = null
 	if waves.wave_cleared.is_connected(_on_wave_cleared):
 		waves.wave_cleared.disconnect(_on_wave_cleared)
 	waves.spawn_points = _saved_spawns
@@ -206,11 +224,6 @@ func _reset() -> void:
 	print("HOLDOUT %s RESET" % id)
 
 
-## Whether this holdout raises barrier walls (event holdouts may not).
-func _has_walls() -> bool:
-	return true
-
-
 ## A wave enemy outside the raised walls (knocked or leapt out, or pushed out
 ## of a spawn by the wall itself) can never get back in, and waits at the
 ## barrier: the wave stalls. Bring it back through the nearest breach.
@@ -218,8 +231,6 @@ func _process(delta: float) -> void:
 	if state != "active" or breaches.is_empty():
 		return
 	_watch_stragglers(delta)
-	if not _has_walls():
-		return
 	_out_t += delta
 	if _out_t < OUTSIDE_CHECK:
 		return
@@ -263,7 +274,7 @@ var _straggle_alive := -1
 
 
 func _watch_stragglers(delta: float) -> void:
-	if waves == null or not waves.in_wave or not waves.to_spawn.is_empty() or waves.alive_count > 2 \
+	if waves == null or not waves.in_wave or (not waves.to_spawn.is_empty() and not waves.waiting_for_finale()) or waves.alive_count > 2 \
 			or waves.alive_count != _straggle_alive:
 		_straggle_t = 0.0
 		_straggle_alive = waves.alive_count if waves != null else -1

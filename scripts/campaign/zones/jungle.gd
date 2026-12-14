@@ -27,7 +27,7 @@ const CRASH_PODS := [Vector3(138, 0, 112), Vector3(100, 0, 126), Vector3(128, 0,
 ## Alarm spores: a howler that reaches one puts its hive on full alert.
 const HIVE_ALARMS := [Vector3(-134, 0, -116), Vector3(-112, 0, -126)]
 const CRASH_ALARMS := [Vector3(134, 0, 104), Vector3(100, 0, 110)]
-const HOLDOUT_R := 22.0
+const HOLDOUT_R := 33.0
 ## Uplink masts, each in a clearing.
 const UPLINK_W := Vector3(-128, 0, 8)
 const UPLINK_E := Vector3(130, 0, -14)
@@ -38,7 +38,7 @@ const NEST_E := Vector3(106, 0, 50)
 const CACHE_W := Vector3(-160, 0, -22)
 const CACHE_NE := Vector3(166, 0, -162)
 const INTEL_LZ := Vector3(12, 0, 158)
-const INTEL_RUINS := Vector3(-104, 0, -100)
+const INTEL_RUINS := Vector3(-112, 0, -71)
 ## The third hive, grown over a spring in the north pocket.
 const SPRING := Vector3(30, 0, -160)
 const SPRING_HEART := Vector3(34, 0, -174)
@@ -84,6 +84,7 @@ func _layout() -> void:
 	_landing_pad()
 	_uplink_masts()
 	_objective_sites()
+	_relay_yard()
 	_apex_arena()
 	_creek()
 	_interior_trees()
@@ -215,7 +216,8 @@ func pois() -> Dictionary:
 func _landing_pad() -> void:
 	var c := LANDING
 	_occupy(Vector2(c.x, c.z), Vector2(10, 10))
-	_box(Vector3(16, 0.2, 16), c + Vector3.UP * 0.1, mats.concrete, Vector3.ZERO, false)
+	_box(Vector3(16, 0.2, 16), c + Vector3.UP * 0.1, Shaders.deck_material(true), Vector3.ZERO, false)
+	FieldKit.new().landing(deco, c)
 	for s in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
 		_light(c + Vector3(s.x * 7.4, 0.35, s.y * 7.4), Color(1.0, 0.55, 0.2), 0.8, 6.0)
 	_sandbag_arc(c, 11.0, -0.6, 0.6, 5)
@@ -246,6 +248,25 @@ func _objective_sites() -> void:
 	for p in [CACHE_W, CACHE_NE, INTEL_LZ, INTEL_RUINS, INTEL_CRASH, INTEL_RELAY, INTEL_SPRING]:
 		_occupy(Vector2(p.x, p.z), Vector2(2.0, 2.0))
 	_occupy(Vector2(RELAY.x, RELAY.z), Vector2(HOLDOUT_R + 2.0, HOLDOUT_R + 2.0))
+
+
+## Two hard flanks and staggered firing positions facing the northern ridge.
+## The south lane remains clear for the logbook and the captured station.
+func _relay_yard() -> void:
+	_lamp_posts([RELAY + Vector3(-10, 0, -9), RELAY + Vector3(10, 0, 11)], Color(1.0, 0.83, 0.59))
+	for side in [-1, 1]:
+		var freight := RELAY + Vector3(side * 13, 0, side * 3)
+		_container(freight, PI * 0.5, mats.metal_dark)
+		if side < 0:
+			_radio_mast(freight + Vector3.UP * 2.6, 16.0, false, mats.metal)
+		for i in 4:
+			_box(Vector3(1.5, 1.05, 0.7), RELAY + Vector3(side * (3.25 + 1.5 * i), 0.52, -8 + side), mats.sandbag)
+		for i in 3:
+			_box(Vector3(1.5, 1.05, 0.7), RELAY + Vector3(side * (6 + 1.5 * i), 0.52, 11), mats.sandbag)
+		for i in 3:
+			var pos := Vector3(side * (5.8 + 1.46 * (i % 2)), 0.72 + 1.45 * floori(i / 2.0), -2)
+			_box(Vector3(1.45, 1.45, 1.45), RELAY + pos, mats.crate)
+		_ammo_cache("human" if side < 0 else "alien", RELAY + Vector3(side * 7, 0, 9))
 
 
 ## The Brood Mother's nest: a flat, open floor for her to move on (bosses
@@ -419,7 +440,9 @@ func hives() -> Array:
 
 
 func holdouts() -> Array:
-	return [{"id": "relay", "title": "Relay Station", "center": RELAY, "radius": HOLDOUT_R, "waves": 3, "breaches": 4,
+	return [{"id": "relay", "title": "Relay Station", "center": RELAY, "radius": HOLDOUT_R,
+		"breaches": 3, "groups": [[5, ""], [7, ""], [9, "bulwark"]],
+		"breach_points": [RELAY + Vector3(-15, 0, -23), RELAY + Vector3(15, 0, -23), RELAY + Vector3(27, 0, 6)],
 		"outpost": {"name": "Relay Station", "at": RELAY + Vector3(0, 0, 6)}}]
 
 
@@ -516,9 +539,6 @@ func spore_fog() -> Array:
 		[Vector3(64, 0, 131), 11.0]]
 
 
-## Scripted events (campaign/events.gd). First Night: the first dusk brings a
-## 3-wave holdout to the Jungle Outpost's courtyard (the wave map), inside
-## barriers between the bunker and the towers.
+## Optional introduction to defense at the home terminal.
 func world_events() -> Dictionary:
-	return {"first_night": {"outpost": "home", "title": "First Night", "center": Vector3(0, 0, 3), "radius": 25.0,
-		"waves": 3, "breaches": 4}}
+	return {"first_night": {"outpost": "home", "title": "First Night", "center": Vector3(0, 0, 3)}}

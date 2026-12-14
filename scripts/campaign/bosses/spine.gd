@@ -63,6 +63,8 @@ const LANCER_EVERY := [40.0, 28.0, 18.0]
 const LANCERS_MAX := 2
 const GROWTH := Color(0.95, 0.25, 0.55)
 
+const Feedback = preload("res://scripts/campaign/bosses/feedback.gd")
+var feedback := Feedback.new()
 var boss_name := BOSS_NAME
 var player: Node3D
 var arena: Node
@@ -151,6 +153,10 @@ func roots_left() -> int:
 
 func armoured() -> bool:
 	return roots_left() > 0
+
+
+func hud_parts() -> Array:
+	return roots
 
 
 func health_frac() -> float:
@@ -306,6 +312,7 @@ func _grow_roots() -> void:
 		add_child(r)
 		r.global_position = base() + ROOT_SPOTS[i]
 		r.destroyed.connect(_on_root_cut)
+		r.damaged.connect(_root_hit.bind(i))
 		roots.append(r)
 
 
@@ -317,6 +324,12 @@ func _grow_core() -> void:
 	core.size = size
 	add_child(core)
 	core.global_position = base() + CORE_SPOT
+
+
+func _root_hit(amount: float, hp: float, i: int) -> void:
+	if not fighting and alive:
+		provoked.emit()
+	feedback.record("root", amount, hp, i)
 
 
 func _on_root_cut(_r: Node) -> void:
@@ -343,6 +356,7 @@ func engage() -> void:
 ## Back to how it started: roots regrown, the core whole and armoured, the
 ## lancers it called gone.
 func reset_fight() -> void:
+	feedback = Feedback.new()
 	if not alive:
 		return
 	fighting = false
@@ -374,6 +388,7 @@ func _player_ok() -> bool:
 
 
 func _physics_process(delta: float) -> void:
+	feedback.tick(delta)
 	if not alive:
 		return
 	if _lash.visible:
@@ -510,7 +525,9 @@ func core_hit(amount: float, hit_pos) -> String:
 	if not fighting:
 		provoked.emit()
 	var armour := armoured()
-	health -= amount * (ARMOUR if armour else 1.0)
+	var dealt := amount * (ARMOUR if armour else 1.0)
+	feedback.record("armour" if armour else "core", dealt, health)
+	health -= dealt
 	var at: Vector3 = hit_pos if hit_pos is Vector3 else core.global_position + Vector3.UP * size
 	if armour:
 		Effects.burst(self, at, Vector3.UP, Color(1.0, 0.9, 0.6), 5, 6.0, 0.25, 0.04)

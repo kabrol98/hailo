@@ -133,6 +133,15 @@ func _reveal_graph() -> void:
 	# the bot walks to a hive's centre and shoots the heart from there
 	var space: PhysicsDirectSpaceState3D = get_viewport().world_3d.direct_space_state
 	for o in camp.objectives.filter(func(o): return o.kind == "hive"):
+		var guards := 0
+		var sentries := 0
+		for sq in o.squads:
+			guards += sq.original.size()
+			for member in sq.original:
+				if member.type == "sentry":
+					sentries += 1
+		_check("%s: no more than 14 guards and one sentry on the approach" % o.id,
+			guards <= 14 and sentries == 1, "%d guards, %d sentries" % [guards, sentries])
 		var h: Node3D = o.heart
 		var from: Vector3 = o.center + Vector3.UP * 1.6
 		var to: Vector3 = h.global_position + Vector3.UP * float(h.size)
@@ -379,6 +388,7 @@ func _rime() -> void:
 	var pl: Node = b.plates[2]
 	var php: float = pl.health
 	pl.take_damage(50.0, "ballistic", player.global_position, null)
+	_check("plate readout", b.feedback.kind == "plate" and b.feedback.amount == 50)
 	_check("plates take full damage", absf((php - pl.health) - 50.0) < 0.01)
 	pl.take_damage(1e6, "ballistic", player.global_position, null)
 	await _secs(0.3)
@@ -387,6 +397,7 @@ func _rime() -> void:
 		and wp.is_in_group("hive_part") and not b.weak_points[0].visible)
 	h0 = b.health
 	wp.take_damage(100.0, "ballistic", player.global_position, null)
+	_check("weak point readout reflects amplified damage", b.feedback.kind == "weak point" and b.feedback.amount == h0 - b.health)
 	_check("a weak point passes double to the body", absf((h0 - b.health) - 100.0 * b.WEAK_MULT) < 0.01, "%.1f" % (h0 - b.health))
 	for p in b.plates.duplicate():
 		if p.alive:

@@ -249,6 +249,7 @@ func _knees() -> void:
 			k.take_damage(1e6, "ballistic", player.global_position, null)
 	await _secs(0.6)
 	_check("three knees broken, still standing", b.knees_left() == 1 and b.mode == "walk" and fin.stage == "legs")
+	_check("destroyed knees stay off the bar after deletion", is_equal_approx(b.health_frac(), 0.625))
 	var last: Node3D = b.knees.filter(func(k): return is_instance_valid(k) and k.alive).front()
 	_check("the marker goes to the open side of the last knee", _flat(fin.center, last.global_position) < 9.0
 		and _flat(fin.center, b.global_position) > _flat(last.global_position, b.global_position)
@@ -258,6 +259,7 @@ func _knees() -> void:
 			k.take_damage(1e6, "ballistic", player.global_position, null)
 	t = await _until(func(): return fin.stage == "pylons", 1.0)
 	_check("four knees broken: it topples", t >= 0.0 and b.mode == "toppled" and b.phase == 1)
+	_check("toppling interrupts the next acid shot", b._spit_cd >= 6.0)
 	_check("its shield pylons rise round the chamber", b.pylons_left() == fin.pylon_spots.size() and b.pylons_left() == 3
 		and b.live_pylons().all(func(p): return p.is_in_group("hive_part")))
 	var res: String = b.take_damage(500.0, "ballistic", player.global_position, null)
@@ -312,6 +314,7 @@ func _shield() -> void:
 		pys[i].take_damage(1e6, "ballistic", player.global_position, null)
 	await _secs(0.3)
 	_check("one pylon left, still shielded", b.mode == "toppled" and b.pylons_left() == 1 and b.armoured())
+	_check("destroyed pylons stay off the bar", is_equal_approx(b.health_frac(), 0.25 + 0.25 / pys.size()) and b.feedback.kind == "pylon")
 	pys[-1].take_damage(1e6, "ballistic", player.global_position, null)
 	var t := await _until(func(): return fin.stage == "overload", 1.0)
 	_check("every pylon down: it's open, and regenerating", t >= 0.0 and b.mode == "exposed" and not b.armoured()
@@ -322,6 +325,7 @@ func _shield() -> void:
 	r0 = b.regen
 	var res: String = b.take_damage(500.0, "ballistic", player.global_position, null)
 	_check("shooting it knocks it back", res == "hit" and b.regen < r0, "%.3f -> %.3f" % [r0, b.regen])
+	_check("actual regeneration removed", b.feedback.kind == "regen" and is_equal_approx(b.feedback.amount, (r0 - b.regen) * 100))
 	_check("the overload switch is up by the heart", fin._switch != null and _flat(fin.center, fin.heart) > 8.0
 		and _flat(fin.center, fin.heart) < fin.hold_r - 2.0)
 
@@ -338,7 +342,7 @@ func _last_stand() -> void:
 	_check("fast travel is blocked", camp.travel_blocked() != "")
 	_check("a supply drop at the switch", fin.caches.size() == 2 and _flat(fin.caches[0].global_position, fin.center) < 3.0)
 	await _secs(RISE_WAIT)
-	_check("the first wave is waves.gd's wave %d" % (fin.start_wave + 1), main.waves.wave == fin.start_wave + 1, "wave %d" % main.waves.wave)
+	_check("the last stand starts with a paced opening wave", main.waves.wave == 1 and main.waves.max_alive == 2, "wave %d" % main.waves.wave)
 	var surged := 0
 	var limit := 240.0
 	var t0 := 0.0
@@ -356,7 +360,7 @@ func _last_stand() -> void:
 	_check("every wave held burns it back", surged >= fin.wave_count - 2, "%d surges" % surged)
 
 
-const RISE_WAIT := 4.0
+const RISE_WAIT := 9.0
 
 
 func _ending() -> void:

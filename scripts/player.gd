@@ -157,7 +157,7 @@ func _ready() -> void:
 	camera = Camera3D.new()
 	camera.fov = BASE_FOV
 	camera.near = 0.03
-	camera.far = 450.0
+	camera.far = 920.0
 	head.add_child(camera)
 	camera.current = true
 	viewmodel = Viewmodel.new()

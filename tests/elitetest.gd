@@ -164,19 +164,19 @@ func _elite_basics() -> void:
 	var plain := _spawn("trooper", pp + Vector3(-6, 0, -20), PI)
 	var e := _spawn("trooper", pp + Vector3(6, 0, -20), PI, "regenerating", main.campaign)
 	await _secs(0.2)
-	_check("an elite carries its modifier and a name tag", e.elite == "regenerating" and e.name_tag != null
-		and e.name_tag.text == "Regenerating Trooper", e.name_tag.text if e.name_tag != null else "no tag")
+	_check("an elite carries its modifier and a HUD identity", e.elite == "regenerating" and e.hud_cue() != ""
+		and e.elite_name() == "Regenerating Trooper", e.elite_name() if e.hud_cue() != "" else "no tag")
 	_check("elites are worth 3x score", e.score_value == plain.score_value * 3, "%d vs %d" % [e.score_value, plain.score_value])
 	var glow: Color = e.skin_mat.get_shader_parameter("glow")
 	_check("elites have gold veins", glow.is_equal_approx(EnemyScript.ELITE_GOLD)
-		and e.glow_mat.albedo_color.is_equal_approx(EnemyScript.ELITE_GOLD * 3.0) and plain.name_tag == null)
+		and e.glow_mat.albedo_color.is_equal_approx(EnemyScript.ELITE_GOLD * 3.0) and plain.elite == "")
 	plain.make_elite("volatile")
-	_check("make_elite also works on an enemy already in the world", plain.elite == "volatile" and plain.name_tag != null
-		and plain.name_tag.text == "Volatile Trooper")
+	_check("make_elite also works on an enemy already in the world", plain.elite == "volatile" and plain.hud_cue() != ""
+		and plain.elite_name() == "Volatile Trooper")
 	e.make_elite("cloaked")
 	_check("an elite keeps its one modifier", e.elite == "regenerating")
 	var bogus := _spawn("stalker", pp + Vector3(0, 0, -24), PI, "glittering")
-	_check("an unknown modifier is ignored", bogus.elite == "" and bogus.name_tag == null)
+	_check("an unknown modifier is ignored", bogus.elite == "" and bogus.hud_cue() == "")
 	# salvage: the director pays 3x for an elite
 	var camp: Node = main.campaign
 	main.director.add_extra(e)
@@ -268,11 +268,11 @@ func _cloaked() -> void:
 	var e := _spawn("trooper", pp + Vector3(0, 0, -28), 0.0, "cloaked")
 	await _secs(1.0)
 	var far_a: float = e.cloak_alpha()
-	_check("a cloaked elite is nearly invisible beyond 15 m", far_a > 0.8 and not e.name_tag.visible, "transparency %.2f" % far_a)
+	_check("a cloaked elite is nearly invisible beyond 15 m", far_a > 0.8 and e.hud_cue() == "", "transparency %.2f" % far_a)
 	e.global_position = _ground(pp + Vector3(0, 0, -8)) + Vector3.UP * 0.3
 	e.post = _ground(pp + Vector3(0, 0, -8))
 	await _secs(1.0)
-	_check("it shows up close", e.cloak_alpha() < 0.1 and e.name_tag.visible, "transparency %.2f" % e.cloak_alpha())
+	_check("it shows up close", e.cloak_alpha() < 0.1 and e.hud_cue() != "", "transparency %.2f" % e.cloak_alpha())
 	e.global_position = _ground(pp + Vector3(0, 0, -28)) + Vector3.UP * 0.3
 	e.post = _ground(pp + Vector3(0, 0, -28))
 	await _secs(1.0)

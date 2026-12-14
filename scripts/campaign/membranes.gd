@@ -371,6 +371,7 @@ static func _flat(p: Vector3, q: Vector3) -> float:
 ## damage like a hive growth (the bot shoots it, "hive_part"); a shielded one
 ## (a sealed gate) shrugs it off.
 class Pylon extends StaticBody3D:
+	signal damaged(amount: float, hp: float)
 	signal destroyed(p: Node)
 	const Fx = preload("res://scripts/effects.gd")
 	const Snd = preload("res://scripts/sfx.gd")
@@ -518,6 +519,7 @@ class Pylon extends StaticBody3D:
 				Fx.burst(self, at, Vector3.UP, Color(0.6, 0.85, 1.0), 6, 5.0, 0.25, 0.04)
 				Snd.play_at(self, "shield_hit", at, -6.0, 0.8)
 			return "armour"
+		damaged.emit(amount, health)
 		health -= amount
 		_flash = 0.08
 		Fx.burst(self, at, Vector3.UP, Color(1.0, 0.3, 0.75), 4, 4.0, 0.3, 0.06)

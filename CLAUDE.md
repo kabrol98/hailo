@@ -7,8 +7,9 @@ test mode").
 
 Project skills (`.claude/skills/`): **add-level** (building a map end to end),
 **verify-change** (which checks to run for which change, and landing),
-**perf-investigation** (benchmarking with `tools/bench.sh`) and **add-zone**
-(building a campaign zone).
+**perf-investigation** (benchmarking with `tools/bench.sh`), **add-zone**
+(building a campaign zone) and **rebalance** (damage-enabled campaign runs,
+encounter tuning and regression checks across zones).
 
 ## First thing in a fresh worktree
 

@@ -78,7 +78,10 @@ shipped id.
   - Use `_m()` and `_patrol()` like the jungle does.
   - Garrison sizes by tier follow "Hives (clear the base)".
 - `hives()`: `{id, title, center, radius, heart, pods, squads, alarms?, outpost: {name, at}}`.
-- `holdouts()`: `{id, title, center, radius, waves, breaches, capstone?, outpost}`.
+- `holdouts()`: `{id, title, center, radius, groups, breaches, capstone?, outpost}`.
+  Each group is `[light_count, closing_enemy]`. Use an empty string for no
+  closer, otherwise `"lancer"` or `"bulwark"`. Open with at most six lights.
+  Run the **rebalance** skill for a damage-enabled playthrough.
   - The zone's main installation is the one with `capstone: true` and 5 waves.
     Capturing it opens routes and pays the capstone reward.
 - `uplinks()`: `{id, title, center, revealed, reveals, approaches}`.
@@ -106,8 +109,8 @@ shipped id.
   (the Hulk, membranes.gd). A new hazard goes in its own script under
   hazards.gd, set up when the zone has its hook, and multiplies enemy sight
   through `hazards.weather_sight()` rather than touching the director.
-- `world_events()`: overrides for events.gd (First Night on or off,
-  `counterattack_start_wave`). The Hulk turns the First Night off.
+- `world_events()`: optional First Night outpost and location for events.gd.
+  Territorial raids run separately from holdout waves.
 - `outposts()`: held from the start, normally just the landing zone.
   - Give it `"pad": true` so dropship flights leave from it.
 - `pois()`: named spots every enemy size must reach (zonetest), and `--at=` targets.
@@ -147,11 +150,13 @@ shipped id.
 
 - Garrison sizes per tier: the design's "Hives" table (tier 1: 10 to 14). The
   first hive a player meets is the onboarding fight; keep it at the low end.
-- Hive pods scale with the difficulty's wave size (`hive.pod_max()`).
-- A no-godmode bot is a weak proxy for a player: it dies around wave 3-4 of
-  wave mode on normal. Check that a zone completes on easy without godmode
-  (`--autotest --zone=<id> --difficulty=easy`), and compare deaths per
-  objective on normal across zones rather than expecting a clear.
+- Easy and Normal cap live pod reinforcements at two. Above tier one,
+  hives stagger their reserves. Use `guard_watch` in metres to keep a
+  neighboring route clear of a crowded perimeter.
+- Use the **rebalance** skill to check a fresh start on Normal. Compare
+  repeated deaths by location, active fight and tracked destination.
+  Investigate incomplete routes and repeat noisy outcomes. The bot has
+  limited tactics and enters without upgrades from previous zones.
 
 ## Known traps
 

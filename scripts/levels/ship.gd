@@ -678,8 +678,9 @@ func _hq() -> void:
 	var b := {"z": HQ_Z, "hx": hx, "hz": hz, "h": h, "t": t, "mat": c, "door": door, "side_door": 2.4}
 	_occupy(Vector2(0, HQ_Z), Vector2(hx + 2, hz + 2))
 	var top := _shell(b)
+	FieldKit.new().station(deco, b, "ship")
 	# tread-plate floor
-	_box(Vector3(hx * 2, 0.1, hz * 2), Vector3(0, 0.05, HQ_Z), mats.grate, Vector3.ZERO, false)
+	_box(Vector3(hx * 2, 0.1, hz * 2), Vector3(0, 0.05, HQ_Z), Shaders.deck_material(), Vector3.ZERO, false)
 	# prefab panel joints on the outside
 	for i in 7:
 		var x := -hx + 0.2 + i * (hx * 2 - 0.4) / 6.0

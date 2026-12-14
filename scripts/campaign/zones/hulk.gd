@@ -390,7 +390,8 @@ func _great_ribs() -> void:
 func _landing_pad() -> void:
 	var c := LANDING
 	_occupy(Vector2(c.x, c.z), Vector2(10, 10))
-	_box(Vector3(16, 0.2, 16), c + Vector3.UP * 0.1, mats.concrete, Vector3.ZERO, false)
+	_box(Vector3(16, 0.2, 16), c + Vector3.UP * 0.1, Shaders.deck_material(true), Vector3.ZERO, false)
+	FieldKit.new().landing(deco, c)
 	for s in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
 		_light(c + Vector3(s.x * 7.4, 0.35, s.y * 7.4), Color(1.0, 0.55, 0.2), 0.8, 6.0)
 	_sandbag_arc(c, 11.0, PI - 0.6, PI + 0.6, 5)
@@ -901,7 +902,8 @@ func hives() -> Array:
 
 ## The forward base: the wave map's base, overrun. Holding it takes it back.
 func holdouts() -> Array:
-	return [{"id": "base", "title": "Forward Base", "center": HOLD, "radius": HOLD_R, "waves": 3, "breaches": 4, "start_wave": 2,
+	return [{"id": "base", "title": "Forward Base", "center": HOLD, "radius": HOLD_R, "breaches": 4,
+		"groups": [[5, ""], [7, "bulwark"], [8, "lancer"]],
 		"outpost": {"name": "Forward Base", "at": FWD}}]
 
 
@@ -964,7 +966,8 @@ func apex() -> Dictionary:
 		"script": "res://scripts/campaign/finale.gd", "revealed": true,
 		"requires": ["hive.ruins", "hive.bulkhead", "hive.spine", "uplink.west", "uplink.east", "holdout.base"],
 		"gates": ["heart_1", "heart_2", "heart_3"], "entry": Vector3(0, 0, -50),
-		"path_r": COLOSSUS_R, "hold_r": HEART_HOLD_R, "waves": 7, "breaches": 4, "start_wave": 0,
+		"path_r": COLOSSUS_R, "hold_r": HEART_HOLD_R, "breaches": 4,
+		"groups": [[5, ""], [6, ""], [6, "bulwark"], [7, ""], [7, "lancer"], [8, ""], [9, "bulwark"]],
 		"pylons": [HEART + Vector3(sin(1.0) * 36.0, 0, cos(1.0) * 36.0), HEART + Vector3(sin(3.1) * 36.0, 0, cos(3.1) * 36.0),
 			HEART + Vector3(sin(5.2) * 36.0, 0, cos(5.2) * 36.0)]}
 
@@ -1003,10 +1006,3 @@ func blight_pockets() -> Array:
 ## Acid pools (campaign/membranes.gd): [centre, radius].
 func acid_pools() -> Array:
 	return acid
-
-
-## No First Night here: the Hulk's nights bring counterattacks, hunts and
-## pods. A counterattack opens at wave 5, not at 2 x threat (wave 11 at
-## threat 5, bigger than the finale's last stand).
-func world_events() -> Dictionary:
-	return {"counterattack_start_wave": 4}

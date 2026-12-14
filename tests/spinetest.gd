@@ -173,6 +173,7 @@ func _start_and_armour() -> void:
 	_check("armoured: the core takes a tenth while roots live", absf((h0 - b.health) - 100.0 * b.ARMOUR) < 0.01 and res == "armour",
 		"%.1f damage, '%s'" % [h0 - b.health, res])
 	b.roots[0].take_damage(1e6, "ballistic", player.global_position, null)
+	_check("root readout", b.feedback.kind == "root" and b.feedback.broken)
 	await _secs(0.2)
 	_check("a root cut: the bot goes up to floor 2", b.roots_left() == 2 and absf(apex.bot_target().y - _floor(2).y) < 0.1)
 	_check("the step text counts the roots", apex.step_text() == "Cut the roots: 2 left", apex.step_text())

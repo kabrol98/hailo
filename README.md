@@ -143,7 +143,15 @@ glow, and the hit flash. That's what makes the two robot packs look like one
 faction. The four alien weapons are procedural (veined, glowing organic
 guns), and so are palms and all buildings.
 
-Assets are **not stored in git**. Instead:
+Station decks and landing pads use a custom panel surface. Jungle grass
+and city lawns have a layer of windblown blades near the camera. The grass
+density and wind settings control this layer, including in procedural mode.
+The two detail maps in `assets/surfaces/` ship with the game. To regenerate
+them, run `godot --headless --script tools/bake_surfaces.gd` and reimport.
+Keep mipmaps enabled and alpha border repair off. The deck's alpha channel
+stores exposed metal.
+
+The optional third-party packs are downloaded separately.
 
 - `assets/manifest.json` (committed) pins each pack's URL, SHA-256, size,
   author and license.
@@ -176,24 +184,30 @@ custom models or audio) to LFS once they add up to tens of megabytes.
 
 ## Settings & graphics
 
-On first launch the game reads your chip and picks a preset: **High** for an
-M1/M2/M3 Pro or a base M4, **Ultra** for an M4 Pro/Max or M2/M3 Max, otherwise
-**Medium**. You can change it anytime from the home screen or the pause menu.
-Every option saves to `user://settings.cfg`.
+On first launch the game recommends **High** on M1–M4 Pro, M1 Max and
+base M4, **Ultra** on M2–M4 Max, Ultra chips and M5, and **Medium** elsewhere.
+Change it from the home screen or the pause menu. Every option saves to
+`user://settings.cfg`. A saved named preset follows its current definition.
+Custom settings keep their individual values.
 
-| Preset | Main differences | Aimed at |
+| Preset | Lighting and vegetation | 3D rendering |
 |---|---|---|
-| Low | Low shadows, no SSAO/volumetric fog, 35% grass, 67% render scale + FSR 1, FXAA | Base M1 / Air |
-| Medium | Medium shadows, SSAO, 70% grass, 80% scale + FSR 1, SMAA | Base M2/M3 |
-| High | High soft shadows, SSAO, screen-space reflections, volumetric fog, 100% grass, 85% scale + FSR 1, SMAA | M1 Pro laptop |
-| Ultra | Ultra shadows, SSAO + SSIL, reflections, SDFGI global illumination, high-res volumetric fog, 160% grass, native res, TAA | M4 Pro Mac mini |
+| Low | Low shadows, no SSAO or volumetric fog, 35% grass | 67%, 1.4 MP target, FSR 1, FXAA |
+| Medium | Medium shadows, SSAO, 70% grass | 80%, 2.1 MP target, FSR 1, SMAA |
+| High | High shadows, SSAO, volumetric fog, 100% grass | 90%, 3 MP target, FSR 1, SMAA |
+| Ultra | Fine detail, ultra shadows, SSAO, SSIL, reflections, SDFGI, high-res volumetric fog, 160% grass | Native resolution, TAA |
 
-Each option can also be set by hand: shadows, SSAO, SSIL, screen-space
-reflections, SDFGI, volumetric fog, glow, grass density, wind animation,
-decals, render scale, upscaler (bilinear / FSR 1 / FSR 2 / MetalFX Spatial /
-MetalFX Temporal), anti-aliasing (FXAA / SMAA / MSAA / TAA), FPS cap, V-Sync,
-fullscreen and an FPS counter. **Render scale** is the main performance
-setting on Retina displays. Turn on *Show FPS counter* to compare.
+**Render scale** sets the desired 3D resolution. On larger displays the
+**3D resolution limit** reduces the scale further, down to a floor of 50%.
+For example, High renders at 1728×972 on a 1920×1080 display and 2304×1296
+on a 3840×2160 display. The HUD and menus stay at display resolution.
+Choose **Unlimited** to use the scale alone. **Fine detail** keeps more
+mesh detail in the distance and uses full-resolution ambient occlusion when
+SSAO is on. Screen-space reflections can be turned on independently.
+
+You can also adjust shadow quality, indirect lighting, fog, glow, grass
+density, wind, decals, upscaling, anti-aliasing, the frame cap, V-Sync and
+fullscreen mode. Turn on *Show FPS counter* to compare.
 
 **MetalFX** is Apple's own upscaler, and Godot 4.7 renders through Metal on
 Macs. MetalFX Temporal also anti-aliases, like FSR 2. On a machine without
@@ -282,6 +296,8 @@ weapon), then switch and finish with a human gun.
 ### Ammo caches
 
 The single infinite supply cache has been replaced by two limited ones:
+
+Looking at a nearby cache shows its family and remaining refills in the HUD.
 
 - **Human ammo cache** (crate by the bunker's east wall). It refills human
   magazines and reserves, the Arc Caster's battery and frags (to 3).
@@ -372,13 +388,16 @@ finale.
   and the Hulk all four keys.
 - **Difficulty** is chosen when the campaign starts and can be changed at a
   terminal. The table above applies, plus salvage (1.25x on Easy), the chance
-  of a night counterattack on an outpost (15/25/35/45%), whether an
+  of a night raid (15/25/35/45% times the fraction of hives left), whether an
   undefended outpost can fall, and how many enemies a hive's pods keep alive
-  at full alert (3/4/5/6). A completion counts at the easiest difficulty you
+  at full alert (2/2/5/6). A completion counts at the easiest difficulty you
   played on.
-- A hive resets if you die inside it (kills stand if you just leave). Kill its
-  howlers before they reach an alarm spore to keep it from going on full
-  alert.
+- **Hives.** On Easy and Normal, defeated guards, broken growths and damage
+  to the heart survive death. Larger hives outside Jungle call in reserves
+  one squad at a time. Pushing through the perimeter can still alert several
+  groups by sight or sound. On Hard and Nightmare the garrison mobilizes
+  together and the hive resets on death. Stop howlers before they reach an
+  alarm spore to keep the hive off full alert.
 
 ### Levels
 
@@ -422,7 +441,7 @@ To add a level:
    Set `cover_color` (what creeps up walls: moss, sand...) and `level_seed`
    in `_init()`. `scripts/levels/desert.gd` is a compact example.
 2. Add an entry to `LEVELS` and its id to `ORDER` in `scripts/levels.gd`. The
-   entry holds the name and text, the menu camera orbit, the card camera, and
+   entry holds the name and text, the QA camera orbit, the card camera, and
    any atmosphere overrides: per time of day (or `"*"` for all), any key of
    `TOD` in `scripts/atmosphere.gd`, such as fog colour or the sun, plus
    `pollen_color` / `firefly_color` to recolour the drifting motes.
@@ -431,7 +450,8 @@ To add a level:
    `--headless`). To try framings without editing the entry, add
    `--card-shot=x,y,z,tx,ty,tz`, `--card-tod=day|dusk|night` and
    `--card-out=/tmp/try.jpg`. Until a card is rendered, the mission screen
-   shows a gradient in the entry's `card_colors`.
+   shows a gradient in the entry's `card_colors`. The home camera moves on a
+   short arc around the card shot. Keep its foreground clear on both sides.
 4. Run the game once in the editor (or `godot --headless --import`) so the
    JPEG gets its `.import` file, and commit both.
 5. Check the enemies can get in: `godot --headless -- --navtest --level=<id>`
@@ -563,6 +583,8 @@ install.sh           curl | bash installer for the release builds
 export_presets.cfg   macOS (arm64) export preset
 .github/workflows/release.yml  builds + attaches the app on each release
 scripts/arena.gd     shared level builder: terrain, navmesh bake, materials, outpost props, building kit
+scripts/field_kit.gd  batched meshes for outposts, freight, the landing pad and convoy
+scripts/horizon.gd   distant ridgelines, city skyline and broken hull spires
 scripts/levels.gd    level registry (names, card images, menu camera, atmosphere overrides)
 scripts/levels/jungle.gd  the Jungle Outpost level
 scripts/levels/desert.gd  the Desert Relay level
@@ -611,12 +633,18 @@ scripts/campaign/escort.gd    escort: a vehicle down a road, waits for the playe
 scripts/campaign/cold.gd      Frost's cold (slower shields away from heat at night) and blizzards
 scripts/campaign/clock.gd     40-minute day/night clock (drives atmosphere.apply_clock)
 scripts/campaign/save.gd      campaign save (user://campaign.cfg + .bak, versioned)
-scripts/campaign/campaign_hud.gd  compass, clock, prompts, radio lines, fades
+scripts/hud_layer.gd             shared HUD scaling and native-resolution type
+scripts/campaign/campaign_hud.gd  compass, boss vitals, clock, prompts, radio lines, fades
+scripts/campaign/bosses/feedback.gd  confirmed damage and part breaks
+scripts/campaign/field_screen.gd  responsive layout for campaign screens
+scripts/campaign/campaign_map.gd, relief.gdshader  terrain, trails, markers and navigation
+scripts/campaign/terminal.gd      loadout, upgrade catalogue, waiting and flights
 scripts/campaign/campaign_ui.gd   campaign menu, map screen, outpost terminal, campaign log (for ui.gd)
 scripts/campaign/progression.gd   the catalogue (costs, zone gates, effects), stash, loadout, mods
 scripts/campaign/gadgets.gd       gadgets (motion sensor, dash, shield dome, sentry turret, grapple-dash), Shatter Core, med-injector
 scripts/campaign/dome.gd, turret.gd  the shield dome and sentry turret those gadgets deploy
 scripts/campaign/fire.gd      burns and the incendiary grenade's burning area (Incinerator, incendiary)
+scripts/campaign/raid.gd      raiding party, route, interception and occupation
 scripts/campaign/events.gd    world events: First Night, counterattacks (outposts fall), pod drops, night hunts, patrols at dawn, threat/adaptation
 scripts/campaign/blight.gd    blight per pocket: shield bonus, ground veins, spores, map overlay
 scripts/campaign/hazards.gd   biome hazards: the jungle's spore fog (halves sight both ways); Frost's cold and blizzards; Meridian's (city_hazards.gd) (cold.gd)
@@ -888,11 +916,15 @@ points (`zone.pois()`; `_` for spaces, as in `--at=hive_approach`),
 tracks (and reveals) an objective (`--track=hive.ruins`), `--clock=<0..1>`
 sets the time of day (0 day, 0.5 dusk, 0.6 night, 0.9 dawn),
 `--clock-scale=<n>` speeds the clock up and `--campaign-save=<path>` uses
-another save file. In a zone, M / View opens the map (fast travel, tracking)
-and N / D-pad down cycles the tracked objective. Objectives and kills pay
+another save file. In a zone, M / View opens the map. Zoom with the wheel
+or LB / RB and pan by dragging or using the right stick. Select an objective
+on the map or in the list to track it. Selecting a travel marker focuses its
+destination in the list so you can confirm before leaving. N / D-pad down
+cycles the tracked objective during play. Objectives and kills pay
 salvage (carried until you visit an outpost, dropped in a case where you die)
 and Thorn cores; hold E / X at an outpost terminal for the loadout (stash
-weapons, mods, gadget, grenade type), upgrades and waiting. Z / D-pad right
+weapons, mods, gadget, grenade type), upgrades, waiting and flights.
+Use LB / RB to switch tabs. Equip & refill applies the draft loadout. Z / D-pad right
 uses the gadget, H / D-pad left a med-injector. The bot buys upgrades at each
 outpost visit (`CAMPAIGN bot bought` lines).
 Later-zone items work already (the terminal sells them once their zone is
@@ -914,14 +946,48 @@ respawns when it dies, and the `AUTOTEST DONE` line adds `objectives=`,
 again from just before the first dusk as `campaign-night-jungle`, and from
 nightfall with every event certain as `campaign-events-jungle`);
 `CAMPAIGN objectives=` lines report progress.
-World events (`scripts/campaign/events.gd`) run off the clock: the first dusk
-brings the First Night (a 3-wave holdout in the Jungle Outpost's courtyard,
-once); each night a counterattack may hit a captured outpost (90 s warning,
-then 2 or 3 waves if you're there; undefended ones fall after the
-difficulty's number of failures, until you kill the squad holding them); seed
-pods drop by day or night (destroy within 5 min for cores, or they grow into
-small hives at dawn); some nights a pack of elites hunts round an outpost;
-patrols respawn at dawn. Blight covers each pocket until its hive is cleared
+
+The CI campaigns use `--godmode` for route coverage. The
+[rebalance skill](.claude/skills/rebalance/SKILL.md) runs the bot with
+damage enabled and an isolated user directory for each zone.
+
+```bash
+python3 .claude/skills/rebalance/scripts/run.py                  # every zone, Normal
+python3 .claude/skills/rebalance/scripts/run.py --scenario holdout desert frost
+python3 .claude/skills/rebalance/scripts/run.py --scenario night jungle
+python3 .claude/skills/rebalance/scripts/run.py --scenario raid meridian
+```
+
+Check the printed folder in `build/rebalance/` for logs. Read the active
+encounter and death location alongside the tracked destination. Runs start
+fresh in each zone. The route, combat decisions and events can vary.
+
+**Campaign defense and raids**
+
+- Confirm at a beacon to seal the yard. You have eight seconds to take
+  cover. Up to two wave attackers enter at once in the first wave and
+  three thereafter. A closing heavy waits for the light enemies to fall.
+  There are twelve seconds to regroup between waves.
+- On Normal the northern Jungle Relay sends 5, 7 and 10 enemies. Desert
+  Relay and Frost Array have five waves each. Meridian has two in Mercer
+  Park and three at Precinct 14. The Hulk has three at Forward Base and
+  seven at the Reactor Heart. Each defense has its own composition.
+- In Jungle, First Night is optional until dawn. Choose **Defense → Volunteer** at
+  the home terminal to intercept three scouts. There are no barriers.
+  Skip, withdraw or die and the garrison takes over without losing the base.
+- Later nights can bring a raid from a surviving hive. The map shows
+  the attackers and their route. Intercept them, clear the source hive
+  or defend at the outpost. The garrison can handle two survivors. More
+  attackers have to stay inside the perimeter to capture it. Fighting
+  alongside the garrison slows capture. A major objective pauses the raid.
+- A lost defense damages a captured outpost. On Normal a second loss
+  cuts travel and supplies until you clear the occupying squad. Winning
+  a defense repairs the damage. Spend 150 banked salvage in **Defense**
+  at a vulnerable outpost to cover one loss. Starting bases never fall.
+
+Seed pods drop by day or night. Destroy them within five minutes for cores,
+or they grow into small hives at dawn. Some nights a pack of elites hunts
+around an outpost. Patrols respawn at dawn. Blight covers each pocket until its hive is cleared
 (Thorn shields recharge 25% faster in it; veins, spores, a map overlay), and
 spore fog in the creek bed halves sight for both sides. Dev flags:
 `--threat=<n>` overrides the threat level, `--event-odds=<0..1>` sets the
@@ -948,21 +1014,22 @@ band first) and lancers climb in above you; it drops the Meridian key and
 unlocks the grapple. An apex boss with `bot_resupply()` (the Spine: the cache
 at the tower's foot) sends the bot there when it runs dry mid-fight, so the
 fight doesn't reset. A zone entry's `"atmosphere"` overrides its level's
-(Meridian thins the city smog for 400 m), and a zone with `render_map()`
-draws its own map image. The bake reads a building's collider as surfaces,
+(Meridian thins the city smog for 400 m). The map uses the terrain height,
+path and wetness grids. Meridian supplies the street masks and solid lots. The bake reads a building's collider as surfaces,
 so the ground inside each block came out as a navmesh island; Meridian drops
 islands under 2500 m² (`NAV_ISLAND`) and keeps its roofs joined up by ramps.
 A holdout's breaches move round its ring until enemies can walk in from them
-without leaving it, and event squads' posts and a counterattack's breaches
-stay on the navmesh (by the outer ring, half of a circle is buildings).
+without leaving it, and event squads' posts stay on the navmesh (by the outer ring, half of a circle is buildings).
 Pods release onto the navmesh at its height, not inside a wreck or under a
 rise in the ground. In a zone the bot steps back from a heart or pod inside
 7 m and shoots it, rather than strafing round it at arm's length and clubbing.
 Zone enemies have awareness: they guard and patrol, notice you by sight (a
 110° cone to 35 m, shorter at night unless your flashlight is on, slower
 against a crouching player and slower again in undergrowth), by noise (shots,
-blasts) and by damage, show a `?` / `!` marker, search when they lose you and
-walk back to their posts. Squads spawn within 150 m of the player and despawn
+blasts) and by damage, search when they lose you and walk back to their posts.
+Visible enemies show a small detection arc, then a short combat chevron.
+Stalkers slow briefly to fire on approach and stop pursuing beyond their
+patrol boundary even with a clear view of the player. Squads spawn within 150 m of the player and despawn
 past 170 m; survivors keep their health. A holdout's beacon asks for a second
 press before the barriers trap you. A zone build prints per-chunk costs
 (`Zone chunks:`) and zonetest times one chunk's navmesh bake (`CHUNK nav`).
@@ -970,18 +1037,23 @@ press before the barriers trap you. A zone build prints per-chunk costs
 and `HIVE` / `HOLDOUT` / `APEX` lines.
 Apex hunt: the jungle's boss, the Brood Mother, sleeps in a clearing in the
 south-west (`--at=apex_approach` starts outside it, `--at=apex` inside); the
-Temple Recorder reveals it. Walking in starts the fight (the boss bar shows at
-the bottom of the screen and fast travel is off); walking 80 m out or dying
-resets her. Her four egg sacs birth stalker pairs and keep her armoured (the
-body takes a tenth of the damage) until they burst; at 50% she charges, at
-25% she spits acid pools. The kill pays the jungle key, 10 cores and the Brood
+Temple Recorder reveals it. Walking in starts the fight and disables fast travel.
+Walking 80 m out or dying resets her. The boss panel replaces the compass
+and shows body health, phase boundaries and the remaining health of each part.
+A short readout below the reticle shows the actual damage or a blocked hit.
+Her four egg sacs birth Stalker pairs. On Normal she has 1,600 HP and each
+sac has 150 HP. On Easy and Normal each intact sac absorbs 20% of body damage.
+Hard and Nightmare retain 90% reduction until all four burst. She charges
+at 50% and spits acid pools at 25%. The kill pays the jungle key, 10 cores and the Brood
 Launcher (an alien battery weapon whose spores stick to what they hit and
-burst 1.5 s later), dropped on the spot. `tools/test.sh` runs `apextest-<zone>`
-for every zone with an `apex()`. Wave mode is unchanged: its enemies start in
-combat and always know where you are.
+burst 1.5 s later), dropped on the spot. `tools/test.sh` runs `apextest-jungle` and
+the later zones check their bosses in their own suites. The jungle
+`fieldtest` covers map and terminal interactions. Add
+`--field-shots=<absolute directory>` to a windowed `--test=fieldtest` run
+to capture the screens and that zone’s boss. Wave enemies start in combat and always know where you are.
 Zones also have elites, howlers and sentries (`scripts/enemy.gd`). An elite
 is an ordinary enemy with one modifier (regenerating, warden, splitter,
-cloaked, volatile or reflective), gold veins and a name tag, worth 3x score
+cloaked, volatile or reflective), gold veins and a HUD name when centred, worth 3x score
 and salvage. Squads roll them from the threat tier (none at tier 1, 3% at 2,
 6% at 3, 10% at 4, 14% at 5), a squad member spec can force one
 (`"elite": "warden"`), a hive from tier 3 always has one, and the choice is
@@ -1068,9 +1140,7 @@ time, completion, difficulty, kills, deaths and a verdict). Leaving the
 chamber or dying resets the fight; the gates stay open. `colossustest-hulk`
 and `gatetest-hulk` (`tools/test.sh`) test both; `campaign-loop-hulk` plays
 it through to the ending (within an hour of game time, not the other zones'
-40 minutes). Its counterattacks open at wave 5 (`world_events()`
-`counterattack_start_wave`), not at 2 x threat: wave 11 at threat 5 outgrew
-the finale's last stand.
+40 minutes).
 
 `--test=<name>[,<name>...]` runs tests/<name>.gd (one after another); `--test=leveltest [--level=<id>]` checks each level's registry entry, layout, navmesh bakes and that the biggest enemies fit along every spawn path on the navmesh they use.
 

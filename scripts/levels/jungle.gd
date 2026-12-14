@@ -121,8 +121,9 @@ func _bunker() -> void:
 		"roof_overhang": 0.0, "parapet_t": 0.4, "parapet_off": 0.1, "parapet_margin": 0.3}
 	_occupy(Vector2(0, -7), Vector2(13, 13))
 	var top := _shell(b)
+	FieldKit.new().station(deco, b, "jungle")
 	# floor slab
-	_box(Vector3(16.0, 0.12, 12.0), Vector3(0, 0.06, cz), mats.concrete, Vector3.ZERO, false)
+	_box(Vector3(16.0, 0.12, 12.0), Vector3(0, 0.06, cz), Shaders.deck_material(), Vector3.ZERO, false)
 	_parapet(b, top, 2.7, 6.7)
 	_roof_ramp(b, 5.0, top, mats.metal)
 	_box(Vector3(1.3, 1.3, 1.3), Vector3(-6.2, 0.65, cz - 4.2), mats.crate)
@@ -157,6 +158,7 @@ func _courtyard_cover() -> void:
 	for i in 2:
 		var tp := Vector3(16, 1.3, -4 + i * 3.2)
 		_cyl(1.2, 4.0, tp, mats.olive, true, Vector3(PI / 2, 0, 0))
+	FieldKit.new().reservoir(deco, Vector3(16, 1.3, -2.4))
 	_box(Vector3(2.0, 1.6, 1.4), Vector3(18.5, 0.8, 4.5), mats.metal_dark)
 	_light(Vector3(18.5, 1.9, 4.5), Color(0.6, 1.0, 0.6), 0.6, 4.0)
 	_occupy(Vector2(17, 0), Vector2(3.5, 6))
@@ -212,7 +214,16 @@ func _crash_site(base := Vector3(29, 0, 27), yaw := 0.55) -> void:
 	_occupy(Vector2(base.x, base.z), Vector2(11, 9))
 	var b := Basis(Vector3.UP, yaw)
 	_deco_mesh(m_cyl, mats.scorch, base + Vector3(0, 0.02, 0), Vector3(10, 0.02, 8), Vector3.ZERO, null, false)
-	_box(Vector3(5.5, 4.0, 13.0), base + b * Vector3(0, 1.4, 0), mats.metal, Vector3(0, yaw, 0.12))
+	var fuselage := _box(Vector3(5.5, 4.0, 13.0), base + b * Vector3(0, 1.4, 0), mats.metal, Vector3(0, yaw, 0.12))
+	for s in [-1, 1]:
+		for k in 6:
+			var z := k*2.15 - 5.35
+			_box(Vector3(0.09,3.9,0.18),Vector3(s*2.77,0,z),mats.metal_dark,Vector3.ZERO,false,fuselage)
+			_box(Vector3(0.08,0.69,1.15),Vector3(s*2.78,0.85,z+0.75),mats.scorch,Vector3.ZERO,false,fuselage)
+			_box(Vector3(0.08,0.07,0.48),Vector3(s*2.82,0.56,z+0.75),mats.lamp,Vector3.ZERO,false,fuselage)
+	_box(Vector3(4.5,3.4,0.16),Vector3(0,0,6.52),mats.metal_dark,Vector3.ZERO,false,fuselage)
+	for k in 8:
+		_box(Vector3(3.9,0.24,0.085),Vector3(0,1.3-k*0.38,6.63),mats.olive,Vector3.ZERO,false,fuselage)
 	_box(Vector3(4.5, 3.0, 4.5), base + b * Vector3(0.4, 0.9, -8.5), mats.metal_dark, Vector3(0.25, yaw, 0.2))
 	_box(Vector3(9.0, 0.35, 3.2), base + b * Vector3(5.5, 1.6, 1.5), mats.metal_dark, Vector3(0, yaw, 0.35))
 	_cyl(1.1, 3.6, base + b * Vector3(-4.0, 1.0, 3.0), mats.olive, true, Vector3(PI / 2, yaw, 0))
@@ -254,8 +265,7 @@ func _creek() -> void:
 		var s := rng.randf_range(1.4, 2.6)
 		reeds.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s * 0.6, s, s * 0.6)), Vector3(p.x, height_at(p.x, p.y) + 0.27 * s, p.y)))
 		cols.append(Color(0.25, 0.35, 0.12).lerp(Color(0.45, 0.45, 0.2), rng.randf()))
-	var blade := PrismMesh.new()
-	blade.size = Vector3(0.14, 0.55, 0.01)
+	var blade := Shaders.grass_clump(0.55)
 	_multimesh(blade, mats.grass, reeds, cols, false, 2)
 
 
@@ -405,8 +415,7 @@ func _border_jungle() -> void:
 
 
 func _grass() -> void:
-	var blade := PrismMesh.new()
-	blade.size = Vector3(0.14, 0.55, 0.01)
+	var blade := Shaders.grass_clump(0.55)
 	var tufts: Array = []
 	var cols: Array = []
 	var target := int(_count(GRASS_BASE_COUNT) * GRASS_MAX_DENSITY * grass_scale)

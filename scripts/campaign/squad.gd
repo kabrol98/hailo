@@ -175,6 +175,8 @@ func spawn(parent: Node, player: Node3D, arena: Node) -> void:
 		e.squad = self
 		e.leash = leash
 		e.leash_home = home
+		if owner_obj != null and owner_obj.has_method("tune_guard"):
+			owner_obj.tune_guard(e)
 		var p: Vector3 = m.post
 		e.post = Vector3(p.x, arena.height_at(p.x, p.z), p.z)
 		e.post_yaw = float(m.get("yaw", 0.0))

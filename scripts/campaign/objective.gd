@@ -187,6 +187,7 @@ func _post(at: Vector3, col: Color, h := 2.0, w := 0.8) -> StaticBody3D:
 	mi.material_override = mat
 	mi.position.y = h * 0.5
 	body.add_child(mi)
+	preload("res://scripts/field_kit.gd").new().terminal(body, w, h)
 	var cap := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
 	cm.top_radius = w * 0.3

@@ -73,11 +73,6 @@ func _kill_all(list: Array) -> void:
 			e.take_damage(1e6, "ballistic", player.global_position, null)
 
 
-## Every live wave enemy (holdouts and counterattacks spawn them).
-func _kill_waves() -> void:
-	_kill_all(get_tree().get_nodes_in_group("enemy").filter(func(e): return not e.aware and e.alive))
-
-
 func _spawn(type: String, pos: Vector3) -> Node:
 	var e := EnemyScript.new()
 	e.setup(type, 1)
@@ -158,16 +153,16 @@ func _first_night() -> void:
 	var t := await _until(func(): return camp.clock.phase == "dusk", 40.0)
 	await _secs(0.6)
 	_check("the first dusk (--clock) brings the First Night", t >= 0.0 and ev.first_night == "pending", ev.first_night)
-	_check("with a pulsing alert on the compass", ev.alerts().any(func(a): return a.kind == "alert" and a.pulse))
-	_check("waiting is blocked while it's pending", camp.wait_blocked() != "" and not camp.wait_until("night"))
+	_check("optional marker has no countdown", ev.alerts().any(func(a): return a.kind == "defense" and not a.pulse))
+	_check("waiting is available while pending", ev.wait_blocked() == "")
 	var cores0: int = camp.cores
+	_check("cannot volunteer remotely", not ev.accept_first_night())
 	await _teleport(ev.fn_center() + Vector3(0, 0, 7))
-	t = await _until(func(): return ev.first_night == "running", 10.0)
-	_check("standing in the courtyard raises the barriers", t >= ev.FN_COUNTDOWN - 1.0 and ev._holdout != null
-		and ev._holdout.walls.any(func(w): return w is StaticBody3D), "%.1f s" % t)
+	await _secs(7.0)
+	_check("entering or respawning in the courtyard never starts it", ev.first_night == "pending" and ev.raid == null)
+	_check("volunteer for an open defense", ev.accept_first_night() and not ev.accept_first_night()
+		and ev.raid.training and not main.waves.auto_start)
 	_check("fast travel is blocked while it runs", camp.travel_blocked() != "", camp.travel_blocked())
-	# lose it: the respawn is inside its ring, so it waits FN_REARM before
-	# rising again (it used to restart 5 s after every respawn)
 	player.godmode = false
 	player.take_damage(1e6, "ballistic", player.global_position + Vector3.FORWARD)
 	await _secs(0.5)
@@ -175,62 +170,81 @@ func _first_night() -> void:
 	await _secs(1.0)
 	player.godmode = true
 	await _teleport(ev.fn_center() + Vector3(0, 0, 7))
-	_check("dying resets it to pending", ev.first_night == "pending" and ev._holdout == null, ev.first_night)
-	t = await _until(func(): return ev.first_night == "running", ev.FN_REARM + ev.FN_COUNTDOWN + 8.0)
-	_check("after a respawn it gives time to restock before rising again", t >= ev.FN_REARM,
-		"%.1f s" % t)
-	_cleared = 0
-	t = await _until(func():
-		_kill_waves()
-		return ev.first_night == "done", 300.0)
-	_check("three waves, then it's held and pays", t >= 0.0 and _cleared == 3 and camp.cores == cores0 + ev.FN_CORES,
-		"%d waves, %d cores" % [_cleared, camp.cores - cores0])
+	_check("death ends the offer without penalty or automatic restart", ev.first_night == "done" and ev.raid == null
+		and ev.fails.is_empty() and not ev.accept_first_night())
+	ev.first_night = "pending"
+	_check("a voluntary retreat is safe", ev.accept_first_night())
+	await _teleport(camp.outpost("landing").at)
+	await _secs(0.6)
+	_check("leaving hands off to the garrison", ev.first_night == "done" and ev.raid == null and camp.cores == cores0)
+	await _teleport(ev.fn_center())
+	ev.first_night = "pending"
+	_check("fresh defense starts with preparation time", ev.accept_first_night() and ev.raid.prep >= 7.9)
+	if ev.raid == null:
+		return
+	t = await _until(func(): return ev.raid.party.spawned, 12.0)
+	_check("scouts approach together without a wave director", t > 7.0 and ev.raid.party.size() == 3 and not main.waves.in_wave)
+	_kill_all(ev.raid.party.members)
+	await _secs(0.7)
+	_check("scouts stopped, garrison pays", ev.first_night == "done" and _cleared == 0 and camp.cores == cores0 + ev.FN_CORES)
 	await _secs(3.0)
-	_check("the barriers come down", ev._holdout == null and camp.travel_blocked() == "")
+	_check("the director releases travel", ev.raid == null and camp.travel_blocked() == "")
 	await _cross("day")   # past midnight: a new day
 	await _cross("dusk")
-	_check("the First Night doesn't come again", ev.first_night == "done" and ev._holdout == null and camp.clock.day == 1)
+	_check("the First Night doesn't come again", ev.first_night == "done" and ev.raid == null and camp.clock.day == 1)
 
 
 func _counterattack() -> void:
 	ev.ca_chance = 1.0
 	await _cross("night")
 	ev.ca_chance = 0.0
-	_check("a night rolls a counterattack (difficulty chance)", not ev.ca.is_empty() and ev.ca.state == "warning")
-	if ev.ca.is_empty():
+	_check("a night sends a raiding party from a live hive", ev.raid != null and ev.raid.source != "" and ev.raid.route.size() > 1)
+	if ev.raid == null:
 		return
-	var id: String = ev.ca.outpost
-	var op: Dictionary = camp.outpost(id)
-	_check("90 s of warning on a pulsing compass alert", absf(float(ev.ca.t) - ev.WARNING) < 2.0
-		and ev.alerts().any(func(a): return a.kind == "alert" and a.pulse and _flat(a.at, op.at) < 0.1))
-	_check("the bot goes to defend one nearby", (func():
-		var g = player.bot_goal
-		var near: bool = _flat(player.global_position, op.at) < ev.BOT_NEAR
-		var handled: bool = ev.drive_bot(player)
-		var ok: bool = handled == near and (not near or (player.bot_goal is Vector3 and _flat(player.bot_goal, op.at) < 0.1))
-		player.bot_goal = g
-		return ok).call())
+	var r = ev.raid
+	var op: Dictionary = camp.outpost(r.outpost)
+	_check("the compass marks the raiders", ev.alerts().any(func(a): return a.kind == "alert" and _flat(a.at, r.front) < 0.1))
+	_check("deliberate holdouts pause the raid", (func():
+		var prep: float = r.prep
+		main.waves.auto_start = true
+		ev._tick_raid(2.0)
+		main.waves.auto_start = false
+		return r.paused and r.prep == prep).call())
 	await _teleport(op.at + Vector3(4, 0, 4))
-	ev.ca.t = 1.0
-	var t := await _until(func(): return ev.ca.get("state", "") == "running", 5.0)
-	_check("at the outpost when the warning runs out: the waves come", t >= 0.0)
-	if t < 0.0:
-		return
-	var br: Array = ev._holdout.breaches
-	_check("through breaches round the outpost", main.waves.spawn_points == br and br.size() == 4
-		and br.all(func(b): return absf(_flat(b, op.at) - ev.CA_RADIUS) < 9.0), str(br))
-	_check("no barriers for a counterattack", not ev._holdout.walls.any(func(w): return w is StaticBody3D))
-	var n: int = ev.ca.waves
+	_check("the bot can defend a nearby base", ev.drive_bot(player) and _flat(player.bot_goal, op.at) < 0.1)
 	var cores0: int = camp.cores
 	var salvage0: int = camp.salvage_carried + camp.salvage_banked
-	_cleared = 0
-	t = await _until(func():
-		_kill_waves()
-		return ev.ca.is_empty(), 300.0)
-	_check("defended: %d waves, then salvage and cores" % n, t >= 0.0 and _cleared == n and camp.cores == cores0 + ev.CA_CORES
-		and camp.salvage_carried + camp.salvage_banked >= salvage0 + ev.CA_SALVAGE,
-		"%d waves, %d cores" % [_cleared, camp.cores - cores0])
+	var t := await _until(func(): return r.party.spawned, 18.0)
+	_check("one squad deploys with no waves or barrier", t >= 0.0 and r.party.size() == 5 and not main.waves.auto_start)
+	t = await _until(func(): return _flat(r.front, r.origin) > 10.0, 20.0)
+	_check("attackers physically leave their staging point", t >= 0.0 and r.front.distance_to(op.at) > 14.0)
+	# A save mid-march must not resurrect a casualty or send the column
+	# back to the hive. A real ConfigFile round trip is checked below.
+	_kill_all([r.party.members.front()])
+	var march: Dictionary = r.save_state()
+	ev._disband()
+	ev._resume_raid = march
+	ev._tick_raid(0.0)
+	r = ev.raid
+	var same_positions := true
+	for e in r.party.members:
+		var slot: int = e.get_meta(&"spec").i
+		same_positions = same_positions and _flat(e.global_position, march.positions[slot]) < 0.1
+	_check("resuming a march preserves losses and location", r.party.size() == 4 and same_positions and r.prep == 0.0)
+	_kill_all(r.party.members.slice(0, r.party.size() - 2))
+	await _secs(0.7)
+	_check("garrison finishes two survivors after interception and pays", ev.raid == null and camp.cores == cores0 + ev.CA_CORES
+		and camp.salvage_carried + camp.salvage_banked >= salvage0 + ev.CA_SALVAGE and _cleared == 0)
 	await _secs(3.0)
+	# No teleporting this party. From the opposite end of the zone,
+	# check that the attack really reaches the outpost and can take it.
+	await _teleport(camp.outpost("landing").at)
+	_check("a new party can stage at the crash hive", ev.start_counterattack("home"))
+	t = await _until(func(): return ev.raid == null or ev.raid.pressure > 0.0, 200.0)
+	_check("an unattended raid reaches and contests the base", t > 15.0 and ev.raid != null and ev.raid.inside >= 3)
+	t = await _until(func(): return ev.raid == null, 60.0)
+	_check("holding the perimeter resolves a raid offscreen", t >= 0.0 and ev.fails.get("home", 0) == 1)
+	ev._disband()
 
 
 ## A blight pocket by id (pockets are kept in zone order).
@@ -277,6 +291,14 @@ func _undefended() -> void:
 	var id := "jungle.hive.crash"
 	var op: Dictionary = camp.outpost(id)
 	_check("the cleared hive's outpost is held", op.captured)
+	await _teleport(op.at)
+	camp.salvage_banked += ev.RESERVE_COST
+	var before: int = camp.salvage_banked
+	_check("one reserve per outpost", ev.reinforce(id) and not ev.reinforce(id) and camp.salvage_banked == before - ev.RESERVE_COST
+		and ev.save_state().reserves.has(id))
+	await _teleport(camp.outpost("landing").at)
+	await _fail_ca(id)
+	_check("the reserve absorbs exactly one missed defense", not ev.reserves.has(id) and op.captured and not ev.fails.has(id))
 	await _teleport(camp.outpost("landing").at)
 	_check("Normal: outposts fall after 2 failed counterattacks", int(Difficulty.campaign("fall_after")) == 2)
 	await _fail_ca(id)
@@ -314,8 +336,13 @@ func _undefended() -> void:
 
 func _fail_ca(id: String) -> void:
 	ev.start_counterattack(id)
-	ev.ca.t = 0.4
-	await _until(func(): return ev.ca.is_empty(), 3.0)
+	ev.raid.prep = 0.0
+	ev._tick_raid(0.5)
+	for e in ev.raid.party.members:
+		e.global_position = e.post
+	ev._tick_raid(1.0)
+	_check("a breach takes sustained occupation", ev.raid != null and ev.raid.pressure > 0.0)
+	ev._tick_raid(45.0)
 
 
 func _pods() -> void:
@@ -419,7 +446,7 @@ func _wait() -> void:
 	_check("wait until dusk (past midnight)", camp.wait_until("dusk") and camp.clock.phase == "dusk" and camp.clock.day == day0 + 1)
 	ev.start_counterattack("landing")
 	_check("blocked while a counterattack is pending", not camp.wait_until("night") and camp.clock.phase == "dusk")
-	ev.ca = {}
+	ev._disband()
 	# a pod on the ground grows when a wait passes dawn
 	ev.drop_pod(_ground(camp.outpost("home").at + Vector3(45, 0, 30)))
 	await _until(func(): return not ev.pods.is_empty() and ev.pods[0].node != null, 6.0)
@@ -474,7 +501,7 @@ func _save_load() -> void:
 	# a bit of everything in flight
 	await _teleport(camp.outpost("landing").at)
 	ev.start_counterattack("landing")
-	ev.ca.t = 42.0
+	ev.raid.prep = 10.0
 	ev.fails["home"] = 1
 	ev._fall("jungle.hive.crash")
 	ev.fallen["jungle.hive.crash"].roster.remove_at(0)
@@ -512,8 +539,9 @@ func _save_load() -> void:
 	_check("the events' squads load back (holding, grown hive, hunt)", diff == "", diff)
 	var e2: Node = c2.events
 	_check("loaded: First Night done", e2.first_night == "done")
-	_check("loaded: the pending counterattack", e2.ca.get("outpost", "") == "landing"
-		and absf(float(e2.ca.t) - float(z1.events.counterattack.t)) < 0.01)
+	e2._tick_raid(0.0)
+	_check("loaded: the same raiding party and mobilization", e2.raid != null and e2.raid.outpost == "landing"
+		and absf(e2.raid.prep - float(z1.events.counterattack.prep)) < 0.01 and e2.raid.count == ev.raid.count)
 	_check("loaded: the fallen outpost", not c2.outpost("jungle.hive.crash").captured and e2.fallen.has("jungle.hive.crash")
 		and e2.fallen["jungle.hive.crash"].size() == 3)
 	_check("loaded: the pod, its damage and age", e2.pods.size() == 1 and e2.pods[0].node != null
@@ -523,10 +551,10 @@ func _save_load() -> void:
 	_check("loaded: the crash pocket stays clean", float(_pk(c2.blight, "crash").level) == 0.0)
 	# and the First Night doesn't come back at the loaded campaign's next dusk
 	e2.force = true
-	e2.ca = {}
+	e2._disband()
 	c2.clock.set_time(0.4996)
 	await _until(func(): return c2.clock.phase == "dusk", 5.0)
 	await _secs(0.6)
-	_check("not again after a load", c2.clock.phase == "dusk" and e2.first_night == "done" and e2._holdout == null)
+	_check("not again after a load", c2.clock.phase == "dusk" and e2.first_night == "done" and e2.raid == null)
 	c2.queue_free()
 	await _secs(0.2)

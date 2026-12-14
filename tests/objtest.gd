@@ -243,18 +243,19 @@ func _hive() -> void:
 	await _until(func(): return h.state == "active", 5.0)
 	_check("a hive goes active when its garrison fights", h.state == "active")
 	_kill_all([h.squads[0].members[0], h.squads[0].members[1]])
+	h.pods[0].take_damage(1e6, "explosive", player.global_position, null)
 	h.heart.take_damage(1e6, "explosive", player.global_position, null)
 	await _secs(0.6)
 	_check("heart down, garrison left", h.heart_down and not h.is_complete())
 	await _die_and_respawn()
 	await _secs(0.6)
-	_check("death resets the hive: heart, pods and garrison back", h.state == "dormant" and not h.heart_down
-		and is_instance_valid(h.heart) and h.pods.size() == 3 and h.garrison_left() == full, "garrison %d/%d" % [h.garrison_left(), full])
+	_check("Normal retries preserve the destroyed heart and pod and dead defenders", h.heart_down
+		and h.pods.size() == 2 and h.garrison_left() == full - 4 and h.save_state().heart_down,
+		"garrison %d/%d" % [h.garrison_left(), full])
 	await _teleport(h.center + Vector3(0, 0, 45))
 	for sq in h.squads:
 		sq.spawn(main.world, player, arena)
 	await _secs(0.5)
-	h.heart.take_damage(1e6, "explosive", player.global_position, null)
 	var t := await _until(func():
 		for sq in h.squads:
 			_kill_all(sq.members)

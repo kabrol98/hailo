@@ -4,15 +4,15 @@ extends "res://scripts/campaign/objective.gd"
 ## its radius.
 ##
 ## Full alert: once any garrison member has been fighting for FULL_ALERT_TIME
-## seconds the whole garrison joins in and each live pod releases an enemy
-## every POD_INTERVAL s (at most pod_max() alive from pods: POD_MAX by the
-## difficulty's wave size). With the heart down
+## seconds, the garrison joins in and pods release enemies. On Easy and
+## Normal, larger hives send reserves in stages, then up to two pod enemies
+## at once. With the heart down
 ## and only a few enemies left, the stragglers come for the player. Breaking
 ## the heart before full alert is the unseen bonus (+50% salvage, later).
 ##
 ## Active once the garrison fights or the player walks in; the player's death
-## resets an active hive (heart, pods and garrison back), but kills stand if
-## the player just leaves. A cleared hive becomes an outpost (campaign.gd).
+## resets an active hive except on Easy and Normal. A cleared
+## hive becomes an outpost (campaign.gd).
 ##
 ## Alarm spores (design doc "New enemy types"): a hive with `alarms` goes on
 ## full alert only when one of its howlers reaches a live spore (enemy.gd
@@ -63,6 +63,8 @@ var heart_down := false
 var done := false
 var unseen := false
 var weakened := false
+## Close-packed sites can shorten outer watches to leave adjacent routes open.
+var guard_watch := 32.0
 var _heart_spec := Vector3.ZERO
 ## The spec's bot_at, or INF.
 var bot_at := Vector3.INF
@@ -70,6 +72,8 @@ var _pod_specs: Array = []
 var _alarm_specs: Array = []
 var _combat_t := 0.0
 var _pod_t := 0.0
+var _reserves: Array = []
+var _dispatch_t := 0.0
 var _pod_i := 0
 
 
@@ -80,6 +84,7 @@ func _init() -> void:
 
 func _build(spec: Dictionary) -> void:
 	_heart_spec = spec.heart
+	guard_watch = float(spec.get("guard_watch", 32.0))
 	bot_at = spec.get("bot_at", Vector3.INF)
 	_pod_specs = spec.pods
 	_alarm_specs = spec.get("alarms", [])
@@ -200,12 +205,15 @@ func tick(dt: float) -> void:
 		_combat_t = _combat_t + dt if fighting else 0.0
 		if _combat_t >= FULL_ALERT_TIME and not alarm_only:
 			_go_full_alert()
-	elif not weakened and not pods.is_empty() and player != null and _flat(player.global_position) < radius + 60.0:
-		_pod_t -= dt
-		if _pod_t <= 0.0 and pod_enemies.size() < pod_max():
-			_pod_t = POD_INTERVAL
-			_release(pods[_pod_i % pods.size()])
-			_pod_i += 1
+	elif not heart_down and not weakened and player != null and _flat(player.global_position) < radius + 60.0:
+		# Large garrisons defend in depth. Local sight and sound can still
+		# draw multiple squads if the player pushes straight through.
+		if tier > 1 and _standard_pacing():
+			_dispatch_t -= dt
+			if _dispatch_t <= 0.0 and not _reserves.is_empty() and _engaged() < 3:
+				_dispatch(player.global_position)
+		if not pods.is_empty() and _can_reinforce():
+			_tick_pods(dt)
 	if heart_down:
 		_wither_sentries()
 		var left := garrison_left()
@@ -216,7 +224,7 @@ func tick(dt: float) -> void:
 					p.take_damage(1e9, "explosive", center)
 			print("HIVE %s CLEARED  unseen=%s" % [id, unseen])
 			complete()
-		elif left <= STRAGGLERS and player != null:
+		elif left <= STRAGGLERS and player != null and flat_dist(player.global_position) < radius + 40.0:
 			# the last few come for the player, as in waves.gd
 			for sq in squads:
 				for e in sq.members:
@@ -240,16 +248,51 @@ func _wither_sentries() -> void:
 				e.take_damage(e.health + 1.0, "explosive", e.global_position, null)
 
 
+func _engaged() -> int:
+	var count := pod_enemies.size()
+	for sq in squads:
+		for e in sq.members:
+			if is_instance_valid(e) and e.alive and e.awareness == "combat":
+				count += 1
+	return count
+
+
+func _can_reinforce() -> bool:
+	return tier <= 1 or not _standard_pacing() or (_reserves.is_empty() and _engaged() < 4)
+
+
+func _tick_pods(dt: float) -> void:
+	_pod_t -= dt
+	if _pod_t <= 0.0 and pod_enemies.size() < (2 if _standard_pacing() else pod_max()):
+		_pod_t = POD_INTERVAL
+		_release(pods[_pod_i % pods.size()])
+		_pod_i += 1
+
+
+func _dispatch(at: Vector3) -> void:
+	while not _reserves.is_empty():
+		var sq = _reserves.pop_front()
+		if sq.spawned and not sq.members.is_empty() and not sq.in_combat():
+			sq.alert_all(at)
+			_dispatch_t = 8.0
+			return
+
+
 func _go_full_alert() -> void:
 	full_alert = true
-	_pod_t = 2.0
+	_pod_t = 10.0 if _standard_pacing() else 2.0
 	if weakened:
 		print("HIVE %s FULL ALERT, but it's weakened: no reinforcements" % id)
 		return
 	print("HIVE %s FULL ALERT" % id)
 	var at: Vector3 = player.global_position if player != null else center
-	for sq in squads:
-		sq.alert_all(at)
+	if tier > 1 and _standard_pacing():
+		_reserves = squads.filter(func(sq): return not sq.in_combat())
+		_reserves.sort_custom(func(a, b): return a.home.distance_squared_to(at) < b.home.distance_squared_to(at))
+		_dispatch_t = 6.0
+	else:
+		for sq in squads:
+			sq.alert_all(at)
 
 
 ## Pod enemies alive at once: POD_MAX scaled like a wave's size by the
@@ -341,17 +384,52 @@ func _on_complete(loading: bool) -> void:
 			sq.roster.clear()
 
 
+func _standard_pacing() -> bool:
+	return campaign != null and campaign.difficulty in ["easy", "normal"]
+
+
+## Leave a route past the outer sentries and keep the heavy at the heart.
+func tune_guard(e: Node) -> void:
+	if not _standard_pacing():
+		return
+	if tier > 1:
+		# A shot at the perimeter used to pull even the far side of the
+		# hive up to 60 m off post before the howler reached an alarm.
+		e.watch_radius = guard_watch
+		if _heart_spec.distance_to(e.squad.home) < 10.0:
+			e.watch_radius = minf(20.0, guard_watch * 0.75)
+	if e.type == "sentry":
+		e.sentry_range = 25.0 + tier
+		e.sentry_burst = 2
+	elif e.type == "bulwark":
+		e.leash = minf(e.leash, 20.0 + tier)
+
+
 func _reset() -> void:
+	_reserves.clear()
 	for e in pod_enemies:
 		if is_instance_valid(e):
 			e.remove_from_group("enemy")
 			e.remove_from_group("aware")
 			e.queue_free()
 	pod_enemies.clear()
+	# Keep the same progress as leaving and returning. Surviving guards
+	# fall back to their posts instead of camping the player's last position.
+	var retry: bool = _standard_pacing() and player != null and not player.is_alive()
 	for sq in squads:
-		sq.restore()
-	_grow()
-	unseen = false
+		if retry:
+			sq.despawn()
+			for member in sq.roster:
+				member.erase("at")
+		else:
+			sq.restore()
+	if retry:
+		full_alert = false
+		_combat_t = 0.0
+		alarm_by = ""
+	else:
+		_grow()
+		unseen = false
 	print("HIVE %s RESET" % id)
 
 
@@ -361,6 +439,9 @@ func save_state() -> Dictionary:
 		# an engaged hive is saved as the player left it: heart and pods
 		d["state"] = "dormant"
 		d["heart"] = heart.health if heart != null and is_instance_valid(heart) and not heart_down else 0.0
+		if heart_down:
+			d["heart_down"] = true
+			d["unseen"] = unseen
 		var alive: Array = []
 		for i in _pod_specs.size():
 			alive.append(false)
@@ -382,7 +463,12 @@ func load_state(d: Dictionary) -> void:
 	super.load_state(d)
 	if state == "complete":
 		return
-	if d.has("heart") and float(d.heart) > 0.0 and heart != null:
+	if d.get("heart_down", false) and heart != null:
+		heart.queue_free()
+		heart = null
+		heart_down = true
+		unseen = bool(d.get("unseen", false))
+	elif d.has("heart") and float(d.heart) > 0.0 and heart != null:
 		heart.health = minf(float(d.heart), heart.max_health)
 	var alive: Array = d.get("pods", [])
 	for p in pods.duplicate():

@@ -152,7 +152,8 @@ func _make_materials() -> void:
 	mats["bus"] = Shaders.structure_material(Color(0.62, 0.42, 0.08), Color(0.78, 0.55, 0.12), 0.3, 0.3, 0.5, 0.3, 0.05, 1.0, c)
 	mats["burnt"] = Shaders.structure_material(Color(0.05, 0.045, 0.04), Color(0.2, 0.13, 0.09), 0.2, 0.6, 0.95, 0.2, 0.15, 6.0, c)
 	mats["yellow"] = Shaders.structure_material(Color(0.7, 0.5, 0.05), Color(0.85, 0.65, 0.1), 0.2, 0.3, 0.55, 0.4, 0.06, 2.0, c)
-	_std("glass", Color(0.06, 0.07, 0.08), 0.06, 0.6)
+	_std("glass", Color(0.09, 0.15, 0.18), 0.12, 0.5)
+	mats["window"] = Shaders.windows()
 	_std("hole", Color(0.015, 0.015, 0.015), 1.0)
 	_std("tyre", Color(0.04, 0.04, 0.04), 0.9)
 	_std("pole", Color(0.13, 0.14, 0.14), 0.5, 0.6)
@@ -172,12 +173,9 @@ func _make_materials() -> void:
 	sign_m.vertex_color_use_as_albedo = true
 	# night windows: drawn over the glass at dusk and night (atmosphere.gd shows
 	# the "lamp_bulb" group only then)
-	var lit := StandardMaterial3D.new()
-	lit.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	lit.vertex_color_use_as_albedo = true
-	lit.albedo_color = Color(1.6, 1.6, 1.6)
-	mats["lit"] = lit
-	for k in [["fire_glow", Color(4.0, 1.4, 0.35)], ["red", Color(3.0, 0.15, 0.08)], ["amber", Color(3.0, 1.6, 0.2)],
+	mats["lit"] = Shaders.windows(Color(1.0, 0.94, 0.8))
+	mats["fire_glow"] = Shaders.windows(Color.BLACK, true)
+	for k in [["red", Color(3.0, 0.15, 0.08)], ["amber", Color(3.0, 1.6, 0.2)],
 			["green", Color(0.2, 2.6, 0.8)], ["blue", Color(0.25, 0.5, 3.5)], ["sodium", Color(3.0, 2.0, 1.0)]]:
 		var m := StandardMaterial3D.new()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -216,10 +214,12 @@ func _batch(mesh: Mesh, mat: Material, xf: Transform3D, col := Color(1, 1, 1), s
 func _flush_batches() -> void:
 	for key in batches:
 		var b: Dictionary = batches[key]
-		var colored: bool = b.mat is StandardMaterial3D and (b.mat as StandardMaterial3D).vertex_color_use_as_albedo
+		var first := deco.get_child_count()
+		var colored: bool = b.mat == mats.lit or (b.mat is StandardMaterial3D and (b.mat as StandardMaterial3D).vertex_color_use_as_albedo)
 		_multimesh(b.mesh, b.mat, b.xf, b.col if colored else [], b.shadows)
 		if b.group != "":
-			deco.get_child(deco.get_child_count() - 1).add_to_group(b.group)
+			for i in range(first, deco.get_child_count()):
+				deco.get_child(i).add_to_group(b.group)
 	batches.clear()
 
 
@@ -585,7 +585,7 @@ func _facade(fc: Vector3, n: Vector3, length: float, h: float, style: Dictionary
 		for f in floors:
 			var y := gf + fh * f + 1.5
 			var c := fc + Vector3.UP * y
-			_batch(m_box, mats.glass, _fxf(Vector3(length - 1.2, 1.55, 0.04), c + n * 0.02, t, n), Color(1, 1, 1), false)
+			_batch(m_box, mats.window, _fxf(Vector3(length - 1.2, 1.55, 0.04), c + n * 0.02, t, n), Color(1, 1, 1), false)
 			var segs := int((length - 1.2) / 1.5)
 			for k in segs + 1:
 				var u := -(length - 1.2) * 0.5 + k * (length - 1.2) / segs
@@ -622,7 +622,7 @@ func _facade(fc: Vector3, n: Vector3, length: float, h: float, style: Dictionary
 				elif roll < broken_p + 0.04:
 					_batch(m_box, mats.wood, _fxf(Vector3(ww + 0.05, wh + 0.05, 0.05), p + n * 0.03, t, n), Color(1, 1, 1), false)
 				else:
-					_batch(m_box, mats.glass, _fxf(Vector3(ww, wh, 0.04), p + n * 0.02, t, n), Color(1, 1, 1), false)
+					_batch(m_box, mats.window, _fxf(Vector3(ww, wh, 0.04), p + n * 0.02, t, n), Color(1, 1, 1), false)
 					if rng.randf() < lit_p:
 						_batch(m_box, mats.lit, _fxf(Vector3(ww - 0.06, wh - 0.06, 0.02), p + n * 0.045, t, n), _window_color(), false, "lamp_bulb")
 				_batch(m_box, mats.concrete, _fxf(Vector3(ww + 0.4, 0.14, 0.24), p + Vector3.DOWN * (wh * 0.5 + 0.07) + n * 0.08, t, n), Color(1, 1, 1), false)
@@ -659,7 +659,7 @@ func _facade(fc: Vector3, n: Vector3, length: float, h: float, style: Dictionary
 		if rng.randf() < 0.45:
 			_batch(m_box, mats.shutter, _fxf(Vector3(sstep - 0.6, 2.9, 0.1), p + Vector3.UP * 1.6 + n * 0.05, t, n))
 		else:
-			var gm: Material = mats.hole if rng.randf() < 0.3 else mats.glass
+			var gm: Material = mats.hole if rng.randf() < 0.3 else mats.window
 			_batch(m_box, gm, _fxf(Vector3(sstep - 0.7, 2.5, 0.04), p + Vector3.UP * 1.65 + n * 0.02, t, n), Color(1, 1, 1), false)
 			_batch(m_box, mats.metal_dark, _fxf(Vector3(sstep - 0.5, 0.12, 0.12), p + Vector3.UP * 2.95 + n * 0.06, t, n), Color(1, 1, 1), false)
 			if awning:
@@ -765,20 +765,12 @@ func _precinct() -> void:
 	# door, narrower than DOOR_W: only the smaller enemies path through them
 	var b := {"z": PZ, "hx": hx, "hz": hz, "y0": y0, "h": h, "t": t, "mat": c, "door": 3.0, "west_door": 0.0, "east_door": 2.4, "header": 1.0}
 	var top := _shell(b)
-	_box(Vector3(hx * 2, 0.02, hz * 2), Vector3(0, PAVE + 0.012, PZ), mats.metal_dark, Vector3.ZERO, false)
+	FieldKit.new().station(deco, b, "city")
+	_box(Vector3(hx * 2, 0.02, hz * 2), Vector3(0, PAVE + 0.012, PZ), Shaders.deck_material(), Vector3.ZERO, false)
 	var ex := hx + 0.45
 	# blue police band and the name over the door
 	for s in [-1.0, 1.0]:
 		_box(Vector3(hx * 2 + t + 0.06, 0.35, 0.05), Vector3(0, y0 + h - 0.12, PZ + s * (hz + t * 0.5 + 0.03)), mats.blue_band, Vector3.ZERO, false)
-	var name_l := Label3D.new()
-	name_l.text = "MERIDIAN PRECINCT 14"
-	name_l.font_size = 48
-	name_l.pixel_size = 0.009
-	name_l.outline_size = 0
-	name_l.modulate = Color(0.8, 0.82, 0.85)
-	name_l.shaded = true
-	name_l.position = Vector3(0, y0 + 3.45, z1 + t * 0.5 + 0.02)
-	deco.add_child(name_l)
 	# barred windows on the street walls
 	for s in [-1.0, 1.0]:
 		for k in 2:
@@ -938,13 +930,30 @@ func _car(pos: Vector3, yaw: float, paint: Material, kind := "car", roll := 0.0)
 	cab.get_child(1).visible = false
 	var xf := body.transform
 	var gm: Material = mats.hole if burnt else mats.glass
-	_batch(m_box, gm, xf * _bxf(Vector3(1.62, 0.52, 2.1), Vector3(0, 0.64, -0.25)), Color(1, 1, 1), false)
+	# Raked glass and roof pillars follow the rolled body, including wrecks.
+	_batch(m_box, gm, xf * _bxf(Vector3(1.62, 0.53, 1.65), Vector3(0, 0.64, -0.35)), Color.WHITE, false)
 	_batch(m_box, body_mat, xf * _bxf(Vector3(1.66, 0.09, 1.7), Vector3(0, 0.95, -0.35)))
+	for side in [-1.0, 1.0]:
+		var angle: float = side * -0.6
+		var rake := Basis(Vector3.RIGHT, angle)
+		var glass := Vector3(0, 0.64, -0.35+side*0.99)
+		_batch(m_box, gm, xf * Transform3D(rake.scaled_local(Vector3(1.61,0.68,0.045)), glass), Color.WHITE, false)
+		for edge in [-1, 1]:
+			_batch(m_box, body_mat, xf * Transform3D(rake.scaled_local(Vector3(0.072,0.68,0.08)),
+				glass + Vector3.RIGHT*edge*0.797))
+		_batch(m_box, mats.tyre, xf * _bxf(Vector3(1.88,0.16,0.15), Vector3(0,-0.22,side*2.18)))
+		_batch(m_box, body_mat, xf * _bxf(Vector3(0.065,0.55,0.095), Vector3(side*0.81,0.64,-0.34)))
+		_batch(m_box, mats.metal_dark, xf * _bxf(Vector3(0.18,0.1,0.12), Vector3(side*0.95,0.5,0.56)))
+		_batch(m_box, mats.metal_dark, xf * _bxf(Vector3(0.04,0.036,0.21), Vector3(side*0.94,0.23,-0.5)))
+	_batch(m_box, mats.tyre, xf * _bxf(Vector3(0.82,0.33,0.03),Vector3(0,0.06,2.21)))
+	for j in 4:
+		_batch(m_box, mats.metal_dark, xf * _bxf(Vector3(0.75,0.035,0.04),Vector3(0,-0.06+j*0.075,2.23)))
 	for wz in [1.35, -1.35]:
 		for s in [-1.0, 1.0]:
 			if burnt and rng.randf() < 0.4:
 				continue
 			_batch(m_cyl, mats.tyre, xf * Transform3D(Basis(Vector3.BACK, PI / 2) * Basis.from_scale(Vector3(0.36, 0.24, 0.36)), Vector3(s * 0.86, -0.3, wz)))
+			_batch(m_cyl, mats.metal, xf * Transform3D(Basis(Vector3.BACK, PI/2).scaled_local(Vector3(0.22,0.05,0.22)), Vector3(s*0.98,-0.3,wz)), Color.WHITE, false)
 	if not burnt:
 		for s in [-1.0, 1.0]:
 			_batch(m_box, mats.lamp, xf * _bxf(Vector3(0.35, 0.12, 0.04), Vector3(s * 0.62, 0.1, 2.2)), Color(1, 1, 1), false)
@@ -982,7 +991,8 @@ func _bus(pos: Vector3, yaw: float) -> void:
 	var dest := Label3D.new()
 	dest.text = "42  MERIDIAN"
 	dest.font_size = 48
-	dest.pixel_size = 0.006
+	dest.pixel_size = 0.0037
+	dest.outline_size = 0
 	dest.modulate = Color(2.0, 1.2, 0.3)
 	dest.position = xf * Vector3(0, 1.1, 5.81)
 	dest.rotation.y = yaw
@@ -1115,7 +1125,8 @@ func _plaza(o := Vector3.ZERO) -> void:
 		var lbl := Label3D.new()
 		lbl.text = "MERIDIAN\n1907"
 		lbl.font_size = 64
-		lbl.pixel_size = 0.008
+		lbl.pixel_size = 0.005
+		lbl.outline_size = 0
 		lbl.modulate = Color(0.25, 0.24, 0.22)
 		lbl.shaded = true
 		lbl.position = b + Vector3(0, y + 1.4, s * 1.22)
@@ -1151,12 +1162,14 @@ func _plaza(o := Vector3.ZERO) -> void:
 		_batch(m_box, mats.glass, _bxf(Vector3(0.04, 2.6, 2.6), mp + Vector3(s * 2.12, 1.4, 0)), Color(1, 1, 1), false)
 	_box(Vector3(4.4, 2.9, 0.12), mp + Vector3(0, 1.45, -0.2), mats.shutter)
 	_batch(m_box, mats.hole, _bxf(Vector3(4.4, 0.02, 1.2), mp + Vector3(0, 0.02, 0.8)), Color(1, 1, 1), false)
+	_batch(m_box, mats.metal_dark, _bxf(Vector3(1.1, 0.96, 0.1), mp + Vector3(0, 3.65, 1.51)))
 	var ms := Label3D.new()
 	ms.text = "M"
 	ms.font_size = 128
-	ms.pixel_size = 0.008
+	ms.pixel_size = 0.005
+	ms.outline_size = 0
 	ms.modulate = Color(2.4, 0.6, 0.3)
-	ms.position = mp + Vector3(0, 3.7, 1.55)
+	ms.position = mp + Vector3(0, 3.65, 1.57)
 	deco.add_child(ms)
 	_cyl(0.06, 3.6, mp + Vector3(2.8, 1.8, 1.6), mats.pole, true)
 	_emit(mats.amber, mp + Vector3(2.8, 3.7, 1.6), 0.22)

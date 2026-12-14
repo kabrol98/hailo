@@ -67,6 +67,11 @@ func _crate(at: Vector3) -> Node3D:
 	mi.material_override = mat
 	mi.position.y = 0.4
 	body.add_child(mi)
+	var trim := MeshInstance3D.new()
+	trim.mesh = preload("res://scripts/field_kit.gd").new().cargo_mesh()
+	trim.scale = box.size
+	trim.position = mi.position
+	body.add_child(trim)
 	var glow := StandardMaterial3D.new()
 	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	glow.albedo_color = Color(1.0, 0.75, 0.3) * 2.0
