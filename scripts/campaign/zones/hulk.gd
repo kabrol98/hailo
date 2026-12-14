@@ -834,10 +834,11 @@ func squads() -> Array:
 			_m("howler", s + Vector3(6, 0, 14), PI * 0.8), _m("bulwark", s + Vector3(-2, 0, 12), PI)]},
 		{"id": "spine_sentries", "home": s + Vector3(0, 0, 6), "leash": 45.0, "members": [
 			_m("sentry", s + Vector3(-18, 0, 8), PI * 0.85), _m("sentry", s + Vector3(18, 0, 8), PI * 1.15)]},
+		# Flank the central gap on the approach side of the solid vertebrae.
 		{"id": "spine_core", "home": SPINE_HEART, "leash": 45.0, "members": [
 			_m("bulwark", SPINE_HEART + Vector3(0, 0, 7), PI).merged({"elite": "reflective"}),
-			_m("lancer", SPINE_HEART + Vector3(8, 0, 3), PI * 0.8).merged({"elite": "warden"}),
-			_m("trooper", SPINE_HEART + Vector3(-8, 0, 3), -PI * 0.8), _m("stalker", SPINE_HEART + Vector3(5, 0, -6), PI * 0.5).merged({"elite": "cloaked"})]},
+			_m("lancer", SPINE_HEART + Vector3(8, 0, 9), PI * 0.8).merged({"elite": "warden"}),
+			_m("trooper", SPINE_HEART + Vector3(-8, 0, 9), -PI * 0.8), _m("stalker", SPINE_HEART + Vector3(5, 0, -6), PI * 0.5).merged({"elite": "cloaked"})]},
 		# uplink approaches
 		{"id": "uplink_w_guard", "home": UPLINK_W + Vector3(22, 0, 4), "leash": 35.0, "members": [
 			_m("sentry", UPLINK_W + Vector3(24, 0, -8), -1.6), _m("trooper", UPLINK_W + Vector3(20, 0, 10), -1.6),

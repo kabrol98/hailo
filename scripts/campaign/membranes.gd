@@ -315,12 +315,20 @@ func _release(id: String) -> void:
 		e.leash_home = at
 		e.post = at
 		get_parent().add_child(e)
+		e.agent.link_reached.connect(_cross_gate.bind(e))
 		e.global_position = at + Vector3.UP * 0.3
 		e.known_pos = player.global_position if player != null and is_instance_valid(player) else gates[id].spec.at
 		campaign.enemy_spawned(e)
 		n += 1
 	if n > 0:
 		print("GATE %s: %d charge out" % [id, n])
+
+
+## While crossing the unbaked strip a repath can snap to the near bank
+## and send a slow, charging lancer back to the link entrance. Keep its
+## existing route long enough to reach the far half of the crossing.
+func _cross_gate(_details: Dictionary, e: Node) -> void:
+	e.repath_t = maxf(e.repath_t, 4.0)
 
 
 ## Links across opened gates, once the navigation maps have synced.

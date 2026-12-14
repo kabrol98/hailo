@@ -77,11 +77,38 @@ func _run() -> void:
 	if mem == null:
 		main.test_finished(fails)
 		return
+	_spine_posts()
 	await _gate()
 	await _loaded()
 	await _acid()
 	print("GATETEST DONE: %d failure(s)" % fails)
 	main.test_finished(fails)
+
+
+## The vertebrae curve through the guard line. A valid path from the
+## nearest navmesh point can hide a guard spawning inside solid chitin.
+func _spine_posts() -> void:
+	var space: PhysicsDirectSpaceState3D = arena.get_world_3d().direct_space_state
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.collision_mask = 1
+	var capsule := CapsuleShape3D.new()
+	query.shape = capsule
+	var guards := 0
+	for sq in arena.squads():
+		if sq.id != "spine_core":
+			continue
+		for member in sq.members:
+			var guard := preload("res://scripts/enemy.gd").new()
+			guard.setup(member.type, 1)
+			capsule.radius = guard.radius
+			capsule.height = guard.height
+			var at := _ground(member.post) + Vector3.UP * (0.3 + guard.height * 0.5)
+			query.transform = Transform3D(Basis.IDENTITY, at)
+			_check("Spine Hive %s starts clear of the ribs" % member.type,
+				space.intersect_shape(query, 1).is_empty(), str(member.post))
+			guard.free()
+			guards += 1
+	_check("checked the Spine Hive guards", guards > 0)
 
 
 func _gate() -> void:

@@ -122,6 +122,7 @@ func _run() -> void:
 		return
 	await _locked()
 	await _assault()
+	await _cross_gate()
 	await _start_and_leash()
 	await _knees()
 	await _death_resets()
@@ -207,6 +208,22 @@ func _assault() -> void:
 			and float(r[0]) < 110.0, "%.0f m, ends %s" % [r[0], str(r[1])])
 	await _secs(0.6)
 	_check("every gate open: on to the chamber", fin.stage == "approach" and _flat(fin.center, fin.heart) < 1.0)
+
+
+## A lancer can start charging on the link while the player respawns.
+## Hold it at its charging speed so several normal repaths fall in the gap.
+func _cross_gate() -> void:
+	await _teleport(Vector3(-6.7, 0, -36.3))
+	mem._release("heart_2")
+	var e: Node = camp.director.extras.filter(func(n):
+		return is_instance_valid(n) and n.alive and n.type == "lancer").front()
+	e.speed *= 0.2
+	e.global_position = Vector3(5.4, 1.6, -99.2)
+	var entered := await _until(func(): return e.global_position.z > -97.0, 5.0)
+	_check("the lancer commits to the gate link", entered >= 0.0 and e.repath_t > 0.3, str(e.repath_t))
+	var crossed := await _until(func(): return e.global_position.z > -94.5, 6.0)
+	_check("a slow lancer crosses the open chamber gate toward the respawn", crossed >= 0.0, str(e.global_position))
+	_kill_enemies()
 
 
 func _start_and_leash() -> void:
