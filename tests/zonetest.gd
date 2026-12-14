@@ -7,6 +7,8 @@ extends Node
 ##   godot --headless -- --test=zonetest --zone=jungle
 ## Prints PASS / FAIL per check and exits with the number of failures.
 
+const EnemyScript = preload("res://scripts/enemy.gd")
+
 var main: Node
 var fails := 0
 
@@ -74,10 +76,44 @@ func _run() -> void:
 			var end: Vector3 = path[path.size() - 1] if path.size() > 0 else from
 			_check(tag + "landing zone reaches %s" % name, path.size() > 1 and end.distance_to(goal) < 1.5,
 				"%d points, ends %.1f m away at %s, goal %s" % [path.size(), end.distance_to(goal), end.round(), goal.round()])
+	_check_posts(arena)
 	_chunk_bakes(arena)
 	await _hollows(arena)
 	print("ZONETEST DONE: %d failure(s)" % fails)
 	main.test_finished(fails)
+
+
+## A path to the nearest navmesh point can look valid even when the
+## actual spawn is inside cover. Match Squad.spawn's height and capsule.
+func _check_posts(arena: Node) -> void:
+	var world: World3D = arena.get_world_3d()
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.collision_mask = 1 | EnemyScript.ENEMY_ONLY_LAYER
+	var capsule := CapsuleShape3D.new()
+	query.shape = capsule
+	var blocked := PackedStringArray()
+	var off_nav := PackedStringArray()
+	for sq in arena.squads():
+		for member in sq.members:
+			var guard := EnemyScript.new()
+			guard.setup(member.type, 1)
+			capsule.radius = guard.radius
+			capsule.height = guard.height
+			var p: Vector3 = member.post
+			p.y = arena.height_at(p.x, p.z)
+			var label := "%s %s at %s" % [sq.id, member.type, p]
+			query.transform = Transform3D(Basis.IDENTITY, p + Vector3.UP * (0.3 + guard.height * 0.5))
+			var hits := world.direct_space_state.intersect_shape(query, 1)
+			if not hits.is_empty():
+				blocked.append("%s overlaps cover at %s" % [label, hits[0].collider.global_position])
+			if guard.speed > 0.0:
+				var map := EnemyScript.nav_map_for(world, guard.radius, guard.height)
+				var c := NavigationServer3D.map_get_closest_point(map, p)
+				if Vector2(c.x - p.x, c.z - p.z).length() > 0.75 or absf(c.y - p.y) > 1.5:
+					off_nav.append(label)
+			guard.free()
+	_check("squad spawns clear solid cover", blocked.is_empty(), ", ".join(blocked))
+	_check("mobile guards start on their navmesh", off_nav.is_empty(), ", ".join(off_nav))
 
 
 ## Campaign defenses have a bounded opener regardless of the zone tier.
@@ -182,7 +218,6 @@ func _chunk_bakes(arena: Node) -> void:
 func _hollows(arena: Node) -> void:
 	if not arena.has_method("hollows"):
 		return
-	var EnemyScript: GDScript = load("res://scripts/enemy.gd")
 	var was_paused := get_tree().paused
 	get_tree().paused = false
 	var walkers: Array = []

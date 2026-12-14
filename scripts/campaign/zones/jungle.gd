@@ -349,7 +349,7 @@ func squads() -> Array:
 		{"id": "hive_gate", "home": r + Vector3(0, 0, 12), "leash": 45.0, "members": [
 			_m("trooper", r + Vector3(6, 0, 14), PI), _m("trooper", r + Vector3(-6, 0, 14), PI),
 			_m("stalker", r + Vector3(0, 0, 16), PI), _m("stalker", r + Vector3(12, 0, 8), PI * 0.75),
-			_m("howler", r + Vector3(4, 0, 18), PI)]},
+			_m("howler", r + Vector3(6, 0, 18), PI)]},
 		{"id": "hive_sentries", "home": r + Vector3(0, 0, 18), "leash": 45.0, "members": [
 			_m("sentry", r + Vector3(-10, 0, 18), PI), _m("sentry", r + Vector3(10, 0, 18), PI)]},
 		{"id": "hive_patrol", "home": r, "leash": 45.0, "members": _patrol(["stalker", "trooper"], [

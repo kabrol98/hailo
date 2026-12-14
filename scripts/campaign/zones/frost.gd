@@ -674,7 +674,7 @@ func squads() -> Array:
 		{"id": "depot_patrol", "home": d, "leash": 45.0, "members": _patrol(["stalker", "trooper"], [
 			d + Vector3(8, 0, 24), d + Vector3(26, 0, 2), d + Vector3(6, 0, -24), d + Vector3(26, 0, 2)])},
 		{"id": "depot_core", "home": DEPOT_HEART, "leash": 45.0, "members": [
-			_m("bulwark", DEPOT_HEART + Vector3(-6, 0, 0), PI / 2),
+			_m("bulwark", DEPOT_HEART + Vector3(-3, 0, -2), PI / 2),
 			_m("trooper", DEPOT_HEART + Vector3(-4, 0, 6), PI * 0.6).merged({"elite": "warden"}),
 			_m("trooper", DEPOT_HEART + Vector3(-4, 0, -6), PI * 0.4), _m("stalker", DEPOT_HEART + Vector3(4, 0, 6), PI * 0.5)]},
 		# ---- the mast field hive: its gate faces south, to the trail from the pass
@@ -691,7 +691,7 @@ func squads() -> Array:
 		{"id": "masts_patrol", "home": m, "leash": 45.0, "members": _patrol(["trooper", "stalker"], [
 			m + Vector3(-18, 0, -22), m + Vector3(20, 0, -22), m + Vector3(24, 0, 10), m + Vector3(20, 0, -22)])},
 		{"id": "masts_core", "home": MASTS_HEART, "leash": 45.0, "members": [
-			_m("bulwark", MASTS_HEART + Vector3(-6, 0, 4), PI * 0.7),
+			_m("bulwark", MASTS_HEART + Vector3(-4, 0, 4), PI * 0.7),
 			_m("trooper", MASTS_HEART + Vector3(-2, 0, 8), PI).merged({"elite": "warden"}),
 			_m("trooper", MASTS_HEART + Vector3(-8, 0, -2), PI / 2), _m("stalker", MASTS_HEART + Vector3(4, 0, 6), PI)]},
 		# ---- the seed hive: its gate faces south, to the trail from the west pass

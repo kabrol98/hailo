@@ -1106,8 +1106,8 @@ func squads() -> Array:
 			q + Vector3(-10, 0, 9.5), q + Vector3(10, 0, 9.5), q + Vector3(10, 0, -4), q + Vector3(-10, 0, -4)])},
 		{"id": "square_core", "home": SQUARE_HEART, "leash": 45.0, "members": [
 			_m("bulwark", SQUARE_HEART + Vector3(0, 0, 4), PI),
-			_m("trooper", SQUARE_HEART + Vector3(5, 0, 3), PI).merged({"elite": "warden"}),
-			_m("trooper", SQUARE_HEART + Vector3(-5, 0, 3), PI).merged({"elite": "reflective"}),
+			_m("trooper", SQUARE_HEART + Vector3(5, 0, 4), PI).merged({"elite": "warden"}),
+			_m("trooper", SQUARE_HEART + Vector3(-5, 0, 4), PI).merged({"elite": "reflective"}),
 			_m("stalker", SQUARE_HEART + Vector3(8, 0, 0), PI * 0.8), _m("lancer", SQUARE_HEART + Vector3(-8, 0, 1), PI)]},
 		# the crater: its guard round the rim (lancers on the rubble), and the
 		# heart's guard by the tower
