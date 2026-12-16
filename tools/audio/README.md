@@ -71,7 +71,15 @@ take in `cast/` and a matching transcript. The references were created with
 Qwen3-TTS VoiceDesign. The three pilots use distinct voices. Keep each pair
 together, even if the game script changes. Godot skips this source directory.
 
-To render on Apple silicon, download the
+The selected performances live in `cast/dry/`. Run
+`python tools/audio/dialogue.py --remix` to rebuild the in-game mix from them
+without generating new speech. This needs NumPy, SciPy, SoundFile and pyloudnorm.
+The dialogue renderer applies a headset filter to Command and live exchanges,
+a less stable link to pilots and storm warnings, and a wider frequency range
+to personal logs. Consecutive lines by the same speaker in one script array
+share a single opening and closing click. Remix after regrouping lines.
+
+To generate new takes on Apple silicon, download the
 [Qwen3-TTS Base MLX weights](https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-Base-4bit)
 including the speech tokenizer outside the project. Use the Python environment
 above with MLX Audio installed.

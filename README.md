@@ -141,7 +141,9 @@ and the Hulk with **Undertow**. Each has synchronized exploration, search,
 combat and apex arrangements. Short lulls keep the combat music running.
 
 Tutorial calls, field recordings, storm warnings and the finale have spoken
-dialogue with captions. The score dips under speech. Revisit a recovered
+dialogue with captions. Listen for the headset click on live calls, static
+on damaged flight recorders and clearer voices on personal logs.
+The score dips under speech. Revisit a recovered
 recording in **Pause → Campaign Log → Intel**. Closing the log stops replay,
 and resuming the game continues any paused transmission. Muting dialogue
 keeps captions visible.

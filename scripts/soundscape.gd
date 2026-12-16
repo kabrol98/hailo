@@ -22,6 +22,7 @@ var _hold := 0.0
 var _stride := 0.0
 var _foot := 0
 var _duck := 1.0
+var _speech_eq: AudioEffectEQ6
 
 
 func _ready() -> void:
@@ -38,6 +39,13 @@ func _ready() -> void:
 	var fx := AudioServer.get_bus_index("Effects")
 	if AudioServer.get_bus_effect_count(fx) == 0:
 		AudioServer.add_bus_effect(fx, AudioEffectReverb.new())
+	# Effects keep their bass and attack. Carve out the middle only while a
+	# transmission is audible. Reuse the same EQ after a scene reload.
+	if AudioServer.get_bus_effect_count(fx) == 1:
+		AudioServer.add_bus_effect(fx, AudioEffectEQ6.new())
+	_speech_eq = AudioServer.get_bus_effect(fx, 1) as AudioEffectEQ6
+	_speech_eq.set_band_gain_db(3, 0.0)
+	_speech_eq.set_band_gain_db(4, 0.0)
 	var room := AudioServer.get_bus_effect(fx, 0) as AudioEffectReverb
 	room.wet = ROOMS.get(Levels.current, 0.11)
 	room.room_size = 0.48 if Levels.current == "ship" else 0.72
@@ -122,6 +130,10 @@ func _process(delta: float) -> void:
 				speaking = true
 				break
 	_duck = lerpf(_duck, 0.43 if speaking else 1.0, 1.0 - exp(-delta * (12.0 if speaking else 1.6)))
+	# EQ6 bands 3 and 4 cover 1 and 3.2 kHz. Follow the same envelope as music.
+	var reduction := (1.0 - _duck) / 0.57
+	_speech_eq.set_band_gain_db(3, -4.0 * reduction)
+	_speech_eq.set_band_gain_db(4, -5.5 * reduction)
 	for i in tracks.size():
 		var gain := (0.32 if paused else _duck) if i == target else 0.0
 		tracks[i].volume_linear = lerpf(tracks[i].volume_linear, gain, blend)

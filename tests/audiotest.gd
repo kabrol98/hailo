@@ -131,6 +131,13 @@ func _campaign_audio(audio: Soundscape) -> void:
 		and c.radio_t > tx.stream.get_length())
 	audio._process(0.5)
 	_check("speech ducks score", audio._duck < 0.5)
+	_check("speech clears effects mids but keeps bass", audio._speech_eq.get_band_gain_db(3) < -3.5
+		and audio._speech_eq.get_band_gain_db(4) < -5.0 and audio._speech_eq.get_band_gain_db(1) == 0.0)
+	var dialogue := AudioServer.get_bus_index("Dialogue")
+	AudioServer.set_bus_mute(dialogue, true)
+	audio._process(4.0)
+	_check("muted speech restores effects", absf(audio._speech_eq.get_band_gain_db(4)) < 0.02)
+	AudioServer.set_bus_mute(dialogue, false)
 	get_tree().paused = true
 	main.ui.show_screen("log")
 	var menu: RefCounted = main.ui.cui
