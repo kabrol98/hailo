@@ -69,7 +69,7 @@ func start_tests() -> void:
 func test_finished(fails: int) -> void:
 	_test_fails += fails
 	if _tests.is_empty():
-		main.get_tree().quit(_test_fails)
+		main.finish(_test_fails)
 	else:
 		_next_test.call_deferred()
 
@@ -121,7 +121,7 @@ func process_autotest(delta: float) -> void:
 		print("AUTOTEST DONE: wave=%d kills=%d score=%d alive=%s nodes=%d stuck=%d stalls=%d%s" % [waves.wave, player.kills, player.score, player.alive,
 			main.get_tree().get_node_count(), main.stuck_watch.reported.size() if main.stuck_watch else 0,
 			main.stuck_watch.stalls if main.stuck_watch else 0, camp])
-		main.get_tree().quit()
+		main.finish()
 
 
 func _run_showcase(delta: float) -> void:
@@ -301,4 +301,4 @@ func run_card_render(delta: float) -> void:
 	DirAccess.make_dir_recursive_absolute(out.get_base_dir())
 	var err := img.save_jpg(out, 0.88)
 	print("Card for '%s' saved to %s (%s)" % [Levels.current, out, error_string(err)])
-	main.get_tree().quit()
+	main.finish()

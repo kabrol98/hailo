@@ -356,7 +356,7 @@ func engage() -> void:
 	fighting = true
 	_spit_cd = 3.0
 	_drop_cd = 10.0 if Difficulty.level in ["easy", "normal"] else 6.0
-	Sfx.play_at(self, "roar", global_position + Vector3.UP * BODY_Y, 14.0, 0.35)
+	Sfx.play_at(self, "colossus", global_position + Vector3.UP * BODY_Y, 14.0, 0.35)
 	print("COLOSSUS engaged")
 
 
@@ -571,7 +571,7 @@ func _regenerate(delta: float) -> void:
 	var q := int(regen * 4.0)
 	if q > _regen_q:
 		_regen_q = q
-		Sfx.play_at(self, "roar", global_position + Vector3.UP * 4.0, 10.0, 0.5)
+		Sfx.play_at(self, "colossus", global_position + Vector3.UP * 4.0, 10.0, 0.5)
 		print("COLOSSUS regenerating: %d%%" % int(regen * 100.0))
 		if q < 4 and brood.size() + 2 <= DROP_MAX:
 			_drop()
@@ -596,7 +596,7 @@ func _on_knee_destroyed(k: Node) -> void:
 	if Difficulty.level in ["easy", "normal"]:
 		_spit_cd = maxf(_spit_cd, 7.0 if knees_left() == 0 else 3.0)
 		_drop_cd = maxf(_drop_cd, 5.0)
-	Sfx.play_at(self, "roar", global_position + Vector3.UP * BODY_Y, 12.0, 0.6)
+	Sfx.play_at(self, "colossus", global_position + Vector3.UP * BODY_Y, 12.0, 0.6)
 	print("COLOSSUS knee broken, %d left" % knees_left())
 	if player != null and is_instance_valid(player) and knees_left() > 0:
 		player.notify("KNEE BROKEN  ·  %d LEFT" % knees_left())
@@ -666,7 +666,7 @@ func _on_pylon_destroyed(py: Node) -> void:
 	if beam != null and is_instance_valid(beam):
 		beam.queue_free()
 	print("COLOSSUS shield pylon down, %d left" % pylons_left())
-	Sfx.play_at(self, "roar", global_position + Vector3.UP * 4.0, 8.0, 0.7)
+	Sfx.play_at(self, "colossus", global_position + Vector3.UP * 4.0, 8.0, 0.7)
 	if pylons_left() > 0:
 		if player != null and is_instance_valid(player):
 			player.notify("SHIELD PYLON DOWN  ·  %d LEFT" % pylons_left())
@@ -706,7 +706,7 @@ func overload() -> void:
 	var c := global_position + Vector3.UP * 4.0
 	Effects.burst(self, c, Vector3.UP, Color(1.0, 0.5, 0.8), 90, 14.0, 1.6, 0.2, 6.0, 180.0)
 	Effects.flash(self, c, Color(1.0, 0.5, 0.8), 12.0, 60.0, 1.2)
-	Sfx.play_at(self, "roar", c, 14.0, 0.3)
+	Sfx.play_at(self, "colossus", c, 14.0, 0.3)
 	Sfx.play_at(self, "explosion", c, 10.0, 0.5)
 	print("COLOSSUS DOWN")
 	set_deferred("collision_layer", 0)

@@ -335,7 +335,7 @@ func engage() -> void:
 	_birth_t = 3.0
 	_charge_cd = 3.0
 	_spit_cd = 2.0
-	Sfx.play_at(self, "roar", global_position + Vector3.UP * 3.0, 10.0, 0.55)
+	Sfx.play_at(self, "brood_mother", global_position + Vector3.UP * 3.0, 10.0, 0.55)
 
 
 ## Back to how she started: full health, four sacs, no brood, asleep at home.
@@ -430,7 +430,7 @@ func _fight(delta: float) -> float:
 			elif phase >= 1 and _charge_cd <= 0.0 and dist > 9.0 and fwd.dot(to.normalized()) > 0.8:
 				mode = "charge_windup"
 				mode_t = CHARGE_WINDUP
-				Sfx.play_at(self, "roar", global_position + Vector3.UP * 3.0, 10.0, 0.7)
+				Sfx.play_at(self, "brood_mother", global_position + Vector3.UP * 3.0, 10.0, 0.7)
 			elif phase >= 2 and _spit_cd <= 0.0 and dist > 6.0 and pools.size() < POOLS_MAX:
 				mode = "spit"
 				mode_t = 0.55
@@ -666,13 +666,13 @@ func _check_phase() -> void:
 			_charge_cd = 1.0
 		else:
 			_spit_cd = 0.5
-		Sfx.play_at(self, "roar", global_position + Vector3.UP * 3.0, 10.0, 0.5)
+		Sfx.play_at(self, "brood_mother", global_position + Vector3.UP * 3.0, 10.0, 0.5)
 		phase_changed.emit(phase)
 
 
 func _on_sac_destroyed(_s: Node) -> void:
 	break_time = 0.9
-	Sfx.play_at(self, "roar", global_position + Vector3.UP * 3.0, 8.0, 0.8)
+	Sfx.play_at(self, "brood_mother", global_position + Vector3.UP * 3.0, 8.0, 0.8)
 	print("APEX sac burst, %d left" % sacs_left())
 	if sacs_left() == 0:
 		_set_exposed(true)
@@ -699,7 +699,7 @@ func _die() -> void:
 	var c := global_position + Vector3.UP * 3.0
 	Effects.burst(self, c, Vector3.UP, Color(1.0, 0.35, 0.6), 60, 10.0, 1.2, 0.14, 9.8, 180.0)
 	Effects.flash(self, c, Color(1.0, 0.4, 0.6), 8.0, 30.0, 0.8)
-	Sfx.play_at(self, "roar", c, 12.0, 0.4)
+	Sfx.play_at(self, "brood_mother", c, 12.0, 0.4)
 	Sfx.play_at(self, "enemy_die", c, 8.0, 0.4)
 	print("APEX boss down")
 	died.emit(self)

@@ -55,6 +55,9 @@ const DEFAULTS := {
 	"rumble": true,
 	# audio
 	"master_volume": 0.8,
+	"music_volume": 0.75,
+	"effects_volume": 0.85,
+	"ambience_volume": 0.8,
 }
 
 ## Keys that presets control. Changing one of these switches the preset to "custom".
@@ -158,6 +161,12 @@ const OPTIONS := [
 		"choices": [["Unlimited", 0], ["30", 30], ["60", 60], ["120", 120]]},
 	{"tab": "Display & Audio", "key": "show_fps", "label": "Show FPS counter", "type": "toggle"},
 	{"tab": "Display & Audio", "key": "master_volume", "label": "Master volume", "type": "slider",
+		"min": 0.0, "max": 1.0, "step": 0.01, "fmt": "%d%%", "fmt_mul": 100.0},
+	{"tab": "Display & Audio", "key": "music_volume", "label": "Music volume", "type": "slider",
+		"min": 0.0, "max": 1.0, "step": 0.01, "fmt": "%d%%", "fmt_mul": 100.0},
+	{"tab": "Display & Audio", "key": "effects_volume", "label": "Effects volume", "type": "slider",
+		"min": 0.0, "max": 1.0, "step": 0.01, "fmt": "%d%%", "fmt_mul": 100.0},
+	{"tab": "Display & Audio", "key": "ambience_volume", "label": "Ambience volume", "type": "slider",
 		"min": 0.0, "max": 1.0, "step": 0.01, "fmt": "%d%%", "fmt_mul": 100.0},
 ]
 

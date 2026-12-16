@@ -445,7 +445,7 @@ func engage() -> void:
 	for em in _emitters:
 		em.cd = 2.0
 		em.t = 0.0
-	Sfx.play_at(self, "roar", global_position + Vector3.UP * EYE_Y, 10.0, 0.4)
+	Sfx.play_at(self, "lancer_spire", global_position + Vector3.UP * EYE_Y, 10.0, 0.4)
 
 
 ## Back to how it started: full health, three pylons, the core shut.
@@ -501,7 +501,7 @@ func _tick_core(delta: float) -> void:
 		_set_open(true)
 		core_t = OPEN_TIME
 		print("APEX spire core opens (window %d)" % windows)
-		Sfx.play_at(self, "roar", global_position + Vector3.UP * CORE_Y, 8.0, 0.7)
+		Sfx.play_at(self, "lancer_spire", global_position + Vector3.UP * CORE_Y, 8.0, 0.7)
 		Effects.burst(self, global_position + Vector3.UP * CORE_Y, Vector3.UP, Color(1.0, 0.5, 0.2), 24, 6.0, 0.7, 0.1)
 
 
@@ -685,13 +685,13 @@ func _check_phase() -> void:
 	if p > phase:
 		phase = p
 		print("APEX spire phase %d at %d%%" % [phase, int(f * 100.0)])
-		Sfx.play_at(self, "roar", _eye(), 10.0, 0.45)
+		Sfx.play_at(self, "lancer_spire", _eye(), 10.0, 0.45)
 		phase_changed.emit(phase)
 
 
 func _on_pylon_destroyed(_p: Node) -> void:
 	print("APEX spire pylon down, %d left" % pylons_left())
-	Sfx.play_at(self, "roar", _eye(), 8.0, 0.6)
+	Sfx.play_at(self, "lancer_spire", _eye(), 8.0, 0.6)
 	if pylons_left() == 0:
 		Effects.burst(self, global_position + Vector3.UP * 8.0, Vector3.UP, SHIELD_COL, 50, 9.0, 0.9, 0.1, 9.8, 160.0)
 		Sfx.play_at(self, "shield_break", global_position + Vector3.UP * 8.0, 8.0, 0.4)
@@ -713,7 +713,7 @@ func _die() -> void:
 	Effects.burst(self, c, Vector3.UP, Color(1.0, 0.45, 0.2), 70, 12.0, 1.3, 0.16, 9.8, 180.0)
 	Effects.flash(self, c, Color(1.0, 0.5, 0.25), 10.0, 40.0, 1.0)
 	Sfx.play_at(self, "explosion", c, 12.0, 0.4)
-	Sfx.play_at(self, "roar", _eye(), 12.0, 0.35)
+	Sfx.play_at(self, "lancer_spire", _eye(), 12.0, 0.35)
 	print("APEX boss down")
 	died.emit(self)
 	set_deferred("collision_layer", 0)

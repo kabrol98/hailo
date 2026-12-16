@@ -2,8 +2,9 @@
 
 An original first-person wave-defense shooter built in Godot 4.7. You hold a jungle
 outpost against escalating waves of **the Thorn**, biomechanical creatures that
-come out of the jungle trails. The level, effects and sounds are generated in
-code. Optional free CC0 packs provide the vegetation, robot enemies and guns
+come out of the jungle trails. The game builds levels and visual effects in
+code and ships with an adaptive orchestral score and a synthesized sound bank.
+Optional free CC0 packs provide the vegetation, robot enemies and guns
 (see [Third-party assets](#third-party-assets-not-committed)).
 
 ## Install (Apple Silicon Mac)
@@ -123,6 +124,25 @@ Crouch and aim can each be set to **hold or toggle** under Settings → Gameplay
 pauses it.
 
 Trackpad: two-finger click is aim. Tap-to-click works for firing if it's enabled in macOS settings.
+
+## Audio
+
+Settings → Display & Audio has separate master, music, effects and ambience
+sliders. Set a slider to zero to mute that layer. Headphones help locate
+the Thorn by their calls, impacts and charging sounds.
+
+Four synchronized arrangements share a 96-second loop. **First Light** plays
+on the home screen, between waves and when nearby squads investigate or search.
+**Snowfall** plays during quiet exploration and on death. **Summit** takes
+over during waves and nearby fights. **Vanguard** scores apex encounters,
+swarm waves and the closing heavy of a paced defense. The mix holds through
+short gaps in combat and quiets down while paused.
+
+The Timber effects bank includes four alternating shot samples, distinct boss
+calls and paired footsteps per biome. The jungle, desert, arctic, city and ship
+each have a stereo ambience loop and their own reverb settings. Campaign zones
+use the soundscape of their base level. All audio is included in the project.
+See [the audio tools](tools/audio/README.md) to edit and render the sources.
 
 ## Third-party assets (not committed)
 
@@ -601,7 +621,8 @@ scripts/waves.gd     wave composition and spawning
 scripts/hud.gd       in-game HUD and radar
 scripts/projectile.gd, grenade.gd, barrel.gd, pickup.gd
 scripts/effects.gd   particles, tracers, explosions (with area damage)
-scripts/sfx.gd       synthesized sound effects
+scripts/soundscape.gd adaptive score, ambience, footsteps and mix buses
+scripts/sfx.gd       Timber sound bank, local and positional playback
 scripts/gamepad.gd   controller state: active device, rumble, prompts, stick shaping
 scripts/weapons.gd   weapon registry: stats, fire modes, models, ammo state
 scripts/weapon_pickup.gd  dropped / racked weapons, expiry and restock
@@ -655,6 +676,7 @@ scripts/campaign/finale.gd    the Hulk's finale: locked until its main objective
 scripts/campaign/bosses/colossus.gd  the Thorn Colossus: walks a circle round the heart; knees, topple, shield pylons, regeneration
 scripts/campaign/city_hazards.gd  Meridian's hazards: weak floors (collapse, navmesh rebake) and fires
 tests/zonetest.gd    zone navmesh reach + edge check (godot --headless -- --test=zonetest --zone=<id>)
+tests/audiotest.gd   audio assets, mixer controls and encounter transitions (--test=audiotest --zone=jungle --at=landing)
 tests/awaretest.gd   enemy awareness, squads, holdout, hive (godot --headless --fixed-fps 60 -- --test=awaretest --zone=<id> --at=landing)
 tests/objtest.gd     every objective type: start, complete, reset on death; outposts, fast travel, clock
 tests/savetest.gd    campaign save round trip, the v1 fixture (tests/fixtures/), backup fallback
