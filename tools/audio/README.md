@@ -17,13 +17,14 @@ uv venv --python 3.12 build/audio-env
 uv pip install numpy==2.5.5 scipy==1.18.1 soundfile==0.14.0 pyloudnorm==0.2.0 imageio-ffmpeg==0.8.2
 uv pip install --no-deps tinysoundfont==0.3.7 pretty_midi==0.2.11.post0
 python tools/audio/effects.py
+python tools/audio/thorn.py
 python tools/audio/ambience.py
 for track in snowfall first_light summit vanguard; do
     python tools/audio/score.py "$track"
 done
 ```
 
-Reimport changed audio in Godot and run `tools/test.sh --only=audiotest`.
+Reimport changed audio in Godot and run `tools/test.sh --only='audiotest|thorntest'`.
 Keep the Ogg import files with looping enabled. Different Vorbis serial
 numbers can change file hashes even when the decoded samples are identical.
 
@@ -40,3 +41,9 @@ numbers can change file hashes even when the decoded samples are identical.
   `Sfx.play_ui` for local feedback. Register new cues in `Sfx.ALL`.
   Pitch randomness in the existing gameplay calls is preserved in headless
   simulations. Additional cosmetic variation should use a separate sequence.
+
+- `thorn.py` defines vocal resonances and movement contacts per species.
+  Regular Thorn have move, idle, pain, alert and ready cues. Bosses keep
+  their scripted attack calls and add move, idle and pain layers. The
+  Colossus emits a contact signal for each foot. Run the renderer from the
+  root and import the new WAVs before running the tests.

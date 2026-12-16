@@ -34,6 +34,7 @@ extends "res://scripts/campaign/objective.gd"
 ##    gates: [membrane gate ids, in order], entry: Vector3, path_r, hold_r,
 ##    groups, breaches, pylons: [Vector3]}
 
+const ThornAudio = preload("res://scripts/thorn_audio.gd")
 const ColossusScript = preload("res://scripts/campaign/bosses/colossus.gd")
 const HoldoutScript = preload("res://scripts/campaign/holdout.gd")
 const AmmoCache = preload("res://scripts/ammo_cache.gd")
@@ -105,6 +106,7 @@ func _spawn_boss() -> void:
 	boss.pylon_spots = pylon_spots
 	boss.tier = tier
 	add_child(boss)
+	ThornAudio.attach(boss, "colossus")
 	boss.died.connect(_on_boss_died)
 	boss.spawned.connect(_on_spawned)
 	boss.provoked.connect(_on_provoked)

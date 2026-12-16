@@ -29,6 +29,7 @@ signal provoked
 signal phase_changed(phase: int)
 ## All four knees broken: it falls and raises its shield.
 signal toppled
+signal foot_planted(at: Vector3, strength: float)
 ## Every shield pylon down: open, and regenerating.
 signal exposed
 
@@ -495,6 +496,7 @@ func _attack(delta: float) -> void:
 ## A foot comes down: dust, a thud, and the player close by is knocked down.
 func _stomp(at: Vector3, strength: float) -> void:
 	stomps += 1
+	foot_planted.emit(at, strength)
 	Effects.burst(self, at + Vector3.UP * 0.3, Vector3.UP, Color(0.3, 0.26, 0.24), int(14 * strength), 6.0, 0.7, 0.14, 12.0, 80.0)
 	Sfx.play_at(self, "explosion", at, -6.0 + 4.0 * strength, 0.4)
 	if not _player_ok():

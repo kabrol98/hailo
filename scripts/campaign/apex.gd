@@ -23,6 +23,7 @@ extends "res://scripts/campaign/objective.gd"
 ## the boss bar and bot_spot() (where the autotest bot fights from).
 ## weaken() (a sabotage, campaign/sabotage.gd) sets the boss's `weakened`.
 
+const ThornAudio = preload("res://scripts/thorn_audio.gd")
 const Weapons = preload("res://scripts/weapons.gd")
 const WeaponPickup = preload("res://scripts/weapon_pickup.gd")
 
@@ -69,6 +70,7 @@ func _spawn_boss() -> void:
 	add_child(boss)
 	boss.global_position = center
 	boss.rotation.y = _yaw
+	ThornAudio.attach(boss, boss_script.resource_path.get_file().get_basename())
 	boss.died.connect(_on_boss_died)
 	boss.spawned.connect(_on_spawned)
 	boss.provoked.connect(_engage)

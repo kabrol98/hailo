@@ -1,6 +1,7 @@
 extends Node
 ## Four arrangements on the same 36-bar timeline. Keep all transports running
 ## so even an interrupted fade stays in time with the orchestra.
+const ThornAudio = preload("res://scripts/thorn_audio.gd")
 const Levels = preload("res://scripts/levels.gd")
 const Sfx = preload("res://scripts/sfx.gd")
 const TRACKS := ["snowfall", "first_light", "summit", "vanguard"]
@@ -28,6 +29,7 @@ func _ready() -> void:
 		if AudioServer.get_bus_index(bus) < 0:
 			AudioServer.add_bus()
 			AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
+	ThornAudio.install_bus()
 	if AudioServer.get_bus_effect_count(0) == 0:
 		AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())
 	var fx := AudioServer.get_bus_index("Effects")
