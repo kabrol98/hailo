@@ -333,7 +333,7 @@ func _root_hit(amount: float, hp: float, i: int) -> void:
 
 
 func _on_root_cut(_r: Node) -> void:
-	Sfx.play_at(self, "roar", base() + CORE_SPOT, 8.0, 0.9)
+	Sfx.play_at(self, "spine", base() + CORE_SPOT, 8.0, 0.9)
 	print("APEX root cut, %d left" % roots_left())
 	if not fighting and alive:
 		provoked.emit()
@@ -350,7 +350,7 @@ func engage() -> void:
 	fighting = true
 	_sweep_cd = 3.0
 	_call_cd = 5.0
-	Sfx.play_at(self, "roar", base() + CORE_SPOT, 12.0, 0.45)
+	Sfx.play_at(self, "spine", base() + CORE_SPOT, 12.0, 0.45)
 
 
 ## Back to how it started: roots regrown, the core whole and armoured, the
@@ -553,7 +553,7 @@ func _check_phase() -> void:
 		print("APEX boss phase %d at %d%%" % [phase, int(f * 100.0)])
 		_sweep_cd = minf(_sweep_cd, 1.0)
 		_call_cd = minf(_call_cd, 2.0)
-		Sfx.play_at(self, "roar", base() + CORE_SPOT, 10.0, 0.5)
+		Sfx.play_at(self, "spine", base() + CORE_SPOT, 10.0, 0.5)
 		phase_changed.emit(phase)
 
 
@@ -575,7 +575,7 @@ func _die() -> void:
 	core.die()
 	Effects.burst(self, c, Vector3.UP, GROWTH, 60, 10.0, 1.2, 0.14, 9.8, 180.0)
 	Effects.flash(self, c, GROWTH, 8.0, 30.0, 0.8)
-	Sfx.play_at(self, "roar", c, 12.0, 0.4)
+	Sfx.play_at(self, "spine", c, 12.0, 0.4)
 	Sfx.play_at(self, "enemy_die", c, 8.0, 0.4)
 	print("APEX boss down")
 	died.emit(self)

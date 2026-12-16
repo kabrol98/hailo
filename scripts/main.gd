@@ -16,6 +16,7 @@ const SettingsScript = preload("res://scripts/settings.gd")
 const AtmosphereScript = preload("res://scripts/atmosphere.gd")
 const Shaders = preload("res://scripts/shaders.gd")
 const Decals = preload("res://scripts/decals.gd")
+const Soundscape = preload("res://scripts/soundscape.gd")
 const Sfx = preload("res://scripts/sfx.gd")
 const Gamepad = preload("res://scripts/gamepad.gd")
 const Difficulty = preload("res://scripts/difficulty.gd")
@@ -28,6 +29,8 @@ const CampaignScript = preload("res://scripts/campaign/campaign.gd")
 const CampaignHud = preload("res://scripts/campaign/campaign_hud.gd")
 const CampaignSave = preload("res://scripts/campaign/save.gd")
 
+var _quitting := false
+var soundscape: Soundscape
 var settings: Node
 var gamepad: Node
 var world: Node3D
@@ -125,6 +128,11 @@ func _ready() -> void:
 	WeaponPickup.current_wave = 0
 	_load_stats()
 	Sfx.preload_all()
+	soundscape = Soundscape.new()
+	soundscape.name = "Soundscape"
+	add_child(soundscape)
+	if DisplayServer.get_name() != "headless":
+		get_tree().auto_accept_quit = false
 	Decals.clear()
 	world = Node3D.new()
 	world.name = "World"
@@ -373,7 +381,7 @@ func apply_settings(key: String = "*") -> void:
 	player.aim_toggle = s.get_v("aim_mode") == "toggle"
 	Gamepad.rumble_enabled = s.get_v("rumble")
 	# audio
-	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(float(s.get_v("master_volume")), 0.0001)))
+	soundscape.apply_settings(s)
 
 
 # ---------------------------------------------------------------- states
@@ -627,6 +635,8 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
 		_record_run()
 		_save_campaign()
+		if not get_tree().auto_accept_quit:
+			finish()
 
 
 func _save_campaign() -> void:
@@ -637,7 +647,22 @@ func _save_campaign() -> void:
 func quit_game() -> void:
 	_record_run()
 	_save_campaign()
-	get_tree().quit()
+	finish()
+
+
+## Allow the mixer to release its references before the engine tears down
+## the resource cache. Headless simulations have no transports to drain.
+func finish(code := 0) -> void:
+	if _quitting:
+		return
+	_quitting = true
+	if not soundscape.tracks.is_empty():
+		set_process(false)
+		get_tree().paused = true
+		soundscape.set_process(false)
+		get_tree().call_group("game_audio", "stop")
+		await get_tree().create_timer(0.25).timeout
+	get_tree().quit(code)
 
 
 func _process(delta: float) -> void:

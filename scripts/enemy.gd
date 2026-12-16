@@ -822,7 +822,8 @@ func _die(_from: Vector3) -> void:
 	collider.set_deferred("disabled", true)
 	if beam_root:
 		beam_root.visible = false
-	Sfx.play_at(self, "enemy_die", global_position + Vector3.UP, 0.0, 1.3 if type == "stalker" else (0.7 if type == "bulwark" else 1.0))
+	var voice := "enemy_die" if type == "trooper" else "die_" + type
+	Sfx.play_at(self, voice, global_position + Vector3.UP)
 	Effects.burst(self, global_position + Vector3.UP * height * 0.5, Vector3.UP, glow_mat.albedo_color / 3.0, 20, 5.0, 0.7, 0.07, 9.8, 120.0)
 	_drop()
 	died.emit(self)
@@ -1985,7 +1986,7 @@ func _alarm_spore() -> Node3D:
 
 func _howl(sp: Node3D) -> void:
 	howled = true
-	Sfx.play_at(self, "roar", global_position, 8.0, 1.5)
+	Sfx.play_at(self, "howl", global_position, 5.0, 1.0)
 	Effects.flash(self, sp.global_position + Vector3.UP * 1.5, Color(0.25, 1.0, 0.85), 6.0, 10.0, 0.6)
 	var h := _alarm_owner()
 	if h != null:

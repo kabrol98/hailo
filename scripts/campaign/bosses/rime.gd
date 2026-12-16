@@ -350,7 +350,7 @@ func engage() -> void:
 	_slam_cd = 3.0
 	_mortar_cd = 2.0
 	_sync_targets()
-	Sfx.play_at(self, "roar", global_position + Vector3.UP * 3.0, 10.0, 0.4)
+	Sfx.play_at(self, "rime", global_position + Vector3.UP * 3.0, 10.0, 0.4)
 
 
 ## Back to how it started: full health, four plates, at home, asleep.
@@ -429,7 +429,7 @@ func _fight(delta: float) -> float:
 			if _slam_cd <= 0.0 and dist < WAVE_R:
 				mode = "slam_windup"
 				mode_t = SLAM_WINDUP
-				Sfx.play_at(self, "roar", global_position + Vector3.UP * 3.5, 8.0, 0.5)
+				Sfx.play_at(self, "rime", global_position + Vector3.UP * 3.5, 8.0, 0.5)
 			elif phase >= 2 and _mortar_cd <= 0.0:
 				mode = "mortar"
 				mode_t = 0.7
@@ -617,12 +617,12 @@ func _check_phase() -> void:
 			_slam_cd = minf(_slam_cd, 1.5)
 		else:
 			_mortar_cd = 0.8
-		Sfx.play_at(self, "roar", global_position + Vector3.UP * 3.5, 10.0, 0.45)
+		Sfx.play_at(self, "rime", global_position + Vector3.UP * 3.5, 10.0, 0.45)
 		phase_changed.emit(phase)
 
 
 func _on_plate_broken(_p: Node, i: int) -> void:
-	Sfx.play_at(self, "roar", global_position + Vector3.UP * 3.5, 8.0, 0.7)
+	Sfx.play_at(self, "rime", global_position + Vector3.UP * 3.5, 8.0, 0.7)
 	if i < weak_points.size() and is_instance_valid(weak_points[i]):
 		weak_points[i].bare(true)
 	_sync_targets()
@@ -648,7 +648,7 @@ func _die() -> void:
 	var c := global_position + Vector3.UP * 3.0
 	Effects.burst(self, c, Vector3.UP, Color(0.5, 0.9, 1.0), 60, 10.0, 1.2, 0.14, 9.8, 180.0)
 	Effects.flash(self, c, Color(0.5, 0.85, 1.0), 8.0, 30.0, 0.8)
-	Sfx.play_at(self, "roar", c, 12.0, 0.35)
+	Sfx.play_at(self, "rime", c, 12.0, 0.35)
 	Sfx.play_at(self, "enemy_die", c, 8.0, 0.35)
 	print("APEX boss down")
 	died.emit(self)
