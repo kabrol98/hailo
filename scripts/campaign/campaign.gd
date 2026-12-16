@@ -23,6 +23,7 @@ signal tracked_changed
 ## Salvage, cores, keys or unlocks changed (HUD, terminal).
 signal economy_changed
 
+const Radio = preload("res://scripts/campaign/radio.gd")
 const Save = preload("res://scripts/campaign/save.gd")
 const ClockScript = preload("res://scripts/campaign/clock.gd")
 const DirectorScript = preload("res://scripts/campaign/director.gd")
@@ -51,7 +52,6 @@ const OUTPOST_RADIUS := 12.0
 const OUTPOST_LEAVE := 30.0
 const TRAVEL_SAFE := 60.0
 const RESPAWN_DELAY := 2.5
-const INTEL_LINE_TIME := 4.5
 ## Walk this close to the salvage case to pick it up.
 const CASE_RADIUS := 2.2
 ## Hold interact this long at an outpost terminal to open it.
@@ -97,8 +97,11 @@ var fade := 0.0
 var prompt := ""
 var prompt_fill := 0.0
 ## Radio lines playing (intel logs): [[speaker, text], ...]
-var radio: Array = []
-var radio_t := 0.0
+var transmission := Radio.new()
+var radio: Array:
+	get: return transmission.lines
+var radio_t: float:
+	get: return transmission.remaining
 var _prompt_frame := -1
 var _t := 0.0
 var _at_outpost := ""
@@ -154,6 +157,8 @@ func _zone_atmosphere() -> void:
 
 
 func setup() -> void:
+	transmission.simulate = DisplayServer.get_name() == "headless"
+	add_child(transmission)
 	zone = main.Zones.current
 	tier = int(main.Zones.info().tier)
 	clock = ClockScript.new()
@@ -364,11 +369,6 @@ func current_prompt() -> String:
 func _process(delta: float) -> void:
 	play_time += delta
 	_terminal_hold(delta)
-	if not radio.is_empty():
-		radio_t -= delta
-		if radio_t <= 0.0:
-			radio.pop_front()
-			radio_t = INTEL_LINE_TIME
 
 
 func _physics_process(delta: float) -> void:
@@ -596,21 +596,13 @@ func completion() -> int:
 
 ## Queue radio lines ("SPEAKER: text") after any already playing.
 func say(lines: Array) -> void:
-	if radio.is_empty():
-		radio_t = INTEL_LINE_TIME
-	for line in lines:
-		var parts := str(line).split(":", true, 1)
-		radio.append([parts[0].strip_edges(), parts[1].strip_edges()] if parts.size() == 2 else ["", str(line)])
+	transmission.enqueue(lines)
 
 
 func play_intel(site: Node) -> void:
 	if not intel_read.has(site.id):
 		intel_read.append(site.id)
-	radio.clear()
-	for line in site.text:
-		var parts := str(line).split(":", true, 1)
-		radio.append([parts[0].strip_edges(), parts[1].strip_edges()] if parts.size() == 2 else ["", str(line)])
-	radio_t = INTEL_LINE_TIME
+	transmission.enqueue(site.text, true)
 	Sfx.play_ui(self, "pickup", -4.0)
 
 

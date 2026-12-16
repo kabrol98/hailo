@@ -5,6 +5,7 @@ extends RefCounted
 ##     overwriting a save);
 ##   - the interactive zone map (campaign_map.gd).
 
+const Radio = preload("res://scripts/campaign/radio.gd")
 const Save = preload("res://scripts/campaign/save.gd")
 const Difficulty = preload("res://scripts/difficulty.gd")
 const CampaignMap = preload("res://scripts/campaign/campaign_map.gd")
@@ -18,6 +19,8 @@ var menu_warn: Label
 var menu_diff := "normal"
 var menu_diff_buttons := {}
 var map_screen: CampaignMap
+var replay: Radio
+var replay_button: Button
 
 
 func _init(u: Control) -> void:
@@ -116,6 +119,12 @@ func build_log() -> Control:
 	var sc := ScrollContainer.new()
 	sc.custom_minimum_size = Vector2(800, 520)
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.follow_focus = true
+	replay = Radio.new()
+	replay.process_mode = Node.PROCESS_MODE_ALWAYS
+	sc.add_child(replay)
+	replay.drained.connect(_stop_replay)
+	sc.hidden.connect(_stop_replay)
 	vb.add_child(sc)
 	log_body = VBoxContainer.new()
 	log_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -131,6 +140,7 @@ func refresh_log() -> void:
 	if c == null:
 		return
 	for n in log_body.get_children():
+		log_body.remove_child(n)
 		n.queue_free()
 	var mins := int(c.play_time / 60.0)
 	_log_line("%s  ·  %d%% complete  ·  %dh %02dm  ·  %s  ·  day %d" % [main.Zones.info().name, c.completion(), mins / 60, mins % 60,
@@ -150,7 +160,9 @@ func refresh_log() -> void:
 	for id in c.intel_read:
 		if c.by_id.has(id):
 			var site: Node = c.by_id[id]
-			_log_line(site.title, 16, ui.TEXT)
+			var button: Button = ui._button("PLAY   ·   " + site.title, _toggle_replay.bind(site), 16)
+			button.set_meta("site", site.id)
+			log_body.add_child(button)
 			for line in site.text:
 				_log_line("    " + str(line), 14, ui.DIM)
 	_log_line("UNLOCKS", 15, ui.ACCENT)
@@ -160,6 +172,26 @@ func refresh_log() -> void:
 			var mx := Progression.max_level(id)
 			names.append(str(Progression.ITEMS[id].name) + (" %d/%d" % [int(c.unlocks[id]), mx] if mx > 1 else ""))
 	_log_line(", ".join(PackedStringArray(names)), 16, ui.TEXT)
+
+
+func _stop_replay() -> void:
+	replay.clear()
+	if is_instance_valid(replay_button):
+		replay_button.text = replay_button.text.replace("STOP   ·   ", "PLAY   ·   ")
+	replay_button = null
+
+
+func _toggle_replay(site: Node) -> void:
+	var same: bool = is_instance_valid(replay_button) and replay_button.get_meta("site") == site.id
+	_stop_replay()
+	if same:
+		return
+	for button in log_body.get_children():
+		if button.get_meta("site", "") == site.id:
+			replay_button = button
+			replay_button.text = "STOP   ·   " + site.title
+			replay.enqueue(site.text)
+			return
 
 
 func _log_line(t: String, sz: int, col: Color) -> void:

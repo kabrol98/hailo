@@ -49,7 +49,6 @@ const SUPPLY_D := 46.0
 const ASSAULT_SUPPLY_D := 10.0
 const SWITCH_D := 12.5
 const SWITCH_HOLD := 2.0
-const FINISH_DELAY := 5.0
 ## Half the Colossus's body box (colossus.gd), for the bot's way round it.
 const BODY_HALF := Vector2(3.0, 6.25)
 
@@ -540,8 +539,9 @@ func _on_complete(loading: bool) -> void:
 	if campaign != null:
 		campaign.pay(0, 10, "The Colossus down")
 		_banner("THE HEART IS DARK", "Every Thorn on this world just felt it", 5.0)
+		campaign.transmission.clear()
 		_say(["CPT. HALE: ...It's over. Every Thorn on the planet just went quiet.", "COMMAND: Verdant Hold, this is Command. Come home."])
 		if campaign.main.autotest:
 			campaign.finish()   # now: the run ends on zone_done, before the delay
 		else:
-			get_tree().create_timer(FINISH_DELAY).timeout.connect(campaign.finish)
+			campaign.transmission.drained.connect(campaign.finish, CONNECT_ONE_SHOT)

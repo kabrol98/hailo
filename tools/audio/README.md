@@ -30,7 +30,7 @@ numbers can change file hashes even when the decoded samples are identical.
 
 ## Editing
 
-- Each arrangement uses 36 bars of 4/4 at 90 BPM. Keep chord changes and
+- Each wave arrangement uses 36 bars of 4/4 at 90 BPM. Keep chord changes and
   total length aligned between parts. The last six seconds of reverb wrap
   into the opening. `score.py` uses zero-based General MIDI programs and
   pitch numbers. Each melody entry gives onset in beats, pitch and duration.
@@ -47,3 +47,37 @@ numbers can change file hashes even when the decoded samples are identical.
   their scripted attack calls and add move, idle and pain layers. The
   Colossus emits a contact signal for each foot. Run the renderer from the
   root and import the new WAVs before running the tests.
+
+## Campaign score
+
+Each zone uses one 48-bar timeline. Edit the key, scale, meter, tempo, lead,
+accompaniment, accents, chord sequence and melody in `campaign_score.py`.
+Rebuild all four arrangements of a zone together so their bar lines match.
+Run with the same environment as the wave music and enable looping on import.
+
+```sh
+for zone in jungle desert frost meridian hulk; do
+    for state in explore search combat apex; do
+        python tools/audio/campaign_score.py "$zone" "$state"
+    done
+done
+```
+
+## Campaign voices
+
+Speech is synthetic and baked offline with Kokoro. The game only needs the
+mono Ogg files and their non-looping imports. Put `kokoro-v1.0.onnx` and
+`voices-v1.0.bin` from [Kokoro ONNX v1.0](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0)
+in a directory outside the project. In the render environment run
+
+```sh
+uv pip install kokoro-onnx==0.6.1 onnxruntime==1.32.0
+python tools/audio/dialogue.py /path/to/models --missing
+```
+
+The renderer reads the campaign scripts, including the opening's location
+variants. Each filename is the MD5 of the complete UTF-8 line including
+the speaker and a colon followed by a space. A changed line gets a new file.
+Remove obsolete clips and their imports after script edits. Omit `--missing`
+to recast an existing speaker or change processing. Reimport and run
+`tools/test.sh --only='audiotest|colossustest'`.

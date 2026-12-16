@@ -1,12 +1,14 @@
 extends Node
-## Four arrangements on the same 36-bar timeline. Keep all transports running
+## Four arrangements on one timeline per zone. Keep all transports running
 ## so even an interrupted fade stays in time with the orchestra.
 const ThornAudio = preload("res://scripts/thorn_audio.gd")
 const Levels = preload("res://scripts/levels.gd")
 const Sfx = preload("res://scripts/sfx.gd")
+const Zones = preload("res://scripts/campaign/zones.gd")
+const STATES := ["explore", "search", "combat", "apex"]
 const TRACKS := ["snowfall", "first_light", "summit", "vanguard"]
 const BUSES := {"Master": "master_volume", "Music": "music_volume",
-	"Effects": "effects_volume", "Ambience": "ambience_volume"}
+	"Dialogue": "dialogue_volume", "Effects": "effects_volume", "Ambience": "ambience_volume"}
 const ROOMS := {"desert": 0.05, "jungle": 0.11, "arctic": 0.16, "city": 0.19, "ship": 0.24}
 const SCAN_INTERVAL := 0.25
 enum { EXPLORE, THEME, COMBAT, CLIMAX }
@@ -19,6 +21,7 @@ var _scan := 0.0
 var _hold := 0.0
 var _stride := 0.0
 var _foot := 0
+var _duck := 1.0
 
 
 func _ready() -> void:
@@ -47,7 +50,8 @@ func _ready() -> void:
 func start() -> void:
 	if not tracks.is_empty():
 		return
-	for track in TRACKS:
+	for i in TRACKS.size():
+		var track: String = TRACKS[i] if Zones.current.is_empty() else Zones.current + "_" + STATES[i]
 		tracks.append(_loop("music", track, "Music"))
 	bed = _loop("ambience", Levels.current if Levels.current in ROOMS else "jungle", "Ambience")
 
@@ -111,8 +115,15 @@ func _process(delta: float) -> void:
 		if main.state == "playing":
 			_steps(delta)
 	var blend := 1.0 - exp(-delta * (2.4 if target >= COMBAT else 1.25))
+	var speaking := false
+	if not AudioServer.is_bus_mute(AudioServer.get_bus_index("Dialogue")):
+		for radio in get_tree().get_nodes_in_group("radios"):
+			if radio.playing and not radio.stream_paused:
+				speaking = true
+				break
+	_duck = lerpf(_duck, 0.43 if speaking else 1.0, 1.0 - exp(-delta * (12.0 if speaking else 1.6)))
 	for i in tracks.size():
-		var gain := (0.32 if paused else 1.0) if i == target else 0.0
+		var gain := (0.32 if paused else _duck) if i == target else 0.0
 		tracks[i].volume_linear = lerpf(tracks[i].volume_linear, gain, blend)
 	bed.volume_linear = lerpf(bed.volume_linear, 1.0 if main.state == "playing" else 0.35, blend)
 

@@ -4,7 +4,7 @@ extends "res://scripts/campaign/objective.gd"
 ##   pod    a Thorn seed pod with a guard squad: destroy the pod
 ##   cache  a locked human supply crate: hold interact to open it (ammo for
 ##          every weapon, grenades, some health)
-##   intel  a recorder: hold interact to play it (radio text); it reveals
+##   intel  a recorder: hold interact to play it (voice and captions); it reveals
 ##          the objectives in `reveals`
 ## Nests and pods reset when the player dies while fighting them.
 ##
