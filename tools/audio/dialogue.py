@@ -1,39 +1,41 @@
-"""Bake campaign speech from the actual scripts. Pass the Kokoro model directory."""
+"""Bake campaign speech from the actual scripts. Use Qwen3-TTS Base and the approved studio takes."""
 
+import argparse
 import hashlib
 from pathlib import Path
 import re
-import sys
 
-from kokoro_onnx import Kokoro
 import numpy as np
 import pyloudnorm as loud
 import scipy.signal as sig
 import soundfile as sf
 
+# Each role uses one original synthetic performance. The stem is the
+# six-character prefix of the line that doubles as the reference take.
+REFERENCES = Path(__file__).with_name("cast")
 CAST = {
-    "COMMAND": "af_kore",
-    "CPT. HALE": "am_michael",
-    "DR. OSEI": "bf_emma",
-    "ENG. VARGA": "bm_george",
-    "RELAY": "am_echo",
-    "SGT. OKAFOR": "bm_daniel",
-    "CPL. VANCE": "am_fenrir",
-    "SCOUT REYES": "af_heart",
-    "LT. HASSAN": "bm_lewis",
-    "DR. OYELARAN": "bf_alice",
-    "ENG. PARK": "af_nova",
-    "DR. HALVORSEN": "af_sarah",
-    "FOREMAN OYELARAN": "am_onyx",
-    "TECH WIRTH": "am_puck",
-    "DR. SANTOS": "bf_isabella",
-    "CAPT. MOREAU": "bm_fable",
-    "LT. ABARA": "af_aoede",
-    "FOREMAN DIAS": "am_eric",
-    "PARAMEDIC LIN": "af_bella",
-    "DR. OKONJO": "bf_lily",
+    "COMMAND": "f160fc",
+    "CPT. HALE": "eaaeaa",
+    "DR. OSEI": "e68a90",
+    "ENG. VARGA": "439452",
+    "RELAY": "b5dfc6",
+    "SGT. OKAFOR": "7ebb24",
+    "CPL. VANCE": "951444",
+    "SCOUT REYES": "755194",
+    "LT. HASSAN": "3147fd",
+    "DR. OYELARAN": "354edb",
+    "ENG. PARK": "35b691",
+    "DR. HALVORSEN": "578c88",
+    "FOREMAN OYELARAN": "9a9439",
+    "TECH WIRTH": "2ae586",
+    "DR. SANTOS": "8477db",
+    "CAPT. MOREAU": "4b57b2",
+    "LT. ABARA": "1eb2b7",
+    "FOREMAN DIAS": "fe8e73",
+    "PARAMEDIC LIN": "00adf2",
+    "DR. OKONJO": "71b254",
 }
-PILOTS = {"jungle": "af_alloy", "desert": "am_liam", "hulk": "af_jessica"}
+PILOTS = {"jungle": "7cc3ef", "desert": "c02607", "hulk": "8b48af"}
 ROOT = Path("scripts/campaign")
 OUT = Path("assets/audio/dialogue")
 
@@ -61,52 +63,105 @@ def script():
                 yield key, voice, line, path.stem
 
 
-def render(model, key, voice, line, source):
-    # Spell out keycaps so they don't sound like articles or roman numerals.
-    spoken = (
+def spoken(line):
+    return (
         line.replace("N or D-pad", "En or Dee pad")
         .replace("M or View", "Em or View")
         .replace("E or X", "Ee or Ex")
         .replace(" IS ", " is ")
+        .replace("Osei", "Oh-say")
+        .replace("Magpie,", "Magpie.")
+        .replace("glow when it steps", "glow, when it steps")
+        .replace("in the hull.", "in the HULL.")
+        .replace("...", "…")
     )
-    urgent = voice in PILOTS.values() or source == "hazards"
-    x, sr = model.create(
-        spoken,
-        voice=voice,
-        lang="en-gb" if voice[0] == "b" else "en-us",
-        speed=1.09 if urgent else 1.01 if source == "tutorial" else 0.98,
-    )
-    # Open comms have a clearer top end than recovered field recorders.
+
+
+def master(key, audio, sr, source):
+    # Keep the detail of the auditions. Only roll off rumble and the very top.
     live = source in ("tutorial", "finale", "hazards")
     x = sig.sosfilt(
         sig.butter(
-            3,
-            [125 if live else 210, 8400 if live else 5400],
+            2,
+            [75 if live else 100, 10500 if live else 9000],
             btype="bandpass",
             fs=sr,
             output="sos",
         ),
-        x,
+        audio,
     )
-    x *= 10 ** ((-17 - loud.Meter(sr).integrated_loudness(x)) / 20)
-    x = 0.89 * np.tanh(x / 0.89)
-    rng = np.random.default_rng(int(key[:8], 16))
-    x = np.pad(x, (1440, 3600))
-    hiss = sig.sosfilt(
-        sig.butter(2, [700, 5000], btype="bandpass", fs=sr, output="sos"),
-        rng.normal(size=len(x)),
+    active = np.flatnonzero(abs(x) > 0.008)
+    if not active.size or len(x) < sr or len(x) >= 14 * sr:
+        raise ValueError(f"Check the take for {key}")
+    x = x[max(0, active[0] - int(sr * 0.095)) : active[-1] + int(sr * 0.16)]
+    x *= 10 ** ((-17.5 - loud.Meter(sr).integrated_loudness(x)) / 20)
+    # Soft knee above -6 dB, leaving quieter consonants alone.
+    x = np.sign(x) * (
+        np.minimum(abs(x), 0.5) + 0.39 * np.tanh(np.maximum(0, abs(x) - 0.5) / 0.39)
     )
-    x += hiss * (0.0008 if live else 0.0022)
-    x[:960] *= np.linspace(0, 1, 960)
-    x[-2400:] *= np.linspace(1, 0, 2400)
-    sf.write(OUT / (key + ".ogg"), x, sr, subtype="VORBIS")
-    print(key, source, voice, round(len(x) / sr, 2), line, flush=True)
+    x[:240] *= np.linspace(0, 1, 240)
+    x[-480:] *= np.linspace(1, 0, 480)
+    sf.write(OUT / (key + ".ogg"), np.pad(x, (720, 1920)), sr, subtype="VORBIS")
+
+
+def render(model_dir, missing=False, only=(), seed=0):
+    from mlx_audio.tts.utils import load_model
+    import mlx.core as mx
+
+    lines = list(script())
+    OUT.mkdir(parents=True, exist_ok=True)
+    mx.set_cache_limit(256 * 1024**2)
+    model = load_model(str(model_dir))
+    for ref in [*CAST.values(), *PILOTS.values()]:
+        role = [item for item in lines if item[1] == ref]
+        transcript = (REFERENCES / (ref + ".txt")).read_text().strip()
+        path = REFERENCES / (ref + ".wav")
+        todo = []
+        for item in role:
+            key, _, text, source = item
+            if only and not key.startswith(tuple(only)):
+                continue
+            if missing and (OUT / (key + ".ogg")).exists():
+                continue
+            if text == transcript and not seed:
+                master(key, *sf.read(path), source)
+            else:
+                todo.append(item)
+        for start in range(0, len(todo), 4):
+            batch = todo[start : start + 4]
+            mx.random.seed(int(batch[0][0][:7], 16) + seed)
+            results = model.batch_generate(
+                texts=[spoken(line[2]) for line in batch],
+                ref_audio=str(path),
+                ref_text=transcript,
+                lang_code="english",
+                temperature=0.68,
+                max_tokens=180,
+            )
+            seen = set()
+            for result in results:
+                index = result.sequence_idx
+                key, _, text, source = batch[index]
+                master(
+                    key, np.array(result.audio).flatten(), result.sample_rate, source
+                )
+                print(
+                    key,
+                    ref,
+                    round(len(result.audio) / result.sample_rate, 2),
+                    text,
+                    flush=True,
+                )
+                seen.add(index)
+                mx.clear_cache()
+            if len(seen) != len(batch):
+                raise RuntimeError("Incomplete dialogue batch")
 
 
 if __name__ == "__main__":
-    models = Path(sys.argv[1])
-    model = Kokoro(str(models / "kokoro-v1.0.onnx"), str(models / "voices-v1.0.bin"))
-    OUT.mkdir(parents=True, exist_ok=True)
-    for item in script():
-        if "--missing" not in sys.argv or not (OUT / (item[0] + ".ogg")).exists():
-            render(model, *item)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("model_dir", type=Path)
+    parser.add_argument("--missing", action="store_true")
+    parser.add_argument("--only", nargs="+", default=[])
+    parser.add_argument("--seed", type=int, default=0)
+    render(**vars(parser.parse_args()))

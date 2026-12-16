@@ -65,19 +65,29 @@ done
 
 ## Campaign voices
 
-Speech is synthetic and baked offline with Kokoro. The game only needs the
-mono Ogg files and their non-looping imports. Put `kokoro-v1.0.onnx` and
-`voices-v1.0.bin` from [Kokoro ONNX v1.0](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0)
-in a directory outside the project. In the render environment run
+The game plays pre-rendered mono Ogg files. It runs offline and needs no model
+or speech service. Each of the 23 synthetic voices has a dry 24 kHz reference
+take in `cast/` and a matching transcript. The references were created with
+Qwen3-TTS VoiceDesign. The three pilots use distinct voices. Keep each pair
+together, even if the game script changes. Godot skips this source directory.
+
+To render on Apple silicon, download the
+[Qwen3-TTS Base MLX weights](https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-Base-4bit)
+including the speech tokenizer outside the project. Use the Python environment
+above with MLX Audio installed.
 
 ```sh
-uv pip install kokoro-onnx==0.6.1 onnxruntime==1.32.0
-python tools/audio/dialogue.py /path/to/models --missing
+uv pip install mlx-audio==0.6.12
+python tools/audio/dialogue.py /path/to/Base --missing
 ```
 
 The renderer reads the campaign scripts, including the opening's location
 variants. Each filename is the MD5 of the complete UTF-8 line including
 the speaker and a colon followed by a space. A changed line gets a new file.
-Remove obsolete clips and their imports after script edits. Omit `--missing`
-to recast an existing speaker or change processing. Reimport and run
-`tools/test.sh --only='audiotest|colossustest'`.
+Remove obsolete clips and their imports after script edits.
+
+Use `--only` with one or more filename prefixes to retake individual lines.
+The seed offset (`--seed 1`, for example) can vary the reading. Omitting both
+`--missing` and `--only` replaces the whole cast. Batch composition can
+affect delivery. Check new takes against the script before committing them.
+Keep looping off on import. Run `tools/test.sh --only='audiotest|colossustest'`.
