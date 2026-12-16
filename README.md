@@ -127,21 +127,40 @@ Trackpad: two-finger click is aim. Tap-to-click works for firing if it's enabled
 
 ## Audio
 
-Settings → Display & Audio has separate master, music, effects and ambience
+Settings → Display & Audio has separate master, music, dialogue, effects and ambience
 sliders. Set a slider to zero to mute that layer. Headphones help locate
 the Thorn by their calls, impacts and charging sounds.
 
-Four synchronized arrangements share a 96-second loop. **First Light** plays
-on the home screen, between waves and when nearby squads investigate or search.
-**Snowfall** plays during quiet exploration and on death. **Summit** takes
-over during waves and nearby fights. **Vanguard** scores apex encounters,
-swarm waves and the closing heavy of a paced defense. The mix holds through
-short gaps in combat and quiets down while paused.
+In wave mode, **First Light** plays on the home screen and between waves,
+**Snowfall** on death, **Summit** during fights and **Vanguard** during swarms
+and the closing heavy of a paced defense.
+
+Each campaign zone has its own score. Jungle opens with **Greenway**,
+Desert with **Sun Dogs**, Frost with **Blue Hour**, Meridian with **Last Train**
+and the Hulk with **Undertow**. Each has synchronized exploration, search,
+combat and apex arrangements. Short lulls keep the combat music running.
+
+Tutorial calls, field recordings, storm warnings and the finale have spoken
+dialogue with captions. Listen for the headset click on live calls, static
+on damaged flight recorders and clearer voices on personal logs.
+The score dips under speech. Revisit a recovered
+recording in **Pause → Campaign Log → Intel**. Closing the log stops replay,
+and resuming the game continues any paused transmission. Muting dialogue
+keeps captions visible.
 
 The Timber effects bank includes four alternating shot samples, distinct boss
 calls and paired footsteps per biome. The jungle, desert, arctic, city and ship
 each have a stereo ambience loop and their own reverb settings. Campaign zones
 use the soundscape of their base level. All audio is included in the project.
+Each Thorn has a distinct breathing pattern, alert call, injury response and
+attack cue. Listen for the Stalker's rapid claw taps, the Trooper's paired
+steps, the Bulwark's heavy tread, the Lancer's hover pulses, the Howler's
+scramble and the Sentry's turret motor. A rising sound precedes a burst or
+spit. A second tone marks the Lancer's final aim lock. Breaking line of sight
+can interrupt an attack. Calls behind the camera lose some high frequencies.
+Movement, breathing and reactions have separate voice limits to keep attack
+warnings audible in crowds. All use the Effects slider.
+
 See [the audio tools](tools/audio/README.md) to edit and render the sources.
 
 ## Third-party assets (not committed)
@@ -622,6 +641,7 @@ scripts/hud.gd       in-game HUD and radar
 scripts/projectile.gd, grenade.gd, barrel.gd, pickup.gd
 scripts/effects.gd   particles, tracers, explosions (with area damage)
 scripts/soundscape.gd adaptive score, ambience, footsteps and mix buses
+scripts/thorn_audio.gd per-enemy voices, gait, directional filtering and crowd limits
 scripts/sfx.gd       Timber sound bank, local and positional playback
 scripts/gamepad.gd   controller state: active device, rumble, prompts, stick shaping
 scripts/weapons.gd   weapon registry: stats, fire modes, models, ammo state
@@ -676,6 +696,7 @@ scripts/campaign/finale.gd    the Hulk's finale: locked until its main objective
 scripts/campaign/bosses/colossus.gd  the Thorn Colossus: walks a circle round the heart; knees, topple, shield pylons, regeneration
 scripts/campaign/city_hazards.gd  Meridian's hazards: weak floors (collapse, navmesh rebake) and fires
 tests/zonetest.gd    zone navmesh reach + edge check (godot --headless -- --test=zonetest --zone=<id>)
+tests/thorntest.gd   enemy voice bank, movement, damage, attack cues and spatial routing (--test=thorntest)
 tests/audiotest.gd   audio assets, mixer controls and encounter transitions (--test=audiotest --zone=jungle --at=landing)
 tests/awaretest.gd   enemy awareness, squads, holdout, hive (godot --headless --fixed-fps 60 -- --test=awaretest --zone=<id> --at=landing)
 tests/objtest.gd     every objective type: start, complete, reset on death; outposts, fast travel, clock

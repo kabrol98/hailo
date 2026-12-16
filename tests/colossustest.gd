@@ -387,7 +387,8 @@ func _ending() -> void:
 	var saved: Dictionary = camp.state_dict()["zone.hulk"].objectives.get(fin.id, {})
 	_check("the save has it complete and the gates open", saved.get("state", "") == "complete"
 		and (camp.flags.get("gates.hulk", []) as Array).size() >= 3)
-	t = await _until(func(): return main.state == "ending", fin.FINISH_DELAY + 2.0)
+	t = await _until(func(): return main.state == "ending", 12.0)
+	_check("the closing exchange finishes before the summary", camp.radio.is_empty())
 	_check("then the campaign finishes: the ending screen", t >= 0.0 and get_tree().paused and camp.flags.has("finished"))
 	var lines: Array = camp.ending_lines()
 	_check("the ending has the run: time, completion, difficulty, kills, deaths, a verdict", lines.size() == 6

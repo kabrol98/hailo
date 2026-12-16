@@ -84,7 +84,7 @@ func _fire(step: String) -> void:
 
 ## The captured outpost nearest the player (the start may be in any zone).
 func _where() -> String:
-	var best := "%s landing zone" % campaign.main.Zones.info().name
+	var best := "%s landing zone" % str(campaign.main.Zones.info().name).trim_prefix("The ")
 	var bd := 1e9
 	var pp: Vector3 = campaign.player.global_position
 	for o in campaign.outposts:

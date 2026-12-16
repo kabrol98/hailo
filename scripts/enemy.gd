@@ -16,6 +16,7 @@ extends CharacterBody3D
 
 signal died(enemy)
 
+const ThornAudio = preload("res://scripts/thorn_audio.gd")
 const Effects = preload("res://scripts/effects.gd")
 const Sfx = preload("res://scripts/sfx.gd")
 const ProjectileScript = preload("res://scripts/projectile.gd")
@@ -101,6 +102,7 @@ var shell_t := 0.0
 var walk_t := 0.0
 var knock := Vector3.ZERO
 var vocal_cd := 0.0
+var thorn_audio: ThornAudio
 var stuck_t := 0.0
 var _last_pos := Vector3.ZERO
 ## Net-progress window (see _unstick): where it was and how long ago.
@@ -176,6 +178,7 @@ var _cloak_meshes: Array = []
 var alarm_hive: Node = null
 ## Howler: it has raised the alarm (it then keeps its distance).
 var howled := false
+var _alarm_warning := false
 var _alarm_run := false
 var _sac: Node3D
 ## Sentry: the head that turns within its arc, where its bolts leave, and the
@@ -395,14 +398,16 @@ func _ready() -> void:
 	_arm()
 	if minion:
 		visual.scale = Vector3.ONE * SPLIT_SCALE
+	# Use the former spawn roar's pitch draw for the bulwark's voice. Its
+	# first call now waits for combat and the spawner's final position.
+	var voice_pitch := randf_range(0.94, 1.06) if type == "bulwark" else 1.0
+	thorn_audio = ThornAudio.attach(self, type, voice_pitch)
 	goal = global_position
 	if aware:
 		add_to_group("aware")
 		known_pos = global_position
 	if elite != "":
 		_elite_look()
-	if type == "bulwark":
-		Sfx.play_at(self, "roar", global_position, 6.0, 0.9)
 
 
 # ---------------------------------------------------------------- visuals
@@ -1430,7 +1435,7 @@ func _think(_delta: float, dist: float, to_p: Vector3) -> void:
 			goal = ppos
 			if vocal_cd <= 0.0 and dist < 25.0:
 				vocal_cd = randf_range(3.0, 6.0)
-				Sfx.play_at(self, "screech", global_position, -2.0, randf_range(0.9, 1.2))
+				_call_out("screech", -2.0, randf_range(0.9, 1.2))
 		"bulwark":
 			if not los or dist > 16.0:
 				goal = ppos
@@ -1484,12 +1489,28 @@ func _slam(dist: float) -> void:
 		player.apply_knockback(kd * 9.0 + Vector3.UP * 4.0)
 
 
+## Existing calls still consume their original pitch draw in simulations.
+func _call_out(clip: String, level: float, pitch := 1.0, windup := false) -> void:
+	var pitch_scale := pitch * randf_range(0.94, 1.06)
+	if thorn_audio:
+		thorn_audio.call_out(clip, level, pitch_scale, windup)
+
+
+## The existing cooldown only advances when a shot is possible. Tie the
+## warning to that same clock without changing the timing of the attack.
+func _advance_attack(delta: float) -> void:
+	var before := fire_cd
+	fire_cd -= delta
+	if thorn_audio and before > 0.32 and fire_cd <= 0.32:
+		thorn_audio.warn()
+
+
 func _combat(delta: float, dist: float) -> void:
 	match type:
 		"stalker":
 			# Spitter shots on the approach, then the pounce
 			if los and dist > 4.5 and dist < 26.0 and not leaping:
-				fire_cd -= delta
+				_advance_attack(delta)
 				if fire_cd <= 0.0:
 					fire_cd = randf_range(1.6, 2.4) * Difficulty.v("fire_delay")
 					spitter_recovery = 0.45
@@ -1509,7 +1530,7 @@ func _combat(delta: float, dist: float) -> void:
 				leaping = true
 				leap_t = 0.25
 				_anim_action("leap", 0.5)
-				Sfx.play_at(self, "screech", global_position, 2.0, 1.4)
+				_call_out("screech", 2.0, 1.4)
 		"trooper":
 			if burst_left > 0:
 				burst_cd -= delta
@@ -1519,7 +1540,7 @@ func _combat(delta: float, dist: float) -> void:
 					_shoot_bolt()
 				return
 			if los and dist < max_range + 8.0 and state != "retreat":
-				fire_cd -= delta
+				_advance_attack(delta)
 				if fire_cd <= 0.0:
 					fire_cd = randf_range(1.5, 2.5) / minf(dmg_mult, 1.3) * Difficulty.v("fire_delay")
 					burst_left = 3 if wave < 6 else 4
@@ -1536,16 +1557,18 @@ func _combat(delta: float, dist: float) -> void:
 				melee_cd = 2.0 + SLAM_WINDUP
 				slam_t = SLAM_WINDUP
 				_anim_action("melee", SLAM_WINDUP + 0.55)
-				Sfx.play_at(self, "roar", global_position, 3.0, 1.3)
+				_call_out("roar", 3.0, 1.3, true)
 				Effects.flash(self, global_position + Vector3.UP * 2.2, Color(1.0, 0.45, 0.15), 3.0, 5.0, SLAM_WINDUP)
 				return
 			if los and dist > 6.0 and dist < 42.0:
-				fire_cd -= delta
+				_advance_attack(delta)
 				if fire_cd <= 0.0:
 					fire_cd = randf_range(2.6, 3.6) * Difficulty.v("fire_delay")
 					_lob_mortar()
 		"lancer":
 			if charge_t > 0.0:
+				if thorn_audio and charge_t > 0.45 and charge_t - delta <= 0.45:
+					thorn_audio.warn()
 				charge_t -= delta
 				var target: Vector3 = _aim_node().global_position + Vector3.UP * 1.2
 				# tracking slows in the last moments so the player can dodge
@@ -1563,7 +1586,7 @@ func _combat(delta: float, dist: float) -> void:
 					_anim_action("charge", 1.4)
 					beam_aim = _aim_node().global_position + Vector3.UP * 1.2
 					beam_root.visible = true
-					Sfx.play_at(self, "lancer_charge", global_position, 2.0)
+					_call_out("lancer_charge", 2.0, 1.0, true)
 
 
 func _muzzle() -> Vector3:
@@ -1950,12 +1973,17 @@ func _run_to_alarm() -> bool:
 		return false
 	var at: Vector3 = sp.global_position
 	goal = _nav_point(at)
-	if _flat(global_position, at) < float(sp.get("size")) + 2.3:
+	var distance := _flat(global_position, at)
+	var reach := float(sp.get("size")) + 2.3
+	if distance < reach:
 		_howl(sp)
 		return false
+	if thorn_audio and distance - reach < speed * 0.32 and not _alarm_warning:
+		thorn_audio.warn()
+		_alarm_warning = true
 	if vocal_cd <= 0.0:
 		vocal_cd = randf_range(1.2, 2.0)
-		Sfx.play_at(self, "screech", global_position, 4.0, randf_range(0.55, 0.7))
+		_call_out("screech", 4.0, randf_range(0.55, 0.7))
 	return true
 
 
@@ -1986,7 +2014,7 @@ func _alarm_spore() -> Node3D:
 
 func _howl(sp: Node3D) -> void:
 	howled = true
-	Sfx.play_at(self, "howl", global_position, 5.0, 1.0)
+	_call_out("howl", 5.0)
 	Effects.flash(self, sp.global_position + Vector3.UP * 1.5, Color(0.25, 1.0, 0.85), 6.0, 10.0, 0.6)
 	var h := _alarm_owner()
 	if h != null:
@@ -2036,7 +2064,7 @@ func _sentry_fire(delta: float, dist: float, arc: bool) -> void:
 				_shoot_bolt(Color(1.0, 0.62, 0.12), 7.0, 44.0)
 		return
 	if los and arc and dist < sentry_range:
-		fire_cd -= delta
+		_advance_attack(delta)
 		if fire_cd <= 0.0:
 			fire_cd = randf_range(1.6, 2.4) * Difficulty.v("fire_delay")
 			burst_left = sentry_burst

@@ -1,11 +1,14 @@
 extends Node
-## Four arrangements on the same 36-bar timeline. Keep all transports running
+## Four arrangements on one timeline per zone. Keep all transports running
 ## so even an interrupted fade stays in time with the orchestra.
+const ThornAudio = preload("res://scripts/thorn_audio.gd")
 const Levels = preload("res://scripts/levels.gd")
 const Sfx = preload("res://scripts/sfx.gd")
+const Zones = preload("res://scripts/campaign/zones.gd")
+const STATES := ["explore", "search", "combat", "apex"]
 const TRACKS := ["snowfall", "first_light", "summit", "vanguard"]
 const BUSES := {"Master": "master_volume", "Music": "music_volume",
-	"Effects": "effects_volume", "Ambience": "ambience_volume"}
+	"Dialogue": "dialogue_volume", "Effects": "effects_volume", "Ambience": "ambience_volume"}
 const ROOMS := {"desert": 0.05, "jungle": 0.11, "arctic": 0.16, "city": 0.19, "ship": 0.24}
 const SCAN_INTERVAL := 0.25
 enum { EXPLORE, THEME, COMBAT, CLIMAX }
@@ -18,6 +21,8 @@ var _scan := 0.0
 var _hold := 0.0
 var _stride := 0.0
 var _foot := 0
+var _duck := 1.0
+var _speech_eq: AudioEffectEQ6
 
 
 func _ready() -> void:
@@ -28,11 +33,19 @@ func _ready() -> void:
 		if AudioServer.get_bus_index(bus) < 0:
 			AudioServer.add_bus()
 			AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
+	ThornAudio.install_bus()
 	if AudioServer.get_bus_effect_count(0) == 0:
 		AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())
 	var fx := AudioServer.get_bus_index("Effects")
 	if AudioServer.get_bus_effect_count(fx) == 0:
 		AudioServer.add_bus_effect(fx, AudioEffectReverb.new())
+	# Effects keep their bass and attack. Carve out the middle only while a
+	# transmission is audible. Reuse the same EQ after a scene reload.
+	if AudioServer.get_bus_effect_count(fx) == 1:
+		AudioServer.add_bus_effect(fx, AudioEffectEQ6.new())
+	_speech_eq = AudioServer.get_bus_effect(fx, 1) as AudioEffectEQ6
+	_speech_eq.set_band_gain_db(3, 0.0)
+	_speech_eq.set_band_gain_db(4, 0.0)
 	var room := AudioServer.get_bus_effect(fx, 0) as AudioEffectReverb
 	room.wet = ROOMS.get(Levels.current, 0.11)
 	room.room_size = 0.48 if Levels.current == "ship" else 0.72
@@ -45,7 +58,8 @@ func _ready() -> void:
 func start() -> void:
 	if not tracks.is_empty():
 		return
-	for track in TRACKS:
+	for i in TRACKS.size():
+		var track: String = TRACKS[i] if Zones.current.is_empty() else Zones.current + "_" + STATES[i]
 		tracks.append(_loop("music", track, "Music"))
 	bed = _loop("ambience", Levels.current if Levels.current in ROOMS else "jungle", "Ambience")
 
@@ -109,8 +123,19 @@ func _process(delta: float) -> void:
 		if main.state == "playing":
 			_steps(delta)
 	var blend := 1.0 - exp(-delta * (2.4 if target >= COMBAT else 1.25))
+	var speaking := false
+	if not AudioServer.is_bus_mute(AudioServer.get_bus_index("Dialogue")):
+		for radio in get_tree().get_nodes_in_group("radios"):
+			if radio.playing and not radio.stream_paused:
+				speaking = true
+				break
+	_duck = lerpf(_duck, 0.43 if speaking else 1.0, 1.0 - exp(-delta * (12.0 if speaking else 1.6)))
+	# EQ6 bands 3 and 4 cover 1 and 3.2 kHz. Follow the same envelope as music.
+	var reduction := (1.0 - _duck) / 0.57
+	_speech_eq.set_band_gain_db(3, -4.0 * reduction)
+	_speech_eq.set_band_gain_db(4, -5.5 * reduction)
 	for i in tracks.size():
-		var gain := (0.32 if paused else 1.0) if i == target else 0.0
+		var gain := (0.32 if paused else _duck) if i == target else 0.0
 		tracks[i].volume_linear = lerpf(tracks[i].volume_linear, gain, blend)
 	bed.volume_linear = lerpf(bed.volume_linear, 1.0 if main.state == "playing" else 0.35, blend)
 

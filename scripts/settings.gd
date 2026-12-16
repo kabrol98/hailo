@@ -56,6 +56,7 @@ const DEFAULTS := {
 	# audio
 	"master_volume": 0.8,
 	"music_volume": 0.75,
+	"dialogue_volume": 1.0,
 	"effects_volume": 0.85,
 	"ambience_volume": 0.8,
 }
@@ -163,6 +164,8 @@ const OPTIONS := [
 	{"tab": "Display & Audio", "key": "master_volume", "label": "Master volume", "type": "slider",
 		"min": 0.0, "max": 1.0, "step": 0.01, "fmt": "%d%%", "fmt_mul": 100.0},
 	{"tab": "Display & Audio", "key": "music_volume", "label": "Music volume", "type": "slider",
+		"min": 0.0, "max": 1.0, "step": 0.01, "fmt": "%d%%", "fmt_mul": 100.0},
+	{"tab": "Display & Audio", "key": "dialogue_volume", "label": "Dialogue volume", "type": "slider",
 		"min": 0.0, "max": 1.0, "step": 0.01, "fmt": "%d%%", "fmt_mul": 100.0},
 	{"tab": "Display & Audio", "key": "effects_volume", "label": "Effects volume", "type": "slider",
 		"min": 0.0, "max": 1.0, "step": 0.01, "fmt": "%d%%", "fmt_mul": 100.0},
