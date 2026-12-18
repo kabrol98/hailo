@@ -348,7 +348,9 @@ func apply_quality(s) -> void:
 	var fine: bool = s.get_v("fine_detail")
 	var ao_quality := RenderingServer.ENV_SSAO_QUALITY_MEDIUM if fine else RenderingServer.ENV_SSAO_QUALITY_LOW
 	RenderingServer.environment_set_ssao_quality(ao_quality, not fine, 0.5, 2, 50, 300)
-	var atlas := [1024, 2048, 4096, 4096, 8192]
+	# Ultra stays at 4096: an 8192 atlas cost the jungle 28-39 ms a frame on an
+	# M4 Pro at 4K (rendering four cascades of foliage casters) for little visible gain.
+	var atlas := [1024, 2048, 4096, 4096, 4096]
 	RenderingServer.directional_shadow_atlas_set_size(atlas[q], true)
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if q <= 1 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	sun.directional_shadow_max_distance = [40.0, 55.0, 70.0, 84.0, 150.0][q]
