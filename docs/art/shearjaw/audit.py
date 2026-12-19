@@ -4,6 +4,17 @@ import numpy as np
 
 scene = bpy.context.scene
 graph = bpy.context.evaluated_depsgraph_get()
+loose = [o.name for o in scene.objects if o.type == 'MESH' and not o.parent]
+assert loose == ['Studio floor'], loose
+rig = scene.objects['Shearjaw']
+scene.frame_set(1)
+digits = {b.name: b.rotation_quaternion.copy() for b in rig.pose.bones
+          if b.name.startswith(('Digit','Tip'))}
+assert len(digits) == 12
+scene.frame_set(21)
+for name, start in digits.items():
+    assert start.rotation_difference(rig.pose.bones[name].rotation_quaternion).angle > .15, name
+
 for frame in range(1,scene.frame_end+1):
     scene.frame_set(frame)
     lowest = {}

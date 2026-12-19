@@ -24,9 +24,9 @@ Check the silhouette at 20 m, 6 m and arm’s length in jungle light. Can a play
 
 Both images are generated concept studies. Use the anatomy sheet for proportions and the pounce sheet for gesture. The lower hook and toe shapes vary between drawings.
 
-## Clay movement study 01
+## Painted movement study 02
 
-Rebuild from the repository root with Blender 5.3 and FFmpeg on PATH.
+Rebuild from the repository root with Blender 5.3 and FFmpeg on PATH and Godot 4.7.2 installed. Set GODOT to override the default Mac executable.
 
 ```sh
 bash docs/art/shearjaw/reel.sh
@@ -36,4 +36,8 @@ The script writes to `build/shearjaw/`. Open `Shearjaw.blend` to edit the 30-bon
 
 At 24 fps the animal loads through frame 12, launches at 14, reaches at 21, lands at 29 and absorbs the impact through 33. The root travels 4 m in 0.625 s with a vertical launch speed of 5 m/s and gravity of 16 m/s². The compression and recovery are staged around this arc. The game decides when to leap and applies velocity immediately. Strip the forward and vertical root travel before driving this rig with the game controller.
 
-The floor audit evaluates deformed vertices at each whole frame with 1 mm tolerance below zero. It does not check self-intersection, subframes or sloped terrain. The clay study has static eyelids and a fixed gun. Its separate sculpt pieces and dense skin need consolidation and retopology before use in a wave. No live enemy, collider or gameplay changes.
+The floor audit evaluates deformed vertices at each whole frame with 1 mm tolerance below zero. It does not check self-intersection, subframes or sloped terrain. The painted study has static eyelids and a fixed gun. Its separate sculpt pieces and dense skin need consolidation and retopology before use in a wave. No live enemy, collider or gameplay changes.
+
+The second pass adds a brow, cheek, upper gum, distinct upper-arm and hind-leg muscle groups, and folded shoulder plates with chipped edges. The skin, keratin and horn carry vertex colors. Cycles adds fine bump detail that does not travel with the GLB. The portrait and reel use Cycles.
+
+Use `build/shearjaw/Shearjaw.scn` for Godot preview. The packaging script enables vertex colors as albedo, saves the standalone model and reloads it to check the colors, jaw and both hands. The clip includes travel and needs an AnimationPlayer to play it. This scene contains no camera or gameplay logic. The Blender audit also rejects any unrigged mesh except the floor and verifies movement on all twelve finger joints.
