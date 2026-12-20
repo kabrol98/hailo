@@ -3,6 +3,7 @@ extends Node
 ## packs or build/ assets are required. Also run with --models=procedural.
 const Weapons = preload("res://scripts/weapons.gd")
 const Shearjaw = preload("res://scripts/shearjaw/stalker.gd")
+const Thorn = preload("res://scripts/thorn/creature.gd")
 const Squad = preload("res://scripts/campaign/squad.gd")
 const Enemy = preload("res://scripts/enemy.gd")
 
@@ -136,7 +137,7 @@ func _squad() -> void:
 	var hidden := squad.members[0] as Shearjaw
 	var parent := squad.members[1] as Shearjaw
 	_check("campaign squad uses the same Stalker and keeps other species", hidden and parent
-		and parent.wave == 5 and squad.members[2].get_script() == Enemy)
+		and parent.wave == 5 and squad.members[2] is Thorn and squad.members[2].type == "trooper")
 	if hidden and parent:
 		_check("elite gold and cloak start on the skinned body", hidden.body.transparency > 0.8
 			and not hidden.glow_light.visible and parent.skin_mat.get_shader_parameter("glow") == Enemy.ELITE_GOLD)
