@@ -667,7 +667,7 @@ tests/gamerules.gd   game rules: waves, difficulty table, cache refills, best sc
 tests/navtest.gd     navmesh reachability per level (godot --headless -- --navtest --level=<id>)
 tests/leveltest.gd   registry, layout and enemy clearance per level (godot --headless -- --test=leveltest [--level=<id>])
 scripts/stuck_watch.gd  autotest: reports enemies that stop making progress and waves that stall (STUCK / STALL lines, stuck=N stalls=M)
-tests/stucktest.gd   the stuck detector against scripted enemies, plus a bulwark at a corner it used to dither at (godot --headless --fixed-fps 60 -- --test=stucktest --level=city)
+tests/stucktest.gd   the stuck detector and live pursuits at the city corner and ship ramp (godot --headless --fixed-fps 60 -- --test=stucktest --level=city or --level=ship)
 scripts/campaign/zones.gd     campaign zone registry (in development; --zone=<id>)
 scripts/campaign/zones/*.gd   zone builders (a level script at zone scale, plus its squads, objectives, outposts)
 scripts/campaign/campaign.gd  campaign mode controller: objectives, outposts, fast travel, death, tracking, save
@@ -924,8 +924,10 @@ the enemy's distance from its navmesh (`offnav=`) and `path to player ok` or
 `NONE` (a navmesh island). `tools/test.sh` fails a bot run with stuck=N or
 stalls=M above 0. `--test=stucktest` checks the detector itself against
 scripted enemies (still, wobbling, wedged, fallen, sniping from a perch, in
-melee, walking); with `--level=city` it also walks a bulwark out of the
-precinct yard corner where it used to dither.
+melee, walking). With `--level=city` it also walks a bulwark out of the
+precinct yard corner where it used to dither. With `--level=ship` a trooper
+and a Stalker chase the player underneath the east tower ramp from both
+sides. They have to round the foot of the ramp and regain a line of sight.
 `--gallery` lines up one of each enemy in front of a
 frozen player and steps through hip fire and aiming on both guns. Add
 `--live` and the enemies attack, then the bot fights back.

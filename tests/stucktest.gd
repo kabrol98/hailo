@@ -11,10 +11,11 @@ extends Node
 ## moved by hand here and the watcher is stepped one sample at a time:
 ## 100 game-seconds take a few milliseconds.
 ##
-## With --level=city it also runs the AI for real at a spot where bulwarks
-## used to dither forever (run it with --fixed-fps 60, as tools/test.sh does).
+## With --level=city or --level=ship it also runs the AI for real at spots
+## where enemies used to turn back and forth (use --fixed-fps 60).
 
 const EnemyScript = preload("res://scripts/enemy.gd")
+const EnemyFactory = preload("res://scripts/enemy_factory.gd")
 const StuckWatch = preload("res://scripts/stuck_watch.gd")
 const Weapons = preload("res://scripts/weapons.gd")
 
@@ -60,6 +61,8 @@ func _run() -> void:
 	_stall()
 	if main.Levels.current == "city":
 		await _city_corner()
+	elif main.Levels.current == "ship":
+		await _ship_ramp()
 	print("STUCKTEST DONE: %d failure(s)" % fails)
 	main.test_finished(fails)
 
@@ -168,6 +171,31 @@ func _city_corner() -> void:
 
 func _flat(v: Vector3) -> float:
 	return Vector2(v.x, v.z).length()
+
+
+## The last trooper in a wave kept cutting the corner back onto the east
+## tower ramp. The player was directly underneath it, hidden by the deck.
+func _ship_ramp() -> void:
+	main.start_game()
+	main.waves.set_physics_process(false)
+	player.godmode = true
+	player.set_physics_process(false)
+	player.global_position = Vector3(5.3, 0, 8)
+	for kind in ["trooper", "stalker"]:
+		for side in [-1.0, 1.0]:
+			var e := EnemyFactory.create(kind, 1)
+			e.player = player
+			main.world.add_child(e)
+			e.global_position = Vector3(2.9, 1.19, 8.0 + side * 1.28)
+			e.fire_cd = 99.0
+			for tick in 6 * 60:
+				await get_tree().physics_frame
+				if e.los:
+					break
+			_check("%s rounds the ship ramp and sees the player below" % kind, e.los,
+				"side %d, at %s" % [side, e.global_position.snappedf(0.1)])
+			e.queue_free()
+			await get_tree().physics_frame
 
 
 func _stall() -> void:
