@@ -1,6 +1,6 @@
 ## Field guide for the actual game scenes, including the separate damage targets.
 ## Share Shearjaw's light rig, material inspector and transport controls.
-extends "res://docs/art/shearjaw/viewer.gd"
+extends "res://scripts/field_guide/viewer.gd"
 
 const Voices = preload("res://scripts/thorn_audio.gd")
 const Colony = preload("res://scripts/thorn/creature.gd")

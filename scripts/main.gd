@@ -76,7 +76,7 @@ func _ready() -> void:
 	# without building a level, loading settings or touching player saves.
 	if args.has("--thorn-guide"):
 		process_mode = Node.PROCESS_MODE_DISABLED
-		var guide: Node = load("res://docs/art/thorn/inspect.gd").new()
+		var guide: Node = load("res://scripts/field_guide/inspect.gd").new()
 		guide.process_mode = Node.PROCESS_MODE_ALWAYS
 		add_child(guide)
 		return
@@ -274,7 +274,7 @@ func _ready() -> void:
 		SettingsScript.quick_start = false
 		start_game()
 		if practice:
-			add_child(load("res://docs/art/thorn/practice.gd").new())
+			add_child(load("res://scripts/field_guide/practice.gd").new())
 	else:
 		go_home_screen()
 

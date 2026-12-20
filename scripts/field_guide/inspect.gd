@@ -1,7 +1,7 @@
 ## Standalone entry point. Reads no campaign, achievement or preference data.
 extends Node
 
-const Gallery = preload("res://docs/art/thorn/gallery.gd")
+const Gallery = preload("res://scripts/field_guide/gallery.gd")
 var stage: Gallery
 @onready var root := get_window()
 var args := OS.get_cmdline_user_args()

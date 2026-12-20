@@ -1,7 +1,7 @@
 ## Standalone entry for the character stage. No game state or waves are loaded.
 extends SceneTree
 
-const Viewer = preload("res://docs/art/shearjaw/viewer.gd")
+const Viewer = preload("res://scripts/field_guide/viewer.gd")
 const PATH := "res://build/shearjaw/"
 var args := OS.get_cmdline_user_args()
 
