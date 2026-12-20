@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build and test the art prototype from a worktree. Generated assets stay in build/.
+# Build and test the creature. Only "game" writes to assets/.
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 src=docs/art/shearjaw
@@ -35,6 +35,13 @@ package_model() {
         --headless --script "$src/package.gd" -- "$@"
 }
 
+game_model() {
+    package_model --game
+    # Only replace the shipping asset after the reloaded scene passed.
+    mkdir -p assets/shearjaw
+    cp "$dest/Game.scn" assets/shearjaw/Shearjaw.scn
+}
+
 smoke() {
     engine --name=inspect --timeout=60 --expect='SHEARJAW VIEWER OK' -- \
         --headless --fixed-fps 60 --script "$src/inspect.gd" -- --test
@@ -44,6 +51,9 @@ smoke() {
     engine --name=duel --timeout=120 --expect='SHEARJAW DUEL OK' --expect='SHEARJAW FIELD OK' -- \
         --headless --fixed-fps 60 --script "$src/field.gd" -- \
         --level=jungle --preset=ultra --materials=hd --tod=night --dueltest
+    engine --name=game --timeout=120 --expect='SHEARJAW ENCOUNTER OK' --expect='SHEARJAW FIELD OK' -- \
+        --headless --fixed-fps 60 --script "$src/field.gd" -- \
+        --autotest --level=jungle --preset=high --tod=day --smoke --game
     for fps in 30 60 120; do
         engine --name="contacts-$fps" --timeout=150 --expect='SHEARJAW CONTACTS OK' --expect='SHEARJAW FIELD OK' -- \
             --headless --fixed-fps "$fps" --script "$src/field.gd" -- \
@@ -154,7 +164,12 @@ viewer_project() {
     local folder=$1
     mkdir -p "$folder/$src" "$folder/$dest"
     touch "$folder/build/.gdignore" "$folder/$src/.gdignore"
-    for file in inspect viewer filaments discharge; do
+    mkdir -p "$folder/scripts/shearjaw"
+    touch "$folder/scripts/shearjaw/.gdignore"
+    for file in filaments discharge; do
+        cp "scripts/shearjaw/$file.gd" "scripts/shearjaw/$file.gd.uid" "$folder/scripts/shearjaw/"
+    done
+    for file in inspect viewer; do
         cp "$src/$file.gd" "$src/$file.gd.uid" "$folder/$src/"
     done
     cp -R "$dest/audition" "$folder/$dest/"
@@ -237,6 +252,7 @@ kit() (
         cp "$dest"/maps/{albedo,normal,orm}.png "$folder/$dest/maps/"
         cp -R "$dest/sfx" "$folder/$dest/"
         cp "$src"/*.{gd,gd.uid,sh,py,cpp,md,png} "$folder/$src/"
+        cp scripts/shearjaw/*.{gd,gd.uid} "$folder/scripts/shearjaw/"
         cat >> "$folder/Read me.txt" <<'NOTE'
 
 Open Review.html to watch all four films and inspect the stills offline.
@@ -308,6 +324,7 @@ case "$stage" in
     package) package_model "$@" ;;
     audio) sound ;;
     audit) audit_model ;;
+    game) game_model ;;
     smoke) smoke ;;
     field) field ;;
     encounter) capture ;;
@@ -319,5 +336,5 @@ case "$stage" in
     cut-study) cut_study ;;
     cut-turntable) cut_turntable ;;
     kit) kit "$@" ;;
-    *) echo "Use all, model, controls, bake, package, audio, audit, smoke, field, encounter, proof, stills, poses, studio, angles, film, study, turntable, cut, cut-study, cut-turntable or kit." >&2; exit 2 ;;
+    *) echo "Use all, model, controls, bake, package, game, audio, audit, smoke, field, encounter, proof, stills, poses, studio, angles, film, study, turntable, cut, cut-study, cut-turntable or kit." >&2; exit 2 ;;
 esac

@@ -24,6 +24,8 @@ var target := Vector3.ZERO
 var focus := 0.0
 var aim := 0.0
 var tracking := false
+var solve_feet := false
+var solve_eyes := false
 var ground_samples := 0
 var max_adjustment := 0.0
 var max_error := 0.0
@@ -97,16 +99,37 @@ func _physics_process(delta: float) -> void:
 		kick = Vector3.ZERO
 	if not actor.alive or not is_instance_valid(actor.player):
 		return
+	# The baked pose carries distant silhouettes. Never cull the gun's
+	# tracking inside its firing range, even behind the player.
+	var range_sq := actor.global_position.distance_squared_to(actor.player.global_position)
+	actor.update_mesh(range_sq)
+	solve_eyes = range_sq < 10.0 * 10.0
+	if range_sq >= 20.0 * 20.0 and solve_feet:
+		for leg in legs:
+			leg.locked = false
+			leg.drag = Vector3.ZERO
+			leg.height = 0.0
+			leg.up = UP
+		bracing = false
+	solve_feet = range_sq < 20.0 * 20.0
+	if range_sq >= 30.0 * 30.0:
+		tracking = false
+		focus = 0.0
+		aim = 0.0
+		return
 	var rig := get_skeleton()
 	var watching: bool = actor.los and actor.anim.current_animation in ["Idle", "Guard", "Walk", "Run", "Gather"]
-	var preparing: bool = watching and not actor.slide.is_playing() and actor.fire_cd < 0.5
-	var eye: Vector3 = actor.player.camera.global_position
+	var preparing: bool = watching and actor.gun.visible and not actor.slide.is_playing() and actor.fire_cd < 0.5
+	var camera := actor.player.get("camera") as Camera3D
+	var eye: Vector3 = camera.global_position if camera else actor.player.global_position + UP * 1.6
 	if not tracking:
 		target = eye
 		tracking = true
 	target = target.lerp(eye, 1.0 - exp(-24.0 * delta))
 	focus = move_toward(focus, 1.0 if watching else 0.0, 6.0 * delta)
 	aim = move_toward(aim, 1.0 if preparing else 0.0, 9.0 * delta)
+	if not solve_feet:
+		return
 	var grounded: bool = actor.is_on_floor() and not actor.leaping
 	var space := get_world_3d().direct_space_state
 	for leg in legs:
@@ -146,23 +169,24 @@ func _process_modification() -> void:
 		if actor.alive and actor.anim.current_animation != "Land":
 			_deflect(rig, thorax, recoil * 0.39)
 		_deflect(rig, skull, recoil * 0.79)
-	if not actor.alive:
-		# Hide just the gun after the independent pickup has taken over.
+	if not actor.alive or actor.minion:
+		# Hide just the gun on unarmed offspring and after the pickup takes over.
 		rig.set_bone_pose_scale(cradle, Vector3.ONE * 0.0001)
+	if not actor.alive or not is_instance_valid(actor.player):
 		return
 	if focus > 0.0:
 		var gaze := rig.to_local(target)
 		_turn(rig, skull, gaze, focus * 0.72, 0.26)
 		# The primary pair acquires the player before the skull catches up.
 		# Peripheral eyes make smaller corrections to keep watching the flanks.
-		for i in eyes.size():
+		for i in (eyes.size() if solve_eyes else 0):
 			var primary := i % 3 == 0
 			var angle := _turn(rig, eyes[i], gaze, minf(1.0, focus * 1.8), 0.207 if primary else 0.065, true)
 			peak_convergence = maxf(peak_convergence, angle)
 	if aim > 0.0:
 		var chest: Vector3 = actor.player.global_position + UP * 1.1
 		_turn(rig, cradle, rig.to_local(chest), aim, 0.14)
-	if actor.is_on_floor() and not actor.leaping:
+	if solve_feet and actor.is_on_floor() and not actor.leaping:
 		for leg in legs:
 			_place(rig, leg)
 		if bracing:

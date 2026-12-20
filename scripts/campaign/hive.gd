@@ -38,6 +38,7 @@ signal released(e: Node)
 
 const HivePart = preload("res://scripts/campaign/hive_part.gd")
 const EnemyScript = preload("res://scripts/enemy.gd")
+const EnemyFactory = preload("res://scripts/enemy_factory.gd")
 const Difficulty = preload("res://scripts/difficulty.gd")
 
 const FULL_ALERT_TIME := 5.0
@@ -306,8 +307,7 @@ static func pod_max() -> int:
 
 
 func _release(pod: Node) -> void:
-	var e := EnemyScript.new()
-	e.setup("stalker" if _pod_i % 2 == 0 else "trooper", 1 + (tier - 1) * 2)
+	var e := EnemyFactory.create("stalker" if _pod_i % 2 == 0 else "trooper", 1 + (tier - 1) * 2)
 	e.player = player
 	e.aware = true
 	e.leash = radius

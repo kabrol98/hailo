@@ -28,7 +28,7 @@ signal spawned(e: Node)
 signal provoked
 signal phase_changed(phase: int)
 
-const EnemyScript = preload("res://scripts/enemy.gd")
+const EnemyFactory = preload("res://scripts/enemy_factory.gd")
 const HivePart = preload("res://scripts/campaign/hive_part.gd")
 const Effects = preload("res://scripts/effects.gd")
 const Sfx = preload("res://scripts/sfx.gd")
@@ -500,8 +500,7 @@ func _call_lancer() -> void:
 	var w: Vector2 = WINDOW_SPOTS[randi() % WINDOW_SPOTS.size()]
 	var b := base()
 	var at := Vector3(b.x + w.x, b.y + fl * FLOOR_H, b.z + w.y)
-	var e := EnemyScript.new()
-	e.setup("lancer", 1 + (tier - 1) * 2)
+	var e := EnemyFactory.create("lancer", 1 + (tier - 1) * 2)
 	e.player = player
 	e.aware = true
 	e.awareness = "combat"

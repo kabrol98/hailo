@@ -1,8 +1,8 @@
 ## Orbit the packed Godot model. Every preview reads the exported tracks.
 extends Control
 
-const Filaments = preload("res://docs/art/shearjaw/filaments.gd")
-const Discharge = preload("res://docs/art/shearjaw/discharge.gd")
+const Filaments = preload("res://scripts/shearjaw/filaments.gd")
+const Discharge = preload("res://scripts/shearjaw/discharge.gd")
 const CLIPS := [
 	"Idle", "Alert", "Walk", "Run", "Gather", "Ambush", "Pounce", "Leap", "Land",
 	"Guard", "Rake", "Swipe", "Shoot", "Hit", "Death"

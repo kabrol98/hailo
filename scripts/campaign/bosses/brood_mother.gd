@@ -28,6 +28,7 @@ signal provoked
 signal phase_changed(phase: int)
 
 const EnemyScript = preload("res://scripts/enemy.gd")
+const EnemyFactory = preload("res://scripts/enemy_factory.gd")
 const Effects = preload("res://scripts/effects.gd")
 const Sfx = preload("res://scripts/sfx.gd")
 const Shaders = preload("res://scripts/shaders.gd")
@@ -542,8 +543,7 @@ func _birth() -> void:
 		var at := c + side * (2.2 + i * 1.2) + global_transform.basis.z * (i * 1.4 - 0.7)
 		var off := Vector2(at.x - home.x, at.z - home.z).limit_length(arena_r + 2.0)
 		at = _ground(Vector3(home.x + off.x, 0.0, home.z + off.y))
-		var e := EnemyScript.new()
-		e.setup("stalker", 1 + (tier - 1) * 2)
+		var e := EnemyFactory.create("stalker", 1 + (tier - 1) * 2)
 		e.player = player
 		e.aware = true
 		e.awareness = "combat"

@@ -6,7 +6,7 @@
 # Usage:
 #   tools/test.sh [quick|full] [--level=<id>[,<id>]] [--only=<regex>] [-j N] [--list]
 #
-#   quick (default)  script check, weapontest, padtest, audiotest, thorntest, gamerules, stucktest, and per level:
+#   quick (default)  script check, weapontest, padtest, audiotest, thorntest, shearjawtest, gamerules, stucktest, and per level:
 #                    navtest, leveltest (when tests/leveltest.gd exists) and a
 #                    bot run from wave 3 (bulwarks and lancers); per campaign
 #                    zone: zonetest, awaretest, elitetest, objtest, savetest, progtest, fieldtest, flytest, apextest,
@@ -111,6 +111,8 @@ add weapontest 300 'WEAPONTEST DONE: 0 failure' '--headless -- --weapontest'
 add padtest 300 'PADTEST DONE: 0 failure' '--headless -- --padtest'
 add audiotest 120 'AUDIOTEST DONE: 0 failure' '--headless --audio-driver Dummy -- --test=audiotest --zone=jungle --at=landing'
 add thorntest 120 'THORNTEST DONE: 0 failure' '--headless --audio-driver Dummy -- --test=thorntest'
+add shearjawtest 120 'SHEARJAWTEST DONE: 0 failure' "$BOT --test=shearjawtest --level=jungle --difficulty=nightmare --deploy --wave=10"
+add shearjawtest-procedural 120 'SHEARJAWTEST DONE: 0 failure' "$BOT --test=shearjawtest --models=procedural"
 add gamerules 300 'GAMERULES DONE: 0 failure' '--headless --audio-driver Dummy -- --test=gamerules'
 add stucktest 180 'STUCKTEST DONE: 0 failure' '--headless --fixed-fps 60 --audio-driver Dummy -- --test=stucktest --level=city'
 for l in $levels; do

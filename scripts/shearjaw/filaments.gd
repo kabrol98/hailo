@@ -39,6 +39,8 @@ var skull_id: int
 var jaw_id: int
 var rig: Skeleton3D
 var shine := ShaderMaterial.new()
+static var _threads: Mesh
+static var _shader: Shader
 
 
 func _ready() -> void:
@@ -46,8 +48,21 @@ func _ready() -> void:
 	skull_id = rig.find_bone("Skull")
 	jaw_id = rig.find_bone("Jaw")
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# Include the full 8.83 m approach when the viewer follows Ambush.
-	custom_aabb = AABB(Vector3(-9.5, 0.0, -0.7), Vector3(11.1, 2.6, 1.4))
+	if not _threads:
+		_threads = _build()
+		_shader = Shader.new()
+		_shader.code = MATERIAL
+	mesh = _threads
+	shine.shader = _shader
+	material_override = shine
+	# Only the viewer needs the full 8.83 m approach during Ambush.
+	custom_aabb = AABB(Vector3(-9.5, 0.0, -0.7), Vector3(11.1, 2.6, 1.4)) if visibility_range_end == 0.0 \
+		else AABB(Vector3(-0.8, -0.3, -0.7), Vector3(2.4, 2.0, 1.4))
+	rig.skeleton_updated.connect(_sync)
+	_sync()
+
+
+static func _build() -> Mesh:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var radii := [0.00112, 0.00077, 0.00094]
@@ -60,14 +75,13 @@ func _ready() -> void:
 					surface.set_normal(Vector3.UP)
 					surface.add_vertex(Vector3(cos(angle), sin(angle), radii[i]))
 	surface.index()
-	mesh = surface.commit()
-	shine.shader = Shader.new()
-	shine.shader.code = MATERIAL
-	material_override = shine
-	rig.skeleton_updated.connect(_sync)
-	_sync()
+	return surface.commit()
 
 
 func _sync() -> void:
+	if visibility_range_end > 0.0:
+		var camera := get_viewport().get_camera_3d()
+		if not camera or camera.global_position.distance_squared_to(global_position) > 7.0 * 7.0:
+			return
 	shine.set_shader_parameter("skull", rig.get_bone_global_pose(skull_id) * rig.get_bone_global_rest(skull_id).affine_inverse())
 	shine.set_shader_parameter("jaw", rig.get_bone_global_pose(jaw_id) * rig.get_bone_global_rest(jaw_id).affine_inverse())

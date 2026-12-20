@@ -6,7 +6,7 @@ extends RefCounted
 ## through `main`.
 
 const Levels = preload("res://scripts/levels.gd")
-const EnemyScript = preload("res://scripts/enemy.gd")
+const EnemyFactory = preload("res://scripts/enemy_factory.gd")
 const SettingsScript = preload("res://scripts/settings.gd")
 const Showcase = preload("res://scripts/showcase.gd")
 
@@ -169,8 +169,7 @@ func _run_gallery() -> void:
 		var fwd := -player.global_transform.basis.z
 		var right := player.global_transform.basis.x
 		for sp in spots:
-			var e := EnemyScript.new()
-			e.setup(sp[2], 4)
+			var e := EnemyFactory.create(sp[2], 4)
 			main.world.add_child(e)
 			var q: Vector3 = p + right * float(sp[0]) + fwd * float(sp[1])
 			q.y = arena.height_at(q.x, q.z) + 0.2

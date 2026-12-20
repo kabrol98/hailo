@@ -34,6 +34,7 @@ signal foot_planted(at: Vector3, strength: float)
 signal exposed
 
 const EnemyScript = preload("res://scripts/enemy.gd")
+const EnemyFactory = preload("res://scripts/enemy_factory.gd")
 const Effects = preload("res://scripts/effects.gd")
 const Sfx = preload("res://scripts/sfx.gd")
 const Shaders = preload("res://scripts/shaders.gd")
@@ -551,8 +552,7 @@ func _drop() -> void:
 	Sfx.play_at(self, "screech", c + Vector3.UP * 4.0, 4.0, 1.2)
 	for i in 2:
 		var at := _ground(c + global_transform.basis.x * (i * 3.0 - 1.5))
-		var e := EnemyScript.new()
-		e.setup("stalker", 1 + (tier - 1) * 2)
+		var e := EnemyFactory.create("stalker", 1 + (tier - 1) * 2)
 		e.player = player
 		e.aware = true
 		e.awareness = "combat"

@@ -2,6 +2,9 @@
 extends SceneTree
 
 const BASE := "res://build/shearjaw/Shearjaw"
+const GAME := "res://build/shearjaw/Game.scn"
+const REVIEW_ONLY := ["Swipe", "Pounce", "Alert", "Ambush"]
+var game := OS.get_cmdline_user_args().has("--game")
 const FPS := 48.0
 const FRAMES := {
 	"Idle": 168, "Walk": 28, "Run": 18, "Gather": 18, "Shoot": 24, "Swipe": 24, "Hit": 16,
@@ -13,6 +16,18 @@ const LOOPS := ["Idle", "Walk", "Run", "Gather", "Guard"]
 
 func _initialize() -> void:
 	_build.call_deferred()
+
+
+static func load_sounds() -> Dictionary:
+	var samples := {}
+	var folder := ProjectSettings.globalize_path("res://build/shearjaw/sfx")
+	if not DirAccess.dir_exists_absolute(folder):
+		return samples
+	for key in ["alert", "snarl", "bite", "step", "ready", "launch", "landing", "shale", "slash", "clack", "fire"]:
+		var clip := AudioStreamWAV.load_from_file(folder.path_join(key + ".wav"))
+		assert(clip and not clip.stereo and clip.get_length() > 0.05)
+		samples[key] = clip
+	return samples
 
 
 func _build() -> void:
@@ -32,25 +47,39 @@ func _build() -> void:
 	var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
 	var player: AnimationPlayer = model.find_children("*", "AnimationPlayer", true, false)[0]
 	var part: MeshInstance3D = model.find_children("*", "MeshInstance3D", true, false)[0]
-	_prepare_mesh(part, skeleton)
+	_prepare_mesh(part, skeleton, model)
 	model.set_meta("released_spitter", _released_mesh(part, skeleton))
+	if game:
+		var sounds := load_sounds()
+		assert(sounds.size() == 11)
+		model.set_meta("sounds", sounds)
+		for name_ in REVIEW_ONLY:
+			player.get_animation_library("").remove_animation(name_)
 	_attach_muzzle(model, skeleton)
 	for clip in LOOPS:
 		player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 	player.play("Idle")
 	player.seek(0.0, true)
 	player.pause()
+	var destination := GAME if game else BASE + ".scn"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(destination.get_base_dir()))
 	var packed := PackedScene.new()
 	err = packed.pack(model)
 	if err == OK:
-		err = ResourceSaver.save(packed, BASE + ".scn", ResourceSaver.FLAG_COMPRESS)
+		if game:
+			# The HUD and the player's hands can need the weapon before
+			# the first Stalker spawns. Share the exact same mesh.
+			packed.set_meta("released_spitter", model.get_meta("released_spitter"))
+		err = ResourceSaver.save(packed, destination, ResourceSaver.FLAG_COMPRESS)
 	model.free()
 	if err != OK:
 		push_error("Could not save scene. " + error_string(err))
 		quit(1)
 		return
-	var saved: PackedScene = ResourceLoader.load(BASE + ".scn", "", ResourceLoader.CACHE_MODE_IGNORE_DEEP)
+	var saved: PackedScene = ResourceLoader.load(destination, "", ResourceLoader.CACHE_MODE_IGNORE_DEEP)
 	model = saved.instantiate()
+	if game:
+		assert(saved.get_meta("released_spitter") == model.get_meta("released_spitter"))
 	root.add_child(model)
 	_verify(model)
 	model.free()
@@ -58,13 +87,21 @@ func _build() -> void:
 	quit()
 
 
-func _prepare_mesh(part: MeshInstance3D, skeleton: Skeleton3D) -> void:
+func _prepare_mesh(part: MeshInstance3D, skeleton: Skeleton3D, model: Node) -> void:
 	var source := part.mesh
 	var first: StandardMaterial3D = source.surface_get_material(0)
 	var maps: Array[ImageTexture] = []
-	# BPTC is for the desktop preview. The portable GLB keeps lossless PNGs.
+	# Desktop textures. The portable GLB keeps the lossless originals.
 	for texture in [first.albedo_texture, first.normal_texture, first.roughness_texture]:
 		var image: Image = texture.get_image()
+		if game:
+			if texture == first.normal_texture:
+				# Let Godot renormalize the averaged normals.
+				image.generate_mipmaps(true)
+				var pixels := image.get_data().slice(image.get_mipmap_offset(1), image.get_mipmap_offset(2))
+				image = Image.create_from_data(2048, 2048, false, image.get_format(), pixels)
+			else:
+				image.resize(2048, 2048, Image.INTERPOLATE_LANCZOS)
 		var err := image.generate_mipmaps(texture == first.normal_texture)
 		if err == OK and not OS.get_cmdline_user_args().has("--uncompressed"):
 			err = image.compress_from_channels(Image.COMPRESS_BPTC, Image.USED_CHANNELS_RGB)
@@ -103,7 +140,62 @@ func _prepare_mesh(part: MeshInstance3D, skeleton: Skeleton3D) -> void:
 		if s == 0:
 			assert(counts.size() >= 4 and counts.min() < 10000)
 		print("LOD triangles ", s, " ", counts)
-	part.mesh = lod.get_mesh()
+	if game:
+		part.mesh = _game_mesh(lod, [1, 0, 0])
+		model.set_meta("range_mesh", _game_mesh(lod, [4, 3, 1]))
+		# Eyes and the charge cell are enclosed by the skull and gun.
+		# A cascade needs only their outer silhouette and the skin weights.
+		model.set_meta("shadow_mesh", _game_mesh(lod, [4], true))
+	else:
+		part.mesh = lod.get_mesh()
+
+
+## LOD index buffers alone still skin the entire source vertex buffer.
+## Compact all levels against the same bind indices, UV seams and tangents.
+func _game_mesh(lod: ImporterMesh, first_level: Array, shadow := false) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	var channels := [Mesh.ARRAY_VERTEX, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]
+	if not shadow:
+		channels.append_array([Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TANGENT])
+	for surface in first_level.size():
+		var source := lod.get_surface_arrays(surface)
+		var material := lod.get_surface_material(surface)
+		var levels := {}
+		var indices: PackedInt32Array = source[Mesh.ARRAY_INDEX]
+		var start: int = first_level[surface]
+		for i in lod.get_surface_lod_count(surface):
+			if i < start:
+				indices = lod.get_surface_lod_indices(surface, i).duplicate()
+			else:
+				levels[lod.get_surface_lod_size(surface, i)] = lod.get_surface_lod_indices(surface, i).duplicate()
+		var lookup := PackedInt32Array()
+		lookup.resize(source[Mesh.ARRAY_VERTEX].size())
+		lookup.fill(-1)
+		var order := PackedInt32Array()
+		for buffer: PackedInt32Array in [indices] + levels.values():
+			for j in buffer.size():
+				var old := buffer[j]
+				if lookup[old] < 0:
+					lookup[old] = order.size()
+					order.append(old)
+				buffer[j] = lookup[old]
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_INDEX] = indices
+		for k in channels:
+			var stride := 4 if k in [Mesh.ARRAY_TANGENT, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS] else 1
+			var channel: Variant = source[k]
+			var data: Variant = channel.slice(0, 0)
+			data.resize(order.size() * stride)
+			for j in order.size():
+				for c in stride:
+					data[stride * j + c] = channel[stride * order[j] + c]
+			arrays[k] = data
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], levels)
+		if not shadow:
+			mesh.surface_set_material(surface, material)
+		print("Game ", material.resource_name, " vertices ", order.size(), " triangles ", int(indices.size() / 3.0))
+	return mesh
 
 
 ## The dropped prop comes from the two rigid gun bones. Share the textures
@@ -159,6 +251,10 @@ func _released_mesh(part: MeshInstance3D, rig: Skeleton3D) -> ArrayMesh:
 		arrays[Mesh.ARRAY_INDEX] = faces
 		prop.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		prop.surface_set_material(prop.get_surface_count()-1, part.mesh.surface_get_material(surface))
+	# Collision support in any direction is attained on the convex hull.
+	# Store it now so the first impact never reads a render buffer back.
+	var hull := prop.create_convex_shape()
+	prop.set_meta("support_points", hull.points)
 	return prop
 
 
@@ -205,34 +301,47 @@ func _verify(model: Node) -> void:
 		assert(pixels.is_compressed() != OS.get_cmdline_user_args().has("--uncompressed"))
 	var sk: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
 	var ap: AnimationPlayer = model.find_children("*", "AnimationPlayer", true, false)[0]
-	assert(sk.get_bone_count() == 64 and ap.get_animation_list().size() == FRAMES.size())
+	var clips := ap.get_animation_list()
+	assert(sk.get_bone_count() == 64 and clips.size() == FRAMES.size() - (REVIEW_ONLY.size() if game else 0))
+	if game:
+		assert(model.get_meta("sounds").size() == 11 and mesh.surface_get_array_len(0) < 80000)
+		var distant: ArrayMesh = model.get_meta("range_mesh")
+		assert(distant.get_surface_count() == 3 and distant.surface_get_array_len(0) < 16000)
+		var silhouette: ArrayMesh = model.get_meta("shadow_mesh")
+		assert(silhouette.get_surface_count() == 1 and silhouette.surface_get_array_index_len(0) <= 30000)
+		assert(silhouette.surface_get_format(0) & Mesh.ARRAY_FORMAT_BONES)
+		for i in mesh.get_surface_count():
+			assert(distant.surface_get_material(i) == mesh.surface_get_material(i))
 	for clip in FRAMES:
+		if game and clip in REVIEW_ONLY:
+			continue
 		var anim := ap.get_animation(clip)
 		assert(absf(anim.length * FPS - float(FRAMES[clip])) < 0.001)
 		assert((anim.loop_mode == Animation.LOOP_LINEAR) == LOOPS.has(clip))
 		assert(anim.get_track_count() == 3 * sk.get_bone_count(), "Incomplete pose in " + clip)
 	var args := OS.get_cmdline_user_args()
-	if not args.has("--take"):
+	if not game and not args.has("--take"):
 		_verify_performance(sk, ap)
 	if args.has("--take") or args.has("--compare"):
 		_compare(sk, ap)
 	# Compare every joint after entering the same pose from opposite ends
 	# of the range of motion, including the muscle and tongue translations.
-	for clip in FRAMES:
+	var previous := ["Guard", "Leap"] if game else ["Alert", "Ambush"]
+	for clip in clips:
 		var reference: Array[Transform3D] = []
-		for prior in ["Alert", "Ambush"]:
+		for prior in previous:
 			ap.play(prior)
-			ap.seek((24.0 if prior == "Alert" else 77.0) / FPS, true)
+			ap.seek(minf((24.0 if prior == previous[0] else 77.0) / FPS, ap.current_animation_length), true)
 			ap.play(clip)
 			ap.seek(ap.current_animation_length * 0.37, true)
 			for i in sk.get_bone_count():
 				var pose := sk.get_bone_global_pose(i)
-				if prior == "Alert":
+				if prior == previous[0]:
 					reference.append(pose)
 				else:
 					assert(reference[i].is_equal_approx(pose), "%s depends on previous pose at %s" % [clip, sk.get_bone_name(i)])
 	assert(model.find_child("Muzzle", true, false) != null)
-	print("Reloaded ", FRAMES.size(), " clips and ", sk.get_bone_count(), " bones")
+	print("Reloaded ", clips.size(), " clips and ", sk.get_bone_count(), " bones")
 
 
 func _verify_performance(sk: Skeleton3D, ap: AnimationPlayer) -> void:

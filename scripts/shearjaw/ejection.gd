@@ -9,6 +9,7 @@ const UP := Vector3.UP
 const GRAVITY := 14.0  # WeaponPickup's acceleration in metres per second squared.
 var pickup: Pickup
 var spin: float
+var yaw_speed: float
 var settled := false
 var bounces := 0
 var bounce_speed := 0.0
@@ -17,17 +18,21 @@ var resting_basis := Basis.IDENTITY
 var resting_point := Vector3.ZERO
 
 
+func _ready() -> void:
+	# Reuse the two random draws from the standard Spitter's materials.
+	spin = randf_range(10.8, 12.4)
+	yaw_speed = randf_range(1.25, 1.53)
+
+
 func release(item: Pickup, barrel: Transform3D, side: Vector3) -> void:
 	pickup = item
-	item._model.visible = false
 	# The released mesh is centred 330 mm behind the muzzle. Rotate about
 	# this point from the first free frame, without jumping to the bone origin.
 	item.global_position = barrel * Vector3(0, 0, 0.33)
-	item.add_child(self)
 	global_basis = (barrel.basis * Basis(UP, PI / 2)).orthonormalized()
 	# The ejector throws clear of the shoulder. Keep the original vertical
 	# impulse and use the random lateral impulse to vary the axial spin.
-	spin = 11.6 + item.drop_velocity.dot(side)
+	spin += item.drop_velocity.dot(side)
 	var ray := PhysicsRayQueryParameters3D.create(item.global_position, item.global_position + side * 1.36, 1)
 	if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
 		side = -side
@@ -37,7 +42,7 @@ func release(item: Pickup, barrel: Transform3D, side: Vector3) -> void:
 
 func _physics_process(delta: float) -> void:
 	if not pickup._resting:
-		global_basis = Basis(UP, signf(spin) * 1.39 * delta) * global_basis * Basis(Vector3.RIGHT, spin * delta)
+		global_basis = Basis(UP, signf(spin) * yaw_speed * delta) * global_basis * Basis(Vector3.RIGHT, spin * delta)
 		return
 	if bounces == 0:
 		_contact()
@@ -78,7 +83,8 @@ func _contact() -> void:
 	resting_basis = Basis(Quaternion(axis, tangent)) * resting_basis
 	var down := -normal * resting_basis
 	var support := 0.0
-	var points: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var points: PackedVector3Array = mesh.get_meta("support_points") if mesh.has_meta("support_points") \
+		else mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]  # older standalone art builds
 	for point in points:
 		support = maxf(support, point.dot(down))
 	resting_point = ground.position + UP * ((support + 0.0015) / normal.y)

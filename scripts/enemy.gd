@@ -882,8 +882,12 @@ func _drop() -> void:
 
 ## Every Thorn drops its weapon, partly charged.
 func _drop_weapon() -> void:
+	_release_weapon()
+
+
+func _release_weapon(appearance: Node3D = null) -> WeaponPickup:
 	if weapon_id == "":
-		return
+		return null
 	var at := global_position + Vector3.UP * 1.0
 	if gun != null and is_instance_valid(gun):
 		if gun.is_inside_tree():
@@ -891,9 +895,11 @@ func _drop_weapon() -> void:
 		gun.visible = false
 	var p := WeaponPickup.new()
 	p.state = Weapons.new_state(weapon_id, randf_range(0.35, 0.85))
+	p.initial_model = appearance
 	get_parent().add_child(p)
 	p.global_position = at
 	p.drop_velocity = Vector3(randf_range(-1.5, 1.5), 2.5, randf_range(-1.5, 1.5))
+	return p
 
 
 # ---------------------------------------------------------------- AI
@@ -1131,7 +1137,8 @@ func _timers(delta: float) -> void:
 		flash_t -= delta
 	skin_mat.set_shader_parameter("flash", 1.0 if flash_t > 0.0 else 0.0)
 	if not model.is_empty():
-		(model.overlay as ShaderMaterial).set_shader_parameter("flash", 1.0 if flash_t > 0.0 else 0.0)
+		if model.overlay != skin_mat:
+			(model.overlay as ShaderMaterial).set_shader_parameter("flash", 1.0 if flash_t > 0.0 else 0.0)
 		anim_lock = maxf(anim_lock - delta, 0.0)
 	if shell_mat:
 		shell_t = maxf(shell_t - delta, 0.0)

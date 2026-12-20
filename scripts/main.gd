@@ -7,6 +7,7 @@ extends Node3D
 ## --card=<level>)
 
 const ModelKit = preload("res://scripts/model_kit.gd")
+const Shearjaw = preload("res://scripts/shearjaw/stalker.gd")
 const Levels = preload("res://scripts/levels.gd")
 const PlayerScript = preload("res://scripts/player.gd")
 const WavesScript = preload("res://scripts/waves.gd")
@@ -54,8 +55,8 @@ var _prev_best := Vector2i.ZERO
 var _orbit_t := 0.0
 
 var autotest := false
-## --zone= applies at launch only (fly_to() reloads the scene into another zone).
-static var _zone_arg_used := false
+## --zone and --deploy only apply at launch. Menu changes and flights reload the scene.
+static var _launch_args_used := false
 var autotest_time := 0.0
 var autotest_limit := 90.0
 ## --test runner, autotest reporting, --shots / --showcase / --gallery / --card.
@@ -99,7 +100,10 @@ func _ready() -> void:
 			settings.values["difficulty"] = a.get_slice("=", 1)
 		elif a.begins_with("--level="):
 			settings.values["level"] = a.get_slice("=", 1)
-		elif a.begins_with("--zone=") and not _zone_arg_used:
+		elif a == "--deploy" and not _launch_args_used:
+			# Jump into a playable run once. Returning home stays in the menu.
+			SettingsScript.quick_start = true
+		elif a.begins_with("--zone=") and not _launch_args_used:
 			# straight into a campaign zone (its save, if there is one); only
 			# at launch, so a dropship flight's reload keeps its destination
 			Zones.current = a.get_slice("=", 1)
@@ -112,7 +116,7 @@ func _ready() -> void:
 			settings.values["preset"] = pn
 			for k in SettingsScript.PRESETS[pn].keys():
 				settings.values[k] = SettingsScript.PRESETS[pn][k]
-	_zone_arg_used = true
+	_launch_args_used = true
 	if hooks.card_level != "":
 		hooks.setup_card_render()
 	InputMapSetup.setup()
@@ -158,6 +162,7 @@ func _ready() -> void:
 	arena.biome = Levels.current
 	arena.vegetation_style = settings.get_v("vegetation")
 	ModelKit.enabled = settings.get_v("models") == "kit" and ModelKit.available()
+	Shearjaw.configure(settings.get_v("models") == "kit", atmosphere)
 	Shaders.use_hd = settings.get_v("materials") == "hd" and Shaders.hd_available()
 	world.add_child(arena)
 	arena.build()
@@ -241,6 +246,7 @@ func _ready() -> void:
 	settings.changed.connect(apply_settings)
 	get_viewport().size_changed.connect(_apply_render_scale)
 	apply_settings("*")
+	Shearjaw.warm_up(self)
 	hooks.start_tests()
 	if not hooks.showcase.is_empty():
 		autotest_limit = 0.0

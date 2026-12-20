@@ -1,7 +1,7 @@
-## Optional showcase, with the actual Verdant Hold map and renderer.
+## Training encounter and pose checks. --game uses the shipping asset.
 extends SceneTree
 
-const Opponent = preload("res://docs/art/shearjaw/opponent.gd")
+const Opponent = preload("res://scripts/shearjaw/stalker.gd")
 const ContactAudit = preload("res://docs/art/shearjaw/contact_audit.gd")
 const Drops = preload("res://scripts/weapon_pickup.gd")
 const ASSET := "res://build/shearjaw/Shearjaw.scn"
@@ -20,12 +20,13 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	asset = load(ASSET)
+	asset = load(Opponent.GAME_PATH if args.has("--game") else ASSET)
 	if not asset:
 		push_error("Build Shearjaw.scn with reel.sh first.")
 		quit(1)
 		return
-	sounds = Opponent.load_sounds()
+	if not args.has("--game"):
+		sounds = preload("res://docs/art/shearjaw/package.gd").load_sounds()
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	current_scene = main
@@ -39,7 +40,7 @@ func _run() -> void:
 	while NavigationServer3D.map_get_iteration_id(main.world.get_world_3d().navigation_map) == 0:
 		await physics_frame
 	var tod: String = main.settings.get_v("time_of_day")
-	folder = ProjectSettings.globalize_path(OUT).path_join(tod)
+	folder = ProjectSettings.globalize_path(OUT + ("-game" if args.has("--game") else "")).path_join(tod)
 	DirAccess.make_dir_recursive_absolute(folder)
 	if args.has("--contacts"):
 		await _test_contacts()
@@ -71,14 +72,27 @@ func _stills() -> void:
 	paused = true
 	var cam: Camera3D = main.menu_cam
 	cam.current = true
-	var model: Node3D = asset.instantiate()
-	var part := Opponent.dress(model, main.settings.get_v("time_of_day"))
-	var charge: StandardMaterial3D = part.mesh.surface_get_material(2).duplicate()
-	part.set_surface_override_material(2, charge)
-	var discharge := Opponent.Discharge.new()
-	model.find_child("Muzzle", true, false).add_child(discharge)
-	main.world.add_child(model)
-	var ap: AnimationPlayer = model.find_child("AnimationPlayer", true, false)
+	var model: Node3D
+	var actor: Opponent
+	var ap: AnimationPlayer
+	var charge: StandardMaterial3D
+	var discharge: Opponent.Discharge
+	if args.has("--game"):
+		actor = _spawn()
+		model = actor
+		ap = actor.anim
+		charge = actor.charge
+		discharge = actor.discharge
+		actor.posture.active = false
+	else:
+		model = asset.instantiate()
+		var part := Opponent.dress(model, main.settings.get_v("time_of_day"))
+		charge = part.mesh.surface_get_material(2).duplicate()
+		part.set_surface_override_material(2, charge)
+		discharge = Opponent.Discharge.new()
+		model.find_child("Muzzle", true, false).add_child(discharge)
+		main.world.add_child(model)
+		ap = model.find_child("AnimationPlayer", true, false)
 	model.process_mode = Node.PROCESS_MODE_DISABLED
 	var spot := _ground(start + forward * 2.4)
 	for row in [
@@ -95,10 +109,14 @@ func _stills() -> void:
 		["swipe", "Swipe", 11, 3.0, 1.14, 34.0, 0.32, 0.64],
 		["land", "Land", 6, 3.15, 0.74, 28.0, -0.81, 0.505]
 	]:
+		if not ap.has_animation(row[1]):
+			assert(args.has("--game") and row[1] in ["Alert", "Swipe"])
+			continue
 		# Rotate the animal, keeping the camera on the open trail.
 		var aim := forward.rotated(Vector3.UP, -float(row[6]))
 		model.look_at_from_position(spot, spot + aim)
-		model.rotate_y(PI / 2)
+		if not actor:
+			model.rotate_y(PI / 2)
 		if row[1] == "Leap":
 			var t := float(row[2]) / 48.0
 			model.position.y += 5 * t - 8 * t * t
@@ -111,6 +129,8 @@ func _stills() -> void:
 		var eye := _ground(spot + forward * float(row[3])) + Vector3.UP * float(row[4])
 		cam.fov = row[5]
 		cam.look_at_from_position(eye, spot + Vector3.UP * float(row[7]))
+		if actor:
+			actor.update_mesh(eye.distance_squared_to(spot))
 		for i in 15:
 			await RenderingServer.frame_post_draw
 		_save(row[0])
@@ -120,11 +140,15 @@ func _spawn() -> CharacterBody3D:
 	main.waves.wave += 1
 	main.waves.in_wave = true
 	Drops.on_wave_started(self, main.waves.wave)
-	var enemy := Opponent.new()
-	enemy.asset = asset
-	enemy.sounds = sounds
-	enemy.tod = main.settings.get_v("time_of_day")
-	enemy.setup("stalker", 1)
+	var enemy: Opponent
+	if args.has("--game"):
+		enemy = preload("res://scripts/enemy_factory.gd").create("stalker", 1)
+	else:
+		enemy = Opponent.new()
+		enemy.asset = asset
+		enemy.sounds = sounds
+		enemy.tod = main.settings.get_v("time_of_day")
+		enemy.setup("stalker", 1)
 	enemy.player = main.player
 	enemy.position = _ground(start + forward * 2.4) + Vector3.UP * 0.03
 	enemy.rotation.y = atan2(-forward.x, -forward.z)
@@ -299,7 +323,7 @@ func _encounter() -> void:
 	assert(enemy.posture.recoil.is_zero_approx())
 	print("Recoil travel ", recoil, " m. Player shield ", start_shield, " to ", player.shield)
 	assert(recoil > 0.04 and recoil < 0.067 and player.shield < start_shield)
-	if DisplayServer.get_name() != "headless" and not sounds.is_empty():
+	if DisplayServer.get_name() != "headless" and not enemy.sounds.is_empty():
 		print("Spatial audio ", enemy.emitted.keys())
 		for key in ["fire", "ready", "step", "launch", "landing", "slash", "clack"]:
 			assert(enemy.emitted.has(key), "Missing spatial effect " + key)
@@ -317,6 +341,10 @@ func _encounter() -> void:
 		player.in_interact = false
 		await physics_frame
 		assert(not is_instance_valid(prop) and player.weapons[player.current].id == id)
+		if args.has("--game") and DisplayServer.get_name() != "headless":
+			for frame in 32:
+				await RenderingServer.frame_post_draw
+			_save("equipped")
 		print("Equipped dropped ", id)
 	for clip in ["Run", "Gather", "Leap", "Land", "Guard", "Rake", "Death"]:
 		assert(seen.has(clip), "Missing combat playback " + clip)

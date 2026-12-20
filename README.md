@@ -70,8 +70,8 @@ verified". Right-click the app and choose **Open**, or run
    `project.godot`, then **Import & Edit**. The first import takes a few seconds.
 3. *(Optional, recommended)* Download the asset packs. From this folder in
    Terminal, run `python3 tools/fetch_assets.py` (~220 MB total, under a
-   minute), then reopen the project so Godot imports them. Without them the
-   game uses its procedural vegetation, enemies and guns.
+   minute), then reopen the project so Godot imports them. Shearjaw ships
+   with the game. Missing pack models and vegetation use procedural versions.
 4. Press **Play** (▶ at top right, or `Cmd+B`). The home screen opens. Pick **Settings** to adjust graphics or time of day, or **Deploy** to choose a level and difficulty and play.
 
 To build the `.app` yourself, use **Project → Export → macOS** (a preset is
@@ -171,7 +171,7 @@ CC0 (public domain):
 | Pack | Used for |
 |---|---|
 | Stylized Nature MegaKit | Trees, ferns, big-leaf plants, bushes, grass clumps, flowers, mushrooms, rocks, pebbles. They sway via the game's foliage shader. |
-| Sci-Fi Essentials Kit | Stalker (QuadShell spider bot), Lancer (EyeDrone, hovers), the Carbine, Sidearm, Marksman and Arc Caster models, ammo / grenade / health pickups |
+| Sci-Fi Essentials Kit | Lancer (EyeDrone, hovers), the Carbine, Sidearm, Marksman and Arc Caster models, ammo / grenade / health pickups and the backup QuadShell model |
 | Animated Mech Pack | Troopers (three mech variants, picked at random) and the Bulwark |
 | Ultimate Gun Pack | The KR-4 Breacher shotgun (only that one model is extracted) |
 | Poly Haven textures | Thirty-six photoscanned 2K PBR materials (albedo, normal, AO/roughness/metal). Jungle: grass, trail dirt, forest mud, mossy rock, bunker concrete, mossy temple stone, weathered planks, painted rusty metal, steel plate and rock face. Desert: sandy gravel, rocky trail, cracked dry mud, layered cliff rock, sandstone blocks and cracked boulder. Arctic: powder snow, trodden snow, wind-scoured snow, dark cliff rock, red box-profile cladding and worn corrugated iron. Alien ship: slate floor (chitin plates), damp rocky ground, muddy tracks (slime pools), corroded hull plate, rusty metal and a rusty tread-plate grate. City: asphalt, concrete sidewalk, herringbone paving, red brick, painted plaster, corrugated iron, rubble and rusty shop shutters. Used on the terrain, buildings, wrecks and rocks |
@@ -179,8 +179,9 @@ CC0 (public domain):
 All the robots use one shared "Thorn" material: the model's own textures plus
 glowing veins that pulse across the metal (colour per enemy type), a rim
 glow, and the hit flash. That's what makes the two robot packs look like one
-faction. The four alien weapons are procedural (veined, glowing organic
-guns), and so are palms and all buildings.
+faction. Shearjaw carries a Spitter that detaches when the Stalker dies.
+Its barrel and charge cell also appear in the player's hands and HUD.
+The other alien weapons are procedural.
 
 Station decks and landing pads use a custom panel surface. Jungle grass
 and city lawns have a layer of windblown blades near the camera. The grass
@@ -197,8 +198,9 @@ The optional third-party packs are downloaded separately.
 - `tools/fetch_assets.py` (committed, standard-library Python) downloads the
   packs, verifies the checksum, and extracts them into
   `assets/third_party/` (git-ignored).
-- If a pack is missing, the game falls back to procedural visuals. You can
-  also switch between the two under **Settings → World** (*Vegetation style*,
+- If a pack is missing, the game uses procedural versions of its models
+  and materials. The built-in Stalker still works. You can also switch to
+  procedural visuals under **Settings → World** (*Vegetation style*,
   *Enemy & weapon models* and *Surface materials*).
 - A pack can be one zip or, like the Poly Haven textures, a list of single
   files, each pinned by its own SHA-256. Loose textures get a Godot `.import`
@@ -214,12 +216,12 @@ append an entry to the manifest. Get the checksum with `shasum -a 256 file.zip`.
 To add Poly Haven textures, use `tools/add_polyhaven.py <asset_id>...` (see
 [Visual QA tools](#visual-qa-tools)).
 
-The one exception is the level card images in `assets/levels/` (see
-[Levels](#levels)). They're rendered by the game itself, are about 50–100 KB
-each, and are committed directly. At that size LFS would add a required
-install for every clone and an `lfs: true` checkout in CI without saving
-anything worth having. Move them (and any larger assets we author, such as
-custom models or audio) to LFS once they add up to tens of megabytes.
+Assets we author ship in the checkout, including the [level cards](#levels),
+audio and the compressed [Shearjaw scene](assets/shearjaw/Shearjaw.scn)
+(about 18 MB). A fresh clone and both CI configurations use the same scene.
+The large authoring files and review renders stay under `build/`. Revisit
+LFS if the cost of carrying binary revisions outweighs the extra installation
+and `lfs: true` checkout step in CI.
 
 ## Settings & graphics
 
@@ -266,9 +268,9 @@ To add a new option, add a default to `DEFAULTS` and a row to `OPTIONS` in
 
 ## What's procedural
 
-Apart from the small level card images in `assets/levels/`, no image or
-model files are committed. Without the optional packs,
-everything is generated at startup:
+The checkout includes level cards, surface detail maps, audio and the
+animated Stalker. Even without the optional packs, the game builds the
+following at startup.
 
 - **Sky shader:** gradient, sun/moon disk, drifting clouds and twinkling stars.
 - **Terrain:** rolling heightmap with flat building pads, a creek bed, and
@@ -403,6 +405,13 @@ show a gold hit marker and are worth 50% more score as a kill.
 Every enemy carries its weapon (in hand, on its back, or slung under the
 drone) and drops it when killed. Every 5th wave is a stalker swarm with twice
 the stalkers, announced at the end of the wave before it. Waves are endless.
+
+**Shearjaw** is the six-eyed Stalker in both waves and the campaign. The
+Spitter lights up before firing. When the shoulders dip and the hands draw
+back, dodge the leap. **Settings → World → Enemy & weapon models** defaults
+to **Animated**. Choose **Procedural** to use the simpler bodies and weapons.
+See the [art and animation notes](docs/art/shearjaw/README.md) for the rig,
+training encounter and rebuild commands.
 
 ### Campaign
 
@@ -607,6 +616,9 @@ scripts/shaders.gd   all shaders + procedural textures and foliage meshes
 scripts/decals.gd    pooled bullet holes and scorch marks
 scripts/nature_kit.gd  loads the optional vegetation pack, swaps in the wind shader
 scripts/model_kit.gd   loads the optional robot / gun / pickup models
+scripts/enemy_factory.gd  creates wave and campaign enemies with their configured models
+scripts/shearjaw/    Stalker animation, terrain contacts, muzzle effects and weapon release
+assets/shearjaw/     self-contained Godot scene, including the Stalker's audio
 scripts/showcase.gd  scripted camera paths for recording videos
 assets/manifest.json third-party asset packs (fetched, not committed)
 tools/fetch_assets.py  downloads + verifies the packs
@@ -817,6 +829,30 @@ tools/bench.sh views --freeze --label=try -- --exp=softmed --set=shadows:2
 tools/bench_compare.py build/bench/base.json build/bench/try.json
 ```
 
+For crowded waves, run the same command with `--ref=<baseline>` and
+`--freeze`, giving each a different label. Keep the preset, display and
+seed the same. A seed fixes the opening roster. Later combat can diverge.
+
+```bash
+tools/bench.sh bot --freeze --preset=high --label=fight -- --wave=10 --difficulty=nightmare --bench-seed=210 --bench-secs=50
+tools/bench.sh bot --freeze --preset=high --label=hold -- --wave=10 --difficulty=nightmare --bench-seed=210 --bench-secs=45 --bench-hold
+tools/bench.sh bot --freeze --preset=high --label=lineup -- --bench-seed=210 --bench-secs=25 --bench-lineup
+```
+
+The first run uses the combat bot. With `--bench-hold` the player holds
+fire at spawn, letting the mixed wave fill all 18 slots. Both use live AI.
+`--bench-lineup` is a separate rendering stress test on Jungle Outpost.
+The wave director spawns 18 Stalkers together facing the camera. Movement
+and attacks stop while skeletal animation continues. `--bench-shots=<dir>`
+saves the last frame after timing.
+
+`peak_enemies` and `peak_stalkers` are simultaneous counts. `cap_seconds`
+and `cap_frames` measure time at the director’s limit. `cap_stalkers`,
+`cap_draws` and `cap_prims` are medians during those intervals.
+`cap_frame_mean`, `cap_frame_p50` and `cap_frame_p99` are in milliseconds.
+`cap_frames_over_33ms` counts frames longer than one 30 Hz refresh.
+The whole-run statistics include the spawn frames and the approach.
+
 - **Modes.** `views` pauses the world and times each camera: the level's
   `views` list in `scripts/levels.gd` if it has one, else its card shot and
   three orbit views, plus `fps` (the player camera). `bot` records every
@@ -853,6 +889,13 @@ godot --headless -- --autotest --godmode --seconds=120
 # the same 120 game-seconds in ~6 s of real time:
 godot --headless --fixed-fps 60 -- --autotest --godmode --seconds=120
 ```
+
+For a playable swarm with normal damage and player controls, run
+`godot -- --deploy --level=jungle --wave=10 --difficulty=nightmare --wave-stats`.
+`--deploy` skips the menu once. `--wave-stats` shows active enemies, Stalkers
+and live FPS. The bot shows only the counts so fixed-step recordings cannot
+be mistaken for real-time measurements. For a separate player profile, run
+`bash docs/art/shearjaw/play.sh --wave=10`.
 
 Extra flags: `--tod=day|dusk|night`, `--preset=low|medium|high|ultra`,
 `--shots=<dir>` (saves screenshots; needs a real renderer, not `--headless`),

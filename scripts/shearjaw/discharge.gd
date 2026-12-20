@@ -29,6 +29,9 @@ var jet: MeshInstance3D
 var iris: MeshInstance3D
 var hot := ShaderMaterial.new()
 var pilot := StandardMaterial3D.new()
+static var _bead: SphereMesh
+static var _plumes: Mesh
+static var _shader: Shader
 
 
 func _ready() -> void:
@@ -45,18 +48,32 @@ func _ready() -> void:
 		return
 	jet = MeshInstance3D.new()
 	iris = MeshInstance3D.new()
-	var bead := SphereMesh.new()
-	bead.radius = 0.021
-	bead.height = 0.042
-	bead.radial_segments = 16
-	bead.rings = 8
+	if not _bead:
+		_bead = SphereMesh.new()
+		_bead.radius = 0.021
+		_bead.height = 0.042
+		_bead.radial_segments = 16
+		_bead.rings = 8
+		_plumes = _build()
+		_shader = Shader.new()
+		_shader.code = JET
 	pilot.emission_enabled = true
 	pilot.emission = Color(1.0, 0.38, 0.054)
-	bead.material = pilot
-	iris.mesh = bead
+	iris.mesh = _bead
+	iris.material_override = pilot
 	iris.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	iris.position.z = 0.029
 	add_child(iris)
+	jet.mesh = _plumes
+	jet.custom_aabb = AABB(Vector3(-1, -1, -1.5), Vector3(2, 2, 1.6))
+	jet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	hot.shader = _shader
+	jet.material_override = hot
+	add_child(jet)
+	expose(0.0, -1.0)
+
+
+static func _build() -> Mesh:
 	var shape := SurfaceTool.new()
 	shape.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rng := RandomNumberGenerator.new()
@@ -71,17 +88,10 @@ func _ready() -> void:
 		var speed := rng.randf_range(2.2, 9.2)
 		_plume(shape, d.normalized(), 0.0045 * speed, rng.randf_range(0.001, 0.0028), speed)
 	shape.index()
-	jet.mesh = shape.commit()
-	jet.custom_aabb = AABB(Vector3(-1, -1, -1.5), Vector3(2, 2, 1.6))
-	jet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	hot.shader = Shader.new()
-	hot.shader.code = JET
-	jet.material_override = hot
-	add_child(jet)
-	expose(0.0, -1.0)
+	return shape.commit()
 
 
-func _plume(shape: SurfaceTool, axis: Vector3, span: float, width: float, speed: float) -> void:
+static func _plume(shape: SurfaceTool, axis: Vector3, span: float, width: float, speed: float) -> void:
 	var side := axis.cross(Vector3.UP).normalized()
 	var sides := 7 if speed == 0 else 4
 	var profile := [Vector2(0.0, 0.4), Vector2(0.31, 1.0), Vector2(0.73, 0.43), Vector2(1.0, 0.01)]
@@ -97,6 +107,8 @@ func _plume(shape: SurfaceTool, axis: Vector3, span: float, width: float, speed:
 
 func expose(pressure: float, age: float) -> void:
 	var firing := age >= 0.0 and age < 0.15
+	if not visible and pressure <= 0.02 and not firing:
+		return
 	visible = pressure > 0.02 or firing
 	var blast := exp(-48.0 * age) if firing else 0.0
 	lamp.light_energy = 0.18 * pressure + 3.2 * blast

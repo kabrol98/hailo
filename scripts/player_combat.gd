@@ -277,6 +277,8 @@ func _fire(w: Dictionary, charged := false) -> void:
 			player.viewmodel.flash()
 			Gamepad.rumble(0.18 + 0.1 * pellets / 9.0, 0.25 if pellets > 1 else 0.0, 0.06)
 		"bolt", "charge_bolt":
+			if w.id == "spitter":
+				player.viewmodel.fire_spitter()
 			var hit := _aim_ray(current_spread(w) * (0.3 if charged else 1.0))
 			var end: Vector3 = hit.end
 			var dir := (end - mz).normalized()

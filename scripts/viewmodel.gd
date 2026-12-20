@@ -5,6 +5,7 @@ extends Node3D
 ## player.gd and player_combat.gd drive it.
 
 const Weapons = preload("res://scripts/weapons.gd")
+const Discharge = preload("res://scripts/shearjaw/discharge.gd")
 
 const HIP_POS := Vector3(0.21, -0.2, -0.36)
 const AIM_POS := Vector3(0.0, -0.105, -0.28)
@@ -12,6 +13,9 @@ const AIM_POS := Vector3(0.0, -0.105, -0.28)
 var weapon_models: Array = []
 var muzzles: Array = []
 var heat_mat: StandardMaterial3D
+var spitter_cell: StandardMaterial3D
+var spitter_jet: Discharge
+var _shot_age := 1.0
 var flash_mesh: MeshInstance3D
 var flash_t := 0.0
 ## Recoil push along z; set by firing and melee, eased back to 0.
@@ -60,8 +64,15 @@ func _viewmodel_for(id: String) -> Dictionary:
 		# heat cells along the barrel: blue when cool, orange near overheat
 		for s in [-1.0, 1.0]:
 			_vm(n, _bm(Vector3(0.004, 0.012, 0.16)), heat_mat, Vector3(0.024 * s, -0.035, -0.2))
+	elif id == "spitter" and Weapons.spitter_mesh:
+		var barrel := n.get_child(0) as MeshInstance3D
+		spitter_cell = barrel.get_surface_override_material(1)
+		spitter_jet = Discharge.new()
+		mz.add_child(spitter_jet)
 	n.visible = false
 	add_child(n)
+	if id == "spitter" and spitter_jet:
+		spitter_jet.lamp.shadow_enabled = false
 	_vm_nodes[id] = {"node": n, "muzzle": mz}
 	return _vm_nodes[id]
 
@@ -139,9 +150,27 @@ func set_heat(heat: float) -> void:
 	heat_mat.albedo_color = Color(0.3, 2.0, 3.0).lerp(Color(3.5, 0.6, 0.1), heat)
 
 
+func fire_spitter() -> void:
+	_shot_age = 0.0
+
+
+## Use the same cell and pressure jet as the shoulder mount. This material
+## belongs to the carried weapon, so charging cannot light up other actors.
+func _spitter(w: Dictionary, delta: float) -> void:
+	var can_fire: bool = w.battery >= w.drain and w.overheated <= 0.0
+	var pressure := smoothstep(0.12, w.charge_time, w.charge) if can_fire else 0.0
+	spitter_cell.emission_energy_multiplier = 1.6 + pressure * 7.5 if can_fire else 0.12
+	spitter_jet.expose(pressure, _shot_age)
+	_shot_age += delta
+
+
 ## Moves the weapon toward where the player's state puts it: hip or sights,
 ## walk bob, sprint tilt, reload dip, weapon switch, melee swing, kick, sway.
 func animate(p: CharacterBody3D, delta: float) -> void:
+	if spitter_cell and p.weapons[p.current].id == "spitter":
+		_spitter(p.weapons[p.current], delta)
+	else:
+		_shot_age = 1.0
 	var target := AIM_POS if p.aiming else HIP_POS
 	var rot := Vector3.ZERO
 	var hv := Vector2(p.velocity.x, p.velocity.z).length()

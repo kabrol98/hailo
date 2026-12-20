@@ -20,6 +20,9 @@ SCALARS = [
     "frame_mean", "frame_p50", "frame_p99", "frame_p999", "frame_max", "worst1pct_mean", "max_incl_start",
     "hitches", "cpu_p50", "gpu_p50", "phys_p99", "pipeline_draw_compiles", "frames",
     "main_ready_ms", "engine_to_ready_ms",
+    "peak_enemies", "peak_stalkers", "cap_seconds", "cap_frames", "cap_frame_mean",
+    "cap_frame_p50", "cap_frame_p99", "cap_frames_over_33ms",
+    "cap_stalkers", "cap_draws", "cap_prims",
     "restart_reload_ms", "restart_main_ready_ms", "restart_to_first_frame_ms", "restart_first_frame_delta_ms",
 ]
 

@@ -30,7 +30,7 @@ extends Node3D
 signal gate_opened(id: String)
 
 const Effects = preload("res://scripts/effects.gd")
-const EnemyScript = preload("res://scripts/enemy.gd")
+const EnemyFactory = preload("res://scripts/enemy_factory.gd")
 const Sfx = preload("res://scripts/sfx.gd")
 
 const ACID_DPS := 12.0
@@ -306,8 +306,7 @@ func _release(id: String) -> void:
 	for m in gates[id].spec.get("behind", []):
 		var p: Vector3 = m[1]
 		var at := Vector3(p.x, arena.height_at(p.x, p.z), p.z)
-		var e := EnemyScript.new()
-		e.setup(str(m[0]), 1 + (int(campaign.tier) - 1) * 2)
+		var e := EnemyFactory.create(str(m[0]), 1 + (int(campaign.tier) - 1) * 2)
 		e.player = player
 		e.aware = true
 		e.awareness = "combat"

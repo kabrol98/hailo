@@ -2,7 +2,7 @@
 
 Shearjaw is the showcase enemy for the Stalker in *Verdant Hold*. A pair of chipped jade shoulder plates frames the Spitter. A bright bore signals a shot. When the animal is about to jump, the muzzle goes dark, the hips sink and the hands draw back. At arm’s length the silhouette opens into six eyes, two tusks and a sweeping claw.
 
-This is an opt-in art build. Starting the regular game still loads its usual enemies. The viewer and training fight keep their own settings and saves under `build/shearjaw/`.
+Shearjaw is the default Stalker from wave 1 and in campaign squads and reinforcements. The game loads [the packed scene](../../../assets/shearjaw/Shearjaw.scn) with **Settings → World → Enemy & weapon models → Animated**. It works without the optional asset packs. Choose **Procedural** for the simpler body. The separate viewer and training fight keep their settings and saves under `build/shearjaw/`.
 
 ## Try it
 
@@ -11,7 +11,10 @@ From the repository root on a Mac with Godot 4.7.2, run either command.
 ```sh
 bash docs/art/shearjaw/play.sh
 bash docs/art/shearjaw/play.sh --duel
+bash docs/art/shearjaw/play.sh --wave=10
 ```
+
+**Swarm.** `--wave=10` puts you straight into Jungle Outpost on Nightmare with normal damage, the actual mixed roster and a separate player profile. This uses the checked-in asset and needs no art build. Take a fallen Stalker's Spitter with E. Its charge cell brightens as you hold fire and dims when it overheats.
 
 On macOS you can also open `View Shearjaw.command` or `Fight Shearjaw.command` in the checkout’s `build/shearjaw/` after building a kit. The launcher builds any missing model or sound bank. On a fresh worktree run `tools/setup_worktree.sh` first. See [Rebuild](#rebuild) for the authoring tools. Set `GODOT` to override the default `/Applications/Godot.app/Contents/MacOS/Godot`.
 
@@ -96,15 +99,19 @@ In *Pounce*, launch is at 28 and contact is at 58. The flight lasts 0.625 s, wit
 
 The duel never adds authored root travel to the character controller. It times *Gather* from sight and cooldown, starts *Leap* on launch and enters *Land* on floor contact. *Rake* enters at the strike because melee damage is immediate. An upper-body animation layer fires the gun without stopping the gait. The charge light, projectile marker and recoil slide follow the same barrel.
 
-[adaptive_pose.gd](adaptive_pose.gd) works after animation blending. It keeps the support foot stationary through speed changes, solves the landing arm against the terrain, makes the eyes acquire the player before the head, and applies directional hit reactions.
+[adaptive_pose.gd](../../../scripts/shearjaw/adaptive_pose.gd) works after animation blending. It keeps the support foot stationary through speed changes, solves the landing arm against the terrain, makes the eyes acquire the player before the head, and applies directional hit reactions.
 
-[opponent.gd](opponent.gd) adapts the existing Stalker for this encounter. On death, [ejection.gd](ejection.gd) throws the Spitter clear of the shoulder. It keeps the cradle and barrel geometry, rolls the gun about its long axis and seats it on the slope after two short bounces. The regular pickup handles charge, gravity, interaction and expiry.
+[stalker.gd](../../../scripts/shearjaw/stalker.gd) inherits the Stalker controller and drives both the game and the training fight. On death, [ejection.gd](../../../scripts/shearjaw/ejection.gd) throws the Spitter clear of the shoulder. It keeps the cradle and barrel geometry, rolls the gun about its long axis and seats it on the slope after two short bounces. The regular pickup handles charge, gravity, interaction and expiry.
 
 ## Surface and scope
 
 The hero mesh has 161,340 triangles across three material surfaces. The first surface includes the body, plates, mouth, claws and hardware. The other two isolate the eyes and luminous details from the gun’s charge cell. A shared 4096 × 4096 atlas carries sRGB base color, tangent-space normals and packed occlusion, roughness and metallic channels in RGB order. The desktop Godot scene uses BPTC and mipmaps, about 64 MiB for the three shared maps. The main surface ranges from 156,480 to 4,820 triangles with automatic LODs.
 
-This build targets one close-range subject on a desktop. A crowded wave, low-memory devices, mobile compression, every terrain shape and all possible combat interruptions still need separate validation before changing the normal enemy roster.
+The game scene keeps all 64 bones, the 11 gameplay clips, the released gun and 11 mono sounds. Its three 2048 × 2048 maps use about 16 MiB with mipmaps. Actors share geometry, animations, maps and sounds. Each has independent pose, recoil, charge and damage state.
+
+The near mesh starts at 83,100 triangles and 70,525 vertices. The distance mesh starts at 10,674 triangles and skins 14,778 vertices. Both use Godot’s automatic index LODs. A single untextured surface casts shadows from the same skeleton at up to 9,780 triangles. The game uses the baked stride beyond 20 m and keeps independent eye tracking within 10 m.
+
+Run `tools/test.sh --only=shearjawtest` to exercise both model settings, full wave occupancy, weapon drops, campaign elites and splitter children. The [crowd benchmarks](../../../README.md#benchmarking) cover moving fights, a full mixed wave and an animated lineup.
 
 ## Rebuild
 
@@ -113,6 +120,7 @@ The authoring path was tested with Blender 5.3.1, Godot 4.7.2, Python 3, `uv`, a
 ```sh
 bash docs/art/shearjaw/reel.sh model
 bash docs/art/shearjaw/reel.sh audio
+bash docs/art/shearjaw/reel.sh game
 bash docs/art/shearjaw/reel.sh smoke
 bash docs/art/shearjaw/reel.sh field
 bash docs/art/shearjaw/reel.sh encounter
@@ -125,7 +133,7 @@ bash docs/art/shearjaw/reel.sh kit
 bash docs/art/shearjaw/reel.sh kit --viewer
 ```
 
-Run `bash docs/art/shearjaw/reel.sh all` to build through the full kit. The individual stages can also be rerun. `audit` checks the saved Blender file. `controls` rebuilds the animator file and tests posing. `package` reimports the GLB, reloads the Godot scene and checks that switching from different actions produces the same pose. Keep constant channels on import so the gun, muscles and face reset between actions. Use `package --uncompressed` if the desktop GPU lacks BPTC.
+Run `bash docs/art/shearjaw/reel.sh all` to build through the full art kit. Run `game` separately after `model` and `audio` to update the checked-in scene. The other stages write only under `build/`. `audit` checks the saved Blender file. `controls` rebuilds the animator file and tests posing. `package` reimports the GLB, reloads the Godot scene and checks that switching from different actions produces the same pose. Keep constant channels on import so the gun, muscles and face reset between actions. Use `package --uncompressed` if the desktop GPU lacks BPTC.
 
 `model` and `bake` also compare all 1,643 poses in the reloaded scene against Blender. They measure three points per bone, including one off the bone axis to catch twist. The tolerance is 0.2 mm. Use `package --compare` to repeat the comparison using the corresponding `poses.bin`. This file is only needed for testing.
 

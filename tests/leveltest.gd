@@ -31,6 +31,7 @@ extends Node
 const Levels = preload("res://scripts/levels.gd")
 const AtmosphereScript = preload("res://scripts/atmosphere.gd")
 const EnemyScript = preload("res://scripts/enemy.gd")
+const EnemyFactory = preload("res://scripts/enemy_factory.gd")
 const Weapons = preload("res://scripts/weapons.gd")
 const WeaponPickup = preload("res://scripts/weapon_pickup.gd")
 const ArenaScript = preload("res://scripts/arena.gd")
@@ -195,8 +196,7 @@ func _extends_arena(s: Script) -> bool:
 func _measure_enemies() -> void:
 	var vp := _world()
 	for type in Weapons.ENEMY_WEAPON:
-		var e = EnemyScript.new()
-		e.setup(type, 1)
+		var e := EnemyFactory.create(type, 1)
 		e.position = Vector3(0, 1000, 0)
 		vp.add_child(e)
 		var cs: CollisionShape3D = e.collider
@@ -368,8 +368,7 @@ func _check_bake(id: String, arena: Node3D) -> void:
 		if not _check("%s: %s paths on one of the arena's navmeshes" % [id, e.type], not m.is_empty(),
 				"enemy.nav_map_for() returned a map arena._bake_nav() didn't make"):
 			continue
-		var en = EnemyScript.new()
-		en.setup(e.type, 1)
+		var en := EnemyFactory.create(e.type, 1)
 		en.position = Vector3(0, 1000, 0)
 		arena.add_child(en)
 		var on: RID = en.agent.get_navigation_map()

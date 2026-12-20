@@ -9,7 +9,7 @@ extends "res://scripts/campaign/objective.gd"
 ##   {id, title, center: Vector3, reveals: [objective ids], waves: [[types], ...],
 ##    approaches: [Vector3] (where the waves come from)}
 
-const EnemyScript = preload("res://scripts/enemy.gd")
+const EnemyFactory = preload("res://scripts/enemy_factory.gd")
 
 const RADIUS := 8.0
 const CHARGE_TIME := 60.0
@@ -98,8 +98,7 @@ func _send_wave(i: int) -> void:
 	var map: RID = get_world_3d().navigation_map
 	print("UPLINK %s wave %d" % [id, i + 1])
 	for t in waves[i]:
-		var e := EnemyScript.new()
-		e.setup(str(t), 1 + (tier - 1) * 2 + i)
+		var e := EnemyFactory.create(str(t), 1 + (tier - 1) * 2 + i)
 		e.player = player
 		e.aware = true
 		e.leash = 1000.0

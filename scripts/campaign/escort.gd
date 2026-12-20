@@ -20,7 +20,7 @@ extends "res://scripts/campaign/objective.gd"
 ##    ambushes: [{at: metres along the road, from: [Vector3], types: [enemy types]}],
 ##    revealed, reveals, outpost}
 
-const EnemyScript = preload("res://scripts/enemy.gd")
+const EnemyFactory = preload("res://scripts/enemy_factory.gd")
 const Effects = preload("res://scripts/effects.gd")
 const Difficulty = preload("res://scripts/difficulty.gd")
 
@@ -316,8 +316,7 @@ func _ambush(i: int) -> void:
 		campaign.main.hud.show_banner("AMBUSH", "Keep them off the %s" % vehicle_kind, 2.5)
 	for k in types.size():
 		var src: Vector3 = from[k % from.size()]
-		var e := EnemyScript.new()
-		e.setup(str(types[k]), 1 + (tier - 1) * 2 + i)
+		var e := EnemyFactory.create(str(types[k]), 1 + (tier - 1) * 2 + i)
 		e.player = player
 		e.aware = true
 		e.leash = 1000.0

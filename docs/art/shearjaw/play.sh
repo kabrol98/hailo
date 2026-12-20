@@ -11,10 +11,17 @@ for arg in "$@"; do
     case "$arg" in
         --inspect) mode=inspect ;;
         --duel) mode=duel ;;
+        --wave=10) mode=swarm ;;
         --tod=day|--tod=dusk|--tod=night) tod=${arg#*=} ;;
-        *) echo "Usage: $0 [--inspect | --duel [--tod=day|dusk|night]]" >&2; exit 2 ;;
+        *) echo "Usage: $0 [--inspect | --duel | --wave=10] [--tod=day|dusk|night]" >&2; exit 2 ;;
     esac
 done
+if [ "$mode" = swarm ]; then
+    # Run the ordinary game using only the checked-in art.
+    export HOME="$PWD/$dest/swarm-home"
+    mkdir -p "$HOME"
+    exec "$GODOT" -- --deploy --level=jungle --difficulty=nightmare --wave=10 --wave-stats --models=kit --preset=medium "--tod=$tod"
+fi
 if [ ! -s "$dest/Shearjaw.scn" ]; then
     bash "$src/reel.sh" model
 fi

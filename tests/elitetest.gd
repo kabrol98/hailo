@@ -13,6 +13,7 @@ extends Node
 ## itself around the player at the landing zone, then uses the temple hive.
 
 const EnemyScript = preload("res://scripts/enemy.gd")
+const Factory = preload("res://scripts/enemy_factory.gd")
 const SquadScript = preload("res://scripts/campaign/squad.gd")
 const HiveScript = preload("res://scripts/campaign/hive.gd")
 const ProjectileScript = preload("res://scripts/projectile.gd")
@@ -65,8 +66,7 @@ func _yaw_to(from: Vector3, to: Vector3) -> float:
 ## An aware enemy on guard at `pos` (y ignored), facing `yaw`, optionally an
 ## elite, under `parent` (the world, or the campaign so its kill is paid).
 func _spawn(type: String, pos: Vector3, yaw: float, elite := "", parent: Node = null) -> Node:
-	var e := EnemyScript.new()
-	e.setup(type, 1)
+	var e := Factory.create(type, 1)
 	e.make_elite(elite)
 	e.player = player
 	e.aware = true
