@@ -37,7 +37,7 @@ esac
 export HOME="$profiles/$action"
 mkdir -p "$HOME"
 if [ "$action" = guide ]; then
-    exec "$engine" --script res://docs/art/thorn/inspect.gd -- "$@"
+    exec "$engine" -- --thorn-guide "$@"
 fi
 
 # Start on High with Low shadows. Seed only once so changes in Settings stick.
@@ -70,9 +70,9 @@ case "$action" in
     wave|high)
         exec "$engine" -- --deploy --wave=10 --wave-stats --level=jungle --difficulty=nightmare --models=kit "$@" ;;
     range)
-        exec "$engine" --script res://docs/art/thorn/practice.gd -- --deploy --level=jungle --models=kit "$@" ;;
+        exec "$engine" -- --thorn-practice --deploy --level=jungle --models=kit "$@" ;;
     *)
         at=apex
         if [ "$action" = hulk ]; then at=landing; fi
-        exec "$engine" --script res://docs/art/thorn/practice.gd -- --deploy --models=kit "--zone=$action" "--at=$at" "$@" ;;
+        exec "$engine" -- --thorn-practice --deploy --models=kit "--zone=$action" "--at=$at" "$@" ;;
 esac

@@ -1,13 +1,14 @@
 ## Standalone entry point. Reads no campaign, achievement or preference data.
-extends SceneTree
+extends Node
 
 const Gallery = preload("res://docs/art/thorn/gallery.gd")
 var stage: Gallery
+@onready var root := get_window()
 var args := OS.get_cmdline_user_args()
 var captures := ""
 
 
-func _initialize() -> void:
+func _ready() -> void:
 	_start.call_deferred()
 
 
@@ -20,7 +21,7 @@ func _start() -> void:
 	root.msaa_3d = Viewport.MSAA_4X
 	root.mesh_lod_threshold = 0.0
 	stage = Gallery.new()
-	root.add_child(stage)
+	add_child(stage)
 	for arg in args:
 		if arg.begins_with("--subject="):
 			for i in Gallery.CAST.size():
@@ -31,7 +32,7 @@ func _start() -> void:
 			DirAccess.make_dir_recursive_absolute(captures)
 	if not captures.is_empty() or args.has("--test"):
 		await _exercise()
-		quit()
+		get_tree().quit()
 
 
 func _exercise() -> void:
@@ -40,7 +41,7 @@ func _exercise() -> void:
 	stage.running = false
 	for i in Gallery.CAST.size():
 		stage.select_species(i)
-		await process_frame
+		await get_tree().process_frame
 		assert(stage.clips.size() == stage.player.get_animation_list().size())
 		assert(stage.kind == Gallery.CAST[i].kind)
 		assert(stage.clips.front() == "Idle")

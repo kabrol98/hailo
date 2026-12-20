@@ -117,8 +117,8 @@ add rostertest 120 'ROSTERTEST DONE: 0 failure' "$BOT --test=rostertest"
 add rostertest-procedural 120 'ROSTERTEST DONE: 0 failure' "$BOT --test=rostertest --models=procedural"
 add apexarttest 120 'APEXARTTEST DONE: 0 failure' "$BOT --test=apexarttest"
 add apexarttest-procedural 120 'APEXARTTEST DONE: 0 failure' "$BOT --test=apexarttest --models=procedural"
-add fieldguide 120 'FIELD GUIDE OK' '--headless --audio-driver Dummy --script docs/art/thorn/inspect.gd -- --test'
-add practice 120 'PRACTICE OK' '--headless --audio-driver Dummy --fixed-fps 60 --script docs/art/thorn/practice.gd -- --test --level=jungle --models=kit --deploy'
+add fieldguide 120 'FIELD GUIDE OK' '--headless --audio-driver Dummy -- --thorn-guide --test'
+add practice 120 'PRACTICE OK' '--headless --audio-driver Dummy --fixed-fps 60 -- --thorn-practice --test --level=jungle --models=kit --deploy'
 add gamerules 300 'GAMERULES DONE: 0 failure' '--headless --audio-driver Dummy -- --test=gamerules'
 add stucktest 180 'STUCKTEST DONE: 0 failure' '--headless --fixed-fps 60 --audio-driver Dummy -- --test=stucktest --level=city'
 for l in $levels; do
@@ -209,7 +209,7 @@ for z in $zones; do
 			jungle|desert|frost|meridian|hulk)
 				start_at=apex
 				if [ "$z" = hulk ]; then start_at=landing; fi
-				add "practice-$z" 180 "HUNT OK $z" "--headless --audio-driver Dummy --fixed-fps 60 --script docs/art/thorn/practice.gd -- --test --models=kit --deploy --zone=$z --at=$start_at"
+				add "practice-$z" 180 "HUNT OK $z" "--headless --audio-driver Dummy --fixed-fps 60 -- --thorn-practice --test --models=kit --deploy --zone=$z --at=$start_at"
 				;;
 		esac
 		long_secs=$(( loop_secs > 3600 ? loop_secs : 3600 ))

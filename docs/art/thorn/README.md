@@ -10,7 +10,7 @@ bash docs/art/thorn/play.sh guide
 
 The guide opens on Cleftcrest. Add `--subject=rime` to start on a
 different specimen. It uses the same packed meshes, textures, bones and
-clips as the game. It opens its own scene tree and leaves game saves,
+clips as the game. It opens before any level is built and leaves game saves,
 preferences and the campaign clock alone. No Blender or optional packs
 are required.
 
@@ -153,7 +153,7 @@ export GODOT=/Applications/Godot.app/Contents/MacOS/Godot
 export LOG_DIR="$PWD/build/thorn/logs"
 mkdir -p "$LOG_DIR" build/thorn/home-{guide,jungle,frost}
 HOME="$PWD/build/thorn/home-guide" tools/ci/godot_run.sh --name=guide --timeout=180 --expect='FIELD GUIDE OK' -- \
-    --windowed --resolution 1600x900 --script docs/art/thorn/inspect.gd -- --proof="$PWD/build/thorn/guide"
+    --windowed --resolution 1600x900 -- --thorn-guide --proof="$PWD/build/thorn/guide"
 HOME="$PWD/build/thorn/home-jungle" tools/ci/godot_run.sh --name=field --timeout=180 --expect='FIELD DONE' -- \
     --windowed --resolution 1600x900 --fixed-fps 60 --script docs/art/thorn/field.gd -- --level=jungle --preset=high --tod=day
 HOME="$PWD/build/thorn/home-frost" tools/ci/godot_run.sh --name=frost --timeout=180 --expect='APEX FIELD DONE' -- \

@@ -415,6 +415,12 @@ all eleven creatures, study an attack frame by frame or rebuild the art.
 [Shearjaw's studio](docs/art/shearjaw/README.md) also includes an extended
 training sequence and separate review clips.
 
+Run `bash docs/art/thorn/play.sh guide` to inspect the roster, `range` to
+practice against one enemy at a time or `hunt` to choose a live boss.
+These shortcuts use separate profiles. They launch the same game with
+`--thorn-guide` or `--thorn-practice` after the engine's `--` delimiter.
+`wave` jumps into Jungle Outpost on Nightmare wave 10 with damage enabled.
+
 ### Campaign
 
 Home screen > CAMPAIGN starts (or continues) an open-world campaign across

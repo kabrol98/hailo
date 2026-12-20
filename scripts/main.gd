@@ -72,6 +72,15 @@ var stuck_watch: Node
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var args := OS.get_cmdline_user_args()
+	# Release templates ignore the editor's --script option. Start the guide
+	# without building a level, loading settings or touching player saves.
+	if args.has("--thorn-guide"):
+		process_mode = Node.PROCESS_MODE_DISABLED
+		var guide: Node = load("res://docs/art/thorn/inspect.gd").new()
+		guide.process_mode = Node.PROCESS_MODE_ALWAYS
+		add_child(guide)
+		return
+	var practice := not _launch_args_used and args.has("--thorn-practice")
 	autotest = args.has("--autotest")
 	for a in args:
 		if a.begins_with("--seconds="):
@@ -117,6 +126,9 @@ func _ready() -> void:
 			for k in SettingsScript.PRESETS[pn].keys():
 				settings.values[k] = SettingsScript.PRESETS[pn][k]
 	_launch_args_used = true
+	if practice and Zones.current != "":
+		# Rehearse the reactor encounter on a separate save, out of story order.
+		CampaignSave.path = "user://hunt-%d-%d.cfg" % [OS.get_process_id(), Time.get_ticks_usec()]
 	if hooks.card_level != "":
 		hooks.setup_card_render()
 	InputMapSetup.setup()
@@ -258,9 +270,11 @@ func _ready() -> void:
 		get_tree().paused = true
 		menu_cam.current = true
 		hud.visible = false
-	elif autotest or SettingsScript.quick_start:
+	elif autotest or SettingsScript.quick_start or practice:
 		SettingsScript.quick_start = false
 		start_game()
+		if practice:
+			add_child(load("res://docs/art/thorn/practice.gd").new())
 	else:
 		go_home_screen()
 

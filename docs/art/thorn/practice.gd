@@ -1,6 +1,6 @@
 ## Single-opponent training on the Jungle Outpost trail. The normal director
 ## is asleep, so it can't add enemies while the player studies a telegraph.
-extends SceneTree
+extends Node
 
 const Factory = preload("res://scripts/enemy_factory.gd")
 const Drops = preload("res://scripts/weapon_pickup.gd")
@@ -34,30 +34,18 @@ class Alarm extends Node:
 		raised = true
 
 
-func _initialize() -> void:
-	_begin.call_deferred()
-
-
 func _ground(p: Vector3) -> Vector3:
 	return Vector3(p.x, main.arena.height_at(p.x, p.z) + 0.03, p.z)
 
 
-func _begin() -> void:
-	var zone := ""
+func _ready() -> void:
+	main = get_parent()
+	var zone: String = main.campaign.zone if main.campaign else ""
 	for arg in OS.get_cmdline_user_args():
 		if arg == "--test":
 			trial = true
-		elif arg.begins_with("--zone="):
-			zone = arg.trim_prefix("--zone=")
 		elif arg.begins_with("--subject=") and arg.get_slice("=", 1) in ORDER:
 			repeated = arg.get_slice("=", 1)
-	# A direct hunt always gets its own save. Never advance a real campaign
-	# when rehearsing the reactor encounter out of story order.
-	if not zone.is_empty():
-		Save.path = "user://hunt-%d-%d.cfg" % [OS.get_process_id(), Time.get_ticks_usec()]
-	main = load("res://main.tscn").instantiate()
-	root.add_child(main)
-	current_scene = main
 	if zone.is_empty():
 		main.waves.process_mode = Node.PROCESS_MODE_DISABLED
 	else:
@@ -66,12 +54,10 @@ func _begin() -> void:
 	main.player.godmode = true
 	main.player.autobot = false
 	main.player.scripted = trial
-	if not main.game_started:
-		main.start_game()
 	for frame in 12:
-		await physics_frame
+		await get_tree().physics_frame
 	while NavigationServer3D.map_get_iteration_id(main.world.get_world_3d().navigation_map) == 0:
-		await physics_frame
+		await get_tree().physics_frame
 	if not zone.is_empty():
 		await _hunt(zone)
 		return
@@ -82,7 +68,7 @@ func _begin() -> void:
 	while is_instance_valid(player) and is_instance_valid(waves):
 		var kind: String = ORDER[waves.wave % ORDER.size()] if repeated.is_empty() else repeated
 		waves.wave += 1
-		Drops.on_wave_started(self, waves.wave)
+		Drops.on_wave_started(get_tree(), waves.wave)
 		player.refill("human")
 		player.refill("alien")
 		player.global_position = _ground(START + along * 18)
@@ -101,7 +87,7 @@ func _begin() -> void:
 		if kind == "howler":
 			main.hud.show_banner("ALARM RAISED" if alarm.raised else "HIVE SILENT", "", 1.5)
 			alarm.queue_free()
-		await create_timer(3.2, false, true).timeout
+		await get_tree().create_timer(3.2, false, true).timeout
 		if trial and is_instance_valid(waves) and waves.kills == ORDER.size():
 			assert(waves.remaining() == 0)
 			print("PRACTICE OK   ", waves.kills, " encounters")
@@ -127,7 +113,8 @@ func _hunt(zone: String) -> void:
 			# encounter handles the knees, pylons and last stand as usual.
 			if encounter.locked():
 				encounter.stage = "approach"
-			main.player.global_position = encounter.heart + Vector3(24, 0.1, -13)
+			# The heart is at the bottom of a bowl, below the walking ring.
+			main.player.global_position = _ground(encounter.heart + Vector3(24, 0, -13)) + Vector3.UP * 0.5
 			target.y += 8.5
 		"meridian":
 			# Start on the first root's floor, clear of the ramp and posts.
@@ -146,8 +133,13 @@ func _hunt(zone: String) -> void:
 	main.player.rotation.y = atan2(-aim.x, -aim.z)
 	main.player.head.rotation.x = atan2(aim.y, Vector2(aim.x, aim.z).length())
 	if trial:
-		await create_timer(3.5, false, true).timeout
+		await get_tree().create_timer(3.5, false, true).timeout
 		assert(Save.path != Save.DEFAULT_PATH and main.player.godmode)
+		var at: Vector3 = main.player.global_position
+		if at.y < _ground(at).y - 0.6:
+			push_error("Player fell through the floor at %s in %s" % [at, zone])
+			main.finish(1)
+			return
 		if not encounter.fighting() or not boss._art:
 			push_error("No live encounter for " + zone)
 			main.finish(1)
@@ -182,7 +174,7 @@ func _opponent(kind: String) -> CharacterBody3D:
 func _exercise(opponent: CharacterBody3D) -> void:
 	assert(main.waves.remaining() == 1)
 	assert(main.player.godmode and opponent.anim)
-	await create_timer(4.5, false, true).timeout
+	await get_tree().create_timer(4.5, false, true).timeout
 	if opponent.type == "howler":
 		assert(alarm.raised and opponent.howled)
 	elif opponent.type != "stalker":
