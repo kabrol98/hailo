@@ -40,9 +40,13 @@ if [ "$action" = guide ]; then
     exec "$engine" -- --thorn-guide "$@"
 fi
 
-# Start on High with Low shadows. Seed only once so changes in Settings stick.
+# Seed each profile once so changes in Settings stick. Keep the High
+# comparison consistent across chips with different recommended presets.
 data="$HOME/Library/Application Support/Godot/app_userdata/Verdant Hold"
-if [ "$action" != high ] && [ ! -e "$data/settings.cfg" ]; then
+if [ "$action" = high ] && [ ! -e "$data/settings.cfg" ]; then
+    mkdir -p "$data"
+    printf '[settings]\n\npreset="high"\n' >"$data/settings.cfg"
+elif [ ! -e "$data/settings.cfg" ]; then
     mkdir -p "$data"
     cat >"$data/settings.cfg" <<'GODOT'
 [settings]

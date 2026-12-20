@@ -29,6 +29,7 @@ const Zones = preload("res://scripts/campaign/zones.gd")
 const CampaignScript = preload("res://scripts/campaign/campaign.gd")
 const CampaignHud = preload("res://scripts/campaign/campaign_hud.gd")
 const CampaignSave = preload("res://scripts/campaign/save.gd")
+const HUNT_SLOT := "user://thorn-rehearsal.cfg"
 
 var _quitting := false
 var soundscape: Soundscape
@@ -55,6 +56,7 @@ var _prev_best := Vector2i.ZERO
 var _orbit_t := 0.0
 
 var autotest := false
+var practice := false
 ## --zone and --deploy only apply at launch. Menu changes and flights reload the scene.
 static var _launch_args_used := false
 var autotest_time := 0.0
@@ -80,7 +82,7 @@ func _ready() -> void:
 		guide.process_mode = Node.PROCESS_MODE_ALWAYS
 		add_child(guide)
 		return
-	var practice := not _launch_args_used and args.has("--thorn-practice")
+	practice = not _launch_args_used and args.has("--thorn-practice")
 	autotest = args.has("--autotest")
 	for a in args:
 		if a.begins_with("--seconds="):
@@ -127,8 +129,10 @@ func _ready() -> void:
 				settings.values[k] = SettingsScript.PRESETS[pn][k]
 	_launch_args_used = true
 	if practice and Zones.current != "":
-		# Rehearse the reactor encounter on a separate save, out of story order.
-		CampaignSave.path = "user://hunt-%d-%d.cfg" % [OS.get_process_id(), Time.get_ticks_usec()]
+		# Always start fresh, even when the last rehearsal used the same zone.
+		# Retain the slot across flights, then release it on return to Home.
+		CampaignSave.path = HUNT_SLOT
+		CampaignScript.start_new = true
 	if hooks.card_level != "":
 		hooks.setup_card_render()
 	InputMapSetup.setup()
@@ -486,6 +490,8 @@ func go_home() -> void:
 	if campaign:
 		if player.is_alive():
 			campaign.save()
+		if CampaignSave.path == HUNT_SLOT:
+			CampaignSave.path = CampaignSave.DEFAULT_PATH
 		Zones.current = ""
 	SettingsScript.quick_start = false
 	get_tree().paused = false
@@ -716,7 +722,7 @@ func _load_stats() -> void:
 ## the run's difficulty. Called once per run: on death, and when leaving or
 ## quitting mid-run. Returns true for a new best.
 func _record_run() -> bool:
-	if not game_started or _run_recorded or autotest or waves == null or waves.wave <= 0 or Zones.current != "":
+	if not game_started or _run_recorded or autotest or practice or waves == null or waves.wave <= 0 or Zones.current != "":
 		return false
 	_run_recorded = true
 	var diff := run_difficulty if run_difficulty != "" else Difficulty.level

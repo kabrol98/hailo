@@ -40,7 +40,7 @@ Removing a plate in the guide changes only the display.
 
 The launcher keeps settings, scores and saves in separate profiles under
 `build/thorn/profiles`. It starts each playable profile on High with Low
-shadows, except `high` which uses the game's default preset. Subsequent
+shadows, except `high` which keeps the High preset intact. Subsequent
 changes in Settings stick.
 
 ```sh
@@ -63,8 +63,11 @@ Each hunt starts with a fresh practice save. The Hulk rehearsal starts
 inside the sealed chamber at the Colossus's legs. The regular campaign
 still requires the objectives and gates.
 
-You are invulnerable in the range and the hunts. `wave` and `high` start
-ordinary Nightmare wave 10 with damage on. Use the pause menu to exit.
+You are invulnerable in the range and the hunts. Range scores never count
+toward your personal best. Hunts share a separate rehearsal slot that resets
+at launch. Returning home restores the regular campaign slot. `wave` and
+`high` start ordinary Nightmare wave 10 with damage on. Use the pause menu
+to exit.
 
 ## Models and behavior
 

@@ -4,7 +4,8 @@ An original first-person wave-defense shooter built in Godot 4.7. You hold a jun
 outpost against escalating waves of **the Thorn**, biomechanical creatures that
 come out of the jungle trails. The game builds levels and visual effects in
 code and ships with an adaptive orchestral score and a synthesized sound bank.
-Optional free CC0 packs provide the vegetation, robot enemies and guns
+All eleven Thorn ship with the game. Optional free CC0 packs provide
+vegetation, human weapons, props, materials and backup robot models
 (see [Third-party assets](#third-party-assets-not-committed)).
 
 ## Install (Apple Silicon Mac)

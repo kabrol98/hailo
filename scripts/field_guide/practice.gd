@@ -90,6 +90,10 @@ func _ready() -> void:
 		await get_tree().create_timer(3.2, false, true).timeout
 		if trial and is_instance_valid(waves) and waves.kills == ORDER.size():
 			assert(waves.remaining() == 0)
+			if main._record_run() or main._run_recorded:
+				push_error("A practice round counted towards a best score")
+				main.finish(1)
+				return
 			print("PRACTICE OK   ", waves.kills, " encounters")
 			main.finish()
 			return
@@ -134,7 +138,10 @@ func _hunt(zone: String) -> void:
 	main.player.head.rotation.x = atan2(aim.y, Vector2(aim.x, aim.z).length())
 	if trial:
 		await get_tree().create_timer(3.5, false, true).timeout
-		assert(Save.path != Save.DEFAULT_PATH and main.player.godmode)
+		if Save.path != main.HUNT_SLOT or not main.player.godmode:
+			push_error("Unsafe rehearsal profile in " + zone)
+			main.finish(1)
+			return
 		var at: Vector3 = main.player.global_position
 		if at.y < _ground(at).y - 0.6:
 			push_error("Player fell through the floor at %s in %s" % [at, zone])
