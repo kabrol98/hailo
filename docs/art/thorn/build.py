@@ -99,10 +99,8 @@ def light(m):
     return cameras
 
 
-def export(m, rig, folder, clips):
-    body = m.main
+def write_glb(body, rig, path, clips):
     select([rig, body])
-    path = folder / (m.name + ".glb")
     bpy.ops.export_scene.gltf(
         filepath=str(path),
         use_selection=True,
@@ -120,13 +118,18 @@ def export(m, rig, folder, clips):
         assert (magic, version, size, kind) == (b"glTF", 2, path.stat().st_size, b"JSON")
         data = json.loads(file.read(length))
     assert len(data["skins"]) == len(data["meshes"]) == 1
-    assert len(data["skins"][0]["joints"]) == len(m.bones)
+    assert len(data["skins"][0]["joints"]) == len(rig.data.bones)
     assert len(data["materials"]) == len(data["images"]) == 3
     for surface in data["meshes"][0]["primitives"]:
         assert {"POSITION", "NORMAL", "TANGENT", "TEXCOORD_0", "JOINTS_0", "WEIGHTS_0"} <= set(
             surface["attributes"]
         )
     assert {a["name"] for a in data["animations"]} == set(clips)
+
+
+def export(m, rig, folder, clips):
+    assert len(m.bones) == len(rig.data.bones)
+    write_glb(m.main, rig, folder / (m.name + ".glb"), clips)
 
     def engine(v):
         return [v.x, v.z, -v.y] if v is not None else None

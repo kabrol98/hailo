@@ -120,6 +120,41 @@ The packer reloads its output and compares every joint at every authored
 sample against Blender. See `build/thorn/logs/package-<role>.log` for
 triangle counts and the largest positional deviation.
 
+## Edit a performance
+
+Each of the ten new creatures has a separate Blender control rig. If you
+already have a `-controls.blend` file, start with step 2. For Shearjaw use
+[its own controls](../shearjaw/README.md#pose-and-export-a-take).
+
+1. After a full build, run `bash docs/art/thorn/forge.sh controls trooper`.
+   Open `build/thorn/trooper/Cleftcrest-controls.blend` and save a copy.
+   The generator verifies the rest of the performance before saving. Running
+   it again replaces the generated control file.
+2. The **Motion** armature holds the original actions. To change actions,
+   select Motion in Object Mode, open the Action Editor and choose the base
+   clip. In Blender's Text Editor, **Using the controls** lists the exact
+   end frame and looping status for each clip. Keep the 60 fps time base.
+3. Select **Controls** and return to Pose Mode. Use **G** on a hand or
+   foot to adjust its contact. **R** rolls a heel around the ball of the
+   foot. The floor outline moves the entire performance. Mint handles are
+   on the creature's left, coral on its right. More controls for the shell,
+   eyes and smaller joints live in Armature Data → Bone Collections.
+4. Use **I** to key corrections. For a loop, start and end with matching
+   poses. Keep the armature names and the **Thorn.json** text block. Save
+   your copy and bake the active take.
+
+```sh
+bash docs/art/thorn/forge.sh bake "/path/to/Edited Cleftcrest.blend"
+```
+
+The command makes a new directory in `build/thorn/takes`. It prints the
+exact `forge.sh view` command to inspect the edited clip in Godot. The new
+GLB and `Game.scn` include the other recorded clips. The packer checks
+the result against the solved controls at every sample. The edited file,
+original build and installed game assets stay untouched.
+
+## Art pipeline
+
 - `tissue.py`, `limbs.py` and `ordnance.py` build the anatomy, plates,
   membrane surfaces and carried weapons. Each species module sets the
   silhouette, bone hierarchy and proportions in meters.

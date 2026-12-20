@@ -12,11 +12,16 @@ func _vector(a: Array) -> Vector3:
 func _build() -> void:
 	var args := OS.get_cmdline_user_args()
 	var kind := ""
+	var take := ""
 	for arg in args:
 		if arg.begins_with("--kind="):
 			kind = arg.trim_prefix("--kind=")
+		elif arg.begins_with("--take="):
+			take = arg.trim_prefix("--take=")
 	assert(kind in ["trooper", "bulwark", "howler", "lancer", "sentry", "brood_mother", "rime", "lancer_spire", "colossus", "spine"])
 	var folder := "res://build/thorn/" + ("draft-" if args.has("--draft") else "") + kind + "/"
+	if not take.is_empty():
+		folder = take.trim_suffix("/") + "/"
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(folder + "art.json"))
 	assert(data.kind == kind)
 	var doc := GLTFDocument.new()
