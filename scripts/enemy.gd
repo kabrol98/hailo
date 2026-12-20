@@ -112,6 +112,7 @@ const PROGRESS_WINDOW := 3.0
 const PROGRESS_MIN := 1.5
 const PROGRESS_GOAL := 7.0
 const PATH_REACH := 0.9
+const TARGET_REACH := 1.2
 const CORNER_REACH := 0.4
 const COMMIT_AHEAD := 6.0
 const COMMIT_TIME := 2.5
@@ -390,7 +391,7 @@ func _ready() -> void:
 	add_child(collider)
 	agent = NavigationAgent3D.new()
 	agent.path_desired_distance = PATH_REACH
-	agent.target_desired_distance = 1.2
+	agent.target_desired_distance = TARGET_REACH
 	agent.radius = radius
 	agent.height = height
 	agent.path_max_distance = 4.0
@@ -952,10 +953,12 @@ func _physics_process(delta: float) -> void:
 		repath_t = 2.0 if slow else 0.3
 		# A nearby target hidden by cover may be on the other side of a
 		# tight turn. At 0.9 m the agent skips the foot of a tower ramp,
-		# cutting back up it when the player is underneath.
+		# cutting back up it when the player is underneath. A 1.2 m
+		# arrival radius can also end the chase across a narrow post.
 		var hidden_close := awareness == "combat" and not los \
 				and global_position.distance_squared_to(goal) < PROGRESS_GOAL * PROGRESS_GOAL
 		agent.path_desired_distance = CORNER_REACH if hidden_close else PATH_REACH
+		agent.target_desired_distance = CORNER_REACH if hidden_close else TARGET_REACH
 		agent.target_position = goal
 	var move_dir := Vector3.ZERO
 	if not agent.is_navigation_finished():

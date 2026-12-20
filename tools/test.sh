@@ -116,8 +116,8 @@ add shearjawtest-procedural 120 'SHEARJAWTEST DONE: 0 failure' "$BOT --test=shea
 add gamerules 300 'GAMERULES DONE: 0 failure' '--headless --audio-driver Dummy -- --test=gamerules'
 add stucktest 180 'STUCKTEST DONE: 0 failure' '--headless --fixed-fps 60 --audio-driver Dummy -- --test=stucktest --level=city'
 for l in $levels; do
-	if [ "$l" = ship ]; then
-		add stucktest-ship 180 'STUCKTEST DONE: 0 failure' "$BOT --test=stucktest --level=ship"
+	if [ "$l" = ship ] || [ "$l" = desert ]; then
+		add "stucktest-$l" 180 'STUCKTEST DONE: 0 failure' "$BOT --test=stucktest --level=$l"
 	fi
 	add "navtest-$l" 180 'NAVTEST DONE: 0 failure' "--headless -- --navtest --level=$l"
 	if [ -f tests/leveltest.gd ]; then

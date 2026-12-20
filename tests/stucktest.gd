@@ -11,7 +11,7 @@ extends Node
 ## moved by hand here and the watcher is stepped one sample at a time:
 ## 100 game-seconds take a few milliseconds.
 ##
-## With --level=city or --level=ship it also runs the AI for real at spots
+## City, ship and desert also run the AI for real at spots
 ## where enemies used to turn back and forth (use --fixed-fps 60).
 
 const EnemyScript = preload("res://scripts/enemy.gd")
@@ -61,8 +61,8 @@ func _run() -> void:
 	_stall()
 	if main.Levels.current == "city":
 		await _city_corner()
-	elif main.Levels.current == "ship":
-		await _ship_ramp()
+	elif main.Levels.current in ["ship", "desert"]:
+		await _blind_turn(main.Levels.current)
 	print("STUCKTEST DONE: %d failure(s)" % fails)
 	main.test_finished(fails)
 
@@ -173,27 +173,31 @@ func _flat(v: Vector3) -> float:
 	return Vector2(v.x, v.z).length()
 
 
-## The last trooper in a wave kept cutting the corner back onto the east
-## tower ramp. The player was directly underneath it, hidden by the deck.
-func _ship_ramp() -> void:
+## Real last-enemy stalls. On the ship the trooper cut back up the ramp.
+## At the relay it stopped within a metre of the player, behind a post.
+func _blind_turn(level: String) -> void:
 	main.start_game()
 	main.waves.set_physics_process(false)
 	player.godmode = true
 	player.set_physics_process(false)
-	player.global_position = Vector3(5.3, 0, 8)
+	var ship := level == "ship"
+	var obstacle := "tower ramp" if ship else "awning post"
 	for kind in ["trooper", "stalker"]:
 		for side in [-1.0, 1.0]:
+			player.global_position = Vector3(5.3, 0, 8) if ship else Vector3(2.1 * side, 0, 5.3)
 			var e := EnemyFactory.create(kind, 1)
 			e.player = player
 			main.world.add_child(e)
-			e.global_position = Vector3(2.9, 1.19, 8.0 + side * 1.28)
+			e.global_position = Vector3(2.9, 1.19, 8.0 + side * 1.28) if ship else Vector3(2.8 * side, 0, 4.5)
 			e.fire_cd = 99.0
+			e.melee_cd = 99.0
+			var hidden := not e._check_los()
 			for tick in 6 * 60:
 				await get_tree().physics_frame
 				if e.los:
 					break
-			_check("%s rounds the ship ramp and sees the player below" % kind, e.los,
-				"side %d, at %s" % [side, e.global_position.snappedf(0.1)])
+			_check("%s rounds the %s and sees the player" % [kind, obstacle], hidden and e.los,
+				"side %d, started hidden=%s, at %s" % [side, hidden, e.global_position.snappedf(0.1)])
 			e.queue_free()
 			await get_tree().physics_frame
 
