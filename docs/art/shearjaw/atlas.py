@@ -205,7 +205,7 @@ def write_triangles(mesh, path, quick):
     mesh.free_tangents()
 
 
-def project(body, folder, size):
+def project(body, folder, size, *, palette=0):
     t = time.monotonic()
     unwrap(body)
     print("Packed in %.2fs" % (time.monotonic() - t), flush=True)
@@ -217,7 +217,7 @@ def project(body, folder, size):
     subprocess.run(
         ["c++", "-std=c++17", "-O3", "-ffp-contract=off", str(src), "-lz", "-o", str(program)], check=True
     )
-    subprocess.run([str(program), str(size)], cwd=folder, check=True)
+    subprocess.run([str(program), str(size), str(palette)], cwd=folder, check=True)
     print("Atlas ready in %.2fs" % (time.monotonic() - t), flush=True)
 
 

@@ -1,72 +1,19 @@
 ## Stalker presentation. Movement, combat, damage and drops belong to Enemy.
-extends "res://scripts/enemy.gd"
+extends "res://scripts/thorn/body.gd"
 
 const GAME_PATH := "res://assets/shearjaw/Shearjaw.scn"
 const AdaptivePose = preload("res://scripts/shearjaw/adaptive_pose.gd")
 const Filaments = preload("res://scripts/shearjaw/filaments.gd")
-const Discharge = preload("res://scripts/shearjaw/discharge.gd")
-const Ejection = preload("res://scripts/shearjaw/ejection.gd")
 const GAITS := ["Run", "Gather", "Walk"]
 const CLIPS := {
 	"idle": "Idle", "guard": "Guard", "walk": "Walk", "run": "Run", "gather": "Gather", "shoot": "Shoot",
 	"melee": "Rake", "hit": "Hit", "leap": "Leap", "death": "Death"
 }
 
-## Put hit feedback and elite markings in the opaque pass. A transparent
-## overlay would redraw every skinned surface, even between hits.
-const HIDE := """shader_type spatial;
-render_mode diffuse_burley, specular_schlick_ggx;
-uniform sampler2D pigment : source_color, filter_linear_mipmap_anisotropic;
-uniform sampler2D normal_map : hint_normal, filter_linear_mipmap_anisotropic;
-uniform sampler2D orm : filter_linear_mipmap_anisotropic;
-uniform float moon;
-uniform float patina = 0.0;
-uniform float tone = 1.0;
-uniform float pulse_speed = 2.3;
-uniform float flash = 0.0;
-uniform float glow_amount = 1.0;
-uniform vec3 contact;
-uniform vec3 glow = vec3(0.0);
-void fragment() {
-	vec3 hide = texture(pigment, UV).rgb;
-	vec3 packed = texture(orm, UV).rgb;
-	float keratin = smoothstep(0.005, 0.048, hide.g-hide.r);
-	ALBEDO = hide * (tone + keratin * patina * vec3(0.55, 0.18, -0.48));
-	AO = packed.r;
-	ROUGHNESS = packed.g;
-	METALLIC = packed.b;
-	NORMAL_MAP = texture(normal_map, UV).rgb;
-	float tissue = (1.0-keratin) * (1.0-METALLIC);
-	BACKLIGHT = vec3(0.065,0.027,0.015) * tissue * packed.r;
-	// Damp skin and the worn edges of the scutes catch a second, finer
-	// highlight. Keep dry cavities and the moving parts free of the film.
-	CLEARCOAT = (1.0 - smoothstep(0.34, 0.61, ROUGHNESS)) * (1.0-METALLIC) * 0.26 * packed.r;
-	CLEARCOAT_ROUGHNESS = 0.34;
-	float up = clamp(dot(NORMAL,VIEW_MATRIX[1].xyz)*0.5+0.5, 0.0, 1.0);
-	float rim = 1.0-clamp(dot(NORMAL,VIEW),0.0,1.0);
-	float edge = rim * rim * rim;
-	// Let the cooler side of the silhouette survive fog and mip filtering.
-	float distance_fade = smoothstep(2.7, 14.0, length(VERTEX));
-	vec3 sky = vec3(0.054, 0.094, 0.154) * (0.42 + up + edge*(3.1+distance_fade));
-	EMISSION = moon * sky * packed.r * (1.0 + 0.85*distance_fade)
-		* (hide + vec3(0.032,0.056,0.086)*edge);
-	// Elite scutes carry a gold edge and the hide's creases catch the light.
-	EMISSION += glow * glow_amount * (1.0 + 0.15 * sin(TIME * pulse_speed)) * (keratin * (0.24 + 1.7 * rim * rim)
-		+ 0.8 * smoothstep(0.21, 0.65, 1.0 - packed.r));
-	if (flash > 0.0) {
-		vec3 world_point = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
-		float hit = 1.0 - smoothstep(0.09, 0.65, distance(world_point, contact));
-		EMISSION += vec3(1.0, 0.31, 0.08) * flash * glow_amount * (0.02 + 0.27 * rim * rim + 0.36 * hit * hit);
-	}
-}
-"""
-
-const MOON := {"night": 1.0, "dusk": 0.28}
 const VOICES := {"move": "step", "idle": "snarl", "alert": "alert", "pain": "bite", "ready": "ready"}
 const GAINS := {"launch": -6.0, "ready": -4.0, "alert": 1.8}
 static var game_asset: PackedScene
 static var _sky: Node
-static var _shader: Shader
 static var _shot: Animation
 static var _recoil: AnimationLibrary
 static var _warmed := false
@@ -111,24 +58,7 @@ static func warm_up(parent: Node) -> void:
 
 
 static func dress(creature: Node3D, time_of_day: String) -> MeshInstance3D:
-	var part: MeshInstance3D = creature.find_children("*", "MeshInstance3D", true, false)[0]
-	var original: StandardMaterial3D = part.mesh.surface_get_material(0)
-	var coat := ShaderMaterial.new()
-	if not _shader:
-		_shader = Shader.new()
-		_shader.code = HIDE
-	coat.shader = _shader
-	coat.set_shader_parameter("pigment", original.albedo_texture)
-	coat.set_shader_parameter("normal_map", original.normal_texture)
-	coat.set_shader_parameter("orm", original.roughness_texture)
-	coat.set_shader_parameter("moon", MOON.get(time_of_day, 0.0))
-	part.set_surface_override_material(0, coat)
-	# Release instance overrides while the underlying material RIDs are
-	# still live. The dummy renderer also queries them during teardown.
-	part.tree_exiting.connect(func() -> void:
-		for index in part.mesh.get_surface_count():
-			part.set_surface_override_material(index, null)
-	)
+	var part := coat_skin(creature, time_of_day)
 	# A restrained pool of light cast by the charge cell between the plates.
 	var cell := OmniLight3D.new()
 	cell.name = "ChargeCell"
@@ -147,27 +77,18 @@ static func dress(creature: Node3D, time_of_day: String) -> MeshInstance3D:
 	return part
 
 
-var asset: PackedScene
-var body: MeshInstance3D
-var near_mesh: Mesh
-var range_mesh: Mesh
 var posture := AdaptivePose.new()
 var last_support := -1
 var steps := 0
-var tod := "day"
 var slide: AnimationPlayer
-var charge: StandardMaterial3D
+
 var cell_energy := 3.25
 var shot_pitch := 1.0
-var discharge := Discharge.new()
-var shot_age := 1.0
+
+
 var airborne := false
 var shots := 0
 var landings := 0
-var sounds: Dictionary
-var emitted := {}
-var released := false
-var spent: Ejection
 
 
 func _ready() -> void:
@@ -186,32 +107,6 @@ func _voice(cue: String, speaker: AudioStreamPlayer3D) -> void:
 	if key == "launch":
 		speaker.pitch_scale *= 0.73
 	speaker.volume_db += GAINS.get(key, 0.0)
-	emitted[key] = true
-
-
-func _foley(key: String, at: Vector3, gain: float, pitch := 1.0) -> void:
-	if not sounds.has(key) or DisplayServer.get_name() == "headless":
-		return
-	var camera := get_viewport().get_camera_3d()
-	if not camera or camera.global_position.distance_squared_to(at) > 39.0 * 39.0:
-		return
-	var group := "shearjaw_" + key
-	if get_tree().get_node_count_in_group(group) >= 4:
-		return
-	var sound := AudioStreamPlayer3D.new()
-	sound.stream = sounds[key]
-	sound.bus = "Effects"
-	sound.add_to_group("game_audio")
-	sound.add_to_group(group)
-	sound.volume_db = gain
-	sound.pitch_scale = pitch
-	sound.unit_size = 4.5
-	sound.max_db = -6.0
-	sound.max_distance = 39
-	sound.finished.connect(sound.queue_free)
-	get_parent().add_child(sound)
-	sound.global_position = at
-	sound.play()
 	emitted[key] = true
 
 
@@ -238,22 +133,7 @@ func _build_visual() -> void:
 	visual.add_child(creature)
 	var part := dress(creature, tod)
 	if asset == game_asset:
-		body = part
-		near_mesh = part.mesh
-		range_mesh = creature.get_meta("range_mesh")
-		body.lod_bias = 0.27
-		# The untextured silhouette follows the same skeleton, including
-		# recoil, foot contacts and the release of the shoulder gun.
-		var caster := MeshInstance3D.new()
-		caster.name = "Shadow"
-		caster.transform = part.transform
-		caster.mesh = creature.get_meta("shadow_mesh")
-		caster.skeleton = part.skeleton
-		caster.skin = part.skin
-		caster.lod_bias = body.lod_bias
-		caster.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-		part.get_parent().add_child(caster)
-		body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		install_skin(creature, part)
 	skin_mat = part.get_surface_override_material(0)
 	dark_mat = skin_mat
 	charge = part.mesh.surface_get_material(2).duplicate()
@@ -278,29 +158,8 @@ func _build_visual() -> void:
 	anim.seek(phase * anim.current_animation_length, true)
 
 
-## A second vertex buffer keeps GPU skinning proportional to screen size.
-## Both meshes share materials, bind order and overlapping index LODs.
-## Hysteresis prevents swapping every tick near the transition or on zoom.
-func update_mesh(distance_sq: float) -> void:
-	if not range_mesh:
-		return
-	var camera := get_viewport().get_camera_3d()
-	if not camera:
-		return
-	var pixels := get_viewport().get_visible_rect().size.y
-	# The coarser body starts at about 5 cm object-space error. Delay the
-	# handoff for the finer threshold and keep arm's-length detail in small windows.
-	var threshold := 156.0 if get_viewport().mesh_lod_threshold <= 1.0 else 222.0
-	var cut := maxf(3.0, pixels / (threshold * tan(deg_to_rad(camera.fov * 0.5))))
-	if minion:
-		cut *= SPLIT_SCALE
-	if body.mesh == near_mesh and distance_sq > cut * cut:
-		body.mesh = range_mesh
-	elif body.mesh == range_mesh and distance_sq < 0.8 * cut * cut:
-		body.mesh = near_mesh
-
-
 func _arm() -> void:
+	discharge = Discharge.new()
 	# The emitter already lives on the recoil slide. Use it as the bolt origin.
 	gun_muzzle = model.root.find_child("Muzzle", true, false)
 	assert(gun_muzzle != null)

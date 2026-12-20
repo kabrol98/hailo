@@ -131,7 +131,7 @@ const OPTIONS := [
 		"hint": "Photoscanned uses the Poly Haven texture pack (2K, CC0) on the ground, buildings and rocks if it has been downloaded (tools/fetch_assets.py). Changing this rebuilds the level, so it can only be changed between runs."},
 	{"tab": "World", "key": "models", "label": "Enemy & weapon models", "type": "choice",
 		"choices": [["Animated", "kit"], ["Procedural", "procedural"]],
-		"hint": "Animated includes the Shearjaw Stalker and uses the optional robot, gun and pickup packs when installed. Changing this rebuilds the level between runs."},
+		"hint": "Animated includes all six Thorn, five campaign bosses and their weapons. Optional packs add human weapons and pickups. Changing this rebuilds the level between runs."},
 	{"tab": "Gameplay", "key": "difficulty", "label": "Difficulty", "type": "choice",
 		"choices": [["Easy", "easy"], ["Normal", "normal"], ["Hard", "hard"], ["Nightmare", "nightmare"]],
 		"hint": "Enemy damage, toughness, accuracy and numbers, plus how many refills each ammo cache has. Nightmare also slows your shield recharge and halves the heal between waves. Best scores are kept per level and difficulty; a run counts toward the easiest difficulty it was played on. Also chosen when you deploy; changing it mid-run applies to enemies that spawn afterwards."},

@@ -7,7 +7,7 @@ extends Node3D
 ## --card=<level>)
 
 const ModelKit = preload("res://scripts/model_kit.gd")
-const Shearjaw = preload("res://scripts/shearjaw/stalker.gd")
+const EnemyFactory = preload("res://scripts/enemy_factory.gd")
 const Levels = preload("res://scripts/levels.gd")
 const PlayerScript = preload("res://scripts/player.gd")
 const WavesScript = preload("res://scripts/waves.gd")
@@ -162,7 +162,7 @@ func _ready() -> void:
 	arena.biome = Levels.current
 	arena.vegetation_style = settings.get_v("vegetation")
 	ModelKit.enabled = settings.get_v("models") == "kit" and ModelKit.available()
-	Shearjaw.configure(settings.get_v("models") == "kit", atmosphere)
+	EnemyFactory.configure(settings.get_v("models") == "kit", atmosphere)
 	Shaders.use_hd = settings.get_v("materials") == "hd" and Shaders.hd_available()
 	world.add_child(arena)
 	arena.build()
@@ -246,7 +246,7 @@ func _ready() -> void:
 	settings.changed.connect(apply_settings)
 	get_viewport().size_changed.connect(_apply_render_scale)
 	apply_settings("*")
-	Shearjaw.warm_up(self)
+	EnemyFactory.warm_up(self)
 	hooks.start_tests()
 	if not hooks.showcase.is_empty():
 		autotest_limit = 0.0

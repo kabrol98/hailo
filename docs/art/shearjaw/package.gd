@@ -87,14 +87,14 @@ func _build() -> void:
 	quit()
 
 
-func _prepare_mesh(part: MeshInstance3D, skeleton: Skeleton3D, model: Node) -> void:
+func _prepare_mesh(part: MeshInstance3D, skeleton: Skeleton3D, model: Node, order := [0, 1, 2]) -> void:
 	var source := part.mesh
-	var first: StandardMaterial3D = source.surface_get_material(0)
+	var first: StandardMaterial3D = source.surface_get_material(order[0])
 	var maps: Array[ImageTexture] = []
 	# Desktop textures. The portable GLB keeps the lossless originals.
 	for texture in [first.albedo_texture, first.normal_texture, first.roughness_texture]:
 		var image: Image = texture.get_image()
-		if game:
+		if game and image.get_width() > 2048:
 			if texture == first.normal_texture:
 				# Let Godot renormalize the averaged normals.
 				image.generate_mipmaps(true)
@@ -111,7 +111,7 @@ func _prepare_mesh(part: MeshInstance3D, skeleton: Skeleton3D, model: Node) -> v
 		maps.append(ImageTexture.create_from_image(image))
 		print("Map ", maps.size(), " size ", image.get_size(), " bytes ", image.get_data_size())
 	var lod := ImporterMesh.new()
-	for i in source.get_surface_count():
+	for i in order:
 		var mat: StandardMaterial3D = source.surface_get_material(i)
 		mat.albedo_texture = maps[0]
 		mat.normal_texture = maps[1]
@@ -134,7 +134,7 @@ func _prepare_mesh(part: MeshInstance3D, skeleton: Skeleton3D, model: Node) -> v
 		poses.append(skeleton.get_bone_global_rest(bone) * part.skin.get_bind_pose(i))
 	lod.generate_lods(25.0, 60.0, poses)
 	for s in lod.get_surface_count():
-		var counts := [int(source.surface_get_array_index_len(s) / 3.0)]
+		var counts := [int(source.surface_get_array_index_len(order[s]) / 3.0)]
 		for level in lod.get_surface_lod_count(s):
 			counts.append(int(lod.get_surface_lod_indices(s, level).size() / 3.0))
 		if s == 0:
@@ -200,17 +200,17 @@ func _game_mesh(lod: ImporterMesh, first_level: Array, shadow := false) -> Array
 
 ## The dropped prop comes from the two rigid gun bones. Share the textures
 ## with the body and leave the living creature at one mesh and three surfaces.
-func _released_mesh(part: MeshInstance3D, rig: Skeleton3D) -> ArrayMesh:
+func _released_mesh(part: MeshInstance3D, rig: Skeleton3D, center := Vector3(0.148, 1.151, 0),
+		joints := [&"Barrel", &"Cradle"]) -> ArrayMesh:
 	var binds := {}
 	for i in part.skin.get_bind_count():
 		var name_ := part.skin.get_bind_name(i)
 		if name_.is_empty():
 			name_ = rig.get_bone_name(part.skin.get_bind_bone(i))
-		if name_ in [&"Barrel", &"Cradle"]:
+		if name_ in joints:
 			binds[i] = true
-	assert(binds.size() == 2)
+	assert(binds.size() == joints.size())
 	var prop := ArrayMesh.new()
-	var center := Vector3(0.148, 1.151, 0)
 	for surface in part.mesh.get_surface_count():
 		var source := part.mesh.surface_get_arrays(surface)
 		var bones: PackedInt32Array = source[Mesh.ARRAY_BONES]
@@ -253,25 +253,26 @@ func _released_mesh(part: MeshInstance3D, rig: Skeleton3D) -> ArrayMesh:
 		prop.surface_set_material(prop.get_surface_count()-1, part.mesh.surface_get_material(surface))
 	# Collision support in any direction is attained on the convex hull.
 	# Store it now so the first impact never reads a render buffer back.
-	var hull := prop.create_convex_shape()
-	prop.set_meta("support_points", hull.points)
+	if &"Cradle" in joints:
+		var hull := prop.create_convex_shape()
+		prop.set_meta("support_points", hull.points)
 	return prop
 
 
-func _attach_muzzle(model: Node, skeleton: Skeleton3D) -> void:
+func _attach_muzzle(model: Node, skeleton: Skeleton3D, point := Vector3(0.478, 1.151, 0.0), bone := "Barrel") -> void:
 	var mount := BoneAttachment3D.new()
 	mount.name = "Slide"
 	skeleton.add_child(mount)
 	mount.owner = model
-	mount.bone_name = "Barrel"
+	mount.bone_name = bone
 	var marker := Marker3D.new()
 	marker.name = "Muzzle"
 	mount.add_child(marker)
 	marker.owner = model
 	var bind := skeleton.get_bone_global_rest(skeleton.find_bone(mount.bone_name))
-	# The authoring rig points down +X. The mouth of the brake is at X = 0.475 m.
+	# The authoring rig points down +X.
 	marker.transform = bind.affine_inverse() * Transform3D(
-		Basis(Vector3.UP, -PI / 2), Vector3(0.478, 1.151, 0.0))
+		Basis(Vector3.UP, -PI / 2), point)
 
 
 func _verify(model: Node) -> void:
@@ -393,8 +394,9 @@ func _verify_performance(sk: Skeleton3D, ap: AnimationPlayer) -> void:
 ## Compare three points per joint in game space. Artist takes can deliberately
 ## change timing within the clip, recoil or blinks. Their own evaluated poses
 ## are the source of truth for those channels.
-func _compare(sk: Skeleton3D, ap: AnimationPlayer) -> void:
-	var file := FileAccess.open("res://build/shearjaw/poses.bin", FileAccess.READ)
+func _compare(sk: Skeleton3D, ap: AnimationPlayer, path := "res://build/shearjaw/poses.bin",
+		frames := FRAMES, fps := FPS, steps := 2) -> void:
+	var file := FileAccess.open(path, FileAccess.READ)
 	assert(file)
 	var version := file.get_pascal_string()
 	assert(version == "Shearjaw 1")
@@ -413,15 +415,15 @@ func _compare(sk: Skeleton3D, ap: AnimationPlayer) -> void:
 	var peak := 0.0
 	var checked := {}
 	ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-	for _clip in FRAMES.size():
+	for _clip in frames.size():
 		var clip := file.get_pascal_string()
-		assert(FRAMES.has(clip) and not checked.has(clip))
+		assert(frames.has(clip) and not checked.has(clip))
 		checked[clip] = true
 		ap.play(clip, 0.0)
-		for f in 1 + 2 * int(FRAMES[clip]):
+		for f in 1 + steps * int(frames[clip]):
 			var sample := file.get_buffer(stride).to_vector3_array()
 			assert(sample.size() == bind.size())
-			ap.seek(float(f) / (2.0 * FPS), true)
+			ap.seek(float(f) / (steps * fps), true)
 			for j in ids.size():
 				var skin := sk.global_transform * sk.get_bone_global_pose(ids[j]) * inverse[j]
 				for k in 3:

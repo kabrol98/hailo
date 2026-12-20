@@ -36,6 +36,7 @@ extends Node
 ##   --bench-seed=N        seed the game RNG before loading the level
 ##   --bench-hold          bot: stand still without shooting so the wave fills
 ##   --bench-lineup        bot: 18 animated Stalkers, fixed in the Jungle courtyard
+##   --bench-roster        bot: same camera and slots, all four wave enemies
 ##   --bench-enemies       views: keep the waves running during warm-up
 ##                         (default: waves are stopped so every run sees the same scene)
 ##   --bench-shots=DIR     save each view or the last bot frame after timing
@@ -176,12 +177,13 @@ func _ready() -> void:
 	# keep the game's autotest timer from quitting under us
 	if "autotest_limit" in main:
 		main.autotest_limit = 1e9
-	if mode == "bot" and (_flag("bench-hold") or _flag("bench-lineup")):
+	var lineup := _flag("bench-lineup") or _flag("bench-roster")
+	if mode == "bot" and (_flag("bench-hold") or lineup):
 		main.player.autobot = false
 		main.player.scripted = true
-		if _flag("bench-lineup"):
+		if lineup:
 			if Levels.current != "jungle" or _get_or(main, "campaign") != null:
-				print("BENCH FATAL --bench-lineup needs Jungle Outpost wave mode")
+				print("BENCH FATAL crowd lineup needs Jungle Outpost wave mode")
 				get_tree().quit(2)
 				return
 			main.player.position = Vector3(0, 0.2, 5.5)
@@ -212,12 +214,24 @@ func _ready() -> void:
 ## cap, then stop steering and attacks. Animation and skinning stay live.
 func _lineup(_wave: int) -> void:
 	var waves: Node = main.waves
+	if waves.max_alive != 18:
+		print("BENCH FATAL use the Nightmare wave 10 cap for the lineup, got ", waves.max_alive)
+		get_tree().quit(2)
+		return
 	waves.to_spawn.clear()
+	# Fixed slots across model generations, independent of wave RNG. Keep
+	# the broadest shoulders clear of both front corners of the frustum.
+	var mixed := _flag("bench-roster")
+	var roster := [
+		"trooper", "stalker", "stalker", "trooper",
+		"trooper", "bulwark", "lancer", "stalker", "bulwark", "trooper",
+		"lancer", "stalker", "trooper", "bulwark", "trooper", "lancer", "stalker", "lancer",
+	]
 	for i in waves.max_alive:
-		waves._spawn("stalker")
+		waves._spawn(roster[i] if mixed else "stalker")
 	var actors := get_tree().get_nodes_in_group("enemy")
 	if actors.size() != 18:
-		print("BENCH FATAL expected 18 Stalkers at the wave 10 cap, got ", actors.size())
+		print("BENCH FATAL expected 18 enemies at the wave 10 cap, got ", actors.size())
 		get_tree().quit(2)
 		return
 	var index := 0
@@ -237,7 +251,7 @@ func _lineup(_wave: int) -> void:
 				e.anim.play(e.model.anims.idle)
 				e.anim.seek(fposmod(index * 0.618, 1.0) * e.anim.current_animation_length, true)
 			if not main.player.camera.is_position_in_frustum(e.global_position + Vector3.UP * e.head_y):
-				print("BENCH FATAL Stalker outside lineup camera: ", e.global_position)
+				print("BENCH FATAL ", e.type, " outside lineup camera: ", e.global_position)
 			index += 1
 
 

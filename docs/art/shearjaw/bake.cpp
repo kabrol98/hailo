@@ -284,7 +284,14 @@ Surface shell(Sample s, int region) {
     return {color, .478f - .132f * wear + .078f * speck + .073f * patina, .11f + .14f * wear, h};
 }
 
+// The default palette is Shearjaw. Its pigment is registered to the
+// quadruped's anatomy. The other species supply their own skin fields.
+int palette = 0;
+#include "../thorn/pigments.h"
+
 Surface coat(Sample s, int region) {
+    if (palette && region == Hide)
+        return cutis(s);
     if (region == Hide)
         return skin(s);
     if (region == Shell || region == Ridge)
@@ -497,6 +504,8 @@ void bake(int size) {
                      blend(a.ao, b.ao, c.ao), blend(a.bend, b.bend, c.bend)};
             int finish = int(a.id + .5f);
             Surface coat0 = coat(s, finish);
+            if (palette)
+                glaze(coat0, s, finish);
             float occ = finish == Iris || finish == Amber ? 1 : sat(s.ao);
             base[i] = albedo(coat0.color * (.42f + .58f * occ));
             orm[i] = {byte(.22f + .78f * occ), byte(clamp(coat0.rough, .1f, .89f)), byte(coat0.metal)};
@@ -535,9 +544,12 @@ void bake(int size) {
 } // namespace
 
 int main(int argc, char **argv) {
-    if (argc != 2)
+    if (argc != 2 && argc != 3)
         return 1;
     int size = std::stoi(argv[1]);
+    palette = argc == 3 ? std::stoi(argv[2]) : 0;
+    if (palette < 0 || palette > int(sizeof(live) / sizeof(live[0])))
+        return 1;
     if (size < 512 || size > 8192)
         return 1;
     try {

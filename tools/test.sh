@@ -6,7 +6,7 @@
 # Usage:
 #   tools/test.sh [quick|full] [--level=<id>[,<id>]] [--only=<regex>] [-j N] [--list]
 #
-#   quick (default)  script check, weapontest, padtest, audiotest, thorntest, shearjawtest, gamerules, stucktest, and per level:
+#   quick (default)  script check, weapontest, padtest, audiotest, thorntest, shearjawtest, rostertest, apexarttest, gamerules, stucktest, and per level:
 #                    navtest, leveltest (when tests/leveltest.gd exists) and a
 #                    bot run from wave 3 (bulwarks and lancers); per campaign
 #                    zone: zonetest, awaretest, elitetest, objtest, savetest, progtest, fieldtest, flytest, apextest,
@@ -113,6 +113,10 @@ add audiotest 120 'AUDIOTEST DONE: 0 failure' '--headless --audio-driver Dummy -
 add thorntest 120 'THORNTEST DONE: 0 failure' '--headless --audio-driver Dummy -- --test=thorntest'
 add shearjawtest 120 'SHEARJAWTEST DONE: 0 failure' "$BOT --test=shearjawtest --level=jungle --difficulty=nightmare --deploy --wave=10"
 add shearjawtest-procedural 120 'SHEARJAWTEST DONE: 0 failure' "$BOT --test=shearjawtest --models=procedural"
+add rostertest 120 'ROSTERTEST DONE: 0 failure' "$BOT --test=rostertest"
+add rostertest-procedural 120 'ROSTERTEST DONE: 0 failure' "$BOT --test=rostertest --models=procedural"
+add apexarttest 120 'APEXARTTEST DONE: 0 failure' "$BOT --test=apexarttest"
+add apexarttest-procedural 120 'APEXARTTEST DONE: 0 failure' "$BOT --test=apexarttest --models=procedural"
 add gamerules 300 'GAMERULES DONE: 0 failure' '--headless --audio-driver Dummy -- --test=gamerules'
 add stucktest 180 'STUCKTEST DONE: 0 failure' '--headless --fixed-fps 60 --audio-driver Dummy -- --test=stucktest --level=city'
 for l in $levels; do
@@ -255,7 +259,7 @@ fi
 # Script check runs alongside the Godot jobs.
 fail=0
 ran_scripts=0
-if { [ -z "$only" ] || echo scripts | grep -qE "$only"; } && { [ -z "$shard" ] || [ "${shard%/*}" = 1 ]; }; then
+if { [ -z "$only" ] || grep -qE "$only" <<< scripts; } && { [ -z "$shard" ] || [ "${shard%/*}" = 1 ]; }; then
 	mkdir -p "$ROOT/build/test-home/scripts"
 	( HOME="$ROOT/build/test-home/scripts" tools/ci/check_scripts.sh > "$LOG_DIR/scripts.out" 2>&1; echo $? > "$LOG_DIR/scripts.rc" ) &
 	scripts_pid=$!

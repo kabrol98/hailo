@@ -21,7 +21,7 @@ from forms import Model, select
 OUT = Path("build/shearjaw").resolve()
 
 
-def reference(rig, folder, override=None, solved=None):
+def reference(rig, folder, override=None, solved=None, lengths=motion.LENGTHS, substeps=motion.SUBSTEPS):
     """Record the skinning result before export for an independent engine check.
 
     Track each joint's endpoints and an off-axis point so twists are observable.
@@ -48,10 +48,10 @@ def reference(rig, folder, override=None, solved=None):
         for group in markers.values():
             for p in group:
                 point(p)
-        for clip, length in motion.LENGTHS.items():
+        for clip, length in lengths.items():
             label(clip)
             rig.animation_data.action = bpy.data.actions[clip]
-            for f in range(1 + length * motion.SUBSTEPS):
+            for f in range(1 + length * substeps):
                 if clip != override:
                     scene.frame_set(f + 1)
                 for name, group in markers.items():

@@ -19,16 +19,16 @@ var resting_point := Vector3.ZERO
 
 
 func _ready() -> void:
-	# Reuse the two random draws from the standard Spitter's materials.
+	# Reuse the two random draws from the procedural weapon's materials.
 	spin = randf_range(10.8, 12.4)
 	yaw_speed = randf_range(1.25, 1.53)
 
 
 func release(item: Pickup, barrel: Transform3D, side: Vector3) -> void:
 	pickup = item
-	# The released mesh is centred 330 mm behind the muzzle. Rotate about
-	# this point from the first free frame, without jumping to the bone origin.
-	item.global_position = barrel * Vector3(0, 0, 0.33)
+	# Rotate about the same point on the first free frame as on the rig.
+	# The original Spitter's grip is 330 mm behind its muzzle.
+	item.global_position = barrel * Vector3(0, 0, mesh.get_meta("reach", 0.33))
 	global_basis = (barrel.basis * Basis(UP, PI / 2)).orthonormalized()
 	# The ejector throws clear of the shoulder. Keep the original vertical
 	# impulse and use the random lateral impulse to vary the axial spin.

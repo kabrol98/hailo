@@ -74,6 +74,7 @@ const REGEN_CAP := 0.97
 const REGEN_HP := 2500.0
 const SURGE := 0.1
 
+const ApexSkin = preload("res://scripts/thorn/apex_skin.gd")
 const Feedback = preload("res://scripts/campaign/bosses/feedback.gd")
 var feedback := Feedback.new()
 var boss_name := BOSS_NAME
@@ -116,6 +117,7 @@ var _from: Array = []
 var _to: Array = []
 var _leg_meshes: Array = []   # [[upper, lower, claw], ...]
 var _broken: Array = [false, false, false, false]
+var _art: ApexSkin
 var _visual: Node3D
 var _body: Node3D
 var _skin: ShaderMaterial
@@ -230,8 +232,6 @@ func _part(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, scl: Vector3
 ## light leaking through its seams. ~70 meshes, one light.
 func _build_visual() -> void:
 	EnemyScript._ensure_meshes()
-	var sph: Mesh = EnemyScript.M_SPH
-	var cone: Mesh = EnemyScript.M_CONE
 	var glow := Color(1.0, 0.25, 0.6)
 	_skin = Shaders.enemy_skin(Color(0.26, 0.1, 0.17), glow, 1.1)
 	_skin.set_shader_parameter("pulse_speed", 0.9)
@@ -245,6 +245,41 @@ func _build_visual() -> void:
 	_body = Node3D.new()
 	_body.position.y = BODY_Y
 	_visual.add_child(_body)
+	_art = ApexSkin.mount(_visual, "colossus", _body)
+	if not _art:
+		_build_procedural()
+	# the shield (toppled, while its pylons stand)
+	_shield = MeshInstance3D.new()
+	var ss := SphereMesh.new()
+	ss.radius = 1.0
+	ss.height = 2.0
+	ss.radial_segments = 32
+	ss.rings = 16
+	_shield.mesh = ss
+	var smat := StandardMaterial3D.new()
+	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	smat.albedo_color = Color(1.0, 0.35, 0.75, 0.14)
+	smat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_shield.material_override = smat
+	_shield.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_shield.scale = Vector3(9.0, 6.0, 12.0)
+	_shield.visible = false
+	_visual.add_child(_shield)
+	_light = OmniLight3D.new()
+	_light.light_color = Color(1.0, 0.45, 0.5)
+	_light.light_energy = 2.0
+	_light.omni_range = 18.0
+	_light.position = Vector3(0, BODY_Y - 2.0, 0)
+	_light.distance_fade_enabled = true
+	_light.distance_fade_begin = 120.0
+	_light.distance_fade_length = 30.0
+	_visual.add_child(_light)
+
+
+func _build_procedural() -> void:
+	var sph: Mesh = EnemyScript.M_SPH
+	var cone: Mesh = EnemyScript.M_CONE
 	var b := _body
 	# thorax, abdomen, head
 	_part(b, sph, _skin, Vector3(0, 0.4, -1.6), Vector3(6.0, 4.4, 7.0))
@@ -278,33 +313,6 @@ func _build_visual() -> void:
 		var lo := _part(_visual, leg_box, _skin, Vector3.ZERO, Vector3.ONE)
 		var claw := _part(_visual, cone, _dark, Vector3.ZERO, Vector3.ONE)
 		_leg_meshes.append([up, lo, claw])
-	# the shield (toppled, while its pylons stand)
-	_shield = MeshInstance3D.new()
-	var ss := SphereMesh.new()
-	ss.radius = 1.0
-	ss.height = 2.0
-	ss.radial_segments = 32
-	ss.rings = 16
-	_shield.mesh = ss
-	var smat := StandardMaterial3D.new()
-	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	smat.albedo_color = Color(1.0, 0.35, 0.75, 0.14)
-	smat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_shield.material_override = smat
-	_shield.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_shield.scale = Vector3(9.0, 6.0, 12.0)
-	_shield.visible = false
-	_visual.add_child(_shield)
-	_light = OmniLight3D.new()
-	_light.light_color = Color(1.0, 0.45, 0.5)
-	_light.light_energy = 2.0
-	_light.omni_range = 18.0
-	_light.position = Vector3(0, BODY_Y - 2.0, 0)
-	_light.distance_fade_enabled = true
-	_light.distance_fade_begin = 120.0
-	_light.distance_fade_length = 30.0
-	_visual.add_child(_light)
 
 
 ## Knee weak points, one per leg (the legs' knees, posed every frame).
@@ -321,6 +329,8 @@ func _grow_knees() -> void:
 		k.leg = i
 		k.destroyed.connect(_on_knee_destroyed)
 		add_child(k)
+		if _art:
+			k._mat = _art.fit(k._mesh, "Knee%d" % i)
 		knees.append(k)
 	_broken = [false, false, false, false]
 
@@ -367,6 +377,8 @@ func reset_fight() -> void:
 	feedback = Feedback.new()
 	if not alive:
 		return
+	if _art:
+		_art.reset()
 	fighting = false
 	mode = "walk"
 	phase = 0
@@ -519,6 +531,8 @@ func _mouth() -> Vector3:
 
 
 func _spit(target: Vector3) -> void:
+	if _art:
+		_art.spit()
 	spits += 1
 	var g := BroodMother.Glob.new()
 	g.boss = self
@@ -692,6 +706,8 @@ func overload() -> void:
 		return
 	alive = false
 	fighting = false
+	if _art:
+		_art.death()
 	mode = "dead"
 	remove_from_group("damageable")
 	remove_from_group("hive_part")
@@ -757,13 +773,18 @@ func _animate(delta: float) -> void:
 		var knee := hip.lerp(foot, 0.38) + out * 1.2 + Vector3.UP * (1.2 if down else 4.5)
 		if _broken[i]:
 			knee += Vector3.DOWN * 2.0
-		var m: Array = _leg_meshes[i]
-		_seg(m[0], hip, knee, 1.3)
-		_seg(m[1], knee, foot + Vector3.UP * 1.2, 0.9)
-		_seg(m[2], foot + Vector3.UP * 1.6, foot - Vector3.UP * 0.2, 0.7)
+		if _art:
+			_art.leg(i, hip, knee, foot + Vector3.UP * 1.2)
+		else:
+			var m: Array = _leg_meshes[i]
+			_seg(m[0], hip, knee, 1.3)
+			_seg(m[1], knee, foot + Vector3.UP * 1.2, 0.9)
+			_seg(m[2], foot + Vector3.UP * 1.6, foot - Vector3.UP * 0.2, 0.7)
 		if i < knees.size() and is_instance_valid(knees[i]):
 			knees[i].global_position = knee - Vector3.UP * float(knees[i].size)
 	var beat := pow(maxf(sin(_t * 1.8), 0.0), 6.0)
+	if _art:
+		_art.colossus(delta, mode == "exposed", _flash, beat, regen)
 	_skin.set_shader_parameter("flash", _flash * 4.0)
 	_skin.set_shader_parameter("glow_amount", 1.1 + (1.2 if mode == "exposed" else 0.0) + beat * 0.6)
 	if mode == "exposed":

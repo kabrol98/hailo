@@ -251,6 +251,8 @@ kit() (
         cp "$dest"/Shearjaw.{glb,blend} "$dest/Shearjaw-controls.blend" "$folder/$dest/"
         cp "$dest"/maps/{albedo,normal,orm}.png "$folder/$dest/maps/"
         cp -R "$dest/sfx" "$folder/$dest/"
+        mkdir -p "$folder/docs/art/thorn"
+        cp docs/art/thorn/pigments.h "$folder/docs/art/thorn/"
         cp "$src"/*.{gd,gd.uid,sh,py,cpp,md,png} "$folder/$src/"
         cp scripts/shearjaw/*.{gd,gd.uid} "$folder/scripts/shearjaw/"
         cat >> "$folder/Read me.txt" <<'NOTE'

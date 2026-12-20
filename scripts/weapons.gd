@@ -38,6 +38,7 @@ const BREACHER_FBX := "res://assets/third_party/guns/FBX/Shotgun_ShortStock.fbx"
 ## Shared with the Stalker's shoulder mount and the pickup it releases.
 ## Null in procedural mode or when the packaged creature is unavailable.
 static var spitter_mesh: Mesh
+static var thorn_meshes := {}
 
 const DEFS := {
 	# ---------------------------------------------------------------- human
@@ -278,8 +279,9 @@ static func _glow(c: Color, e := 3.0) -> StandardMaterial3D:
 static func model(id: String) -> Node3D:
 	var d: Dictionary = DEFS[id]
 	var root: Node3D
-	if id == "spitter" and spitter_mesh:
-		root = _spitter()
+	var released: Mesh = spitter_mesh if id == "spitter" else thorn_meshes.get(id)
+	if released:
+		root = _carried(id, released)
 	elif d.family == "human" and ModelKit.enabled and d.has("kit") and ModelKit.gun_available(d.kit[0]):
 		var g := ModelKit.gun(d.kit[0], d.kit[1], d.kit[2])
 		root = Node3D.new()
@@ -296,21 +298,26 @@ static func model(id: String) -> Node3D:
 	return root
 
 
-static func _spitter() -> Node3D:
+static func _carried(id: String, released: Mesh) -> Node3D:
 	var root := Node3D.new()
 	var barrel := MeshInstance3D.new()
-	barrel.mesh = spitter_mesh
+	barrel.mesh = released
 	# The imported barrel faces +X. The viewmodel points down -Z.
 	barrel.rotation.y = PI / 2
-	barrel.position = Vector3(0, -0.012, -0.20)
-	var cell: StandardMaterial3D = spitter_mesh.surface_get_material(1).duplicate()
+	# Sight line above the casing. Only the carried model is reduced to
+	# fit the player's hands. The drop keeps the enemy's original size.
+	var size: float = {"repeater": 0.81, "spore_launcher": 0.49, "lance": 0.79}.get(id, 1.0)
+	barrel.scale = Vector3.ONE * size
+	barrel.position = Vector3(0, -0.048 if id == "spore_launcher" else -0.012, -0.20)
+	var cell: StandardMaterial3D = released.surface_get_material(1).duplicate()
 	cell.emission_energy_multiplier = randf_range(3.05, 3.45)
 	cell.emission = Color(1.0, randf_range(0.93, 1.0), 0.93)
 	barrel.set_surface_override_material(1, cell)
 	# Remove the override before the dummy renderer releases its material.
 	barrel.tree_exiting.connect(barrel.set_surface_override_material.bind(1, null))
 	root.add_child(barrel)
-	root.set_meta("muzzle", barrel.position + Vector3.FORWARD * 0.33)
+	var reach: float = released.get_meta("reach", 0.33)
+	root.set_meta("muzzle", barrel.position + Vector3.FORWARD * reach * size)
 	return root
 
 

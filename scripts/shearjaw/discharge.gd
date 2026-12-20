@@ -5,17 +5,20 @@ extends Node3D
 const JET := """shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
 uniform float age;
+uniform vec3 spark = vec3(7.9, 2.15, 0.16);
+uniform vec3 core = vec3(12.0, 7.0, 1.1);
+uniform vec3 fringe = vec3(4.0, 0.55, 0.06);
 varying vec3 heat;
 void vertex() {
 	if (UV.y > 0.0) {
 		// The direction and speed of a spark are constant per facet.
 		VERTEX += NORMAL * (age * UV.y);
 		VERTEX.y -= 4.905 * age * age;
-		heat = vec3(7.9, 2.15, 0.16) * exp(-age * 23.0) * UV.x;
+		heat = spark * exp(-age * 23.0) * UV.x;
 	} else {
 		VERTEX.xy *= exp(-18.0 * age);
 		VERTEX.z *= exp(-13.0 * age);
-		heat = mix(vec3(12.0, 7.0, 1.1), vec3(4.0, 0.55, 0.06), UV.x) * exp(-age * 30.0);
+		heat = mix(core, fringe, UV.x) * exp(-age * 30.0);
 	}
 }
 void fragment() {
@@ -71,6 +74,19 @@ func _ready() -> void:
 	jet.material_override = hot
 	add_child(jet)
 	expose(0.0, -1.0)
+
+
+func tint(color: Color, size := 1.0) -> void:
+	lamp.light_color = color
+	lamp.shadow_enabled = false
+	if jet:
+		pilot.emission = color
+		var light := Vector3(color.r, color.g, color.b)
+		hot.set_shader_parameter("core", Vector3.ONE * 2.1 + light * 8.6)
+		hot.set_shader_parameter("spark", light * 6.4)
+		hot.set_shader_parameter("fringe", light * 3.2)
+		jet.scale = Vector3.ONE * size
+		iris.scale = jet.scale
 
 
 static func _build() -> Mesh:

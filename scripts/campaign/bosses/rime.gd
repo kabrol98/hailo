@@ -64,6 +64,7 @@ const TORSO_AT := Vector3(0, 2.2, 0)
 const PLATE_SPOTS := [[Vector3(-0.62, 2.95, -1.05), 0.55], [Vector3(0.62, 2.95, -1.05), 0.55],
 	[Vector3(-1.6, 3.6, -0.15), 0.62], [Vector3(1.6, 3.6, -0.15), 0.62]]
 
+const ApexSkin = preload("res://scripts/thorn/apex_skin.gd")
 const Feedback = preload("res://scripts/campaign/bosses/feedback.gd")
 var feedback := Feedback.new()
 var boss_name := BOSS_NAME
@@ -94,6 +95,7 @@ var rings := 0
 var volleys := 0
 var ring_hits := 0
 
+var _art: ApexSkin
 var _visual: Node3D
 var _torso: Node3D
 var _arms: Array = []
@@ -218,19 +220,9 @@ func _pivot(parent: Node3D, pos: Vector3) -> Node3D:
 ## (it slams with both), stumpy legs, ice spikes down its back.
 func _build_visual() -> void:
 	EnemyScript._ensure_meshes()
-	var sph: Mesh = EnemyScript.M_SPH
-	var cap: Mesh = EnemyScript.M_CAP
-	var cone: Mesh = EnemyScript.M_CONE
-	var box: Mesh = EnemyScript.M_BOX
 	var glow := Color(0.35, 0.8, 1.0)
 	_skin = Shaders.enemy_skin(Color(0.16, 0.18, 0.24), glow, 0.8)
 	_skin.set_shader_parameter("pulse_speed", 0.9)
-	var dark := Shaders.enemy_skin(Color(0.07, 0.08, 0.11), glow, 0.25)
-	var frost := StandardMaterial3D.new()
-	frost.albedo_color = Color(0.62, 0.78, 0.9)
-	frost.roughness = 0.25
-	frost.rim_enabled = true
-	frost.rim = 0.5
 	_eye_mat = StandardMaterial3D.new()
 	_eye_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_eye_mat.albedo_color = Color(0.5, 0.9, 1.0) * 3.0
@@ -243,6 +235,32 @@ func _build_visual() -> void:
 	_visual = Node3D.new()
 	add_child(_visual)
 	_torso = _pivot(_visual, TORSO_AT)
+	_art = ApexSkin.mount(_visual, "rime", _torso)
+	if not _art:
+		_build_procedural()
+	_light = OmniLight3D.new()
+	_light.light_color = glow
+	_light.light_energy = 1.4
+	_light.omni_range = 10.0
+	_light.position = Vector3(0, 3.0, -1.6)
+	_light.distance_fade_enabled = true
+	_light.distance_fade_begin = 80.0
+	_light.distance_fade_length = 20.0
+	_visual.add_child(_light)
+
+
+func _build_procedural() -> void:
+	var sph: Mesh = EnemyScript.M_SPH
+	var cap: Mesh = EnemyScript.M_CAP
+	var cone: Mesh = EnemyScript.M_CONE
+	var box: Mesh = EnemyScript.M_BOX
+	var glow := Color(0.35, 0.8, 1.0)
+	var dark := Shaders.enemy_skin(Color(0.07, 0.08, 0.11), glow, 0.25)
+	var frost := StandardMaterial3D.new()
+	frost.albedo_color = Color(0.62, 0.78, 0.9)
+	frost.roughness = 0.25
+	frost.rim_enabled = true
+	frost.rim = 0.5
 	var t := _torso
 	_part(t, sph, _skin, Vector3(0, 0.3, 0), Vector3(2.5, 2.6, 2.0))
 	_part(t, sph, _skin, Vector3(0, -0.7, 0.1), Vector3(2.0, 1.6, 1.7))
@@ -268,15 +286,6 @@ func _build_visual() -> void:
 		_part(hip, cap, dark, Vector3(0, -0.55, 0), Vector3(0.95, 0.75, 0.95))
 		_part(hip, box, frost, Vector3(0, -1.2, -0.15), Vector3(0.9, 0.3, 1.2))
 		_legs.append([hip, s])
-	_light = OmniLight3D.new()
-	_light.light_color = glow
-	_light.light_energy = 1.4
-	_light.omni_range = 10.0
-	_light.position = Vector3(0, 3.0, -1.6)
-	_light.distance_fade_enabled = true
-	_light.distance_fade_begin = 80.0
-	_light.distance_fade_length = 20.0
-	_visual.add_child(_light)
 
 
 ## Four plates, each over a (hidden) weak point.
@@ -295,6 +304,9 @@ func _grow_plates() -> void:
 		wp.boss = self
 		wp.name = "Core%d" % i
 		_torso.add_child(wp)
+		if _art:
+			wp._mat = _art.fit(wp._mesh, "Core%d" % i)
+			wp.rest_scale = wp._mesh.scale
 		wp.position = at - TORSO_AT - Vector3.UP * wp.size + Vector3(0, 0, 0.12)
 		wp.bare(false)
 		weak_points.append(wp)
@@ -306,6 +318,9 @@ func _grow_plates() -> void:
 		pl.name = "Plate%d" % i
 		pl.destroyed.connect(_on_plate_broken.bind(i))
 		_torso.add_child(pl)
+		if _art:
+			_art.fit(pl._mesh, "Plate%d" % i)
+			pl.rest_scale = pl._mesh.scale
 		pl.position = at - TORSO_AT - Vector3.UP * r
 		plates.append(pl)
 	_set_bare(false)
@@ -358,6 +373,8 @@ func reset_fight() -> void:
 	feedback = Feedback.new()
 	if not alive:
 		return
+	if _art:
+		_art.reset()
 	fighting = false
 	mode = "walk"
 	mode_t = 0.0
@@ -555,6 +572,8 @@ func _animate(delta: float, moving: float) -> void:
 	for l in _legs:
 		var hip: Node3D = l[0]
 		hip.rotation.x = lerpf(hip.rotation.x, sin(_walk_t + (0.0 if float(l[1]) > 0.0 else PI)) * 0.35 * gait, minf(10.0 * delta, 1.0))
+	if _art:
+		_art.rime(delta, moving, mode, mode_t, _flash, 0.3 * sin(_t * 1.6))
 	_skin.set_shader_parameter("flash", _flash * 4.0)
 	_eye_mat.albedo_color = Color(0.5, 0.9, 1.0) * (3.0 + (5.0 if mode == "slam_windup" else 0.0))
 
@@ -635,6 +654,8 @@ func _on_plate_broken(_p: Node, i: int) -> void:
 func _die() -> void:
 	alive = false
 	fighting = false
+	if _art:
+		_art.death()
 	remove_from_group("damageable")
 	remove_from_group("hive_part")
 	remove_from_group("boss")
@@ -676,6 +697,7 @@ class Plate extends StaticBody3D:
 	var max_health := 300.0
 	var health := 300.0
 	var alive := true
+	var rest_scale := Vector3(1.15, 1.0, 0.6)
 	var mat: Material
 	var boss: Node
 	var _mesh: MeshInstance3D
@@ -701,7 +723,7 @@ class Plate extends StaticBody3D:
 		_mesh.mesh = sm
 		_mesh.material_override = mat
 		_mesh.position.y = size
-		_mesh.scale = Vector3(1.15, 1.0, 0.6)
+		_mesh.scale = rest_scale
 		add_child(_mesh)
 
 	func is_alive() -> bool:
@@ -718,7 +740,7 @@ class Plate extends StaticBody3D:
 		if boss != null and is_instance_valid(boss) and not boss.fighting:
 			boss.provoked.emit()
 		if health > 0.0:
-			_mesh.scale = Vector3(1.15, 1.0, 0.6) * (0.85 + 0.15 * health / max_health)
+			_mesh.scale = rest_scale * (0.85 + 0.15 * health / max_health)
 			return "hit"
 		alive = false
 		remove_from_group("damageable")
@@ -746,6 +768,7 @@ class Plate extends StaticBody3D:
 ## A weak point: a glowing core under a plate. Hidden and out of reach until
 ## its plate breaks; then it takes hits for the boss at WEAK_MULT.
 class WeakPoint extends StaticBody3D:
+	var rest_scale := Vector3.ONE
 	var size := 0.35
 	var boss: Node
 	var alive := true
@@ -807,7 +830,7 @@ class WeakPoint extends StaticBody3D:
 		_t += delta
 		var beat := pow(maxf(sin(_t * 3.0), 0.0), 4.0)
 		_mat.emission_energy_multiplier = 2.5 + beat * 3.0
-		_mesh.scale = Vector3.ONE * (1.0 + beat * 0.12)
+		_mesh.scale = rest_scale * (1.0 + beat * 0.12)
 
 	func take_damage(amount: float, _kind: String, _from: Vector3, hit_pos = null) -> String:
 		if not is_alive():

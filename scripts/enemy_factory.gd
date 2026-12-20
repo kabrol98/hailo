@@ -3,9 +3,28 @@ extends RefCounted
 ## Choose the presentation before callers apply elites, patrols and loadouts.
 const Enemy = preload("res://scripts/enemy.gd")
 const Shearjaw = preload("res://scripts/shearjaw/stalker.gd")
+const ApexSkin = preload("res://scripts/thorn/apex_skin.gd")
+const Thorn = preload("res://scripts/thorn/creature.gd")
+
+
+static func configure(animated: bool, sky: Node) -> void:
+	Shearjaw.configure(animated, sky)
+	Thorn.configure(animated, sky)
+	ApexSkin.configure(animated, sky)
+
+
+static func warm_up(parent: Node) -> void:
+	Shearjaw.warm_up(parent)
+	Thorn.warm_up(parent)
 
 
 static func create(kind: String, wave: int) -> Enemy:
-	var enemy: Enemy = Shearjaw.new() if kind == "stalker" and Shearjaw.game_asset else Enemy.new()
+	var enemy: Enemy
+	if kind == "stalker" and Shearjaw.game_asset:
+		enemy = Shearjaw.new()
+	elif Thorn.assets.has(kind):
+		enemy = Thorn.new()
+	else:
+		enemy = Enemy.new()
 	enemy.setup(kind, wave)
 	return enemy

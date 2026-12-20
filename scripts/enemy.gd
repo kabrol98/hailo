@@ -524,22 +524,7 @@ func _build_visual() -> void:
 			# long beam rifle
 			_part(visual, M_BOX, dark, Vector3(0.3, 1.4, -0.45), Vector3(0.1, 0.12, 1.2))
 			_part(visual, M_SPH, glow_mat, Vector3(0.3, 1.4, -1.05), Vector3.ONE * 0.08)
-			beam_root = Node3D.new()
-			beam_root.position = Vector3(0.3, 1.4, -1.05)
-			add_child(beam_root)
-			beam_mat = StandardMaterial3D.new()
-			beam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			beam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			beam_mat.albedo_color = Color(3.0, 0.2, 0.1, 0.6)
-			var beam := MeshInstance3D.new()
-			var bm := BoxMesh.new()
-			bm.size = Vector3(0.02, 0.02, 1.0)
-			beam.mesh = bm
-			beam.position.z = -0.5
-			beam.material_override = beam_mat
-			beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			beam_root.add_child(beam)
-			beam_root.visible = false
+			_build_beam()
 		"howler":
 			glow_col = Color(0.25, 1.0, 0.85)
 			_build_howler(dark, glow_col)
@@ -557,6 +542,29 @@ func _build_visual() -> void:
 	l.position = Vector3(0, head_y, -0.4)
 	visual.add_child(l)
 	glow_light = l
+	_build_shield()
+
+
+func _build_beam() -> void:
+	beam_root = Node3D.new()
+	beam_root.position = Vector3(0.3, 1.4, -1.05)
+	add_child(beam_root)
+	beam_mat = StandardMaterial3D.new()
+	beam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	beam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	beam_mat.albedo_color = Color(3.0, 0.2, 0.1, 0.6)
+	var beam := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.02, 0.02, 1.0)
+	beam.mesh = bm
+	beam.position.z = -0.5
+	beam.material_override = beam_mat
+	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	beam_root.add_child(beam)
+	beam_root.visible = false
+
+
+func _build_shield() -> void:
 	if max_shield > 0.0:
 		shell = MeshInstance3D.new()
 		shell.mesh = M_SPH
@@ -1604,6 +1612,7 @@ func _combat(delta: float, dist: float) -> void:
 					_anim_action("charge", 1.4)
 					beam_aim = _aim_node().global_position + Vector3.UP * 1.2
 					beam_root.visible = true
+					_update_beam(false)
 					_call_out("lancer_charge", 2.0, 1.0, true)
 
 
