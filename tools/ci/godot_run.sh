@@ -54,7 +54,7 @@ start=$(date +%s)
 # GNU timeout only (gtimeout on a Mac with coreutils); without it, no limit.
 timeout_bin=""
 for t in timeout gtimeout; do
-	if "$t" --version 2>/dev/null | grep -q GNU; then timeout_bin=$t; break; fi
+	if grep -q GNU <<< "$("$t" --version 2>/dev/null)"; then timeout_bin=$t; break; fi
 done
 if [ -n "$timeout_bin" ]; then
 	"$timeout_bin" --kill-after=15 "$limit" "$GODOT" "$@" 2>&1 | tee "$log"

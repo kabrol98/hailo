@@ -85,7 +85,7 @@ fi
 
 timeout_bin=""
 for t in gtimeout timeout; do
-	if "$t" --version 2>/dev/null | grep -q GNU; then timeout_bin=$t; break; fi
+	if grep -q GNU <<< "$("$t" --version 2>/dev/null)"; then timeout_bin=$t; break; fi
 done
 [ -n "$timeout_bin" ] || die "needs GNU timeout (brew install coreutils for gtimeout)"
 
