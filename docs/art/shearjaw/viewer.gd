@@ -59,7 +59,8 @@ var camera := Camera3D.new()
 var set_root := Node3D.new()
 var mesh: MeshInstance3D
 var filaments: MeshInstance3D
-var discharge := Discharge.new()
+var discharge: Discharge
+var clips := CLIPS
 var charge: StandardMaterial3D
 var clay := StandardMaterial3D.new()
 var maps := ShaderMaterial.new()
@@ -88,11 +89,28 @@ var mono := SystemFont.new()
 
 
 func _ready() -> void:
+	_setup_studio()
+	_attach_subject(true)
+	change_view("Orbit")
+	select_clip(0)
+
+
+func _setup_studio() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	sans.font_names = PackedStringArray(["Avenir Next", "Inter", "Arial"])
 	bold.font_names = sans.font_names
 	bold.font_weight = 700
 	mono.font_names = PackedStringArray(["Menlo", "Consolas", "DejaVu Sans Mono"])
+	add_child(foley)
+	foley.volume_db = -5.5
+	add_child(camera)
+	camera.fov = 25.0
+	camera.near = 0.015
+	camera.far = 36.0
+	_build_set()
+
+
+func _attach_subject(threads: bool) -> void:
 	add_child(model)
 	player = model.find_child("AnimationPlayer", true, false)
 	rig = model.find_children("*", "Skeleton3D", true, false)[0]
@@ -102,26 +120,22 @@ func _ready() -> void:
 	clay.roughness = 0.73
 	charge = mesh.mesh.surface_get_material(2).duplicate()
 	mesh.set_surface_override_material(2, charge)
-	mesh.tree_exiting.connect(func() -> void: mesh.set_surface_override_material(2, null))
-	model.find_child("Muzzle", true, false).add_child(discharge)
+	mesh.tree_exiting.connect(mesh.set_surface_override_material.bind(2, null))
+	var muzzle := model.find_child("Muzzle", true, false)
+	discharge = null
+	if muzzle:
+		discharge = Discharge.new()
+		muzzle.add_child(discharge)
 	maps.shader = Shader.new()
 	maps.shader.code = MAPS
 	maps.set_shader_parameter("pigment", skin.albedo_texture)
 	maps.set_shader_parameter("normal_map", skin.normal_texture)
 	maps.set_shader_parameter("orm", skin.roughness_texture)
-	if DisplayServer.get_name() != "headless":
+	filaments = null
+	if threads and DisplayServer.get_name() != "headless":
 		filaments = Filaments.new()
 		rig.add_child(filaments)
 	player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-	add_child(foley)
-	foley.volume_db = -5.5
-	add_child(camera)
-	camera.fov = 25.0
-	camera.near = 0.015
-	camera.far = 36.0
-	_build_set()
-	change_view("Orbit")
-	select_clip(0)
 
 
 func _build_set() -> void:
@@ -216,14 +230,14 @@ func _build_set() -> void:
 
 
 func select_clip(i: int) -> void:
-	index = wrapi(i, 0, CLIPS.size())
-	player.play(CLIPS[index], 0.0)
-	duration = player.get_animation(CLIPS[index]).length
-	var path := ProjectSettings.globalize_path("res://build/shearjaw/audition/" + CLIPS[index] + ".wav")
+	index = wrapi(i, 0, clips.size())
+	player.play(clips[index], 0.0)
+	duration = player.get_animation(clips[index]).length
+	var path := ProjectSettings.globalize_path("res://build/shearjaw/audition/" + clips[index] + ".wav")
 	foley.stream = null
 	if FileAccess.file_exists(path):
 		var wav := AudioStreamWAV.load_from_file(path)
-		if player.get_animation(CLIPS[index]).loop_mode == Animation.LOOP_LINEAR:
+		if player.get_animation(clips[index]).loop_mode == Animation.LOOP_LINEAR:
 			wav.loop_end = roundi(wav.get_length() * wav.mix_rate)
 			wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		foley.stream = wav
@@ -245,7 +259,7 @@ func set_finish(key: String) -> void:
 
 
 func _pressure() -> void:
-	if CLIPS[index] != "Shoot" or finish != "Lit":
+	if clips[index] != "Shoot" or finish != "Lit":
 		discharge.visible = false
 		charge.emission_energy_multiplier = 3.25
 		return
@@ -305,7 +319,7 @@ func toggle_turn() -> void:
 func _frame() -> void:
 	var travel := 0.0
 	var lift := 0.0
-	var clip: String = CLIPS[index]
+	var clip: String = clips[index]
 	if clip == "Ambush" and playhead < 42.0 / 48.0:
 		# Follow the full sprint and constant-deceleration stop from motion.py.
 		var f := playhead * 48.0
@@ -354,7 +368,7 @@ func _process(delta: float) -> void:
 			seek(0.0)
 		return
 	var t := playhead + delta * rate
-	if player.get_animation(CLIPS[index]).loop_mode == Animation.LOOP_LINEAR:
+	if player.get_animation(clips[index]).loop_mode == Animation.LOOP_LINEAR:
 		t = fmod(t, duration)
 	seek(t, true)
 
@@ -397,10 +411,10 @@ func _draw() -> void:
 	_text(mono, "VERDANT HOLD   /   STALKER", Vector2(64, 63), 14, GOLD)
 	_text(bold, "Shearjaw", Vector2(60, 127), 56, WHITE)
 	draw_line(Vector2(64, 156), Vector2(234, 156), Color(1, 1, 1, 0.2))
-	var spacing := minf(38.0, (size.y - 340.0) / CLIPS.size())
-	for i in CLIPS.size():
+	var spacing := minf(38.0, (size.y - 340.0) / clips.size())
+	for i in clips.size():
 		var y := 190 + i * spacing
-		var key: String = CLIPS[i]
+		var key: String = clips[i]
 		var tint := _item(key, Rect2(50, y - 0.5 * spacing, 184, spacing), i == index)
 		if index == i:
 			draw_rect(Rect2(50, y - 10, 3, 20), GOLD)
@@ -473,8 +487,8 @@ func _scrub(x: float) -> void:
 
 
 func _activate(key: String, x: float) -> void:
-	if key in CLIPS:
-		select_clip(CLIPS.find(key))
+	if key in clips:
+		select_clip(clips.find(key))
 	elif key in VIEWS:
 		change_view(key)
 	elif key in PASSES:

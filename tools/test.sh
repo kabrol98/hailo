@@ -6,7 +6,7 @@
 # Usage:
 #   tools/test.sh [quick|full] [--level=<id>[,<id>]] [--only=<regex>] [-j N] [--list]
 #
-#   quick (default)  script check, weapontest, padtest, audiotest, thorntest, shearjawtest, rostertest, apexarttest, gamerules, stucktest, and per level:
+#   quick (default)  script check, weapontest, padtest, audiotest, thorntest, shearjawtest, rostertest, apexarttest, fieldguide, practice, gamerules, stucktest, and per level:
 #                    navtest, leveltest (when tests/leveltest.gd exists) and a
 #                    bot run from wave 3 (bulwarks and lancers); per campaign
 #                    zone: zonetest, awaretest, elitetest, objtest, savetest, progtest, fieldtest, flytest, apextest,
@@ -117,6 +117,8 @@ add rostertest 120 'ROSTERTEST DONE: 0 failure' "$BOT --test=rostertest"
 add rostertest-procedural 120 'ROSTERTEST DONE: 0 failure' "$BOT --test=rostertest --models=procedural"
 add apexarttest 120 'APEXARTTEST DONE: 0 failure' "$BOT --test=apexarttest"
 add apexarttest-procedural 120 'APEXARTTEST DONE: 0 failure' "$BOT --test=apexarttest --models=procedural"
+add fieldguide 120 'FIELD GUIDE OK' '--headless --audio-driver Dummy --script docs/art/thorn/inspect.gd -- --test'
+add practice 120 'PRACTICE OK' '--headless --audio-driver Dummy --fixed-fps 60 --script docs/art/thorn/practice.gd -- --test --level=jungle --models=kit --deploy'
 add gamerules 300 'GAMERULES DONE: 0 failure' '--headless --audio-driver Dummy -- --test=gamerules'
 add stucktest 180 'STUCKTEST DONE: 0 failure' '--headless --fixed-fps 60 --audio-driver Dummy -- --test=stucktest --level=city'
 for l in $levels; do
@@ -203,6 +205,13 @@ for z in $zones; do
 	# the campaign from the start: the bot follows the tracked objective
 	add "campaign-bot-$z" 300 'AUTOTEST DONE: .*objectives=[1-9]' "$BOT --autotest --godmode --zone=$z --seconds=300"
 	if [ "$suite" = full ]; then
+		case "$z" in
+			jungle|desert|frost|meridian|hulk)
+				start_at=apex
+				if [ "$z" = hulk ]; then start_at=landing; fi
+				add "practice-$z" 180 "HUNT OK $z" "--headless --audio-driver Dummy --fixed-fps 60 --script docs/art/thorn/practice.gd -- --test --models=kit --deploy --zone=$z --at=$start_at"
+				;;
+		esac
 		long_secs=$(( loop_secs > 3600 ? loop_secs : 3600 ))
 		# the whole zone: every objective done within 40 game-minutes (the
 		# run ends when they are; ~90 s here)
