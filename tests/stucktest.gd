@@ -61,6 +61,7 @@ func _run() -> void:
 	_stall()
 	if main.Levels.current == "city":
 		await _city_corner()
+		await _city_crates()
 	elif main.Levels.current in ["ship", "desert"]:
 		await _blind_turn(main.Levels.current)
 	print("STUCKTEST DONE: %d failure(s)" % fails)
@@ -167,6 +168,27 @@ func _city_corner() -> void:
 		"%.1f m closer in 20 s, at %s" % [gained, e.global_position.snapped(Vector3.ONE * 0.1)])
 	e.queue_free()
 	await get_tree().physics_frame
+
+
+## A blast can put a fighter on the two crates west of the precinct.
+## With the player behind the building it must leave the crates to engage.
+func _city_crates() -> void:
+	player.global_position = Vector3(0.0, 0.5, -11.0)
+	var landing := Vector3(-14.2, 1.36, 6.5)
+	for kind in ["trooper", "stalker"]:
+		var e := EnemyFactory.create(kind, 2)
+		e.player = player
+		e.position = landing
+		main.world.add_child(e)
+		var clear := false
+		for frame in 5 * 60:
+			await get_tree().physics_frame
+			if e.is_on_floor() and e.global_position.y < 0.5 and _flat(e.global_position - landing) > 1.0:
+				clear = true
+				break
+		_check("%s finds a way down from the precinct yard crates" % kind, clear,
+			"at %s" % e.global_position.snapped(Vector3.ONE * 0.1))
+		e.free()
 
 
 func _flat(v: Vector3) -> float:

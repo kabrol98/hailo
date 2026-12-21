@@ -63,6 +63,15 @@ func _init() -> void:
 	player_spawn = Vector3(0, 0.5, 9)
 
 
+## Drop isolated patches smaller than a square metre. The two crates
+## west of the precinct otherwise bake a tiny island that traps enemies
+## knocked onto them. They should path from the pavement below.
+func _nav_mesh(agent: Dictionary) -> NavigationMesh:
+	var nm := super(agent)
+	nm.region_min_size = 1.0 / nm.cell_size
+	return nm
+
+
 func _layout() -> void:
 	_define_ground()
 	_terrain()
