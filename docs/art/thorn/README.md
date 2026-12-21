@@ -160,7 +160,11 @@ original build and installed game assets stay untouched.
   silhouette, bone hierarchy and proportions in meters.
 - `performance.py` and `apex_motion.py` produce the 60 Hz tracks. The
   contact solver moves a planted foot backwards at the intended ground
-  speed. Combat adds a terrain correction and resolves the final pose.
+  speed. In combat the first step starts at mid-stance. When switching
+  between Walk and Run, the controller matches how far the supporting
+  foot has travelled and advances both clips by ground distance. A final
+  correction keeps the foot on the terrain. `rostertest` drives all three
+  walkers from rest in each direction and checks for sliding.
 - `pigments.h` supplies the color, wear and surface response per species to
   the shared [atlas baker](../shearjaw/bake.cpp). The game uses mipmapped
   2048² BPTC maps for base color, tangent-space normals and packed AO,

@@ -18,6 +18,9 @@ func _ready() -> void:
 		eyes.append(rig.find_bone("Eye0" + side))
 	if actor.motion.has("Run"):
 		_prepare_legs(rig)
+		# The walk briefly supports both feet. Keep the trailing pad planted
+		# as the longer run fades out, especially on the tall bulwark.
+		walk_drag_limit = actor.height * 0.125
 		pad_offset = Vector3.DOWN * rig.get_bone_global_rest(legs[0].joints[3]).origin.y
 		for clip in actor.GAITS:
 			contacts[clip] = actor.motion[clip].stance

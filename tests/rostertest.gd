@@ -63,8 +63,56 @@ func _run() -> void:
 		else:
 			_check(kind + " original fallback", a.model.is_empty() and a.get_script() == Enemy)
 		stage.free()
+	if animated:
+		await _starts()
 	print("ROSTERTEST DONE: %d failure(s)" % failures)
 	main.test_finished(failures)
+
+
+## A loop in isolation can plant perfectly and still slide on the first
+## step. Drive real capsules from rest through the animation controller
+## and the skeleton modifier on a flat strip above the level.
+func _starts() -> void:
+	var origin := Vector3(0, 64, 0)
+	var floor_ := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = Vector3(30, 1, 30)
+	floor_.position = origin + Vector3.DOWN * 0.5
+	floor_.add_child(shape)
+	main.world.add_child(floor_)
+	main.player.set_physics_process(false)
+	main.player.global_position = origin + Vector3(7, 0, 7)
+	await get_tree().physics_frame
+	var directions := {"Walk": Vector3.FORWARD, "Run": Vector3.FORWARD, "Backstep": Vector3.BACK,
+		"StrafeLeft": Vector3.LEFT, "StrafeRight": Vector3.RIGHT}
+	var dt := 1.0 / Engine.physics_ticks_per_second
+	for kind in ["trooper", "bulwark", "howler"]:
+		for clip: String in Thorn.GAITS:
+			var actor := Factory.create(kind, 7) as Thorn
+			actor.player = main.player
+			actor.position = origin + Vector3.UP * 0.04
+			main.world.add_child(actor)
+			actor.set_physics_process(false)
+			var speed := 0.0
+			var played := false
+			for tick in 60:
+				var target: float = actor.motion[clip].speed
+				if clip == "Run" and tick >= 32:
+					target = actor.motion.Walk.speed
+				if tick >= 8:
+					speed = move_toward(speed, target, dt * actor.accel)
+				actor.velocity = directions[clip] * speed + Vector3.DOWN
+				actor.move_and_slide()
+				actor._animate_kit(dt)
+				await get_tree().physics_frame
+				played = played or actor.anim.current_animation == clip
+			var pose := actor.posture
+			_check("%s %s from rest, %d plants, %.2f mm slip" % [kind, clip, pose.plants, 1000.0 * pose.max_slip],
+					played and pose.plants >= 2 and pose.max_slip < 0.002
+					and (clip != "Run" or actor.anim.current_animation == "Walk"))
+			actor.free()
+	floor_.free()
 
 
 func _inspect(a: Thorn, b: Thorn) -> void:

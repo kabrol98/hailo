@@ -295,12 +295,19 @@ func _animate_kit(delta: float) -> void:
 	if _cur_anim in GAITS:
 		phase = anim.current_animation_position / anim.current_animation_length
 	if next != _cur_anim:
-		anim.play(next, 0.088 if next in GAITS else 0.148)
 		if next in GAITS:
+			phase = _stride_phase(next, phase)
+			# Keep each clip's own seconds per metre through the crossfade.
+			# The shared player speed below is ground speed in metres per second.
+			var pace: float = motion[next].speed
+			anim.play(next, 0.088 * pace, 1.0 / pace)
 			anim.seek(phase * anim.current_animation_length)
+		else:
+			anim.play(next, 0.148)
 		_cur_anim = next
 	if next in GAITS:
-		anim.speed_scale = clampf(speed_mps / float(motion[next].speed), 0.31, 1.92)
+		var nominal: float = motion[next].speed
+		anim.speed_scale = clampf(speed_mps, 0.31 * nominal, 1.92 * nominal)
 		var side := 0 if phase < 0.5 else 1
 		if side != last_support:
 			last_support = side
@@ -312,6 +319,22 @@ func _animate_kit(delta: float) -> void:
 	else:
 		anim.speed_scale = 1.0
 		last_support = -1
+
+
+func _stride_phase(next: String, phase: float) -> float:
+	var stance: float = motion[next].stance
+	if _cur_anim not in GAITS:
+		# Start under the hip, where the idle foot already rests.
+		return 0.5 * stance
+	if not ((_cur_anim == "Run" and next == "Walk") or (_cur_anim == "Walk" and next == "Run")):
+		return phase
+	# Align the supporting pad by distance from mid-stance. The stride
+	# lengths and the time spent on the ground differ between the clips.
+	var old_stride: float = anim.current_animation_length * motion[_cur_anim].speed
+	var new_stride: float = anim.get_animation(next).length * motion[next].speed
+	var side := 0.0 if phase < 0.5 else 0.5
+	var travel: float = old_stride * (phase - side - 0.5 * motion[_cur_anim].stance)
+	return side + clampf(0.5 * stance + travel / new_stride, 0.0, minf(stance, 0.499))
 
 
 func take_damage(amount: float, kind: String, from: Vector3, hit_pos = null, shield_mult := 1.0, health_mult := 1.0) -> String:

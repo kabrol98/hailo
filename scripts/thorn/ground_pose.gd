@@ -3,6 +3,7 @@
 extends SkeletonModifier3D
 
 const UP := Vector3.UP
+const MAX_DRAG := 0.137
 const FORWARD := Vector3.RIGHT  # The imported animal faces +X.
 var actor: CharacterBody3D
 var legs := []
@@ -27,6 +28,7 @@ var plants := 0
 var max_slip := 0.0
 var pad_offset := Vector3.ZERO
 var contacts := {}
+var walk_drag_limit := MAX_DRAG
 
 
 func _prepare_legs(rig: Skeleton3D) -> void:
@@ -143,7 +145,7 @@ func _stance(rig: Skeleton3D, leg: Dictionary, pad: Vector3) -> Vector3:
 		# Bound the reach during sharp turns or external knockback.
 		var reach := rig.to_local(leg.anchor) - pad
 		reach.y = 0.0
-		leg.drag = reach.limit_length(0.137)
+		leg.drag = reach.limit_length(walk_drag_limit if clip == "Walk" else MAX_DRAG)
 		return leg.drag
 	leg.locked = false
 	# Release the offset through the first part of the airborne swing.
