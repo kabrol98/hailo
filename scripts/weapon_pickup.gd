@@ -21,6 +21,7 @@ var rack := false
 var rack_id := ""
 var drop_velocity := Vector3.ZERO
 var last_touch := 0
+var initial_model: Node3D
 var _model: Node3D
 var _light: OmniLight3D
 var _resting := false
@@ -33,15 +34,15 @@ func _ready() -> void:
 	if rack:
 		rack_id = state.id
 		add_to_group("weapon_rack")
-	_build()
+	_build(initial_model)
 	if not rack:
 		_trim()
 
 
-func _build() -> void:
+func _build(appearance: Node3D = null) -> void:
 	if _model:
 		_model.queue_free()
-	_model = Weapons.model(state.id)
+	_model = appearance if appearance else Weapons.model(state.id)
 	add_child(_model)
 	for mi in _model.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON

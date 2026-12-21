@@ -57,6 +57,7 @@ const PLINTH := 1.2
 const GLOW := Color(1.0, 0.32, 0.12)
 const SHIELD_COL := Color(0.45, 0.55, 1.0)
 
+const ApexSkin = preload("res://scripts/thorn/apex_skin.gd")
 const Feedback = preload("res://scripts/campaign/bosses/feedback.gd")
 var feedback := Feedback.new()
 var boss_name := BOSS_NAME
@@ -87,6 +88,7 @@ var pylon_spots: Array = []
 var beams := 0
 var windows := 0
 
+var _art: ApexSkin
 var _visual: Node3D
 var _petals: Array = []
 var _skin: ShaderMaterial
@@ -264,27 +266,11 @@ static func _cyl(top: float, bottom: float, h: float, segs := 10) -> CylinderMes
 ## with spikes and a crown of quills round the beam eye. ~70 meshes, 2 lights.
 func _build_visual() -> void:
 	EnemyScript._ensure_meshes()
-	var sph: Mesh = EnemyScript.M_SPH
-	var cone: Mesh = EnemyScript.M_CONE
 	_visual = Node3D.new()
 	_visual.name = "Visual"
 	add_child(_visual)
 	_skin = Shaders.enemy_skin(Color(0.2, 0.09, 0.1), GLOW, 1.2)
 	_skin.set_shader_parameter("pulse_speed", 0.8)
-	var plate := Shaders.enemy_skin(Color(0.12, 0.1, 0.09), Color(1.0, 0.5, 0.2), 0.15)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7733
-	# roots over the plinth's edge into the mesa
-	for i in 8:
-		var a := TAU * i / 8.0 + rng.randf_range(-0.2, 0.2)
-		var root := _mesh(_visual, _cyl(0.25, 0.75, 4.2, 7), _skin, Vector3(cos(a) * 2.6, PLINTH * 0.6, sin(a) * 2.6))
-		root.rotation = Vector3(0, -a, 0)
-		root.rotate_object_local(Vector3.FORWARD, -1.05)
-	# lower trunk, ribbed
-	_mesh(_visual, _cyl(1.6, 2.4, 5.0 - PLINTH + 0.3, 12), _skin, Vector3(0, PLINTH + (5.0 - PLINTH) * 0.5, 0))
-	for k in 4:
-		_mesh(_visual, _cyl(2.3 - k * 0.18, 2.4 - k * 0.18, 0.22, 12), plate, Vector3(0, PLINTH + 0.4 + k * 0.85, 0))
-	# the core and its cage
 	_core_mat = StandardMaterial3D.new()
 	_core_mat.albedo_color = Color(0.5, 0.1, 0.05)
 	_core_mat.emission_enabled = true
@@ -293,40 +279,12 @@ func _build_visual() -> void:
 	_core_mat.roughness = 0.2
 	_core_mat.rim_enabled = true
 	_core_mat.rim = 0.7
-	_mesh(_visual, sph, _core_mat, Vector3(0, CORE_Y, 0), Vector3.ONE * CORE_R, Vector3.ZERO, false)
-	_mesh(_visual, _cyl(1.6, 1.4, 0.3, 12), plate, Vector3(0, 5.05, 0))
-	_mesh(_visual, _cyl(1.3, 1.6, 0.3, 12), plate, Vector3(0, 7.55, 0))
-	for i in 5:
-		var a := TAU * i / 5.0
-		var pivot := Node3D.new()
-		pivot.position = Vector3(cos(a) * 1.45, 5.1, sin(a) * 1.45)
-		pivot.rotation.y = -a + PI * 0.5
-		_visual.add_child(pivot)
-		# a curved plate: a flattened, stretched sphere standing on its pivot
-		_mesh(pivot, sph, plate, Vector3(0, 1.25, 0), Vector3(0.75, 1.35, 0.18))
-		_mesh(pivot, cone, plate, Vector3(0, 2.75, 0), Vector3(0.18, 0.7, 0.1))
-		_petals.append(pivot)
-	# upper trunk, tapering, ringed with spikes
-	_mesh(_visual, _cyl(0.65, 1.45, 13.0 - 7.6, 12), _skin, Vector3(0, 7.6 + (13.0 - 7.6) * 0.5, 0))
-	for k in 14:
-		var y := rng.randf_range(2.0, 12.5)
-		if y > 4.7 and y < 7.9:
-			y += 3.3
-		var a := rng.randf() * TAU
-		var r := lerpf(2.1, 0.8, clampf((y - 1.0) / 12.0, 0.0, 1.0))
-		var sp := _mesh(_visual, cone, plate, Vector3(cos(a) * r, y, sin(a) * r), Vector3(0.18, rng.randf_range(1.0, 2.0), 0.18))
-		sp.rotation = Vector3(0, -a, 0)
-		sp.rotate_object_local(Vector3.FORWARD, -rng.randf_range(0.9, 1.3))
-	# crown: quills round the eye
-	for k in 9:
-		var a := TAU * k / 9.0
-		var q := _mesh(_visual, cone, _skin, Vector3(cos(a) * 0.75, 13.6, sin(a) * 0.75), Vector3(0.22, rng.randf_range(1.6, 2.6), 0.22))
-		q.rotation = Vector3(0, -a, 0)
-		q.rotate_object_local(Vector3.FORWARD, -0.45)
 	_eye_mat = StandardMaterial3D.new()
 	_eye_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_eye_mat.albedo_color = Color(4.0, 0.9, 0.3)
-	_mesh(_visual, sph, _eye_mat, Vector3(0, EYE_Y, 0), Vector3.ONE * 0.55, Vector3.ZERO, false)
+	_art = ApexSkin.mount(_visual, "lancer_spire")
+	if not _art:
+		_build_procedural()
 	_eye_light = OmniLight3D.new()
 	_eye_light.light_color = GLOW
 	_eye_light.light_energy = 2.5
@@ -359,6 +317,56 @@ func _build_visual() -> void:
 	sm.radial_segments = 24
 	sm.rings = 12
 	_shield = _mesh(_visual, sm, _shield_mat, Vector3(0, 8.0, 0), Vector3(4.6, 8.6, 4.6), Vector3.ZERO, false)
+
+
+func _build_procedural() -> void:
+	var sph: Mesh = EnemyScript.M_SPH
+	var cone: Mesh = EnemyScript.M_CONE
+	var plate := Shaders.enemy_skin(Color(0.12, 0.1, 0.09), Color(1.0, 0.5, 0.2), 0.15)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7733
+	# roots over the plinth's edge into the mesa
+	for i in 8:
+		var a := TAU * i / 8.0 + rng.randf_range(-0.2, 0.2)
+		var root := _mesh(_visual, _cyl(0.25, 0.75, 4.2, 7), _skin, Vector3(cos(a) * 2.6, PLINTH * 0.6, sin(a) * 2.6))
+		root.rotation = Vector3(0, -a, 0)
+		root.rotate_object_local(Vector3.FORWARD, -1.05)
+	# lower trunk, ribbed
+	_mesh(_visual, _cyl(1.6, 2.4, 5.0 - PLINTH + 0.3, 12), _skin, Vector3(0, PLINTH + (5.0 - PLINTH) * 0.5, 0))
+	for k in 4:
+		_mesh(_visual, _cyl(2.3 - k * 0.18, 2.4 - k * 0.18, 0.22, 12), plate, Vector3(0, PLINTH + 0.4 + k * 0.85, 0))
+	# the core and its cage
+	_mesh(_visual, sph, _core_mat, Vector3(0, CORE_Y, 0), Vector3.ONE * CORE_R, Vector3.ZERO, false)
+	_mesh(_visual, _cyl(1.6, 1.4, 0.3, 12), plate, Vector3(0, 5.05, 0))
+	_mesh(_visual, _cyl(1.3, 1.6, 0.3, 12), plate, Vector3(0, 7.55, 0))
+	for i in 5:
+		var a := TAU * i / 5.0
+		var pivot := Node3D.new()
+		pivot.position = Vector3(cos(a) * 1.45, 5.1, sin(a) * 1.45)
+		pivot.rotation.y = -a + PI * 0.5
+		_visual.add_child(pivot)
+		# a curved plate: a flattened, stretched sphere standing on its pivot
+		_mesh(pivot, sph, plate, Vector3(0, 1.25, 0), Vector3(0.75, 1.35, 0.18))
+		_mesh(pivot, cone, plate, Vector3(0, 2.75, 0), Vector3(0.18, 0.7, 0.1))
+		_petals.append(pivot)
+	# upper trunk, tapering, ringed with spikes
+	_mesh(_visual, _cyl(0.65, 1.45, 13.0 - 7.6, 12), _skin, Vector3(0, 7.6 + (13.0 - 7.6) * 0.5, 0))
+	for k in 14:
+		var y := rng.randf_range(2.0, 12.5)
+		if y > 4.7 and y < 7.9:
+			y += 3.3
+		var a := rng.randf() * TAU
+		var r := lerpf(2.1, 0.8, clampf((y - 1.0) / 12.0, 0.0, 1.0))
+		var sp := _mesh(_visual, cone, plate, Vector3(cos(a) * r, y, sin(a) * r), Vector3(0.18, rng.randf_range(1.0, 2.0), 0.18))
+		sp.rotation = Vector3(0, -a, 0)
+		sp.rotate_object_local(Vector3.FORWARD, -rng.randf_range(0.9, 1.3))
+	# crown: quills round the eye
+	for k in 9:
+		var a := TAU * k / 9.0
+		var q := _mesh(_visual, cone, _skin, Vector3(cos(a) * 0.75, 13.6, sin(a) * 0.75), Vector3(0.22, rng.randf_range(1.6, 2.6), 0.22))
+		q.rotation = Vector3(0, -a, 0)
+		q.rotate_object_local(Vector3.FORWARD, -0.45)
+	_mesh(_visual, sph, _eye_mat, Vector3(0, EYE_Y, 0), Vector3.ONE * 0.55, Vector3.ZERO, false)
 
 
 ## A beam emitter at the eye: a thin box stretched to the aim point.
@@ -453,6 +461,8 @@ func reset_fight() -> void:
 	feedback = Feedback.new()
 	if not alive:
 		return
+	if _art:
+		_art.reset()
 	fighting = false
 	phase = 0
 	health = max_health
@@ -606,6 +616,8 @@ func _animate(delta: float) -> void:
 	_core_light.light_energy = 0.4 + 2.6 * o
 	var charging := _emitters.any(func(em): return em.t > 0.0)
 	_eye_mat.albedo_color = Color(4.0, 0.9, 0.3) * (1.0 + (2.0 if charging else 0.0) + beat)
+	if _art:
+		_art.spire(delta, o, charging, _flash, _core_mat.emission_energy_multiplier, beat)
 	_eye_light.light_energy = 2.0 + (3.0 if charging else 0.0)
 	var up := pylons_left() > 0
 	_shield.visible = up
@@ -702,6 +714,8 @@ func _on_pylon_destroyed(_p: Node) -> void:
 func _die() -> void:
 	alive = false
 	fighting = false
+	if _art:
+		_art.death()
 	remove_from_group("damageable")
 	remove_from_group("boss")
 	_set_open(false)
@@ -824,6 +838,10 @@ class Pylon extends StaticBody3D:
 		_crystal.position.y = 4.2
 		_crystal.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(_crystal)
+		if boss._art:
+			boss._art.fit(ob, "Pylon")
+			ob.position.y = 0.0
+			_mat = boss._art.fit(_crystal, "Crystal")
 		var l := OmniLight3D.new()
 		l.light_color = Color(0.45, 0.55, 1.0)
 		l.light_energy = 1.4

@@ -16,6 +16,10 @@ static var _bank: Dictionary = {}
 var actor: Node3D
 var species: String
 var boss: bool
+## A rig can supply its own voice and plant events. Keep attenuation, the
+## rear bus and voice limits in one place for both kinds of footsteps.
+var voice_override: Callable
+var animated_steps := false
 var _rng := RandomNumberGenerator.new()
 var _last_pos: Vector3
 var _last_yaw := 0.0
@@ -134,7 +138,12 @@ func _physics_process(delta: float) -> void:
 		cancel_warning()
 	if not boss and is_instance_valid(_windup) and actor.charge_t <= 0 and actor.slam_t <= 0:
 		_windup.queue_free()
-	_motion(Vector2(change.x, change.z).length())
+	if not animated_steps:
+		_motion(Vector2(change.x, change.z).length())
+
+
+func footstep(at: Vector3, pitch: float) -> void:
+	_emit("move", pitch, "", 0.0, at)
 
 
 func _motion(metres: float) -> void:
@@ -206,7 +215,6 @@ func _emit(cue: String, pitch := 1.0, clip := "", gain := 0.0, fixed_at := Vecto
 	if get_tree().get_node_count_in_group(group) >= slots:
 		return null
 	var p := AudioStreamPlayer3D.new()
-	p.stream = Sfx.get_stream(clip) if clip != "" else sample(species, cue)
 	p.bus = _route(camera, source)
 	p.add_to_group(group)
 	p.add_to_group("game_audio")
@@ -218,6 +226,10 @@ func _emit(cue: String, pitch := 1.0, clip := "", gain := 0.0, fixed_at := Vecto
 	p.attenuation_filter_cutoff_hz = 5400.0
 	p.volume_db = gain if clip != "" else LEVEL[cue] + (3.0 if boss or species == "bulwark" else 0.0)
 	p.pitch_scale = pitch if clip != "" else _pitch * pitch * _rng.randf_range(0.94, 1.06)
+	if voice_override.is_valid():
+		voice_override.call(cue, p)
+	if not p.stream:
+		p.stream = Sfx.get_stream(clip) if clip != "" else sample(species, cue)
 	p.finished.connect(p.queue_free)
 	add_child(p)
 	if fixed_at != Vector3.INF:

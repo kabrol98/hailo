@@ -28,6 +28,7 @@ signal provoked
 signal phase_changed(phase: int)
 
 const EnemyScript = preload("res://scripts/enemy.gd")
+const EnemyFactory = preload("res://scripts/enemy_factory.gd")
 const Effects = preload("res://scripts/effects.gd")
 const Sfx = preload("res://scripts/sfx.gd")
 const Shaders = preload("res://scripts/shaders.gd")
@@ -68,6 +69,7 @@ const POOLS_MAX := 4
 const SAC_SPOTS := [[Vector3(-1.85, 2.35, -0.9), 0.62], [Vector3(1.85, 2.35, -0.9), 0.62],
 	[Vector3(-2.15, 2.85, 2.4), 0.72], [Vector3(2.15, 2.85, 2.4), 0.72]]
 
+const ApexSkin = preload("res://scripts/thorn/apex_skin.gd")
 const Feedback = preload("res://scripts/campaign/bosses/feedback.gd")
 var feedback := Feedback.new()
 var boss_name := BOSS_NAME
@@ -98,6 +100,7 @@ var births := 0
 var charges := 0
 var spits := 0
 
+var _art: ApexSkin
 var _visual: Node3D
 var _body_pivot: Node3D
 var _legs: Array = []   # [hip, knee, side, phase offset]
@@ -217,20 +220,36 @@ func _pivot(parent: Node3D, pos: Vector3) -> Node3D:
 ## legs and a spined ridge. ~60 meshes, one light.
 func _build_visual() -> void:
 	EnemyScript._ensure_meshes()
-	var sph: Mesh = EnemyScript.M_SPH
-	var cap: Mesh = EnemyScript.M_CAP
-	var cone: Mesh = EnemyScript.M_CONE
 	var glow := Color(1.0, 0.3, 0.6)
 	_skin = Shaders.enemy_skin(Color(0.3, 0.15, 0.2), glow, 1.0)
 	_skin.set_shader_parameter("pulse_speed", 1.3)
 	_plate_mat = Shaders.enemy_skin(Color(0.11, 0.1, 0.09), Color(1.0, 0.45, 0.2), 0.12)
-	var dark := Shaders.enemy_skin(Color(0.07, 0.05, 0.06), glow, 0.35)
 	_eye_mat = StandardMaterial3D.new()
 	_eye_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_eye_mat.albedo_color = Color(1.0, 0.75, 0.2) * 3.0
 	_visual = Node3D.new()
 	add_child(_visual)
 	_body_pivot = _pivot(_visual, Vector3(0, 2.2, 0))
+	_art = ApexSkin.mount(_visual, "brood_mother")
+	if not _art:
+		_build_procedural()
+	_light = OmniLight3D.new()
+	_light.light_color = Color(1.0, 0.5, 0.4)
+	_light.light_energy = 1.2
+	_light.omni_range = 9.0
+	_light.position = Vector3(0, 1.4, -1.0)
+	_light.distance_fade_enabled = true
+	_light.distance_fade_begin = 80.0
+	_light.distance_fade_length = 20.0
+	_visual.add_child(_light)
+
+
+func _build_procedural() -> void:
+	var sph: Mesh = EnemyScript.M_SPH
+	var cap: Mesh = EnemyScript.M_CAP
+	var cone: Mesh = EnemyScript.M_CONE
+	var glow := Color(1.0, 0.3, 0.6)
+	var dark := Shaders.enemy_skin(Color(0.07, 0.05, 0.06), glow, 0.35)
 	var b := _body_pivot
 	# thorax, abdomen, head (positions relative to the 2.2 m pivot)
 	_part(b, sph, _skin, Vector3(0, 0.3, -0.8), Vector3(2.9, 2.2, 3.4))
@@ -278,15 +297,6 @@ func _build_visual() -> void:
 		_legs.append([hip, knee, s, phases[i]])
 	for p in _plates:
 		p.set_meta(&"base_scale", (p as Node3D).scale)
-	_light = OmniLight3D.new()
-	_light.light_color = Color(1.0, 0.5, 0.4)
-	_light.light_energy = 1.2
-	_light.omni_range = 9.0
-	_light.position = Vector3(0, 1.4, -1.0)
-	_light.distance_fade_enabled = true
-	_light.distance_fade_begin = 80.0
-	_light.distance_fade_length = 20.0
-	_visual.add_child(_light)
 
 
 func _grow_sacs() -> void:
@@ -299,8 +309,10 @@ func _grow_sacs() -> void:
 		var sac := Sac.new()
 		sac.size = SAC_SPOTS[i][1]
 		sac.max_health = hp
-		sac.name = "Sac%d" % i
+		sac.socket = "Sac%d" % i
+		sac.name = sac.socket
 		sac.destroyed.connect(_on_sac_destroyed)
+		sac.art = _art
 		_visual.add_child(sac)
 		var c: Vector3 = SAC_SPOTS[i][0]
 		sac.position = c - Vector3.UP * sac.size
@@ -343,6 +355,8 @@ func reset_fight() -> void:
 	feedback = Feedback.new()
 	if not alive:
 		return
+	if _art:
+		_art.reset()
 	fighting = false
 	mode = "walk"
 	mode_t = 0.0
@@ -542,8 +556,7 @@ func _birth() -> void:
 		var at := c + side * (2.2 + i * 1.2) + global_transform.basis.z * (i * 1.4 - 0.7)
 		var off := Vector2(at.x - home.x, at.z - home.z).limit_length(arena_r + 2.0)
 		at = _ground(Vector3(home.x + off.x, 0.0, home.z + off.y))
-		var e := EnemyScript.new()
-		e.setup("stalker", 1 + (tier - 1) * 2)
+		var e := EnemyFactory.create("stalker", 1 + (tier - 1) * 2)
 		e.player = player
 		e.aware = true
 		e.awareness = "combat"
@@ -619,6 +632,8 @@ func _animate(delta: float, moving: float) -> void:
 		hip.rotation.x = lerpf(hip.rotation.x, sw * 0.32, minf(12.0 * delta, 1.0))
 		knee.rotation.z = s * (1.0 + maxf(0.0, -cos(_walk_t + ph)) * 0.25 * gait)
 	var beat := pow(maxf(sin(_t * 2.6), 0.0), 6.0)
+	if _art:
+		_art.brood(delta, moving, mode, mode_t, _exposed, _flash, beat)
 	_skin.set_shader_parameter("flash", _flash * 4.0)
 	_eye_mat.albedo_color = Color(1.0, 0.75, 0.2) * (3.0 + (4.0 if mode == "charge_windup" else 0.0) + beat)
 	_light.light_energy = 1.2 + (2.0 if _exposed else 0.0) * (0.6 + 0.4 * beat)
@@ -684,6 +699,8 @@ func _on_sac_destroyed(_s: Node) -> void:
 func _die() -> void:
 	alive = false
 	fighting = false
+	if _art:
+		_art.death()
 	remove_from_group("damageable")
 	remove_from_group("hive_part")
 	remove_from_group("boss")
@@ -722,6 +739,8 @@ func _die() -> void:
 ## An egg sac: a pulsing, translucent weak point that takes full damage.
 ## In the "hive_part" group so the bot shoots it like a hive growth.
 class Sac extends StaticBody3D:
+	var art: ApexSkin
+	var socket: String
 	signal destroyed(sac: Node)
 	const Fx = preload("res://scripts/effects.gd")
 	const Snd = preload("res://scripts/sfx.gd")
@@ -768,6 +787,9 @@ class Sac extends StaticBody3D:
 		_mesh.position.y = size
 		_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(_mesh)
+		if art:
+			_mat = art.fit(_mesh, socket)
+			return
 		# eggs inside, darker
 		var egg := StandardMaterial3D.new()
 		egg.albedo_color = Color(0.25, 0.3, 0.05)

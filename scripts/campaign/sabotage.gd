@@ -23,7 +23,7 @@ extends "res://scripts/campaign/objective.gd"
 ##        waves come from), waves: [[types], ...] (optional),
 ##        look: "conduit" | "hatchery" (how the structures look)}
 
-const EnemyScript = preload("res://scripts/enemy.gd")
+const EnemyFactory = preload("res://scripts/enemy_factory.gd")
 const Effects = preload("res://scripts/effects.gd")
 const Shaders = preload("res://scripts/shaders.gd")
 
@@ -322,8 +322,7 @@ func _send_wave(i: int) -> void:
 	var map: RID = get_world_3d().navigation_map
 	print("SABOTAGE %s wave %d" % [id, i + 1])
 	for ty in waves[i]:
-		var e := EnemyScript.new()
-		e.setup(str(ty), 1 + (tier - 1) * 2 + i)
+		var e := EnemyFactory.create(str(ty), 1 + (tier - 1) * 2 + i)
 		e.player = player
 		e.aware = true
 		e.leash = 1000.0

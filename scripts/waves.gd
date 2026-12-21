@@ -5,7 +5,7 @@ signal wave_started(n: int)
 signal wave_cleared(n: int)
 signal announce(text: String)
 
-const EnemyScript = preload("res://scripts/enemy.gd")
+const EnemyFactory = preload("res://scripts/enemy_factory.gd")
 const Sfx = preload("res://scripts/sfx.gd")
 const Difficulty = preload("res://scripts/difficulty.gd")
 
@@ -145,8 +145,7 @@ func _spawn(type: String) -> void:
 				far = maxf(far, player.global_position.distance_to(point))
 			candidates = candidates.filter(func(point): return player.global_position.distance_to(point) >= far - 3.0)
 	var sp: Vector3 = candidates[randi() % candidates.size()]
-	var e := EnemyScript.new()
-	e.setup(type, wave)
+	var e := EnemyFactory.create(type, wave)
 	e.player = player
 	get_parent().add_child(e)
 	e.global_position = sp + Vector3(randf_range(-2.5, 2.5), 0.3, randf_range(-2.5, 2.5))

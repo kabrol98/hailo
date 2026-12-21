@@ -5,6 +5,7 @@ extends Node3D
 ## player.gd and player_combat.gd drive it.
 
 const Weapons = preload("res://scripts/weapons.gd")
+const Discharge = preload("res://scripts/shearjaw/discharge.gd")
 
 const HIP_POS := Vector3(0.21, -0.2, -0.36)
 const AIM_POS := Vector3(0.0, -0.105, -0.28)
@@ -12,6 +13,11 @@ const AIM_POS := Vector3(0.0, -0.105, -0.28)
 var weapon_models: Array = []
 var muzzles: Array = []
 var heat_mat: StandardMaterial3D
+var spitter_cell: StandardMaterial3D
+var spitter_jet: Discharge
+var _emitters := {}
+var _fired := ""
+var _shot_age := 1.0
 var flash_mesh: MeshInstance3D
 var flash_t := 0.0
 ## Recoil push along z; set by firing and melee, eased back to 0.
@@ -60,8 +66,22 @@ func _viewmodel_for(id: String) -> Dictionary:
 		# heat cells along the barrel: blue when cool, orange near overheat
 		for s in [-1.0, 1.0]:
 			_vm(n, _bm(Vector3(0.004, 0.012, 0.16)), heat_mat, Vector3(0.024 * s, -0.035, -0.2))
+	elif (id == "spitter" and Weapons.spitter_mesh) or Weapons.thorn_meshes.has(id):
+		var barrel := n.get_child(0) as MeshInstance3D
+		var cell := barrel.get_surface_override_material(1) as StandardMaterial3D
+		var jet := Discharge.new()
+		mz.add_child(jet)
+		_emitters[id] = {"cell": cell, "jet": jet}
+		if id == "spitter":
+			spitter_cell = cell
+			spitter_jet = jet
 	n.visible = false
 	add_child(n)
+	if _emitters.has(id):
+		var jet: Discharge = _emitters[id].jet
+		jet.lamp.shadow_enabled = false
+		if id != "spitter":
+			jet.tint(Weapons.DEFS[id].flash, 0.72)
 	_vm_nodes[id] = {"node": n, "muzzle": mz}
 	return _vm_nodes[id]
 
@@ -139,9 +159,34 @@ func set_heat(heat: float) -> void:
 	heat_mat.albedo_color = Color(0.3, 2.0, 3.0).lerp(Color(3.5, 0.6, 0.1), heat)
 
 
+func fire_thorn(id: String) -> void:
+	_fired = id
+	_shot_age = 0.0
+
+
+## Use the same cell and pressure jet as the shoulder mount. This material
+## belongs to the carried weapon, so charging cannot light up other actors.
+func _thorn(w: Dictionary, delta: float) -> void:
+	var can_fire: bool = w.battery >= w.drain and w.overheated <= 0.0
+	var pressure := 0.0
+	if w.has("charge_time") and can_fire:
+		pressure = smoothstep(0.12, w.charge_time, w.charge)
+	elif w.id == "repeater" and can_fire:
+		pressure = 0.62 * w.heat
+	var cell: StandardMaterial3D = _emitters[w.id].cell
+	var jet: Discharge = _emitters[w.id].jet
+	cell.emission_energy_multiplier = 1.6 + pressure * 7.5 if can_fire else 0.12
+	jet.expose(pressure, _shot_age if _fired == w.id else 1.0)
+	_shot_age += delta
+
+
 ## Moves the weapon toward where the player's state puts it: hip or sights,
 ## walk bob, sprint tilt, reload dip, weapon switch, melee swing, kick, sway.
 func animate(p: CharacterBody3D, delta: float) -> void:
+	if _emitters.has(p.weapons[p.current].id):
+		_thorn(p.weapons[p.current], delta)
+	else:
+		_shot_age = 1.0
 	var target := AIM_POS if p.aiming else HIP_POS
 	var rot := Vector3.ZERO
 	var hv := Vector2(p.velocity.x, p.velocity.z).length()

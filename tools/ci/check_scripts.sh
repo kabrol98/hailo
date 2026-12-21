@@ -14,7 +14,7 @@ n=0
 while IFS= read -r f; do
 	n=$((n + 1))
 	out=$("$GODOT" --headless --check-only --script "res://$f" 2>&1)
-	if printf '%s\n' "$out" | grep -qE '^(SCRIPT |USER )?ERROR:|Parse Error'; then
+	if grep -qE '^(SCRIPT |USER )?ERROR:|Parse Error' <<< "$out"; then
 		fail=1
 		echo "✗ $f"
 		printf '%s\n' "$out" | grep -E 'ERROR|at: ' | sed 's/^/    /'

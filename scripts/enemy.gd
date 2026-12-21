@@ -111,6 +111,9 @@ var _prog_t := 0.0
 const PROGRESS_WINDOW := 3.0
 const PROGRESS_MIN := 1.5
 const PROGRESS_GOAL := 7.0
+const PATH_REACH := 0.9
+const TARGET_REACH := 1.2
+const CORNER_REACH := 0.4
 const COMMIT_AHEAD := 6.0
 const COMMIT_TIME := 2.5
 # asset-pack model (ModelKit); empty when using the procedural body
@@ -387,8 +390,8 @@ func _ready() -> void:
 	collider.position.y = height * 0.5
 	add_child(collider)
 	agent = NavigationAgent3D.new()
-	agent.path_desired_distance = 0.9
-	agent.target_desired_distance = 1.2
+	agent.path_desired_distance = PATH_REACH
+	agent.target_desired_distance = TARGET_REACH
 	agent.radius = radius
 	agent.height = height
 	agent.path_max_distance = 4.0
@@ -521,22 +524,7 @@ func _build_visual() -> void:
 			# long beam rifle
 			_part(visual, M_BOX, dark, Vector3(0.3, 1.4, -0.45), Vector3(0.1, 0.12, 1.2))
 			_part(visual, M_SPH, glow_mat, Vector3(0.3, 1.4, -1.05), Vector3.ONE * 0.08)
-			beam_root = Node3D.new()
-			beam_root.position = Vector3(0.3, 1.4, -1.05)
-			add_child(beam_root)
-			beam_mat = StandardMaterial3D.new()
-			beam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			beam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			beam_mat.albedo_color = Color(3.0, 0.2, 0.1, 0.6)
-			var beam := MeshInstance3D.new()
-			var bm := BoxMesh.new()
-			bm.size = Vector3(0.02, 0.02, 1.0)
-			beam.mesh = bm
-			beam.position.z = -0.5
-			beam.material_override = beam_mat
-			beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			beam_root.add_child(beam)
-			beam_root.visible = false
+			_build_beam()
 		"howler":
 			glow_col = Color(0.25, 1.0, 0.85)
 			_build_howler(dark, glow_col)
@@ -554,6 +542,29 @@ func _build_visual() -> void:
 	l.position = Vector3(0, head_y, -0.4)
 	visual.add_child(l)
 	glow_light = l
+	_build_shield()
+
+
+func _build_beam() -> void:
+	beam_root = Node3D.new()
+	beam_root.position = Vector3(0.3, 1.4, -1.05)
+	add_child(beam_root)
+	beam_mat = StandardMaterial3D.new()
+	beam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	beam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	beam_mat.albedo_color = Color(3.0, 0.2, 0.1, 0.6)
+	var beam := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.02, 0.02, 1.0)
+	beam.mesh = bm
+	beam.position.z = -0.5
+	beam.material_override = beam_mat
+	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	beam_root.add_child(beam)
+	beam_root.visible = false
+
+
+func _build_shield() -> void:
 	if max_shield > 0.0:
 		shell = MeshInstance3D.new()
 		shell.mesh = M_SPH
@@ -882,8 +893,12 @@ func _drop() -> void:
 
 ## Every Thorn drops its weapon, partly charged.
 func _drop_weapon() -> void:
+	_release_weapon()
+
+
+func _release_weapon(appearance: Node3D = null) -> WeaponPickup:
 	if weapon_id == "":
-		return
+		return null
 	var at := global_position + Vector3.UP * 1.0
 	if gun != null and is_instance_valid(gun):
 		if gun.is_inside_tree():
@@ -891,9 +906,11 @@ func _drop_weapon() -> void:
 		gun.visible = false
 	var p := WeaponPickup.new()
 	p.state = Weapons.new_state(weapon_id, randf_range(0.35, 0.85))
+	p.initial_model = appearance
 	get_parent().add_child(p)
 	p.global_position = at
 	p.drop_velocity = Vector3(randf_range(-1.5, 1.5), 2.5, randf_range(-1.5, 1.5))
+	return p
 
 
 # ---------------------------------------------------------------- AI
@@ -942,6 +959,14 @@ func _physics_process(delta: float) -> void:
 	repath_t -= delta
 	if repath_t <= 0.0:
 		repath_t = 2.0 if slow else 0.3
+		# A nearby target hidden by cover may be on the other side of a
+		# tight turn. At 0.9 m the agent skips the foot of a tower ramp,
+		# cutting back up it when the player is underneath. A 1.2 m
+		# arrival radius can also end the chase across a narrow post.
+		var hidden_close := awareness == "combat" and not los \
+				and global_position.distance_squared_to(goal) < PROGRESS_GOAL * PROGRESS_GOAL
+		agent.path_desired_distance = CORNER_REACH if hidden_close else PATH_REACH
+		agent.target_desired_distance = CORNER_REACH if hidden_close else TARGET_REACH
 		agent.target_position = goal
 	var move_dir := Vector3.ZERO
 	if not agent.is_navigation_finished():
@@ -1131,7 +1156,8 @@ func _timers(delta: float) -> void:
 		flash_t -= delta
 	skin_mat.set_shader_parameter("flash", 1.0 if flash_t > 0.0 else 0.0)
 	if not model.is_empty():
-		(model.overlay as ShaderMaterial).set_shader_parameter("flash", 1.0 if flash_t > 0.0 else 0.0)
+		if model.overlay != skin_mat:
+			(model.overlay as ShaderMaterial).set_shader_parameter("flash", 1.0 if flash_t > 0.0 else 0.0)
 		anim_lock = maxf(anim_lock - delta, 0.0)
 	if shell_mat:
 		shell_t = maxf(shell_t - delta, 0.0)
@@ -1213,6 +1239,17 @@ func detect_rate(dist: float) -> float:
 ## until the player comes back. Scripted pursuits set their own long leash.
 func _outside_patrol(target: Vector3) -> bool:
 	return type == "stalker" and leash_home.is_finite() and _flat(target, leash_home) > leash + LEASH_SLACK
+
+
+## The slack lets a Stalker keep pursuing a player just over the boundary.
+## Once the player leaves that range, a blast in the slack must not keep
+## turning it back out as it crosses the leash on its way home. It can
+## still defend the patrol itself and respond when the player comes back.
+func _ignore_alert(pos: Vector3) -> bool:
+	if type != "stalker" or not leash_home.is_finite():
+		return false
+	var disengaged := is_instance_valid(player) and _outside_patrol(player.global_position)
+	return _flat(pos, leash_home) > (leash if disengaged else leash + LEASH_SLACK)
 
 
 func _aware(delta: float, dist: float, player_alive: bool) -> void:
@@ -1310,7 +1347,7 @@ func _set_awareness(s: String) -> void:
 ## Straight into combat, aimed at `pos` (a sighting, the shooter, a noise up
 ## close); the squad follows.
 func alert(pos: Vector3) -> void:
-	if not aware or not alive or _outside_patrol(pos):
+	if not aware or not alive or _ignore_alert(pos):
 		return
 	known_pos = pos
 	unseen_t = 0.0
@@ -1332,7 +1369,7 @@ func alert_later(pos: Vector3, delay := SQUAD_ALERT_DELAY) -> void:
 
 ## Go and look at `pos` (a glimpse or a distant noise).
 func investigate(pos: Vector3) -> void:
-	if not aware or not alive or awareness == "combat" or _outside_patrol(pos):
+	if not aware or not alive or awareness == "combat" or _ignore_alert(pos):
 		return
 	known_pos = pos
 	detect = maxf(detect, 0.5)
@@ -1355,7 +1392,7 @@ func hear(pos: Vector3, radius: float) -> void:
 	if d > radius:
 		return
 	if awareness == "combat":
-		if not los:
+		if not los and not _ignore_alert(pos):
 			known_pos = pos
 			unseen_t = 0.0
 		return
@@ -1586,6 +1623,7 @@ func _combat(delta: float, dist: float) -> void:
 					_anim_action("charge", 1.4)
 					beam_aim = _aim_node().global_position + Vector3.UP * 1.2
 					beam_root.visible = true
+					_update_beam(false)
 					_call_out("lancer_charge", 2.0, 1.0, true)
 
 

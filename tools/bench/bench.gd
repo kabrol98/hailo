@@ -33,9 +33,13 @@ extends Node
 ##   --bench-settle=N      untimed frames after each camera cut (views; default 20)
 ##   --bench-warm=S        seconds of play before measuring (views, restart; default 4)
 ##   --bench-secs=S        bot run length (bot; default 40)
+##   --bench-seed=N        seed the game RNG before loading the level
+##   --bench-hold          bot: stand still without shooting so the wave fills
+##   --bench-lineup        bot: 18 animated Stalkers, fixed in the Jungle courtyard
+##   --bench-roster        bot: same camera and slots, all four wave enemies
 ##   --bench-enemies       views: keep the waves running during warm-up
 ##                         (default: waves are stopped so every run sees the same scene)
-##   --bench-shots=DIR     views: save each view as DIR/<view>.png
+##   --bench-shots=DIR     save each view or the last bot frame after timing
 ##   --bench-phys          print the wall time of the first physics ticks
 ##   --only=a,b            views: only these view names
 ##   --set=k:v,...         settings overrides (settings.gd keys), applied after load
@@ -102,7 +106,8 @@ var mode := "views"
 var out := ""
 var secs := 40.0
 var warm := 4.0
-## [t, delta_ms, gpu_ms, cpu_ms, proc_ms, phys_ms, draws, prims, pipe_draw, pipe_all]
+## [t, delta_ms, gpu_ms, cpu_ms, proc_ms, phys_ms, draws, prims, pipe_draw, pipe_all,
+##  live enemies, live Stalkers, at wave cap]
 var frames: Array = []
 var t := 0.0
 var vp_rid: RID
@@ -161,6 +166,8 @@ func _ready() -> void:
 	_setup_window()
 	vp_rid = get_viewport().get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(vp_rid, true)
+	if _arg("bench-seed", "") != "":
+		seed(int(_arg("bench-seed", "")))
 	if _flag("bench-phys"):
 		_add_phys_probe()
 	var t0 := Time.get_ticks_usec()
@@ -170,6 +177,20 @@ func _ready() -> void:
 	# keep the game's autotest timer from quitting under us
 	if "autotest_limit" in main:
 		main.autotest_limit = 1e9
+	var lineup := _flag("bench-lineup") or _flag("bench-roster")
+	if mode == "bot" and (_flag("bench-hold") or lineup):
+		main.player.autobot = false
+		main.player.scripted = true
+		if lineup:
+			if Levels.current != "jungle" or _get_or(main, "campaign") != null:
+				print("BENCH FATAL crowd lineup needs Jungle Outpost wave mode")
+				get_tree().quit(2)
+				return
+			main.player.position = Vector3(0, 0.2, 5.5)
+			main.player.rotation.y = PI
+			main.player.head.rotation.x = -0.2
+			main.waves.wave = 9
+			main.waves.wave_started.connect(_lineup, CONNECT_ONE_SHOT)
 	# autotest skips the vsync / fps-cap settings; make sure nothing caps us
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
@@ -187,6 +208,51 @@ func _ready() -> void:
 		# bot / restart (after a restart reload too: the new main re-reads settings)
 		_apply_sets()
 		_apply_exps()
+
+
+## Rendering control for the live wave runs. Use the director and its actual
+## cap, then stop steering and attacks. Animation and skinning stay live.
+func _lineup(_wave: int) -> void:
+	var waves: Node = main.waves
+	if waves.max_alive != 18:
+		print("BENCH FATAL use the Nightmare wave 10 cap for the lineup, got ", waves.max_alive)
+		get_tree().quit(2)
+		return
+	waves.to_spawn.clear()
+	# Fixed slots across model generations, independent of wave RNG. Keep
+	# the broadest shoulders clear of both front corners of the frustum.
+	var mixed := _flag("bench-roster")
+	var roster := [
+		"trooper", "stalker", "stalker", "trooper",
+		"trooper", "bulwark", "lancer", "stalker", "bulwark", "trooper",
+		"lancer", "stalker", "trooper", "bulwark", "trooper", "lancer", "stalker", "lancer",
+	]
+	for i in waves.max_alive:
+		waves._spawn(roster[i] if mixed else "stalker")
+	var actors := get_tree().get_nodes_in_group("enemy")
+	if actors.size() != 18:
+		print("BENCH FATAL expected 18 enemies at the wave 10 cap, got ", actors.size())
+		get_tree().quit(2)
+		return
+	var index := 0
+	for row in 3:
+		var count := 4 + row * 2
+		for col in count:
+			var e: CharacterBody3D = actors[index]
+			var x := (col - (count - 1) * 0.5) * (1.68 + row * 0.1)
+			var z := 8.35 + row * 2.65
+			e.global_position = Vector3(x, main.arena.height_at(x, z), z)
+			e.look_at(Vector3(0, e.global_position.y, 5.5))
+			e.set_physics_process(false)
+			e.velocity = Vector3.DOWN
+			e.move_and_slide()
+			e.los = true
+			if e.anim:
+				e.anim.play(e.model.anims.idle)
+				e.anim.seek(fposmod(index * 0.618, 1.0) * e.anim.current_animation_length, true)
+			if not main.player.camera.is_position_in_frustum(e.global_position + Vector3.UP * e.head_y):
+				print("BENCH FATAL ", e.type, " outside lineup camera: ", e.global_position)
+			index += 1
 
 
 func _setup_window() -> void:
@@ -264,11 +330,24 @@ func _process(d: float) -> void:
 		pd - _pd_last, pa - _pa_last])
 	_pd_last = pd
 	_pa_last = pa
-	for e in get_tree().get_nodes_in_group("enemy"):
+	var enemies := get_tree().get_nodes_in_group("enemy")
+	var stalkers := 0
+	for e in enemies:
 		var ty := str(_get_or(e, "type", e.name))
+		if ty == "stalker":
+			stalkers += 1
 		if not seen.has(ty):
 			seen[ty] = snappedf(t, 0.01)
+			if ty == "stalker":
+				var model: Dictionary = _get_or(e, "model", {})
+				var body: Node = model.get("root")
+				if body and body.scene_file_path.is_empty() and body.get_child_count() > 0:
+					body = body.get_child(0)  # the model pack uses a pivot
+				result["stalker_model"] = body.scene_file_path if body else "procedural"
 			print("BENCH first %s at t=%.2f (frame %.1f ms)" % [ty, t, delta * 1000.0])
+	var waves: Node = _get_or(main, "waves")
+	var full: bool = waves != null and waves.in_wave and waves.alive_count >= waves.max_alive
+	frames.back().append_array([enemies.size(), stalkers, full])
 	if mode == "bot" and t >= secs:
 		_finish()
 	elif mode == "restart":
@@ -609,6 +688,8 @@ func _meta() -> Dictionary:
 		"preset": gv.call("preset"),
 		"tod": gv.call("time_of_day"),
 		"materials": gv.call("materials"),
+		"models": gv.call("models"),
+		"difficulty": gv.call("difficulty"),
 		"set": _arg("set", ""),
 		"exp": _arg("exp", ""),
 		"args": " ".join(_args()),
@@ -648,8 +729,17 @@ func _finish() -> void:
 			return
 		f.store_string(txt)
 		f.close()
+	var shots := _arg("bench-shots", "")
+	if mode == "bot" and shots != "" and DisplayServer.get_name() != "headless":
+		DirAccess.make_dir_recursive_absolute(shots)
+		var err := get_viewport().get_texture().get_image().save_png(shots.path_join("bot.png"))
+		if err != OK:
+			print("BENCH FATAL cannot save bot frame: ", error_string(err))
 	print("BENCH DONE")
-	get_tree().quit()
+	if main.has_method("finish"):
+		main.finish()
+	else:
+		get_tree().quit()
 
 
 func _frame_stats() -> void:
@@ -670,6 +760,27 @@ func _frame_stats() -> void:
 	result["frame_p99"] = _pct(fr, 0.99)
 	result["frame_p999"] = _pct(fr, 0.999)
 	result["frame_max"] = _pct(fr, 1.0)
+	if mode == "bot":
+		result["peak_enemies"] = _pct(_col(kept, 10), 1.0)
+		result["peak_stalkers"] = _pct(_col(kept, 11), 1.0)
+		var full: Array = []
+		var duration := 0.0
+		# The measured delta covers the frame since the previous sample.
+		# Exclude both the spawn that fills the last slot and the first kill.
+		for i in range(1, kept.size()):
+			if kept[i - 1][12] and kept[i][12]:
+				full.append(kept[i])
+				duration += float(kept[i][1]) / 1000.0
+		result["cap_seconds"] = duration
+		result["cap_frames"] = full.size()
+		if not full.is_empty():
+			result["cap_frame_mean"] = duration * 1000.0 / full.size()
+			result["cap_frame_p50"] = _pct(_col(full, 1), 0.5)
+			result["cap_frame_p99"] = _pct(_col(full, 1), 0.99)
+			result["cap_frames_over_33ms"] = full.filter(func(r): return r[1] > 1000.0 / 30.0).size()
+			result["cap_stalkers"] = _pct(_col(full, 11), 0.5)
+			result["cap_draws"] = _pct(_col(full, 6), 0.5)
+			result["cap_prims"] = _pct(_col(full, 7), 0.5)
 	result["cpu_p50"] = _pct(_col(kept, 3), 0.5)
 	result["gpu_p50"] = _pct(_col(kept, 2), 0.5)
 	result["phys_p99"] = _pct(_col(kept, 5), 0.99)

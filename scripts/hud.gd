@@ -15,6 +15,7 @@ var banner_sub := ""
 var banner_t := 0.0
 var _last_shield := 100.0
 var _shield_flash := 0.0
+var _wave_stats := OS.get_cmdline_user_args().has("--wave-stats")
 
 const C_DIM := Color(0.76, 0.86, 0.91, 0.92)
 const C_SHIELD := Color(0.35, 0.85, 1.0)
@@ -70,8 +71,34 @@ func _draw() -> void:
 		draw_rect(Rect2(24, 120, w, 34), Color(0.01, 0.028, 0.046, alpha * 0.8))
 		draw_rect(Rect2(24, 120, 3, 34), Color(C_SHIELD, alpha))
 		_text(Vector2(38, 142), player.msg, 15, Color(C_TEXT, alpha))
-	if main.settings.get_v("show_fps"):
+	if _wave_stats and campaign == null and waves.in_wave:
+		_draw_wave_stats()
+	elif main.settings.get_v("show_fps"):
 		_text(Vector2(size.x - 120, 30), "%d FPS" % Engine.get_frames_per_second(), 16, C_DIM)
+
+
+## The wave total includes queued reinforcements. For a playtest, show the
+## actual crowd as well. Fixed-step bot recordings have no live FPS readout.
+func _draw_wave_stats() -> void:
+	var enemies := get_tree().get_nodes_in_group("enemy")
+	var count := 0
+	for enemy in enemies:
+		if enemy.type == "stalker":
+			count += 1
+	var live := enemies.size()
+	var slots: int = waves.max_alive
+	var r := Rect2(size.x - 284, 20 if size.x >= 1040 else 68, 260, 92)
+	_panel(r)
+	var p := r.position + Vector2(14, 31)
+	_text(p, "%d / %d ACTIVE" % [live, slots], 20, C_TEXT)
+	if not main.autotest:
+		_text(p, "%d FPS" % Engine.get_frames_per_second(), 17, C_SHIELD, HORIZONTAL_ALIGNMENT_RIGHT, 232)
+	var step := 232.0 / slots
+	for i in slots:
+		var col := C_ACCENT if i < count else C_SHIELD if i < live else Color(0.7, 0.83, 0.9, 0.2)
+		draw_rect(Rect2(p + Vector2(i * step, 11), Vector2(step - 2.0, 9.0)), col)
+	_text(p + Vector2(0, 46), "Stalkers  %d" % count, 16, C_ACCENT)
+	_text(p + Vector2(0, 46), "Others  %d" % (live - count), 16, C_SHIELD, HORIZONTAL_ALIGNMENT_RIGHT, 232)
 
 
 func _announcement() -> void:

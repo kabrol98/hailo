@@ -56,7 +56,7 @@ mkdir -p "$HOME"
 # GNU timeout (gtimeout on a Mac with coreutils): Godot hangs on a parse error.
 tbin=()
 for t in timeout gtimeout; do
-	if "$t" --version 2>/dev/null | grep -q GNU; then tbin=("$t" --kill-after=10); break; fi
+	if grep -q GNU <<< "$("$t" --version 2>/dev/null)"; then tbin=("$t" --kill-after=10); break; fi
 done
 [ ${#tbin[@]} -eq 0 ] && echo "shots.sh: no GNU timeout found (brew install coreutils); a hung Godot won't be stopped" >&2
 

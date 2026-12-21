@@ -26,8 +26,16 @@ grep -q "Verdant Hold.app/Contents/MacOS/" <<<"$listing" || err "App bundle miss
 grep -q "Contents/_CodeSignature/CodeResources" <<<"$listing" || err "App is not code-signed"
 grep -q "Contents/Resources/Verdant Hold.pck" <<<"$listing" || err "Game data (.pck) missing"
 
+# Exercise the exported models and animations even on a Linux builder. Run
+# outside the checkout so a loose source file can't mask a missing resource.
+check=$(mktemp -d "$PWD/build/check-export.XXXXXXXX")
+trap 'rm -rf "$check"' EXIT
+unzip -p "$out" "Verdant Hold.app/Contents/Resources/Verdant Hold.pck" >"$check/game.pck"
+HOME="$check" tools/ci/godot_run.sh --name=export-guide --timeout=180 --expect="FIELD GUIDE OK" -- \
+    --headless --audio-driver Dummy --quit-after 180 --path "$check" --main-pack "$check/game.pck" -- --thorn-guide --test
+
 # The executable must be a thin arm64 Mach-O carrying a code signature.
-bin=$(mktemp)
+bin="$check/Verdant Hold"
 unzip -p "$out" "Verdant Hold.app/Contents/MacOS/Verdant Hold" > "$bin"
 python3 - "$bin" <<'PY'
 import struct, sys
@@ -40,7 +48,6 @@ for _ in range(ncmds):
 assert 0x1D in cmds, "executable has no code signature"
 print("arm64 Mach-O, signed (ad-hoc)")
 PY
-rm -f "$bin"
 
 ls -la "$out"
 sum=$(command -v sha256sum || echo "shasum -a 256")

@@ -48,6 +48,12 @@ numbers can change file hashes even when the decoded samples are identical.
   Colossus emits a contact signal for each foot. Run the renderer from the
   root and import the new WAVs before running the tests.
 
+- `uv run --script tools/audio/thorn_foley.py` renders five new action
+  sounds and three shared physical impacts to `assets/audio/thorn/`.
+  The clips are mono. Import them with looping off. Steps come from foot
+  contacts. Crowded waves limit concurrent voices by cue. The scripted
+  telegraphs still use `thorn.py` and the encounter's own audio.
+
 ## Campaign score
 
 Each zone uses one 48-bar timeline. Edit the key, scale, meter, tempo, lead,

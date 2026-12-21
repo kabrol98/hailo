@@ -28,7 +28,7 @@ signal spawned(e: Node)
 signal provoked
 signal phase_changed(phase: int)
 
-const EnemyScript = preload("res://scripts/enemy.gd")
+const EnemyFactory = preload("res://scripts/enemy_factory.gd")
 const HivePart = preload("res://scripts/campaign/hive_part.gd")
 const Effects = preload("res://scripts/effects.gd")
 const Sfx = preload("res://scripts/sfx.gd")
@@ -63,6 +63,7 @@ const LANCER_EVERY := [40.0, 28.0, 18.0]
 const LANCERS_MAX := 2
 const GROWTH := Color(0.95, 0.25, 0.55)
 
+const ApexSkin = preload("res://scripts/thorn/apex_skin.gd")
 const Feedback = preload("res://scripts/campaign/bosses/feedback.gd")
 var feedback := Feedback.new()
 var boss_name := BOSS_NAME
@@ -92,6 +93,7 @@ var size := 1.4
 
 var _sweep_cd := 4.0
 var _call_cd := 6.0
+var _art: ApexSkin
 var _growth: Node3D
 var _skin: Material
 var _band: MeshInstance3D
@@ -248,6 +250,23 @@ func _build_growth() -> void:
 	_growth.name = "Growth"
 	add_child(_growth)
 	var b := base()
+	_art = ApexSkin.mount(_growth, "spine")
+	if _art:
+		# The growth follows the east face of the tower regardless of
+		# which way the player approached the encounter.
+		_art.model.global_transform = Transform3D(ApexSkin.TURN, b)
+	else:
+		_build_procedural(b)
+	var cs := b + CORE_SPOT
+	_light = OmniLight3D.new()
+	_light.light_color = GROWTH
+	_light.light_energy = 2.0
+	_light.omni_range = 14.0
+	_growth.add_child(_light)
+	_light.global_position = cs + Vector3.UP * 3.0
+
+
+func _build_procedural(b: Vector3) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4141
 	var pts: Array = []
@@ -289,12 +308,6 @@ func _build_growth() -> void:
 		var tip := cs + Vector3(cos(a) * 3.0, 6.0 + rng.randf_range(-1.0, 1.0), sin(a) * 3.0)
 		_cyl(pts[pts.size() - 1], tip, 0.5, 0.18, _growth)
 	_cyl(pts[pts.size() - 2], cs + Vector3(0.6, 2.6, 0.0), 0.6, 0.45, _growth)
-	_light = OmniLight3D.new()
-	_light.light_color = GROWTH
-	_light.light_energy = 2.0
-	_light.omni_range = 14.0
-	_growth.add_child(_light)
-	_light.global_position = cs + Vector3.UP * 3.0
 
 
 func _grow_roots() -> void:
@@ -309,6 +322,8 @@ func _grow_roots() -> void:
 		r.size = 0.9
 		r.color = GROWTH
 		r.max_health = hp
+		r.art = _art
+		r.socket = "Node%d" % i
 		add_child(r)
 		r.global_position = base() + ROOT_SPOTS[i]
 		r.destroyed.connect(_on_root_cut)
@@ -323,6 +338,9 @@ func _grow_core() -> void:
 	core.boss = self
 	core.size = size
 	add_child(core)
+	if _art:
+		core._mat = _art.fit(core._mesh, "Pearl")
+		core.expose(false)
 	core.global_position = base() + CORE_SPOT
 
 
@@ -332,7 +350,9 @@ func _root_hit(amount: float, hp: float, i: int) -> void:
 	feedback.record("root", amount, hp, i)
 
 
-func _on_root_cut(_r: Node) -> void:
+func _on_root_cut(r: Node) -> void:
+	if _art:
+		_art.cut_root(roots.find(r))
 	Sfx.play_at(self, "spine", base() + CORE_SPOT, 8.0, 0.9)
 	print("APEX root cut, %d left" % roots_left())
 	if not fighting and alive:
@@ -359,6 +379,8 @@ func reset_fight() -> void:
 	feedback = Feedback.new()
 	if not alive:
 		return
+	if _art:
+		_art.reset()
 	fighting = false
 	phase = 0
 	health = max_health
@@ -391,6 +413,8 @@ func _physics_process(delta: float) -> void:
 	feedback.tick(delta)
 	if not alive:
 		return
+	if _art:
+		_art.spine(delta, not armoured(), core._flash)
 	if _lash.visible:
 		_lash_t -= delta
 		_lash.transparency = clampf(1.0 - _lash_t / SWEEP_TIME, 0.0, 1.0)
@@ -443,6 +467,8 @@ func _start_sweep() -> void:
 	var length := HALF * 2.0
 	_band.scale = Vector3(length, 0.05, SWEEP_WIDTH) if axis == 0 else Vector3(SWEEP_WIDTH, 0.05, length)
 	_band.global_position = Vector3(b.x, y, at) if axis == 0 else Vector3(at, y, b.z)
+	if _art:
+		_art.lash()
 	_band.visible = true
 	_band_mat.albedo_color.a = 0.15
 	Sfx.play_at(self, "screech", _band.global_position + Vector3.UP, 2.0, 0.7)
@@ -500,8 +526,7 @@ func _call_lancer() -> void:
 	var w: Vector2 = WINDOW_SPOTS[randi() % WINDOW_SPOTS.size()]
 	var b := base()
 	var at := Vector3(b.x + w.x, b.y + fl * FLOOR_H, b.z + w.y)
-	var e := EnemyScript.new()
-	e.setup("lancer", 1 + (tier - 1) * 2)
+	var e := EnemyFactory.create("lancer", 1 + (tier - 1) * 2)
 	e.player = player
 	e.aware = true
 	e.awareness = "combat"
@@ -560,6 +585,8 @@ func _check_phase() -> void:
 func _die() -> void:
 	alive = false
 	fighting = false
+	if _art:
+		_art.death()
 	sweep = {}
 	_band.visible = false
 	remove_from_group("boss")
@@ -633,7 +660,10 @@ class Core extends StaticBody3D:
 
 	func expose(on: bool) -> void:
 		_mat.emission_energy_multiplier = 2.4 if on else 0.6
-		_mat.albedo_color = Color(0.5, 0.1, 0.25) if on else Color(0.3, 0.06, 0.15)
+		if boss._art:
+			_mat.albedo_color = Color.WHITE if on else Color(0.54, 0.54, 0.54)
+		else:
+			_mat.albedo_color = Color(0.5, 0.1, 0.25) if on else Color(0.3, 0.06, 0.15)
 		if on:
 			add_to_group("hive_part")
 		elif is_in_group("hive_part"):

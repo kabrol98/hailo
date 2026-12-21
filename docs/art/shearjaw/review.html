@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shearjaw · Verdant Hold</title>
+<style>
+  :root { color-scheme: dark light }
+  body { margin: 0; font-family: var(--font-sans, system-ui, sans-serif); color: var(--foreground, CanvasText) }
+  main { margin: auto; max-width: 1240px; font-size: 14px }
+  figure { margin: 0; position: relative; overflow: hidden; border-radius: var(--radius, 12px); aspect-ratio: 8 / 5 }
+  figure.wide { aspect-ratio: 16 / 9 }
+  figure.pair { aspect-ratio: 8 / 3 }
+  figure.studio { aspect-ratio: 3 / 2; max-width: 93.75%; margin: auto }
+  [hidden] { display: none !important }
+  video, img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; user-select: none }
+  img { -webkit-user-drag: none }
+  button { appearance: none; background: none; border: 0; font: inherit; font-weight: 560; color: inherit; cursor: pointer }
+  button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--ring, Highlight); outline-offset: -3px }
+  button, .strip, nav { display: flex; align-items: center; justify-content: center; gap: 9px }
+  svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.6 }
+  nav { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; margin-top: 4px }
+  nav button { border-bottom: 2px solid transparent; padding: 14px 2px; color: var(--muted-foreground, GrayText) }
+  nav [aria-pressed=true], nav button:hover { color: var(--foreground, CanvasText) }
+  nav [aria-pressed=true] { border-color: currentColor }
+  .strip { position: absolute; bottom: 4%; left: 2.5%; border-radius: 100px; gap: 3px; padding: 3px;
+    background: color-mix(in srgb, var(--background, Canvas) 88%, transparent); backdrop-filter: blur(14px); font-size: 13px; font-weight: 580 }
+  .strip button { min-width: 36px; min-height: 36px; border-radius: 50px; padding: 0 9px }
+  .strip button:hover { background: color-mix(in srgb, currentColor 12%, transparent) }
+  .strip span { padding: 0 8px }
+  .strip output, .strip small { padding: 0 7px; font: 12px var(--font-mono, monospace); font-variant-numeric: tabular-nums }
+  #spin, #frame { touch-action: pan-y; cursor: grab }
+  #spin:active, #frame:active { cursor: grabbing }
+  #orbit { top: 4%; bottom: auto }
+  #orbit output { min-width: 4ch; text-align: right }
+  #orbit.handled span { display: none }
+  #photos { position: static; margin: 6px auto 0; max-width: 290px }
+  #photos span { flex: 1; text-align: center }
+  #study { cursor: pointer }
+  #compare { display: flex; flex-direction: column; gap: 9px; margin: 8px 0 12px }
+  #angles, #beats { display: grid; grid-template-columns: 1fr 1fr; text-align: center }
+  #angles { color: var(--muted-foreground, GrayText); font-size: 12px }
+  #beats { grid-template-columns: repeat(4, 1fr); gap: 6px }
+  #beats button, #speed { height: 34px; font-size: 13px; border-radius: var(--radius, 10px);
+    background: var(--secondary, color-mix(in srgb, currentColor 8%, transparent)) }
+  #beats button:hover, #speed:hover { background: var(--accent, color-mix(in srgb, currentColor 14%, transparent)) }
+  #beats button[aria-current] { background: var(--foreground, CanvasText); color: var(--background, Canvas) }
+  #transport { display: flex; align-items: center; gap: 8px }
+  #transport button { min-width: 34px; min-height: 34px }
+  #transport output { min-width: 6ch; text-align: right; font: 12px var(--font-mono, monospace) }
+  #poses { flex: 1; accent-color: currentColor; cursor: pointer; min-width: 0 }
+  #speed { width: 48px }
+  @media (max-width: 530px) {
+    nav button { font-size: 12px; flex-direction: column; gap: 4px; padding: 9px 0 }
+    .strip { font-size: 12px; bottom: 3% }
+    .strip button { min-height: 32px; min-width: 32px }
+    .strip svg { width: 15px }
+    #play small, #orbit span { display: none }
+    #play button { gap: 5px; padding: 0 6px }
+  }
+</style>
+<main>
+  <figure aria-label="Shearjaw media">
+    <video hidden id="reel" preload="metadata" playsinline controls src="Films/reel.mp4" aria-label="Ambush, cinematic with sound"></video>
+    <video hidden id="game" preload="metadata" playsinline controls src="Films/encounter.mp4" aria-label="First-person encounter in Godot with game audio"></video>
+    <video hidden id="study" preload="metadata" playsinline muted src="Films/pounce.mp4" aria-label="Pounce at speed and in slow motion, silent"></video>
+    <video hidden id="spin" preload="metadata" playsinline loop muted src="Films/turntable.mp4" tabindex="0" aria-label="Turntable. Drag or press the arrow keys to rotate."></video>
+    <img id="frame" src="Stills/portrait.png" alt="Shearjaw roaring in a jungle clearing, with chipped jade back plates and a brass Spitter">
+    <div class="strip" id="play">
+      <button aria-label="Play the 14-second film Ambush with sound"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M6 4 20 12 6 20Z"/></svg>Play film<small>0:14</small></button>
+    </div>
+    <div class="strip" id="orbit" hidden>
+      <button aria-label="Pause rotation"><svg viewBox="0 0 24 24"><path id="symbol" d="M8 5V19M16 5V19" stroke-width="4"/></svg></button>
+      <span>Drag to turn</span><output aria-live="off">0°</output>
+    </div>
+  </figure>
+  <div class="strip" id="photos" hidden>
+    <button aria-label="Previous image"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+    <span aria-live="polite"></span><output></output>
+    <button aria-label="Next image"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+  </div>
+  <div id="compare" hidden>
+    <div id="angles"><span>Side tracking</span><span>Player view · 1.62 m</span></div>
+    <div id="transport">
+      <button id="run" aria-label="Play pounce"><svg viewBox="0 0 24 24"><path id="state" d="M7 5 18 12 7 19Z" stroke-width="3"/></svg></button>
+      <input id="poses" aria-label="Pounce pose" type="range" min="0" max="191" step="1" value="0">
+      <output for="poses" aria-live="off">0.00 s</output>
+      <button id="speed" aria-label="Switch to quarter speed">1×</button>
+    </div>
+    <div id="beats" role="group" aria-label="Inspect key poses">
+      <button data-sample="48">Coil</button>
+      <button data-sample="56">Launch</button>
+      <button data-sample="86">Apex</button>
+      <button data-sample="116">Landing</button>
+    </div>
+  </div>
+  <nav aria-label="Choose a view">
+    <button data-id="reel" aria-pressed="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18m-15 0 4-5m3 5 4-5"/></svg>Film</button>
+    <button data-id="game"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/></svg>In game</button>
+    <button data-id="spin"><svg viewBox="0 0 24 24"><path d="M10 18c-5-.6-8-2.6-8-5.6C2 9 6.7 7 12 7s10 2 10 5.4c0 2.3-2.2 4.3-6 5.2M7 14l3.7 4L6 21"/></svg>360°</button>
+    <button data-id="study"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M12 5v14M6 10l2 2-2 2m10-4 2 2-2 2"/></svg>Pounce</button>
+    <button data-id="frame"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 17 6-6 4 4 3-3 5 5"/><circle cx="15.8" cy="8.5" r="1"/></svg>Stills</button>
+  </nav>
+  <noscript>
+    <a href="Films/reel.mp4">Film</a> · <a href="Films/encounter.mp4">In game</a> ·
+    <a href="Films/turntable.mp4">360°</a> · <a href="Films/pounce.mp4">Pounce</a>
+  </noscript>
+</main>
+<script>
+  const $ = s => document.querySelector(s);
+  const stills = [
+    ['Face', 'Stills/face.png'], ['Stalk', 'Stills/stalk.png'], ['Flight', 'Stills/flight.png', 'wide'],
+    ['Landing', 'Stills/touchdown.png', 'wide'], ['Godot · Day', 'Stills/godot-day.png', 'wide'],
+    ['Godot · Dusk', 'Stills/godot-dusk.png', 'wide'], ['Godot · Night', 'Stills/godot-night.png', 'wide'],
+    ['Neutral', 'Stills/neutral.png', 'studio'], ['Front', 'Stills/front.png', 'studio'],
+    ['Profile', 'Stills/profile.png', 'studio'], ['Back', 'Stills/back.png', 'studio'],
+    ['Bite', 'Stills/mouth.png', 'studio'],
+    ['Portrait', $('#frame').src]
+  ];
+  const stage = $('figure'), player = $('#reel'), spin = $('#spin'), photo = $('#frame');
+  const tabs = [...document.querySelectorAll('nav button')];
+  let active = 'reel', index = 0, grip = null;
+  function showImage(n) {
+    index = (n + stills.length) % stills.length;
+    stage.className = stills[index][2] || '';
+    photo.src = stills[index][1];
+    photo.alt = 'Shearjaw · ' + stills[index][0];
+    $('#photos span').textContent = stills[index][0];
+    $('#photos output').textContent = (index + 1) + ' / ' + stills.length;
+  }
+  function select(id, cover = false) {
+    active = id;
+    for (const tab of tabs) tab.setAttribute('aria-pressed', tab.dataset.id === id);
+    for (const item of document.querySelectorAll('video')) {
+      item.pause();
+      item.hidden = item.id !== id || cover;
+    }
+    $('#play').hidden = !cover;
+    $('#orbit').hidden = id !== 'spin';
+    $('#photos').hidden = id !== 'frame';
+    $('#compare').hidden = id !== 'study';
+    photo.hidden = id !== 'frame' && !cover;
+    if (!photo.hidden) showImage(cover ? -1 : 0);
+    if (photo.hidden) {
+      const video = $('#' + id);
+      stage.className = video === spin ? '' : id === 'study' ? 'pair' : 'wide';
+      if (video !== spin) video.currentTime = 0;
+      playVideo(video);
+    }
+  }
+  for (const tab of tabs) tab.onclick = () => select(tab.dataset.id);
+  $('#play button').onclick = () => select('reel');
+  player.onended = () => select('reel', true);
+  $('#photos button:first-child').onclick = () => showImage(index - 1);
+  $('#photos button:last-child').onclick = () => showImage(index + 1);
+  const toggle = () => spin.paused ? playVideo(spin) : spin.pause();
+  $('#orbit button').onclick = toggle;
+  spin.onpause = spin.onplay = () => {
+    $('#symbol').setAttribute('d', spin.paused ? 'M7 5 18 12 7 19Z' : 'M8 5V19M16 5V19');
+    $('#orbit button').setAttribute('aria-label', spin.paused ? 'Start rotation' : 'Pause rotation');
+  };
+  spin.ontimeupdate = () => {
+    if (spin.duration) $('#orbit output').value = Math.round(spin.currentTime * 360 / spin.duration) % 360 + '°';
+  };
+  // Two seconds at speed followed by eight seconds at quarter speed. Seek
+  // a little way into a displayed frame to avoid a cut on a decode boundary.
+  const study = $('#study'), poses = $('#poses'), beats = [...document.querySelectorAll('#beats button')];
+  function playVideo(video) {
+    video.play().catch(error => {
+      if (error.name === 'AbortError') return;
+      // Browsers that restrict playback may require native transport.
+      video.controls = true;
+    });
+  }
+  function inspect(n, slow = true) {
+    const frame = Math.min(191, Math.max(0, n));
+    study.pause();
+    study.currentTime = slow ? 2 + (frame + .24) / 24 : (frame + .24) / 96;
+    sync();
+  }
+  function sync() {
+    const slow = study.currentTime >= 2;
+    const t = slow ? (study.currentTime - 2) / 4 : study.currentTime;
+    const frame = Math.min(191, Math.floor(t * 96 + .0001));
+    poses.value = frame;
+    $('#transport output').value = t.toFixed(2) + ' s';
+    $('#speed').textContent = slow ? '¼×' : '1×';
+    $('#speed').setAttribute('aria-label', slow ? 'Switch to full speed' : 'Switch to quarter speed');
+    for (const mark of beats) {
+      if (+mark.dataset.sample === frame) mark.setAttribute('aria-current', 'true');
+      else mark.removeAttribute('aria-current');
+    }
+  }
+  let tick = 0;
+  function clock() {
+    sync();
+    if (!study.paused && active === 'study') tick = requestAnimationFrame(clock);
+  }
+  study.onplay = study.onpause = () => {
+    $('#state').setAttribute('d', study.paused ? 'M7 5 18 12 7 19Z' : 'M8 5V19M16 5V19');
+    $('#run').setAttribute('aria-label', study.paused ? 'Play pounce' : 'Pause pounce');
+    cancelAnimationFrame(tick);
+    clock();
+  };
+  study.onseeked = sync;
+  study.onclick = $('#run').onclick = () => study.paused ? playVideo(study) : study.pause();
+  $('#speed').onclick = () => {
+    const playing = !study.paused;
+    inspect(+poses.value, study.currentTime < 2);
+    if (playing) playVideo(study);
+  };
+  poses.oninput = () => inspect(+poses.value);
+  for (const mark of beats) mark.onclick = () => inspect(+mark.dataset.sample);
+  function turn(fraction) {
+    if (!spin.duration || !Number.isFinite(fraction)) return;
+    $('#orbit').classList.add('handled');
+    spin.pause();
+    spin.currentTime = (fraction - Math.floor(fraction)) * spin.duration;
+  }
+  for (const surface of [photo, spin]) {
+    surface.onpointerdown = e => {
+      if (!e.isPrimary) return;
+      surface.setPointerCapture(e.pointerId);
+      grip = {x: e.clientX, turn: spin.currentTime / spin.duration || 0};
+    };
+    surface.onpointermove = e => {
+      if (grip && active === 'spin' && Math.abs(grip.x - e.clientX) > 3)
+        turn(grip.turn + (grip.x - e.clientX) / surface.clientWidth);
+    };
+    surface.onpointerup = e => {
+      if (!grip) return;
+      const dx = grip.x - e.clientX;
+      grip = null;
+      if (active === 'spin' && Math.abs(dx) <= 3) toggle();
+      if (active === 'frame') showImage(index + (dx < -8 ? -1 : 1));
+      if (active === 'reel') select('reel');
+    };
+    surface.onlostpointercapture = () => { grip = null; };
+  }
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    const step = e.key === 'ArrowRight' ? 1 : -1;
+    if (active === 'spin') turn(spin.currentTime / spin.duration + step / 48);
+    else if (active === 'frame') showImage(index + step);
+    else if (active === 'study') inspect(+poses.value + step);
+    else return;
+    e.preventDefault();
+  });
+  document.onvisibilitychange = () => { if (document.hidden) document.querySelectorAll('video').forEach(v => v.pause()); };
+</script>
+</html>

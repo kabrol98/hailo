@@ -7,6 +7,7 @@ extends Node3D
 ## --card=<level>)
 
 const ModelKit = preload("res://scripts/model_kit.gd")
+const EnemyFactory = preload("res://scripts/enemy_factory.gd")
 const Levels = preload("res://scripts/levels.gd")
 const PlayerScript = preload("res://scripts/player.gd")
 const WavesScript = preload("res://scripts/waves.gd")
@@ -28,6 +29,7 @@ const Zones = preload("res://scripts/campaign/zones.gd")
 const CampaignScript = preload("res://scripts/campaign/campaign.gd")
 const CampaignHud = preload("res://scripts/campaign/campaign_hud.gd")
 const CampaignSave = preload("res://scripts/campaign/save.gd")
+const HUNT_SLOT := "user://thorn-rehearsal.cfg"
 
 var _quitting := false
 var soundscape: Soundscape
@@ -54,8 +56,9 @@ var _prev_best := Vector2i.ZERO
 var _orbit_t := 0.0
 
 var autotest := false
-## --zone= applies at launch only (fly_to() reloads the scene into another zone).
-static var _zone_arg_used := false
+var practice := false
+## --zone and --deploy only apply at launch. Menu changes and flights reload the scene.
+static var _launch_args_used := false
 var autotest_time := 0.0
 var autotest_limit := 90.0
 ## --test runner, autotest reporting, --shots / --showcase / --gallery / --card.
@@ -71,6 +74,15 @@ var stuck_watch: Node
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var args := OS.get_cmdline_user_args()
+	# Release templates ignore the editor's --script option. Start the guide
+	# without building a level, loading settings or touching player saves.
+	if args.has("--thorn-guide"):
+		process_mode = Node.PROCESS_MODE_DISABLED
+		var guide: Node = load("res://scripts/field_guide/inspect.gd").new()
+		guide.process_mode = Node.PROCESS_MODE_ALWAYS
+		add_child(guide)
+		return
+	practice = not _launch_args_used and args.has("--thorn-practice")
 	autotest = args.has("--autotest")
 	for a in args:
 		if a.begins_with("--seconds="):
@@ -99,7 +111,10 @@ func _ready() -> void:
 			settings.values["difficulty"] = a.get_slice("=", 1)
 		elif a.begins_with("--level="):
 			settings.values["level"] = a.get_slice("=", 1)
-		elif a.begins_with("--zone=") and not _zone_arg_used:
+		elif a == "--deploy" and not _launch_args_used:
+			# Jump into a playable run once. Returning home stays in the menu.
+			SettingsScript.quick_start = true
+		elif a.begins_with("--zone=") and not _launch_args_used:
 			# straight into a campaign zone (its save, if there is one); only
 			# at launch, so a dropship flight's reload keeps its destination
 			Zones.current = a.get_slice("=", 1)
@@ -112,7 +127,12 @@ func _ready() -> void:
 			settings.values["preset"] = pn
 			for k in SettingsScript.PRESETS[pn].keys():
 				settings.values[k] = SettingsScript.PRESETS[pn][k]
-	_zone_arg_used = true
+	_launch_args_used = true
+	if practice and Zones.current != "":
+		# Always start fresh, even when the last rehearsal used the same zone.
+		# Retain the slot across flights, then release it on return to Home.
+		CampaignSave.path = HUNT_SLOT
+		CampaignScript.start_new = true
 	if hooks.card_level != "":
 		hooks.setup_card_render()
 	InputMapSetup.setup()
@@ -158,6 +178,7 @@ func _ready() -> void:
 	arena.biome = Levels.current
 	arena.vegetation_style = settings.get_v("vegetation")
 	ModelKit.enabled = settings.get_v("models") == "kit" and ModelKit.available()
+	EnemyFactory.configure(settings.get_v("models") == "kit", atmosphere)
 	Shaders.use_hd = settings.get_v("materials") == "hd" and Shaders.hd_available()
 	world.add_child(arena)
 	arena.build()
@@ -241,6 +262,7 @@ func _ready() -> void:
 	settings.changed.connect(apply_settings)
 	get_viewport().size_changed.connect(_apply_render_scale)
 	apply_settings("*")
+	EnemyFactory.warm_up(self)
 	hooks.start_tests()
 	if not hooks.showcase.is_empty():
 		autotest_limit = 0.0
@@ -252,9 +274,11 @@ func _ready() -> void:
 		get_tree().paused = true
 		menu_cam.current = true
 		hud.visible = false
-	elif autotest or SettingsScript.quick_start:
+	elif autotest or SettingsScript.quick_start or practice:
 		SettingsScript.quick_start = false
 		start_game()
+		if practice:
+			add_child(load("res://scripts/field_guide/practice.gd").new())
 	else:
 		go_home_screen()
 
@@ -466,6 +490,8 @@ func go_home() -> void:
 	if campaign:
 		if player.is_alive():
 			campaign.save()
+		if CampaignSave.path == HUNT_SLOT:
+			CampaignSave.path = CampaignSave.DEFAULT_PATH
 		Zones.current = ""
 	SettingsScript.quick_start = false
 	get_tree().paused = false
@@ -696,7 +722,7 @@ func _load_stats() -> void:
 ## the run's difficulty. Called once per run: on death, and when leaving or
 ## quitting mid-run. Returns true for a new best.
 func _record_run() -> bool:
-	if not game_started or _run_recorded or autotest or waves == null or waves.wave <= 0 or Zones.current != "":
+	if not game_started or _run_recorded or autotest or practice or waves == null or waves.wave <= 0 or Zones.current != "":
 		return false
 	_run_recorded = true
 	var diff := run_difficulty if run_difficulty != "" else Difficulty.level

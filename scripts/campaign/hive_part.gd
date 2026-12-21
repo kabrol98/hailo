@@ -16,6 +16,9 @@ var health := 600.0
 var alive := true
 var size := 1.4
 var color := Color(0.85, 0.2, 0.55)
+var art: Node
+var socket := ""
+var _emitter: StandardMaterial3D
 var _mat: ShaderMaterial
 var _mesh: MeshInstance3D
 var _flash := 0.0
@@ -45,6 +48,15 @@ func _ready() -> void:
 	_mesh.material_override = _mat
 	_mesh.position.y = size
 	add_child(_mesh)
+	var light := OmniLight3D.new()
+	light.light_color = color
+	light.light_energy = 1.4 if kind == "heart" else 0.7
+	light.omni_range = size * 6.0
+	light.position.y = size * 1.4
+	add_child(light)
+	if art:
+		_emitter = art.fit(_mesh, socket)
+		return
 	# Scalloped carapace in one draw. The thinner ends part at the crown,
 	# leaving the coloured, pulsing core visible from above and between ribs.
 	var shell := MultiMesh.new()
@@ -84,12 +96,6 @@ func _ready() -> void:
 			q.rotation = Vector3(0, -a, 0)
 			q.rotate_object_local(Vector3.FORWARD, -1.1)
 			add_child(q)
-	var l := OmniLight3D.new()
-	l.light_color = color
-	l.light_energy = 1.4 if kind == "heart" else 0.7
-	l.omni_range = size * 6.0
-	l.position.y = size * 1.4
-	add_child(l)
 
 
 func is_alive() -> bool:
@@ -103,6 +109,9 @@ func _process(delta: float) -> void:
 	_flash = maxf(_flash - delta, 0.0)
 	var beat := pow(maxf(sin(_t * {"heart": 3.2, "alarm": 4.5}.get(kind, 2.0)), 0.0), 6.0)
 	_mesh.scale = Vector3.ONE * (1.0 + beat * 0.06)
+	if _emitter:
+		_emitter.emission_energy_multiplier = 1.5 + beat * 1.9 + (6.0 if _flash > 0.0 else 0.0)
+		return
 	_mat.set_shader_parameter("glow_amount", 1.5 + beat * 1.9)
 	_mat.set_shader_parameter("flash", 1.0 if _flash > 0.0 else 0.0)
 

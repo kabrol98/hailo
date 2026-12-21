@@ -1,11 +1,12 @@
 extends RefCounted
 ## Optional animated enemy, weapon and pickup models from two CC0 Quaternius
 ## packs (fetched by tools/fetch_assets.py):
-##   Sci-Fi Essentials Kit : QuadShell (stalker), EyeDrone (lancer), guns, props
+##   Sci-Fi Essentials Kit : backup QuadShell, EyeDrone (backup lancer), guns, props
 ##   Animated Mech Pack    : George / Leela / Mike (trooper), Stan (bulwark)
 ## Every robot gets the Thorn-vein material so the two packs read as one
 ## faction. When the packs are missing, `enabled` stays false and the game
-## builds its procedural models instead.
+## builds its procedural models instead. EnemyFactory loads the first-party
+## Thorn independently of these packs. The robots back up missing scenes.
 
 const Shaders = preload("res://scripts/shaders.gd")
 const ESS := "res://assets/third_party/scifi_essentials/glTF/"

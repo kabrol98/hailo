@@ -26,6 +26,7 @@ signal member_entered_combat(e: Node)
 signal member_killed(e: Node)
 
 const EnemyScript = preload("res://scripts/enemy.gd")
+const EnemyFactory = preload("res://scripts/enemy_factory.gd")
 
 const ACTIVATE := 150.0
 const DEACTIVATE := 170.0
@@ -167,8 +168,7 @@ func spawn(parent: Node, player: Node3D, arena: Node) -> void:
 	spawned = true
 	members.clear()
 	for m in roster:
-		var e := EnemyScript.new()
-		e.setup(m.type, stat_wave())
+		var e := EnemyFactory.create(m.type, stat_wave())
 		e.make_elite(str(m.get("elite", "")))
 		e.player = player
 		e.aware = true

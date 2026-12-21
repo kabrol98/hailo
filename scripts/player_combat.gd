@@ -253,6 +253,8 @@ func _fire(w: Dictionary, charged := false) -> void:
 			player.notify("%s OVERHEATED" % w.short)
 	var camera: Camera3D = player.camera
 	var mz: Vector3 = player.viewmodel.muzzle(player.current).global_position
+	if w.family == "alien":
+		player.viewmodel.fire_thorn(w.id)
 	match w.mode:
 		"hitscan":
 			var pellets := int(w.get("pellets", 1))

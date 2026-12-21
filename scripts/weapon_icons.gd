@@ -8,12 +8,18 @@ const Weapons = preload("res://scripts/weapons.gd")
 const ICON_SIZE := Vector2i(320, 120)
 
 static var icons := {}
+static var _animated := {}
 var _queue: Array = []
 var _busy := false
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	for id in Weapons.ENEMY_WEAPON.values():
+		var active := Weapons.spitter_mesh != null if id == "spitter" else Weapons.thorn_meshes.has(id)
+		if _animated.get(id) != active:
+			icons.erase(id)
+			_animated[id] = active
 	for id in Weapons.DEFS:
 		request(id)
 

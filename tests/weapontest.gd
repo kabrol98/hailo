@@ -6,6 +6,7 @@ extends Node
 ## Prints PASS / FAIL per check and exits with the number of failures.
 
 const EnemyScript = preload("res://scripts/enemy.gd")
+const Factory = preload("res://scripts/enemy_factory.gd")
 const Weapons = preload("res://scripts/weapons.gd")
 const WeaponPickup = preload("res://scripts/weapon_pickup.gd")
 const Difficulty = preload("res://scripts/difficulty.gd")
@@ -130,8 +131,7 @@ func _run() -> void:
 	await _secs(0.4)
 	_check("walking over a carried gun takes its ammo", p.weapons[si].reserve > 0, "reserve %d" % p.weapons[si].reserve)
 	# ---- enemy drops its weapon
-	var e: Node = EnemyScript.new()
-	e.setup("stalker", 1)
+	var e := Factory.create("stalker", 1)
 	main.world.add_child(e)
 	var ep: Vector3 = p.global_position + Vector3(4, 0, 4)
 	e.global_position = Vector3(ep.x, main.arena.height_at(ep.x, ep.z) + 0.3, ep.z)
@@ -152,6 +152,12 @@ func _run() -> void:
 	await _key(KEY_E)
 	var w: Dictionary = p.weapons[p.current]
 	_check("picked up the Spitter", w.id == "spitter", str(_ids()))
+	if Weapons.spitter_mesh:
+		var held: Node3D = p.viewmodel.weapon_models[p.current]
+		var barrel := held.get_child(0) as MeshInstance3D
+		var origin: Vector3 = p.viewmodel.muzzle(p.current).position
+		_check("carried Spitter matches the pickup and fires from its bore", barrel
+			and barrel.mesh == Weapons.spitter_mesh and (barrel.transform * Vector3(0.33, 0, 0)).is_equal_approx(origin))
 	await _secs(0.6)
 	var b0: float = w.battery
 	await _click()
@@ -161,6 +167,9 @@ func _run() -> void:
 	var b1: float = w.battery
 	_mouse(true)
 	await _secs(0.9)
+	if Weapons.spitter_mesh:
+		_check("held Spitter charge lights the cell and muzzle",
+			p.viewmodel.spitter_cell.emission_energy_multiplier >= 8.0 and p.viewmodel.spitter_jet.visible)
 	_mouse(false)
 	await _frames(3)
 	_check("held Spitter fires a charged shot", b1 - w.battery >= w.charge_drain * 0.9, "%.3f -> %.3f" % [b1, w.battery])
@@ -173,6 +182,8 @@ func _run() -> void:
 		if w.overheated > 0.0:
 			break
 	_check("Spitter overheats under sustained fire", w.overheated > 0.0, "heat %.2f" % w.heat)
+	if Weapons.spitter_mesh:
+		_check("overheated Spitter stops glowing", p.viewmodel.spitter_cell.emission_energy_multiplier < 0.2)
 	# ---- expiry: untouched ground weapons vanish 5 waves later, rack restocks
 	var carbine_drop: Array = _ground("carbine")
 	var w0 := WeaponPickup.current_wave

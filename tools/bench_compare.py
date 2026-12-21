@@ -22,6 +22,9 @@ DEFAULT_VIEW_METRICS = ["frame_med", "frame_p95", "cpu_med", "draws", "prims"]
 DEFAULT_SCALARS = [
     "frame_p50", "frame_p99", "frame_p999", "worst1pct_mean", "frame_max", "max_incl_start", "hitches",
     "cpu_p50", "phys_p99", "pipeline_draw_compiles",
+    "peak_enemies", "peak_stalkers", "cap_seconds", "cap_frames", "cap_frame_mean",
+    "cap_frame_p50", "cap_frame_p99", "cap_frames_over_33ms",
+    "cap_stalkers", "cap_draws", "cap_prims",
     "main_ready_ms", "restart_reload_ms", "restart_to_first_frame_ms", "restart_first_frame_delta_ms",
 ]
 
