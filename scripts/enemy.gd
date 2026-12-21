@@ -1241,6 +1241,17 @@ func _outside_patrol(target: Vector3) -> bool:
 	return type == "stalker" and leash_home.is_finite() and _flat(target, leash_home) > leash + LEASH_SLACK
 
 
+## The slack lets a Stalker keep pursuing a player just over the boundary.
+## Once the player leaves that range, a blast in the slack must not keep
+## turning it back out as it crosses the leash on its way home. It can
+## still defend the patrol itself and respond when the player comes back.
+func _ignore_alert(pos: Vector3) -> bool:
+	if type != "stalker" or not leash_home.is_finite():
+		return false
+	var disengaged := is_instance_valid(player) and _outside_patrol(player.global_position)
+	return _flat(pos, leash_home) > (leash if disengaged else leash + LEASH_SLACK)
+
+
 func _aware(delta: float, dist: float, player_alive: bool) -> void:
 	# Enemies promoted to campaign awareness after spawning can lack a
 	# squad. Anchor them where they joined the encounter, never at (0,0,0).
@@ -1336,7 +1347,7 @@ func _set_awareness(s: String) -> void:
 ## Straight into combat, aimed at `pos` (a sighting, the shooter, a noise up
 ## close); the squad follows.
 func alert(pos: Vector3) -> void:
-	if not aware or not alive or _outside_patrol(pos):
+	if not aware or not alive or _ignore_alert(pos):
 		return
 	known_pos = pos
 	unseen_t = 0.0
@@ -1358,7 +1369,7 @@ func alert_later(pos: Vector3, delay := SQUAD_ALERT_DELAY) -> void:
 
 ## Go and look at `pos` (a glimpse or a distant noise).
 func investigate(pos: Vector3) -> void:
-	if not aware or not alive or awareness == "combat" or _outside_patrol(pos):
+	if not aware or not alive or awareness == "combat" or _ignore_alert(pos):
 		return
 	known_pos = pos
 	detect = maxf(detect, 0.5)
@@ -1381,7 +1392,7 @@ func hear(pos: Vector3, radius: float) -> void:
 	if d > radius:
 		return
 	if awareness == "combat":
-		if not los:
+		if not los and not _ignore_alert(pos):
 			known_pos = pos
 			unseen_t = 0.0
 		return

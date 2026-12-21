@@ -138,6 +138,7 @@ func _run() -> void:
 	await _damage()
 	await _squad()
 	await _stalker()
+	await _patrol_alerts()
 	await _leash()
 	await _holdout()
 	await _hive()
@@ -321,6 +322,38 @@ func _stalker() -> void:
 	_check("distant alerts cannot restart the chase", e.awareness != "combat")
 	e.alert(e.leash_home)
 	_check("it can defend its patrol again", e.awareness == "combat")
+	await _clear()
+
+
+## On the Hulk the middle patrol turned home 40 m from its anchor. Blasts
+## 58 m from home kept calling it back even with the player 70 m away.
+func _patrol_alerts() -> void:
+	var pp: Vector3 = player.global_position
+	var e := _spawn("stalker", pp + Vector3.BACK * 30.0, 0.0)
+	e.leash_home = pp + Vector3.BACK * 70.0
+	e.post = e.leash_home
+	var blast := pp + Vector3.BACK * 12.0
+	e.alert(e.post)
+	e._aware(0.1, 30.0, true)
+	_check("the Stalker turns home at the patrol boundary", e.awareness == "return" and e.goal == e.post)
+	# Just inside the boundary, another alert would turn it around again.
+	e.global_position += Vector3.BACK * 0.5
+	get_tree().call_group("aware", "hear", blast, 80.0)
+	e.alert_later(blast, 0.05)
+	e._aware(0.1, 30.5, true)
+	_check("blast and squad alerts beyond the patrol do not restart pursuit",
+		e.awareness == "return" and e.goal == e.post, e.awareness)
+	e.hear(blast, 45.0)
+	_check("more distant noise cannot divert the returning Stalker", e.awareness == "return", e.awareness)
+	e.alert(e.post)
+	e.los = false
+	e.hear(blast, 80.0)
+	_check("a blast outside the patrol cannot override a local threat", e.awareness == "combat" and e.known_pos == e.post)
+	e._set_awareness("return")
+	player.global_position = blast
+	e.hear(blast, 80.0)
+	_check("the Stalker can pursue again when the player returns", e.awareness == "combat" and e.known_pos == blast)
+	player.global_position = pp
 	await _clear()
 
 

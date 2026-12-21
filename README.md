@@ -1131,9 +1131,11 @@ Zone enemies have awareness: they guard and patrol, notice you by sight (a
 against a crouching player and slower again in undergrowth), by noise (shots,
 blasts) and by damage, search when they lose you and walk back to their posts.
 Visible enemies show a small detection arc, then a short combat chevron.
-Stalkers slow briefly to fire on approach and stop pursuing beyond their
-patrol boundary even with a clear view of the player. Squads spawn within 150 m of the player and despawn
-past 170 m; survivors keep their health. A holdout's beacon asks for a second
+Stalkers slow briefly to fire on approach and break off a long chase even
+with a clear view of the player. While the player is out of range, they
+ignore blasts and squad alerts beyond their patrol boundary. Squads spawn
+within 150 m of the player and despawn past 170 m. Survivors keep their
+health. A holdout's beacon asks for a second
 press before the barriers trap you. A zone build prints per-chunk costs
 (`Zone chunks:`) and zonetest times one chunk's navmesh bake (`CHUNK nav`).
 `AUTOTEST` runs in a zone add `CAMPAIGN` lines (squads active, enemy states)
