@@ -8,8 +8,9 @@ const Sedge = preload("res://scripts/environment/sedge.gd")
 const Kestrel = preload("res://scripts/environment/kestrel.gd")
 var site: Floodplain
 # Isolation for matched visual QA. The game normally builds all three passes.
-var ground_pass := not OS.get_cmdline_user_args().has("--jungle-pass=plants")
-var plant_pass := not OS.get_cmdline_user_args().has("--jungle-pass=ground")
+var _control := OS.get_cmdline_user_args().has("--jungle-pass=control")
+var ground_pass := not _control and not OS.get_cmdline_user_args().has("--jungle-pass=plants")
+var plant_pass := not _control and not OS.get_cmdline_user_args().has("--jungle-pass=ground")
 var outpost_pass := ground_pass and plant_pass and not OS.get_cmdline_user_args().has("--jungle-pass=both")
 var creek_pts: Array = []
 var canopies: Array = []
@@ -59,10 +60,10 @@ func _kit_flush() -> void:
 	if ground_pass:
 		site.contacts(self, trails_xz)
 	if plant_pass:
-		vegetation_cell = 40.0
+		batch_cell = maxf(chunk_size, 40.0)
 		site.plant(self, trails_xz)
 	super()
-	vegetation_cell = 0.0
+	batch_cell = 0.0
 	site = null  # release the temporary placement arrays
 
 

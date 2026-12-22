@@ -240,16 +240,22 @@ func _batch(mesh: Mesh, mat: Material, xf: Transform3D, col := Color(1, 1, 1), s
 
 func _flush_batches() -> void:
 	roads.finish()
+	# A single street-wide batch can reach every shadow light. Split only
+	# casters, leaving the campaign's larger cells and painted markings alone.
+	var caster_cell := maxf(chunk_size, 32.0)
+	batch_cell = caster_cell
 	trees.flush(self)
 	for key in batches:
 		var b: Dictionary = batches[key]
 		var first := deco.get_child_count()
 		var colored: bool = b.mat in [mats.lit, mats.auto, mats.shop] or (
 			b.mat is StandardMaterial3D and (b.mat as StandardMaterial3D).vertex_color_use_as_albedo)
+		batch_cell = caster_cell if b.shadows else 0.0
 		_multimesh(b.mesh, b.mat, b.xf, b.col if colored else [], b.shadows)
 		if b.group != "":
 			for i in range(first, deco.get_child_count()):
 				deco.get_child(i).add_to_group(b.group)
+	batch_cell = 0.0
 	batches.clear()
 
 

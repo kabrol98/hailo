@@ -190,6 +190,12 @@ them, run `godot --headless --script tools/bake_surfaces.gd` and reimport.
 Keep mipmaps enabled and alpha border repair off. The deck's alpha channel
 stores exposed metal.
 
+The 16 original maps in `assets/environment/` ship in both art modes.
+They cover the floodplain figs and trampled soil, desert wash, pressure
+ice, broken pavement and the Hulk's shell plates. See the
+[environment studies](docs/art/environment/README.md) for the source
+generators, a player-height walk and the controls for comparing each layer.
+
 The optional third-party packs are downloaded separately.
 
 - `assets/manifest.json` (committed) pins each pack's URL, SHA-256, size,
@@ -965,6 +971,7 @@ For checking how a level looks without relaunching Godot per camera:
 ```bash
 tools/shots.sh desert                          # fps, card + views, day/dusk/night
 tools/shots.sh jungle --tod=dusk --only=fps,creek --preset=ultra
+tools/shots.sh jungle --only=trail,bunker,creek --jungle-pass=ground --out=build/ground
 tools/shots.sh desert --view=gate:0,3,30,0,2,0 --view=tower:12,9,-14,0,2,0,50 --out=/tmp/try
 tools/shots.sh desert --views-file=views.json  # {"gate": [0,3,30, 0,2,0]} or [{"name", "pos", "target", "fov"}]
 ```
@@ -977,6 +984,11 @@ and scores aren't touched, stops it with `gtimeout` (Godot hangs on a script
 parse error), and keeps `render.log` / `sheet.log` next to the stills. Other
 `--flags` go to the game. The window is kept on top: macOS stops drawing a
 covered window, and the run would stall.
+
+In Jungle, `--jungle-pass=control` keeps the original ground, plants and
+outpost in the current renderer. Use `ground`, `plants` or `both` to compare
+the new layers before adding the outpost. Omit the flag for the full scene.
+Use a different output directory for each pass.
 
 `tools/contact_sheet.gd` works on any PNG / JPG / WebP files or folders:
 

@@ -21,15 +21,24 @@ For a controlled still add one of these flags to `tools/shots.sh jungle`.
 
 | Flag | Ground and water | Plants and loose stones | Architecture and lamps |
 | --- | --- | --- | --- |
+| `--jungle-pass=control` | Original | Original | Original |
 | `--jungle-pass=ground` | New | Original | Original |
 | `--jungle-pass=plants` | Original | New | Original |
 | `--jungle-pass=both` | New | New | Original |
 | Default | New | New | New |
 
 Use the same camera, preset, material and vegetation settings on both sides.
+The control keeps the current renderer and the same pollen and fireflies.
+The motes fade as they approach the camera and reach zero opacity at
+0.85 m. For the complete before-and-after comparison use the earlier
+commit on the left and the default build on the right.
+
 Vegetation cells divide the dense wave forest into 40 m sections. They do
 not enable campaign visibility limits on a wave map. The procedural option
 uses the same source-built meshes without the optional asset packs.
+The fig and elm meshes omit the clear outer eighth on each side of the
+leaf spray. If the painted silhouette changes, check alpha at both edges
+of every mip level against the crown shader's 0.42 cutoff.
 
 At the water, look for folded reeds with copper seed heads and patches
 of short growth among the gravel. The stem and head respond to wind
@@ -100,6 +109,10 @@ arcade from outside the fire. [Streetworks](../../../scripts/environment/streetw
 fits each grate to an existing curb and keeps it off weak floor panels. Burning windows leave a soot plume above their
 lintels.
 Street fires use the active hazard centres and radii.
+
+On the wave map, trees and other shadow casters are grouped into 32 m
+cells. This lets a lamp draw only the nearby blocks. Painted road markings
+stay in their original groups. The campaign retains its 64 m cells.
 
 The east crater is at (40, 1) on the wave map and (128, 1) in the
 campaign, in XZ metres. [Impact](../../../scripts/environment/impact.gd)
@@ -236,4 +249,7 @@ HOME="$(mktemp -d)" tools/ci/godot_run.sh --name=layout-new --timeout=120 \
 Compare the same Godot build and platform. The hashes cover the level RNG
 state, collision shapes and transforms, navigation vertices and polygons,
 heights, both paint masks, occupancy, cover cells, tree sites and spawns.
+Compare `next_draws` too. The wave director uses the global random stream
+after level construction. A missing pigment or pulse choice can change
+which enemies arrive first, even when every site and collider matches.
 Run the project's level, navigation, campaign and bot tests as well.

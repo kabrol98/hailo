@@ -30,13 +30,12 @@ func _init() -> void:
 
 
 func plant(arena: Node) -> void:
-	var previous: float = arena.chunk_size
-	arena.chunk_size = 32.0
+	arena.batch_cell = 32.0
 	for i in forms.size():
 		if not forms[i].is_empty():
-			var far := tree(i, true) if previous > 0 else null
+			var far := tree(i, true) if arena.chunk_size > 0 else null
 			arena._multimesh(tree(i, false), null, forms[i], [], true, 1, far)
-	arena.chunk_size = previous
+	arena.batch_cell = 0.0
 
 
 func _leader(form: int, t: float) -> Vector3:

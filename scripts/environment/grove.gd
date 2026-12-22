@@ -7,6 +7,9 @@ const Shaders = preload("res://scripts/shaders.gd")
 const RADIUS := 0.65
 const FORMS := 3
 const BUTTRESSES := 7
+# The baked spray leaves 15% clear down each side. Inset both the
+# geometry and the matching UVs so that empty area skips rasterization.
+const EDGE := 0.125
 const LEADERS := [
 	# Wide, low fork with the crown carried out over one shoulder.
 	[Vector4(0.05, 3.5, 0.04, 0.51), Vector4(0.48, 5.4, 0.1, 0.45),
@@ -136,7 +139,7 @@ func _vine(start: Vector3, dir: Vector3, form: int) -> void:
 	_limb([_ring(start, 0.028), _ring(start + side * 0.28 + Vector3.DOWN * length_m * 0.45, 0.023), _ring(tail, 0.015)], 4)
 
 
-func _parasol(head: Vector3, form: int) -> void:
+func _parasol(head: Vector3, form: int, shoot := 1.0) -> void:
 	var phase := rng.randf() * TAU
 	for i in 13:
 		var dir := Vector3(cos(i * 2.4 + phase), 0, sin(i * 2.4 + phase))
@@ -148,7 +151,10 @@ func _parasol(head: Vector3, form: int) -> void:
 		# Heavy lower boughs fall over the twig. Shorter upright shoots
 		# carry the light at the top of the crown.
 		var drop := rng.randf_range(1.95, 2.68) - 0.062 * i
-		reach *= 1.0 - 0.35 * smoothstep(7.0, 12.0, i)
+		reach *= shoot * (1.0 - 0.35 * smoothstep(7.0, 12.0, i))
+		lift *= shoot
+		width *= shoot
+		drop *= shoot
 		if skyline and i % 2 != 0:
 			continue
 		if skyline:
@@ -156,14 +162,15 @@ func _parasol(head: Vector3, form: int) -> void:
 		var segments := 2 if distant else 4
 		for j in segments:
 			for uv: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN]:
+				var u := lerpf(EDGE, 1.0 - EDGE, uv.x)
 				var t: float = (j + uv.y) / segments
 				var v := head + dir * reach * t + Vector3.UP * (t * lift - t * t * drop - 0.058)
-				v.y -= 0.22 * absf(uv.x - 0.47) * t
-				var side := across * (uv.x * 2 - 1) * width
+				v.y -= 0.22 * lerpf(0.47, 0.53, u) * t
+				var side := across * (u * 2 - 1) * width
 				var normal := (dir * (0.35 + t * 0.7) + side * 0.42 + Vector3.UP * (1.27 - t * 0.5)).normalized()
 				crown.set_normal(normal)
 				crown.set_color(Color(0.72, 0.89, 0.91) * (shade * (0.64 + t * 0.54)))
-				crown.set_uv(Vector2(uv.x, t))
+				crown.set_uv(Vector2(u, t))
 				crown.add_vertex(v + side)
 
 

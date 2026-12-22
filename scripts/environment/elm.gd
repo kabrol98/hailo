@@ -38,19 +38,19 @@ func _elm(form: int) -> ArrayMesh:
 		var a := i*2.39996 + form
 		var d := Vector3(sin(a),0,cos(a))
 		var side := d.cross(Vector3.UP)
-		var spread := rng.randf_range(2.69,4.08) * (0.842 if form==1 else 1.0)
+		var spread := rng.randf_range(2.22,3.15) * (0.842 if form==1 else 1.0)
 		var foot := bend - Vector3.UP * rng.randf_range(0,0.73)
 		var elbow := foot + d * 1.234 + Vector3.UP * rng.randf_range(1.468,2.232)
-		var wrist := elbow + d*(spread-1.296) + Vector3.UP * rng.randf_range(1.71,3.287) + side*0.574
-		var tip := wrist + d*0.476 + Vector3.UP*rng.randf_range(1.05,2.461)
-		var split := wrist + side*rng.randf_range(-2.016,-1.525) + Vector3.UP*0.22
+		var wrist := elbow + d*(spread-1.296) + Vector3.UP * rng.randf_range(1.71,3.287) + side*0.48
+		var tip := wrist + d*0.321 + Vector3.UP*rng.randf_range(1.05,2.461)
+		var split := wrist + side*rng.randf_range(-1.62,-1.24) + Vector3.UP*0.22
 		if i == 0:
 			wrist = bend + Vector3.UP*5.212
 			tip = wrist+Vector3.UP*2.625+d*0.891
 		_limb([_ring(foot,0.354),_ring(elbow,0.263),_ring(wrist,0.121),_ring(tip,0.057)],9)
 		_limb([_ring(elbow.lerp(wrist,0.436),0.149),_ring(split,0.042)],6)
-		_parasol(tip, form)
-		_parasol(split, form)
+		_parasol(tip, form, 0.82)
+		_parasol(split, form, 0.82)
 	var mesh := _commit(timber,wood)
 	_commit(crown,leaves,mesh)
 	mesh.resource_name = "Pollard"

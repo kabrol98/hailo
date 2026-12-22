@@ -49,9 +49,10 @@ var nav_y := Vector2(-2.0, 12.0)
 ## the camera culls what it can't see. 0 (wave levels) keeps one terrain mesh
 ## and one MultiMesh per call.
 var chunk_size := 0.0
-## A wave level can split its dense vegetation into cullable cells without
-## also enabling campaign terrain chunks, lighting ranges or navigation.
-var vegetation_cell := 0.0
+## Optional cell size in metres while flushing a group of MultiMeshes.
+## Keep shadow bounds local without changing the campaign's terrain cells,
+## light ranges, visibility dependencies or navigation.
+var batch_cell := 0.0
 ## [[MultiMesh, instance count], ...] made by the last _multimesh() call (one
 ## per cell when chunked).
 var last_mms: Array = []
@@ -960,7 +961,7 @@ func _comms_desk(x: float, z: float, screen: Material) -> void:
 
 func _multimesh(mesh: Mesh, mat: Material, transforms: Array, colors: Array = [], shadows := true, layer := 1, proxy: Mesh = null) -> MultiMesh:
 	last_mms = []
-	var cell_size := maxf(chunk_size, vegetation_cell)
+	var cell_size := batch_cell if batch_cell > 0.0 else chunk_size
 	if cell_size <= 0.0:
 		return _multimesh_one(mesh, mat, transforms, colors, shadows, layer, proxy)
 	# one MultiMesh per cell, so the camera culls the cells it can't see
