@@ -2,6 +2,7 @@ shader_type spatial;
 uniform sampler2D cuticle : repeat_enable, filter_linear_mipmap_anisotropic;
 
 uniform sampler2D lenses : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform vec3 seam_color = vec3(0.86,0.025,0.527);
 varying float phase;
 
 void vertex() {
@@ -32,6 +33,6 @@ void fragment() {
 	slope = mix(slope+(cells.rg-0.5)*0.394,(cells.rg-0.5)*0.819 + slope*0.321,exposed);
 	NORMAL_MAP = vec3(0.5+slope*0.5,1.0);
 	NORMAL_MAP_DEPTH = 0.936-exposed*0.418;
-	vec3 light = mix(vec3(0.86,0.025,0.527),vec3(1.0,0.294,0.515),depth*exposed);
+	vec3 light = mix(seam_color,vec3(1.0,0.294,0.515),depth*exposed);
 	EMISSION = light * COLOR.b * (0.264 + 0.223*beating + depth*0.844) * pigment + vec3(0.038,0.024,0.046)*wax*COLOR.r + vec3(0.883,0.438,0.231)*exposed*cells.a;
 }
