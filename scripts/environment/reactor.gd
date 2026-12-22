@@ -41,7 +41,7 @@ func heart() -> ArrayMesh:
 			row.append([p*size, Vector2(u,v), Color(1,exposed,vein)])
 		rows.append(row)
 	_sweep(rows)
-	return _finish()
+	return _finish("ReactorHeart")
 
 
 # A seam of lights down the rings' sides, with a flange at each coupling.
@@ -66,4 +66,4 @@ func ring() -> ArrayMesh:
 			row.append([p,Vector2(u, v*10.0), Color(0.681+0.253*collar,0,led,0.623*collar+0.17*absf(face))])
 		rows.append(row)
 	_sweep(rows,true)
-	return _finish()
+	return _finish("ReactorBraid")

@@ -16,30 +16,60 @@ static func skin() -> ShaderMaterial:
 
 # A row is a complete cross section, duplicated at the UV seam. Differentiate
 # along the two actual curves to keep light moving smoothly over a hooked tip.
-func _sweep(rows: Array, closed := false) -> void:
+# Both index buffers share the same vertices. Retain the end sections and
+# seam at every distance, especially on open-ended tubes and small claws.
+var offset := 0
+var faces := PackedInt32Array()
+var distant := PackedInt32Array()
+
+
+func _sweep(rows: Array, closed := false, keep_profile := false) -> void:
 	var n: int = rows[0].size() - 1
+	var last := rows.size() - 1
 	for j in rows.size():
 		var below: Array = rows[-2 if closed and j == 0 else maxi(j - 1, 0)]
-		var above: Array = rows[1 if closed and j == rows.size()-1 else mini(j + 1, rows.size() - 1)]
+		var above: Array = rows[1 if closed and j == last else mini(j + 1, last)]
 		var r: Array = rows[j]
 		for i in n + 1:
 			var du: Vector3 = r[(i + 1) % n][0] - r[posmod(i - 1, n)][0]
 			var dv: Vector3 = above[i][0] - below[i][0]
-			var normal := dv.cross(du).normalized()
-			r[i].append(normal)
-			r[i].append(Plane(du.normalized(), -1.0))
-			if j > 0 and i > 0:
-				for pt in [below[i-1], below[i], r[i-1], r[i-1], below[i], r[i]]:
-					st.set_uv(pt[1])
-					st.set_color(pt[2])
-					st.set_normal(pt[3])
-					st.set_tangent(pt[4])
-					st.add_vertex(pt[0])
+			st.set_uv(r[i][1])
+			st.set_color(r[i][2])
+			st.set_normal(dv.cross(du).normalized())
+			st.set_tangent(Plane(du.normalized(), -1.0))
+			st.add_vertex(r[i][0])
+	_indices(faces, n, last, 1, 1)
+	# Keep the emissive groove on the aperture. Along its circumference
+	# we can halve the count, just as along the longer spines.
+	_indices(distant, n, last, 1 if closed or keep_profile else 2, 2 if last > 14 else 1)
+	offset += (n+1) * (last+1)
 
 
-func _finish() -> ArrayMesh:
-	st.index()
-	return st.commit()
+func _indices(out: PackedInt32Array, n: int, last: int, across: int, along: int) -> void:
+	var stride := n + 1
+	for j in range(0, last, along):
+		var delta := mini(along, last - j) * stride
+		for i in range(0, n, across):
+			var a := offset + j * stride + i
+			var b := a + mini(across, n - i)
+			out.append(a)
+			out.append(b)
+			out.append(a + delta)
+			out.append(a + delta)
+			out.append(b)
+			out.append(b + delta)
+
+
+func _finish(kind: String) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	mesh.resource_name = kind
+	var arrays := st.commit_to_arrays()
+	arrays[Mesh.ARRAY_INDEX] = faces
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {0.061: distant})
+	offset = 0
+	faces = PackedInt32Array()
+	distant = PackedInt32Array()
+	return mesh
 
 
 # Broad at the base of the sac. The rim parts to reveal the glowing lobes,
@@ -72,7 +102,7 @@ func pod(juvenile := false, mature := false) -> ArrayMesh:
 			_bract(l, count, false, 1.219 if mature else 0.0)
 			if mature:
 				_bract(l, count, true, 1.076)
-	return _finish()
+	return _finish("BroodPod")
 
 
 func _sepal(l: int, count: int, juvenile: bool) -> void:
@@ -111,7 +141,8 @@ func _sepal(l: int, count: int, juvenile: bool) -> void:
 			var light := lip*(0.215+0.371*lift)
 			row.append([p, Vector2(u, (v.x+1.4)*0.687), Color(ao, 0, light, keel*0.692 + lip*0.374)])
 		rows.append(row)
-	_sweep(rows)
+	# The young leaves already have the minimum profile for a hooked edge.
+	_sweep(rows, false, juvenile)
 
 
 # Paired lips and leg-like flanges disappear into the deck. Their outside
@@ -197,7 +228,7 @@ func spine(reactor: bool) -> ArrayMesh:
 		var out := axis.cross(Vector3.BACK)
 		var w := lerpf(0.636, 0.39, f) if reactor else lerpf(0.477, 0.21, f)
 		_barb(p, axis, out, w)
-	return _finish()
+	return _finish("ReactorClaw" if reactor else "NestSpine")
 
 
 func _barb(p: Vector3, axis: Vector3, out: Vector3, w: float) -> void:
@@ -254,7 +285,7 @@ func pylon() -> ArrayMesh:
 				row.append([pos,Vector2(u,t*1.64),Color(0.615+x*0.268,0,0.213*absf(x),0.17+t*0.678)])
 			rows.append(row)
 		_sweep(rows)
-	return _finish()
+	return _finish("Pylon")
 
 
 # Linked vertebrae for overhead ribs and the side frames. Flared shoulders
@@ -285,7 +316,7 @@ func rib() -> ArrayMesh:
 			row.append([pos,Vector2(u*2,v.x+0.543),Color(0.364+shaft*0.411+0.18*lobe,0,light,wear)])
 		rows.append(row)
 	_sweep(rows)
-	return _finish()
+	return _finish("Rib")
 
 
 # A split lip where the spawn tunnels rupture the hull. The lit ridge
@@ -326,7 +357,7 @@ func aperture() -> ArrayMesh:
 	# Their peaks face the room. Keep the luminous inside uninterrupted.
 	for j in 21:
 		_collar(j)
-	return _finish()
+	return _finish("Aperture")
 
 
 func _collar(index: int) -> void:
@@ -406,7 +437,7 @@ func nodule(young: bool) -> ArrayMesh:
 			row.append([p, Vector2(u*(1.0 if young else 3.0), j*0.167), col])
 		rows.append(row)
 	_sweep(rows)
-	return _finish()
+	return _finish("Blister" if young else "Nodule")
 
 
 # Narrow translucent barbs. Keep the old cones' unit lengths and hinge
@@ -427,4 +458,4 @@ func quill() -> ArrayMesh:
 			row.append([p, Vector2(u, t*1.71), col])
 		rows.append(row)
 	_sweep(rows)
-	return _finish()
+	return _finish("Quill")
