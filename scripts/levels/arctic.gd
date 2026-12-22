@@ -678,8 +678,10 @@ func _depot(c := DEPOT) -> void:
 	_box(Vector3(2.6, 2.8, 0.15), hut + Vector3(0, 1.4, 6.06), mats.blue, Vector3.ZERO, false)
 	_light(hut + Vector3(0, 3.4, 6.4), Color(1.0, 0.82, 0.6), 1.2, 9.0)
 	# horizontal tanks on cradles
+	var tanks: Array[Vector3] = []
 	for i in 2:
 		var tp := c + Vector3(-5.0, 0, 4.0 + i * 3.4)
+		tanks.append(tp)
 		_cyl(1.2, 6.5, tp + Vector3.UP * 1.65, mats.white, true, Vector3(0, 0, PI / 2))
 		for x in [-2.0, 2.0]:
 			_box(Vector3(0.4, 0.6, 2.0), tp + Vector3(x, 0.3, 0), mats.metal_dark, Vector3.ZERO, false)
@@ -689,6 +691,7 @@ func _depot(c := DEPOT) -> void:
 	_cyl(2.8, 5.0, vt + Vector3.UP * 2.5, mats.white)
 	_deco_mesh(m_cyl, mats.metal_dark, vt + Vector3.UP * 5.05, Vector3(2.85, 0.15, 2.85), Vector3.ZERO, null, false)
 	_deco_mesh(m_cyl, mats.flag, vt + Vector3.UP * 3.6, Vector3(2.83, 0.45, 2.83), Vector3.ZERO, null, false)
+	PolarKit.new().depot(deco, hut, tanks, vt)
 	# pipeline running in towards the station
 	for k in 6:
 		var a := c + Vector3(-8.0 - k * 2.5, 0, 2.0 - k * 0.6)

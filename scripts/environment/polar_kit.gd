@@ -215,3 +215,81 @@ func snowcat(parent: Node3D, wrecked: bool) -> void:
 	var trim := MeshInstance3D.new()
 	trim.mesh = _finish()
 	parent.add_child(trim)
+
+
+# Service ribs follow the six exposed facets of the Quonset roof. Recessed
+# handles, fuel manifolds and cap plates share a single mesh for the depot.
+func depot(parent: Node, hut: Vector3, tanks: Array[Vector3], silo: Vector3) -> void:
+	for k in 6:
+		var turn := Basis(Vector3.BACK, (k-2.5)*PI/6)
+		frame = Transform3D(turn, hut + turn.y*(4.4*cos(PI/12)))
+		for j in 5:
+			_plate(Vector3(0, 0.012, (j-2)*2.966-0.113), Vector3(2.35, 0.17, 0.226), STEEL, 0, 0, true)
+			_plate(Vector3(0, 0.094, (j-2)*2.966-0.077), Vector3(2.33, 0.041, 0.154), SNOW if k in [2,3] else EDGE)
+		for s: float in [-1,1]:
+			_plate(Vector3(0, -0.068, 6*s-0.137), Vector3(2.32, 0.295, 0.274), RUST, 0, 0, true)
+	for s: float in [-1, 1]:
+		var face := Basis(Vector3.UP, PI if s < 0 else 0.0)
+		frame = Transform3D(face, hut + face.z*6.05)
+		for side: float in [-1, 1]:
+			_plate(Vector3(side*1.439, 1.433, 0), Vector3(0.281, 2.877, 0.185), STEEL, 0.071)
+			_plate(Vector3(side*1.432, 0.493, 0.185), Vector3(0.207, 0.877, 0.036), ORANGE)
+			_plate(Vector3(side*2.434, 1.412, 0), Vector3(1.008, 1.233, 0.096), STEEL, 0.095)
+			_plate(Vector3(side*2.434, 1.412, 0.096), Vector3(0.913, 1.132, 0.023), SEAL, 0.056)
+			for slat in 6:
+				_plate(Vector3(side*2.434, 1.019+slat*0.156, 0.119), Vector3(0.881, 0.078, 0.112), EDGE)
+		_plate(Vector3(0, 3.084, 0), Vector3(3.716, 0.644, 0.2), STEEL, 0.109)
+		_plate(Vector3(0, 3.084, 0.2), Vector3(3.59, 0.547, 0.049), RUST, 0.083)
+		_stencil(parent, Vector3(0, 3.107, 0.257), "POLAR   /   FUEL", 0.291)
+		_plate(Vector3(0, 2.792, 0.21), Vector3(2.662, 0.039, 0.058), WARM if s > 0 else EDGE)
+		_plate(Vector3(0, 1.367, 0.082), Vector3(2.588, 2.745, 0.047), SEAL)
+		for k in 9:
+			_plate(Vector3(0, 0.148+k*0.296, 0.129), Vector3(2.491, 0.263, 0.039), STEEL, 0.019)
+			_plate(Vector3(0, 0.197+k*0.296, 0.168), Vector3(2.441, 0.04, 0.021), EDGE)
+	for i in tanks.size():
+		_pressure_tank(parent, tanks[i], i)
+	_storage(parent, silo)
+	var trim := MeshInstance3D.new()
+	trim.name = "FuelDepot"
+	trim.mesh = _finish()
+	parent.add_child(trim)
+
+
+func _pressure_tank(parent: Node, base: Vector3, index: int) -> void:
+	var center := base + Vector3.UP*1.65
+	for s: float in [-1, 1]:
+		for j in 12:
+			var angle := (j+0.5)*PI/6
+			var face := Basis(Vector3.RIGHT, angle)
+			frame = Transform3D(face, center + face.z*(1.2*cos(PI/12)))
+			_plate(Vector3(s*2.037, 0, -0.01), Vector3(0.181, 0.659, 0.079), STEEL, 0, 0, true)
+			_plate(Vector3(s*2.037, 0, 0.069), Vector3(0.052, 0.673, 0.021), EDGE)
+			_plate(Vector3(s*3.151, 0, -0.026), Vector3(0.224, 0.661, 0.123), RUST, 0, 0, true)
+		var turn := Basis(Vector3.UP, s*PI/2)
+		frame = Transform3D(turn, center + turn.z*3.25)
+		_plate(Vector3.ZERO, Vector3(1.974, 1.974, 0.06), STEEL, 0.559)
+		_plate(Vector3(0, 0, 0.06), Vector3(1.794, 1.794, 0.054), SNOW, 0.526)
+		_plate(Vector3(0, -0.131, 0.114), Vector3(1.032, 1.032, 0.066), SEAL, 0.31)
+		_plate(Vector3(0, -0.131, 0.18), Vector3(0.71, 0.71, 0.094), EDGE, 0.208)
+		_plate(Vector3(0, -0.131, 0.274), Vector3(0.6, 0.6, 0.029), RUST, 0.188)
+		_plate(Vector3(0, -0.131, 0.303), Vector3(0.426, 0.1, 0.058), STEEL, 0.04, index*1.293)
+		for j in 8:
+			var a := j*PI/4
+			_plate(Vector3(0.431*cos(a), -0.131+0.431*sin(a), 0.18), Vector3(0.074, 0.074, 0.035), EDGE, 0.021)
+		_plate(Vector3(0, 0.614, 0.114), Vector3(0.963, 0.323, 0.037), RUST, 0.04)
+		_stencil(parent, Vector3(0, 0.629, 0.157), "P " + str(index+1), 0.211)
+
+
+func _storage(parent: Node, center: Vector3) -> void:
+	for j in 12:
+		var turn := Basis(Vector3.UP, (j+0.5)*PI/6)
+		frame = Transform3D(turn, center + turn.z*2.8*cos(PI/12))
+		for y: float in [0.159, 1.977, 4.816]:
+			_plate(Vector3(0, y, -0.019), Vector3(1.506, 0.135, 0.119), STEEL, 0, 0, true)
+			_plate(Vector3(0, y+0.041, 0.1), Vector3(1.522, 0.059, 0.034), EDGE)
+		_plate(Vector3(0, 2.476, 0), Vector3(0.064, 4.603, 0.041), EDGE)
+		if j % 3 == 0:
+			_plate(Vector3(0, 2.742, 0.039), Vector3(1.243, 0.973, 0.043), RUST, 0.084)
+			_stencil(parent, Vector3(0, 2.752, 0.088), "03", 0.642)
+			for k in 4:
+				_plate(Vector3(0, 0.716+k*0.174, 0.04), Vector3(0.681, 0.081, 0.04), STEEL)
