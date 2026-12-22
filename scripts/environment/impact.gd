@@ -40,8 +40,11 @@ func seed_case() -> ArrayMesh:
 func harpoon(length: float, base_radius: float) -> ArrayMesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rows := []
-	for j in 65:
-		var t := j / 64.0
+	# The pointed end disappears into the building. Round the broad
+	# end back into the seed on the opposite side of the first ridge.
+	for j in range(-8,65):
+		var t := maxi(j,0) / 64.0
+		var socket := mini(0,j) * (PI/16.04)
 		var ring := pow(0.5 + 0.5*sin(54*t),3)
 		var r := base_radius*pow(1.002-t,0.84)
 		var row := []
@@ -52,12 +55,12 @@ func harpoon(length: float, base_radius: float) -> ArrayMesh:
 			var slit := pow(0.5 + 0.5*cos(a*4.0),5)
 			var lip := pow(0.5 + 0.5*cos(a*4.0+1.573),4)
 			var vane := pow(0.5 + 0.5*cos(a*4.0-2.9),6)
-			var extent := r*(0.889+0.221*lip-0.142*slit+0.281*vane+0.108*ring)
-			var y := (t-0.5)*length + r*(0.27*lip-0.33*vane)
+			var extent := r*cos(socket)*(0.889+0.221*lip-0.142*slit+0.281*vane+0.108*ring)
+			var y := (t-0.5)*length + r*((0.27*lip-0.33*vane)*cos(socket) + 1.211*sin(socket))
 			var point := Vector3(cos(b)*extent,y,sin(b)*extent)
-			var light := 0.087+slit*(0.64+0.361*ring)+vane*ring*0.273
+			var light := 0.064+slit*(0.54+0.43*ring)+vane*ring*0.216
 			var col := Color(0.664+0.287*lip, slit*0.742,light,0.347*lip+0.221*ring+0.292*vane)
-			row.append([point,Vector2(u*5.0,t*length*0.538),col])
+			row.append([point,Vector2(u*5.0,(t*length+socket*base_radius)*0.538),col])
 		rows.append(row)
 	_sweep(rows)
 	return _finish("Harpoon")

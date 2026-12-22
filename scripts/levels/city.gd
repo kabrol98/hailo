@@ -1535,8 +1535,11 @@ func _crash(o := Vector3.ZERO) -> void:
 		var a := TAU * k / 7.0
 		var dir := Vector3(0, sin(a), cos(a))
 		var fp := hit + Vector3.LEFT*0.378 + dir*0.628
-		var fe := hit + Vector3.LEFT*0.196 + dir*(2.0+rng.randf_range(2.5,5.0))
-		_batch(tooth,rind,_rod_xf(fp,fe,0.376),Color.WHITE,false)
+		var fe := hit + Vector3.RIGHT*0.291 + dir*(1.47+rng.randf_range(2.5,5.0))
+		var side := Vector3.RIGHT.cross(dir)
+		_batch(tooth,rind,_rod_xf(fp,fe,0.389),Color.WHITE,false)
+		var spur := fp.lerp(fe,0.397)
+		_batch(tooth,rind,_rod_xf(spur,fe+side*1.17-dir*0.643,0.216),Color.WHITE,false)
 	var spine_body := StaticBody3D.new()
 	var scs := CollisionShape3D.new()
 	var scap := CapsuleShape3D.new()
