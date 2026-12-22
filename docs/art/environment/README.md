@@ -1,5 +1,8 @@
 # Verdant Hold environment studies
 
+See [the M4 Pro measurements](MEASUREMENTS.md) for the matched frame times,
+trade-offs and commands to reproduce the comparison.
+
 ## Jungle Outpost
 
 The hero tree is the low-forked floodplain fig at the bend in the western

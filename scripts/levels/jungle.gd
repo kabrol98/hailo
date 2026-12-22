@@ -523,8 +523,8 @@ func _border_jungle() -> void:
 					near_spawn = true
 			var br := rng.randf_range(1.8, 3.4) * (0.5 if near_spawn else 1.0)
 			var form := rng.randi() % 3
-			var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(br, br * rng.randf_range(0.6, 1.0), br))
-			var xf := Transform3D(basis, Vector3(p.x, height_at(p.x, p.y), p.y))
+			var shrub_basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(br, br * rng.randf_range(0.6, 1.0), br))
+			var xf := Transform3D(shrub_basis, Vector3(p.x, height_at(p.x, p.y), p.y))
 			if plant_pass:
 				if form == 0:
 					site.collect("Plant_1_Big", xf.scaled_local(Vector3.ONE * 0.72), "plant")
@@ -558,8 +558,8 @@ func _grass() -> void:
 		if _mask_at(wet_mask, p.x, p.y) > 0.75:
 			continue
 		var s := rng.randf_range(0.6, 1.6) * (1.0 - path * 0.4)
-		var basis := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.25, 0.25))
-		tufts.append(Transform3D(basis.scaled(Vector3(s, s, s)), Vector3(p.x, height_at(p.x, p.y) + 0.25 * s, p.y)))
+		var tuft_basis := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.25, 0.25))
+		tufts.append(Transform3D(tuft_basis.scaled(Vector3(s, s, s)), Vector3(p.x, height_at(p.x, p.y) + 0.25 * s, p.y)))
 		cols.append(Color(0.14, 0.3, 0.07).lerp(Color(0.4, 0.43, 0.14), rng.randf()))
 	grass_total = tufts.size()
 	grass_mm = _multimesh(blade, mats.sedge if plant_pass else mats.grass, tufts, cols, false, 2)
