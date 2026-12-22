@@ -260,6 +260,14 @@ after level construction. A missing pigment or pulse choice can change
 which enemies arrive first, even when every site and collider matches.
 Run the project's level, navigation, campaign and bot tests as well.
 
+There is one intentional difference in these hashes when comparing the
+complete branch to the original game. In the Desert campaign the three
+Spire plinths each had two isolated walkable triangles on top. A trooper
+standing there could strafe for thirty seconds without getting back to
+the mesa. The navigation bake omits those six triangles on each map.
+The slab colliders and guard posts stay in place. Run `desertsystems`
+to check the return path from each plinth on both maps.
+
 ## Check downhill tree bases
 
 [roots.gd](roots.gd) reads the transforms the renderer received. Use the

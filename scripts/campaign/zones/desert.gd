@@ -51,6 +51,7 @@ const RAMP_DIR := Vector2(-0.97, 0.243)
 const RAMP_LEN := 30.0
 const RAMP_HW := 6.0
 const PYLON_R := 13.0
+const PYLON_BASE := Vector3(2.4, 0.9, 2.4)
 ## Sabotage: the spire's root conduits west of the mesa, and the hatchery
 ## that feeds the dropship hive.
 const SAB_ROOTS := Vector3(68, 0, -176)
@@ -363,7 +364,7 @@ func _spire_mesa() -> void:
 	_occupy(Vector2(c.x, c.z), Vector2(MESA_R + 4.0, MESA_R + 4.0))
 	_cyl(3.4, 1.4, c + Vector3.UP * 0.5, mats.rock)
 	for p in pylons():
-		_box(Vector3(2.4, 0.9, 2.4), Vector3(p.x, MESA_H + 0.3, p.z), mats.stone)
+		_box(PYLON_BASE, Vector3(p.x, MESA_H + 0.3, p.z), mats.stone)
 	# cover: low slabs between the ramp and the spire, and round the rim
 	for k in 7:
 		var a := atan2(RAMP_DIR.y, RAMP_DIR.x) + (k - 3) * 0.55 + ar.randf_range(-0.1, 0.1)
@@ -383,6 +384,17 @@ func _spire_mesa() -> void:
 			_deco_mesh(m_cone, skin, base + Vector3(ar.randf_range(-0.8, 0.8), hgt * 0.45, ar.randf_range(-0.8, 0.8)),
 				Vector3(0.3, hgt, 0.3), Vector3(ar.randf_range(-0.3, 0.3), 0, ar.randf_range(-0.3, 0.3)), null, false)
 	_ammo_cache("human", spire_cache(), 0.4)
+
+
+## The three plinth tops bake as isolated islands. A trooper on one
+## strafes from edge to edge without ever getting a path back down.
+## Keep the solid slab but exclude its top from both navigation maps.
+func _extend_nav_source(src: NavigationMeshSourceGeometryData3D) -> void:
+	var dx := Vector3.RIGHT * (PYLON_BASE.x * 0.5)
+	var dz := Vector3.BACK * (PYLON_BASE.z * 0.5)
+	for p: Vector3 in pylons():
+		var corners := PackedVector3Array([p - dx - dz, p + dx - dz, p + dx + dz, p - dx + dz])
+		src.add_projected_obstruction(corners, MESA_H + 0.5, 1.0, true)
 
 
 ## The human ammo cache on the Spire's mesa, by the top of the ramp.

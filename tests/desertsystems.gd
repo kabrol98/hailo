@@ -102,6 +102,7 @@ func _run() -> void:
 		main.test_finished(fails)
 		return
 	_garrison()
+	_pylon_routes()
 	await _sandstorm()
 	await _reveal()
 	await _sabotage_reset()
@@ -112,6 +113,20 @@ func _run() -> void:
 	_capstone()
 	print("DESERTSYSTEMS DONE: %d failure(s)" % fails)
 	main.test_finished(fails)
+
+
+## A trooper knocked onto a pylon base must be able to leave it. Testing
+## the approach alone misses the disconnected patch on top of the slab.
+func _pylon_routes() -> void:
+	var posts: Array = arena.pylons()
+	var approach: Vector3 = arena.pois().apex
+	for m in arena.nav_maps:
+		var goal := NavigationServer3D.map_get_closest_point(m.map, approach)
+		for i in posts.size():
+			var top: Vector3 = posts[i] + Vector3.UP * (arena.MESA_H + 0.75)
+			var path := NavigationServer3D.map_get_path(m.map, top, goal, true)
+			_check("r %.2f can leave pylon %d for the mesa" % [m.mesh.agent_radius, i],
+				not path.is_empty() and path[-1].distance_to(goal) < 0.5)
 
 
 ## Probe the actual guards without advancing a frame or touching a save.
