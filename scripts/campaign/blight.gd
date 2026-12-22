@@ -196,7 +196,11 @@ func _veins(pk: Dictionary, near: Vector3, rng: RandomNumberGenerator) -> void:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	var mat := ShaderMaterial.new()
-	mat.shader = Shaders._shader("blight", FILAMENT)
+	if arena.biome == "ship":
+		mat.shader = preload("res://scripts/environment/ichor.gdshader")
+		mat.set_shader_parameter("cells", load("res://assets/environment/froth.png"))
+	else:
+		mat.shader = Shaders._shader("blight", FILAMENT)
 	mat.set_shader_parameter("tint", VEIN_COL)
 	var mi := MeshInstance3D.new()
 	mi.name = "Blight_" + str(pk.id)
