@@ -46,7 +46,7 @@ const BOT_REACH := 35.0
 
 var campaign: Node
 var arena: Node
-## [{at (ground at the centre), r, top}]
+## [{at (ground at the centre), r, top, surface}]
 var pools: Array = []
 ## id -> {spec, open: bool, pylons: [Pylon], beams: [Node3D], links: [], sealed: bool}
 var gates := {}
@@ -137,31 +137,43 @@ func _physics_process(delta: float) -> void:
 	_in_acid = now
 
 
+# A disk at the centre elevation can vanish beneath a bank well inside
+# the burn radius. A film above the same terrain triangles covers the entire
+# dip. UV.y allows the shader to clip steep faces above the damage ceiling.
+func _acid_film(pt: Dictionary) -> ArrayMesh:
+	var at: Vector3 = pt.at
+	var r: float = pt.r
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for z in range(floori(at.z-r), ceili(at.z+r)):
+		for x in range(floori(at.x-r), ceili(at.x+r)):
+			for d: Vector2i in [Vector2i.ZERO, Vector2i.RIGHT, Vector2i.DOWN,
+					Vector2i.RIGHT, Vector2i.ONE, Vector2i.DOWN]:
+				var h: float = arena.height_at(x+d.x, z+d.y)
+				var liquid := clampf(at.y + 0.15 - h, 0.022, 0.15)
+				st.set_uv(Vector2(liquid, h - float(pt.top)))
+				st.add_vertex(Vector3(x+d.x, h+liquid, z+d.y) - at)
+	st.index()
+	st.generate_normals()
+	return st.commit()
+
+
 func _draw_acid(pt: Dictionary) -> void:
 	var r: float = pt.r
 	var at: Vector3 = pt.at
-	var mat := StandardMaterial3D.new()
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = Color(0.16, 0.3, 0.03, 0.9)
-	mat.emission_enabled = true
-	mat.emission = ACID_COL
-	mat.emission_energy_multiplier = 0.3
-	mat.roughness = 0.05
-	mat.metallic_specular = 0.8
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://scripts/environment/acid.gdshader")
+	mat.set_shader_parameter("tint", ACID_COL)
+	mat.set_shader_parameter("radius", r)
+	mat.set_shader_parameter("froth", load("res://assets/environment/froth.png"))
 	var mi := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = r
-	cm.bottom_radius = r
-	cm.height = 0.06
-	cm.radial_segments = 32
-	cm.rings = 1
-	mi.mesh = cm
+	mi.mesh = _acid_film(pt)
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.name = "Acid"
 	add_child(mi)
-	# sits in the zone's dip, just over its deepest point and under the rim
-	mi.global_position = Vector3(at.x, at.y + 0.12, at.z)
+	mi.global_position = at
+	pt.surface = mi
 	var b := CPUParticles3D.new()
 	b.name = "AcidBubbles"
 	b.amount = clampi(int(r * 2.0), 8, 24)

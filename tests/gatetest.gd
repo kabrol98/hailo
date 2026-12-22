@@ -203,7 +203,27 @@ func _loaded() -> void:
 	await _secs(0.2)
 
 
+func _acid_surface(pt: Dictionary) -> bool:
+	var film: MeshInstance3D = pt.surface
+	var mat: ShaderMaterial = film.material_override
+	if film.global_position != pt.at or float(mat.get_shader_parameter("radius")) != pt.r:
+		return false
+	var arrays := film.mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var footprint := Rect2(Vector2.ZERO, Vector2.ZERO)
+	for i in vertices.size():
+		var p: Vector3 = vertices[i] + film.global_position
+		var h: float = arena.height_at(p.x, p.z)
+		if p.y <= h or absf(h - float(pt.top) - uv[i].y) > 0.002:
+			return false
+		footprint = footprint.expand(Vector2(vertices[i].x, vertices[i].z))
+	var r: float = pt.r
+	return footprint.encloses(Rect2(-r, -r, 2.0*r, 2.0*r))
+
+
 func _acid() -> void:
+	_check("acid reaches the burn radius on slopes and clips at the ceiling", mem.pools.all(_acid_surface))
 	var pool: Dictionary = mem.pools[2]
 	var at: Vector3 = pool.at
 	player.godmode = false

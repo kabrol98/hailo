@@ -17,7 +17,7 @@ func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(MASTER))
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIR))
 	var args := OS.get_cmdline_user_args()
-	for key in ["bark", "silt", "blade", "spray", "sand", "strata", "snow", "brine", "fir", "binder", "spall", "signs", "scutes", "cuticle"]:
+	for key in ["bark", "silt", "blade", "spray", "sand", "strata", "snow", "brine", "fir", "binder", "spall", "signs", "scutes", "cuticle", "froth"]:
 		if not args.is_empty() and not args.has(key):
 			continue
 		rng.seed = 71485 + key.hash()
@@ -38,6 +38,7 @@ func _initialize() -> void:
 			"spall": _spall()
 			"scutes": _scutes()
 			"cuticle": _cuticle()
+			"froth": _froth()
 			"signs":
 				var signs := preload("res://tools/environment/lettering.gd").new().build()
 				_save(signs.save_png(DIR + "signs.png"))
@@ -412,6 +413,46 @@ func _cuticle() -> void:
 			height[k] = a*1.573 + b*0.892 + rib*0.324 + grain*0.141 + noise*0.09 - hollow*1.221 + welt*0.175
 			tone[k] = 0.406 + a*0.37 + b*0.314 + rib*0.061 + grain*0.033 + noise*0.072 - hollow*0.23
 			mask[k] = clampf(0.359 + grain*0.244 + b*0.46 + welt*0.351 - hollow,0.0,1.0)
+
+
+# Lenses in the viscous liquid near the heart. The smallest ones grow in
+# strings along the surface currents that bring the larger bubbles together.
+func _froth() -> void:
+	var flow := _noise(0.008)
+	var rill := _noise(0.032)
+	var foam := _noise(0.103,3)
+	for y in N:
+		for x in N:
+			var k := y*N+x
+			var a := flow.get_pixel(x,y).r-0.5
+			var b := rill.get_pixel(x,y).r-0.5
+			var c := foam.get_pixel(x,y).r-0.5
+			var r := 1.0-smoothstep(0.009,0.061,absf(a+0.051*b))
+			height[k] = a*6.53 + b*2.38 + c*0.44 + r*0.866
+			tone[k] = 0.365 + a*0.539 + b*0.284 + r*0.118 + c*0.083
+			mask[k] = r*smoothstep(-0.042,0.35,b+0.518*c)*0.58
+	for i in 234:
+		var p := Vector2(rng.randf(), rng.randf()) * N
+		var heading := rng.randf()*TAU
+		var r := rng.randf_range(3,10)
+		if i < 67:
+			r *= 2.207
+		for j in rng.randi_range(4,23):
+			for y in range(-ceili(r),ceili(r)+1):
+				for x in range(-ceili(r),ceili(r)+1):
+					var q := p.floor()+Vector2(x,y)
+					var d := (q-p).length()/r
+					if d > 1.0:
+						continue
+					var k := (int(q.y) & LAST) * N + (int(q.x) & LAST)
+					var lip := smoothstep(0.49,0.81,d)*(1.0-smoothstep(0.81,1.0,d))
+					height[k] += minf(4.0,r*0.371)*(1.0-d*d)-0.251*lip
+					mask[k] = maxf(mask[k],0.871*lip+0.281*(1.0-d*d))
+					tone[k] += lip*0.312-0.151*(1.0-d*d)
+			heading += rng.randf_range(-0.431,0.536)
+			var next := maxf(1.67, r*rng.randf_range(0.468,1.103))
+			p += Vector2.from_angle(heading)*(r+next)*1.078
+			r = next
 
 
 func _bake(key: String) -> void:
