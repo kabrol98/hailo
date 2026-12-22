@@ -4,7 +4,7 @@ extends RefCounted
 const Drift = preload("res://scripts/environment/drift.gd")
 const Grove = preload("res://scripts/environment/grove.gd")
 const Shaders = preload("res://scripts/shaders.gd")
-const PIXELS_PER_M := 4
+const PIXELS_PER_M := Drift.PIXELS_PER_M
 const WATER_Y := -0.34
 var soil: ShaderMaterial
 var trees := [[], [], []]
@@ -34,36 +34,26 @@ func contacts(arena: Node, trails: Array) -> void:
 	var size := int(arena.grid_half) * 2 * PIXELS_PER_M
 	var site := Image.create(size, size, false, Image.FORMAT_RG8)
 	for pos: Vector2 in arena.tree_spots:
-		_stamp(site, pos, 2.24)
+		Drift.stamp(site, pos, 2.24)
 	for form in Grove.FORMS:
 		for i in Grove.BUTTRESSES:
 			var toe := Grove.foot_at(Grove.root_angle(i, form), form)
 			for xf: Transform3D in trees[form]:
 				var tip := xf * toe
 				var joint := xf * (toe * 0.74)
-				_stamp(site, Vector2(joint.x, joint.z), 0.61, 0.83)
-				_stamp(site, Vector2(tip.x, tip.z), 0.43, 0.66)
+				Drift.stamp(site, Vector2(joint.x, joint.z), 0.61, 0.83)
+				Drift.stamp(site, Vector2(tip.x, tip.z), 0.43, 0.66)
 	for rock: Vector3 in stones:
-		_stamp(site, Vector2(rock.x, rock.y), rock.z * 1.42)
+		Drift.stamp(site, Vector2(rock.x, rock.y), rock.z * 1.42)
 	for i in 35:
 		var x := i * 0.48 - 8.16
 		if absf(x) > 1.55:
-			_stamp(site, Vector2(x, 4.29), 1.1)
-		_stamp(site, Vector2(x, -8.29), 1.0)
+			Drift.stamp(site, Vector2(x, 4.29), 1.1)
+		Drift.stamp(site, Vector2(x, -8.29), 1.0)
 	for segment: Array in trails:
 		_track(site, segment[0], segment[1])
 	soil.set_shader_parameter("site_mask", ImageTexture.create_from_image(site))
 	soil.set_shader_parameter("site_width", float(size) / PIXELS_PER_M)
-
-
-func _stamp(site: Image, pos: Vector2, radius: float, weight := 1.0) -> void:
-	var center := pos * PIXELS_PER_M + Vector2.ONE * (site.get_width() - 1) * 0.5
-	var r := radius * PIXELS_PER_M
-	for y in range(floori(center.y - r), ceili(center.y + r)):
-		for x in range(floori(center.x - r), ceili(center.x + r)):
-			var d := Vector2(x, y).distance_to(center) / r
-			var a := 1.0 - smoothstep(0.23, 1.0, d)
-			site.set_pixel(x, y, Color(maxf(site.get_pixel(x, y).r, a * weight), 0, 0))
 
 
 func fig(pos: Vector3, r: float, scale_f: float, yaw: float) -> void:

@@ -4,6 +4,23 @@ extends RefCounted
 ## float a leaf several centimetres above the diagonal on rough ground.
 
 
+const PIXELS_PER_M := 4
+
+
+# Soft contact at a placed object. Red is contact, leaving the other
+# channels free for surface markings. Clip at the terrain boundary.
+static func stamp(site: Image, pos: Vector2, radius: float, weight := 1.0) -> void:
+	var center := pos * PIXELS_PER_M + Vector2.ONE * (site.get_width() - 1) * 0.5
+	var r := radius * PIXELS_PER_M
+	for y in range(maxi(0, floori(center.y - r)), mini(site.get_height(), ceili(center.y + r))):
+		for x in range(maxi(0, floori(center.x - r)), mini(site.get_width(), ceili(center.x + r))):
+			var d := Vector2(x, y).distance_to(center) / r
+			var a := 1.0 - smoothstep(0.23, 1.0, d)
+			var pixel := site.get_pixel(x, y)
+			pixel.r = maxf(pixel.r, a * weight)
+			site.set_pixel(x, y, pixel)
+
+
 static func seat(arena: Node, p: Vector2, yaw: float, size: float) -> Transform3D:
 	var corner := p.floor()
 	var uv := p - corner

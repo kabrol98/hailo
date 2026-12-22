@@ -1,4 +1,4 @@
-extends RefCounted
+extends "res://scripts/environment/branchwork.gd"
 ## The floodplain figs. Heights and radii are in metres, with a 0.65 m
 ## reference trunk. Each tree has its own branch plan. Distant stands follow
 ## the same plan with fewer sections per limb and straighter leaf sprays.
@@ -21,7 +21,6 @@ const LEADERS := [
 
 var wood := ShaderMaterial.new()
 var leaves := ShaderMaterial.new()
-var timber := SurfaceTool.new()
 var crown := SurfaceTool.new()
 var rng := RandomNumberGenerator.new()
 var distant := false
@@ -82,20 +81,6 @@ func tree(form: int, far := false, outer := false) -> ArrayMesh:
 	return mesh
 
 
-static func _commit(st: SurfaceTool, material: Material, mesh: ArrayMesh = null) -> ArrayMesh:
-	st.set_material(material)
-	st.index()
-	return st.commit(mesh)
-
-
-static func _ring(at: Vector3, r: float) -> Vector4:
-	return Vector4(at.x, at.y, at.z, r)
-
-
-static func _pos(r: Vector4) -> Vector3:
-	return Vector3(r.x, r.y, r.z)
-
-
 static func root_angle(i: int, form: int) -> float:
 	return TAU * i / BUTTRESSES + 0.14 * sin(i * 13.0 + form)
 
@@ -123,49 +108,6 @@ func _buttresses(form: int) -> void:
 				_ring(d * 0.86 - s * 0.22 + Vector3.UP * 0.18, 0.107),
 				_ring(d * 1.01 - s * 0.45 + Vector3.UP * 0.047, 0.079),
 				_ring(d * 1.25 - s * 0.75 - Vector3.UP * 0.17, 0.025)], 6, 1.0, false, true)
-
-
-# Parallel transport keeps the bark running along a limb, even at a bent
-# elbow. Use a whole number of wraps so the seam has matching derivatives.
-func _limb(rings: Array, sides: int, repeats := 1.0, trunk := false, root := false) -> void:
-	var last: Array = []
-	var offset := 0.0
-	var ref := Vector3.RIGHT
-	for j in rings.size():
-		var p := _pos(rings[j])
-		var radius: float = rings[j].w
-		var prev := _pos(rings[maxi(0, j - 1)])
-		var next := _pos(rings[mini(rings.size() - 1, j + 1)])
-		var axis := prev.direction_to(next)
-		if absf(ref.dot(axis)) > 0.98:
-			ref = Vector3.FORWARD
-		ref = ref.slide(axis).normalized()
-		var side := ref.cross(axis)
-		offset += prev.distance_to(p) * (0.51 if trunk else 0.82)
-		var ring: Array = []
-		for i in sides + 1:
-			var u := float(i) / sides
-			var a := u * TAU
-			var rad := ref * cos(a) + side * sin(a)
-			var tangent := -ref * sin(a) + side * cos(a)
-			var phase := 7.0 * a + p.y * 0.59
-			var ridge := 0.079 * cos(phase) + 0.046 * sin(3.0 * a - p.y)
-			if trunk:
-				ridge += 0.15 * cos(phase) * (1.0 - smoothstep(0.0, 1.39, p.y))
-			var v := p + rad * radius * (1.0 + ridge)
-			var n := (rad + tangent * 0.31 * sin(phase) + axis * 0.08).normalized()
-			var shade := clampf(0.53 + smoothstep(-0.1, 1.12, v.y) * 0.38 + ridge, 0.28, 1.0)
-			var moss := 0.95 - smoothstep(0.0, 2.3, v.y) * 0.82
-			var conform := 1.0 - smoothstep(0.16, 0.68, p.y) if root else 0.0
-			ring.append([v, n, Plane(tangent.slide(n).normalized(), -1), Vector2(u * repeats, offset), Color(shade, moss, conform)])
-			if i > 0 and j > 0:
-				for pt in [last[i-1], last[i], ring[i-1], ring[i-1], last[i], ring[i]]:
-					timber.set_normal(pt[1])
-					timber.set_tangent(pt[2])
-					timber.set_uv(pt[3])
-					timber.set_color(pt[4])
-					timber.add_vertex(pt[0])
-		last = ring
 
 
 # Catenary and hanging roots at the older junctions, high enough to

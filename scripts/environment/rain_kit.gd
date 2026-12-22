@@ -1,18 +1,9 @@
-extends "res://scripts/field_kit.gd"
+extends "res://scripts/environment/weathered_kit.gd"
 ## Jungle station. Collect the rain off the slab, shield the doorway and
 ## put a pair of replaceable track plates across the muddy threshold.
 const MOSS := Color("385349")
 const BRONZE := Color("95653d")
 const RUBBER := Color("242e30")
-
-
-func _finish() -> ArrayMesh:
-	var mesh := st.commit()
-	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://scripts/environment/coating.gdshader")
-	mat.set_shader_parameter("grit", load("res://assets/environment/silt.png"))
-	mesh.surface_set_material(0, mat)
-	return mesh
 
 
 func station(parent: Node, b: Dictionary, level: String) -> void:

@@ -70,10 +70,7 @@ func _make_materials() -> void:
 		canopies.append(Shaders.canopy_mesh(100 + i, 14))
 	super()
 	if outpost_pass:
-		var fuel := ShaderMaterial.new()
-		fuel.shader = preload("res://scripts/environment/fuel.gdshader")
-		fuel.set_shader_parameter("grit", load("res://assets/environment/silt.png"))
-		fuel_finish = fuel
+		fuel_finish = RainKit.fuel_shell()
 	if plant_pass:
 		grass_clumping = 1.0
 		mats.grass.set_shader_parameter("tip_tint", Color(0.91, 1.01, 0.97))
