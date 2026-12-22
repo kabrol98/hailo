@@ -198,3 +198,36 @@ func _encounter() -> void:
 	print("ATTACKS ", shots, " landed ", landed, " kills ", main.waves.kills, " pickup ", is_instance_valid(drop))
 	if shots == 0 or (take == "stalker" and not landed) or main.waves.kills != 1 or not is_instance_valid(drop):
 		push_error("Incomplete encounter " + take)
+	elif OS.get_cmdline_user_args().has("--recover"):
+		await _recover(drop)
+
+
+func _recover(drop: Node3D) -> void:
+	var id: String = drop.state.id
+	var location := drop.global_position
+	var prompt := false
+	for i in 300:
+		var step := (location - player.global_position).slide(Vector3.UP)
+		if player.interact_target == drop and not prompt:
+			print("PROMPT ", tick, " ", id, " distance ", snappedf(step.length(), 0.01))
+			prompt = true
+		if step.length() < 1.5:
+			break
+		_face(location + Vector3.UP * smoothstep(2.0, 18.0, step.length()) * 0.58, 0.12)
+		var wish := player.basis.inverse() * step.normalized()
+		player.in_move = Vector2(wish.x, wish.z) * (0.58 if step.length() < 3.8 else 1.0)
+		await _advance()
+	player.in_move = Vector2.ZERO
+	for i in 57:
+		_face(location, 0.13)
+		await _advance()
+	if player.interact_target != drop:
+		push_error("No prompt for %s at %s from %s" % [id, location, player.position])
+		return
+	player.in_interact = true
+	await _advance()
+	player.in_interact = false
+	await _look(Vector2(0, 4.2), 90, 1.63)
+	if player.weapons[player.current].id != id:
+		push_error("Could not equip " + id)
+	print("EQUIPPED ", tick, " ", player.weapons[player.current].id)

@@ -67,6 +67,7 @@ bash docs/art/environment/record.sh . build/candidate bank day
 bash docs/art/environment/record.sh . build/candidate stalker dusk
 bash docs/art/environment/record.sh . build/candidate lancer dusk
 bash docs/art/environment/record.sh . build/candidate overlook dusk
+bash docs/art/environment/record.sh . build/recovery lancer dusk --recover
 ```
 
 The trail and bank are two continuous takes. The former passes the fig,
@@ -76,7 +77,9 @@ out to face the outpost. The overlook take walks both ways in the campaign.
 Campaign clocks are held at 0.20, 0.55 and 0.75 for day, dusk and night.
 
 The two encounters disable the wave director and stage one live opponent.
-The invulnerable player follows the target and returns fire. Compare the
+The invulnerable player follows the target and returns fire. The optional
+`--recover` ending approaches the drop, waits for the pickup prompt and
+checks that the player actually equips the weapon. Compare the
 ROUTE, ACTION, DROP and END TICK lines before aligning the clips. These
 shots check the view and sound of a real attack. They cannot establish
 frame rate. Use the fullscreen harness in the project README for timings.
