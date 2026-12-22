@@ -17,7 +17,7 @@ func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(MASTER))
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIR))
 	var args := OS.get_cmdline_user_args()
-	for key in ["bark", "silt", "blade", "spray", "sand", "strata"]:
+	for key in ["bark", "silt", "blade", "spray", "sand", "strata", "snow", "brine", "fir"]:
 		if not args.is_empty() and not args.has(key):
 			continue
 		rng.seed = 71485 + key.hash()
@@ -32,6 +32,11 @@ func _initialize() -> void:
 			"blade": _blade()
 			"sand": _sand()
 			"strata": _strata()
+			"snow": _snow()
+			"brine": _brine()
+			"fir":
+				_fir()
+				continue
 			"spray":
 				_spray()
 				continue
@@ -190,6 +195,96 @@ func _strata() -> void:
 			mask[k] = stratum.x * 0.63 + a * 0.37 + b * 0.25 + c * 0.13 + 0.16
 
 
+func _snow() -> void:
+	# Carve sharp lips on the windward side of long tongues of packed
+	# snow. Crosswind grains and the brittle edge survive a close look.
+	var wind := _noise(0.0053)
+	var dust := _noise(0.055, 3)
+	var crystal := _noise(0.224, 2)
+	for y in N:
+		for x in N:
+			var k := y * N + x
+			var a := wind.get_pixel(x, y).r - 0.5
+			var b := dust.get_pixel(x, y).r - 0.5
+			var c := crystal.get_pixel(x, y).r - 0.5
+			var v := y + a * 16.0 + b * 2.3
+			var bank := wind.get_pixel(x, roundi(v * 7.0) & LAST).r
+			var grain := dust.get_pixel(x, roundi(v * 3.0) & LAST).r
+			var flute := bank + grain * 0.21 + a * 0.32
+			var cornice := smoothstep(0.54, 0.69, flute) - smoothstep(0.688, 0.74, flute) * 0.65
+			var glass := smoothstep(0.29, 0.62, 0.56 - a + (bank - 0.5) * 0.53)
+			var frost := c * (0.57 + glass * 0.51) + (rng.randf() - 0.5) * 0.31
+			height[k] = a * 6.2 + cornice * 1.21 + flute * 2.9 + grain * 0.55 + frost * 0.68
+			tone[k] = 0.474 + a * 0.23 + frost * 0.18 + (grain - 0.5) * 0.12 + cornice * 0.071
+			mask[k] = clampf(glass + b * 0.18 - cornice * 0.33 + c * 0.09, 0, 1)
+
+
+func _brine() -> void:
+	# A ten-metre pressure sheet. Staggered fractures fork at acute angles
+	# and trail off in tiny chips. Trapped air collects in chains of lenses.
+	var depth := _noise(0.006)
+	var inclusion := _noise(0.049, 3)
+	for y in N:
+		for x in N:
+			var k := y * N + x
+			var a := depth.get_pixel(x,y).r - 0.5
+			var b := inclusion.get_pixel(x,y).r - 0.5
+			height[k] = a * 1.76 + b * 0.24
+			tone[k] = 0.245 + a * 0.24 + b * 0.12
+			mask[k] = 0.0
+	for i in 48:
+		var center := Vector2(rng.randf(), rng.randf()) * N
+		var drift := Vector2.from_angle(rng.randf() * TAU)
+		for j in rng.randi_range(12, 32):
+			var p := center + drift * j * 2.5 + Vector2(rng.randfn(), rng.randfn()) * 7.7
+			var r := rng.randf_range(1.28, 4.9)
+			var light := rng.randf_range(0.27, 0.66)
+			for y in range(-6, 7):
+				for x in range(-6, 7):
+					var q := p.floor() + Vector2(x,y)
+					var d := (q - p).length() / r
+					if d > 1.0:
+						continue
+					var k := (int(q.y) & LAST) * N + (int(q.x) & LAST)
+					var rim := smoothstep(0.47,0.8,d)
+					tone[k] += (0.28 + rim * 0.41) * light
+					mask[k] = maxf(mask[k], light * (0.78 + rim * 0.22))
+	for i in 9:
+		var start := Vector2(rng.randf(), rng.randf()) * N
+		var vector := Vector2.from_angle(rng.randf() * TAU)
+		_fracture(start, vector, rng.randf_range(398, 1160), rng.randf_range(1.18, 2.7), 2)
+
+
+func _fracture(start: Vector2, dir: Vector2, length_px: float, width: float, forks: int) -> void:
+	var p := start
+	var distance := 0.0
+	var kinks := 0
+	while distance < length_px:
+		var step := rng.randf_range(9.0, 46.0)
+		dir = dir.rotated(rng.randf_range(-0.43,0.43))
+		var side := dir.orthogonal()
+		if forks > 0 and kinks > 0 and kinks % 5 == 0:
+			var angle := (1 if rng.randf() < 0.5 else -1) * rng.randf_range(0.48, 1.29)
+			_fracture(p, dir.rotated(angle), length_px * rng.randf_range(0.14,0.39), width * 0.56, forks - 1)
+		for i in ceili(step * 1.5):
+			var root_px := p + dir * i / 1.5
+			var fade := 1.0 - smoothstep(0.57,1.0,(distance + i / 1.5) / length_px)
+			var w := width * (0.34 + fade * 0.6) * rng.randf_range(0.77,1.33)
+			for j in range(-9, 10):
+				var at := root_px + side * j * 0.62
+				var k := (roundi(at.y) & LAST) * N + (roundi(at.x) & LAST)
+				var d := absf(j * 0.62) / maxf(0.31, w)
+				var core := 1.0 - smoothstep(0.0, 1.0, d)
+				var splinter := exp(-d) * rng.randf_range(0.4, 0.93)
+				var fracture := maxf(core * 0.91, splinter) * fade
+				mask[k] = maxf(mask[k], fracture)
+				height[k] = lerpf(height[k], -0.73 - width * 0.32, fracture)
+				tone[k] = maxf(tone[k], 0.17 + 0.81 * sqrt(fracture))
+		p += dir * step
+		distance += step
+		kinks += 1
+
+
 func _bake(key: String) -> void:
 	var src := Image.create_from_data(N, N, false, Image.FORMAT_RF, height.to_byte_array())
 	_save(src.save_exr(MASTER + key + ".exr", true))
@@ -222,6 +317,48 @@ func _save(error: Error) -> void:
 	if error != OK:
 		push_error(error_string(error))
 		failed = true
+
+
+## A single hanging conifer spray. Each year's leader pushes through
+## pairs of new shoots. Sparse needle tips survive against the solid bough.
+func _fir() -> void:
+	var img := Image.create(N, N, false, Image.FORMAT_RGBA8)
+	img.fill(Color("2c503e00"))
+	var root := Vector2(N * 0.5, 0)
+	var tip := Vector2(N * 0.51, 880.0)
+	_twig(img, root, tip, 10.0)
+	for k in 15:
+		var base := root.lerp(tip, 0.093 + k * 0.052)
+		var sign_x := -1.0 if k % 2 == 0 else 1.0
+		var reach := (1.0 - k * 0.042) * rng.randf_range(261, 348)
+		var end := base + Vector2(sign_x * reach, rng.randf_range(89, 133))
+		if k == 14:
+			end = tip
+		_twig(img, base, end, 4.6)
+		for j in 8:
+			var start := base.lerp(end, 0.175 + j * 0.112)
+			var angle := rng.randf_range(0.29, 1.19) * (-1.0 if j % 2 == 0 else 1.0)
+			var axis := base.direction_to(end).rotated(angle)
+			var l := rng.randf_range(41.0, 112.0)
+			var hue := Color("143831").lerp(Color("6d9474"),rng.randf() * 0.796)
+			for i in 45:
+				var t := i / 45.0
+				var mid := start + axis * t * l
+				var a := (1.28 - t * 0.74) * (-1.0 if i % 2 else 1.0)
+				var blade := axis.rotated(a + rng.randf_range(-0.4, 0.4))
+				var reach_px := rng.randf_range(19.0, 37.0)
+				var shade := rng.randf_range(0.71, 1.04)
+				for m in ceili(reach_px):
+					var w := m / reach_px
+					var p := mid + blade * m
+					var radius := 2 if w < 0.70 else 1
+					for x in range(-radius, radius + 1):
+						var q := Vector2i(p + blade.orthogonal() * x)
+						if q.x >= 0 and q.x < N and q.y >= 0 and q.y < N:
+							var light := shade * (0.66 + w * 0.39 + t * 0.31 + x * 0.102)
+							img.set_pixelv(q, Color(hue * light, 1.0))
+	img.fix_alpha_edges()
+	_save(img.save_png(DIR + "fir.png"))
 
 
 func _spray() -> void:

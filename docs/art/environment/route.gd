@@ -85,6 +85,20 @@ func _run() -> void:
 			await _look(Vector2(132, -140), 44, 13.5)
 			await _walk(Vector2(83, -126), Vector2(132, -140), 0.81)
 			await _look(Vector2(132, -140), 55, 14.0)
+		"convoy":
+			_start(Vector2(10.4, 146.0), Vector2(15, 98))
+			await _roll()
+			await _walk(Vector2(11.8, 133.2), Vector2(12, 126), 0.88)
+			await _look(Vector2(12, 130), 39, 0.12)
+			await _walk(Vector2(14.7, 120.2), Vector2(17.1, 113.7), 0.89)
+			await _look(Vector2(24, 69), 33, 2.75)
+		"lake":
+			_start(Vector2(-85.4, 121.6), Vector2(-137, 130))
+			await _roll()
+			await _walk(Vector2(-95.1, 123.4), Vector2(-116, 125), 0.77)
+			await _look(Vector2(-98, 125.3), 42, 0.06)
+			await _walk(Vector2(-105.7, 123.5), Vector2(-109.3, 124), 0.72)
+			await _look(Vector2(-152, 128), 61, 3.6)
 		"stalker", "lancer":
 			_start(Vector2(-48.3, 11.42), Vector2(-32, 9.5))
 			await _roll()

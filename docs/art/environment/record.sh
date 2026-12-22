@@ -20,6 +20,7 @@ zone=""
 case "$take" in
     overlook|crossing) zone=jungle ;;
     pass|spire) level=desert; zone=desert ;;
+    convoy|lake) level=arctic; zone=frost ;;
 esac
 if [ -n "$zone" ]; then
     case "$day" in

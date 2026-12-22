@@ -6,70 +6,20 @@ extends "res://scripts/arena.gd"
 ## north-east and, to the north-west, a Thorn seed frozen into glacial ice.
 ## The Thorn come in through eight gaps in the cliffs.
 
+const Conifer = preload("res://scripts/environment/conifer.gd")
+const PolarKit = preload("res://scripts/environment/polar_kit.gd")
+const PressureIce = preload("res://scripts/environment/pressure_ice.gd")
+
 ## Ground layers: powder snow, trodden snow, wind-scoured snow, cliff rock.
 const ARCTIC_GROUND := {
 	"hd_layers": {"grass": "snow_02", "dirt": "snow_01", "mud": "snow_field_aerial", "rock": "dark_rock_02"},
 	"hd_params": {"grass_tint": Color(0.95, 0.97, 1.0), "grass_saturation": 1.0, "wet_amount": 0.0,
-		"grass_tile": 0.14, "dirt_tile": 0.2, "mud_tile": 0.09, "rock_tile": 0.07},
+		"grass_tile": 0.183, "dirt_tile": 0.21, "mud_tile": 0.108, "rock_tile": 0.07, "uv_drift": 0.12},
 	"proc_colors": {"grass": [Color(0.7, 0.74, 0.8), Color(0.86, 0.89, 0.93)],
 		"dirt": [Color(0.55, 0.58, 0.64), Color(0.74, 0.77, 0.82)],
 		"mud": [Color(0.42, 0.44, 0.48), Color(0.62, 0.64, 0.68)]},
 	"proc_params": {"wet_amount": 0.0},
 }
-
-## Lake ice: deep blue-green under a pale skin, frost patches, two scales of cracks.
-const ICE := """
-shader_type spatial;
-uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
-uniform vec3 deep : source_color = vec3(0.16, 0.3, 0.38);
-uniform vec3 pale : source_color = vec3(0.55, 0.68, 0.76);
-uniform vec3 frost : source_color = vec3(0.78, 0.83, 0.88);
-varying vec3 wpos;
-vec2 h2(vec2 p) {
-	p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
-	return fract(sin(p) * 43758.5453);
-}
-// distance to the nearest cell edge (Voronoi F2 - F1)
-float cells(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	float d1 = 8.0;
-	float d2 = 8.0;
-	for (int y = -1; y <= 1; y++) {
-		for (int x = -1; x <= 1; x++) {
-			vec2 g = vec2(float(x), float(y));
-			vec2 r = g + h2(i + g) - f;
-			float d = dot(r, r);
-			if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) { d2 = d; }
-		}
-	}
-	return sqrt(d2) - sqrt(d1);
-}
-void vertex() {
-	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-}
-void fragment() {
-	vec2 p = wpos.xz;
-	float n = texture(noise_tex, p * 0.025).r;
-	float n2 = texture(noise_tex, p * 0.09 + 0.31).r;
-	float big = cells(p * 0.22 + n * 1.2);
-	float small = cells(p * 0.9 + 3.7);
-	float crack = (1.0 - smoothstep(0.0, 0.04, big)) * 0.85 + (1.0 - smoothstep(0.0, 0.025, small)) * 0.3;
-	float fr = smoothstep(0.52, 0.78, n2 * 0.65 + n * 0.55);
-	vec3 col = mix(deep, pale, smoothstep(0.25, 0.8, n));
-	col = mix(col, frost, clamp(crack, 0.0, 1.0) * 0.65);
-	col = mix(col, frost, fr * 0.85);
-	ALBEDO = col;
-	ROUGHNESS = mix(0.04, 0.55, max(fr, crack * 0.4));
-	SPECULAR = 0.6;
-	// cracks read as faint grooves
-	vec2 e = vec2(0.08, 0.0);
-	float gx = cells((p + e.xy) * 0.22 + n * 1.2) - big;
-	float gz = cells((p + e.yx) * 0.22 + n * 1.2) - big;
-	vec3 nw = normalize(vec3(-gx * 2.0, 1.0, -gz * 2.0));
-	NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
-}
-"""
 
 const STATION_Z := -3.0
 const LAKE := Vector2(-28, 31)
@@ -86,6 +36,7 @@ var cliff_noise := FastNoiseLite.new()
 var m_cone: CylinderMesh
 var m_cap: CapsuleMesh
 var snow: CPUParticles3D
+var snow_cover: ShaderMaterial
 ## Jagged, flat-shaded ice chunks (a few variants).
 var shards: Array = []
 
@@ -119,7 +70,39 @@ func _layout() -> void:
 
 
 func _terrain_material() -> Material:
-	return Shaders.terrain_material(ARCTIC_GROUND)
+	var mat := Shaders.terrain_material(ARCTIC_GROUND, preload("res://scripts/environment/pack_ice.gdshaderinc"))
+	mat.set_shader_parameter("powder", load("res://assets/environment/snow.png"))
+	mat.set_shader_parameter("brine", load("res://assets/environment/brine.png"))
+	snow_cover = mat
+	# Use actual snowcat routes, leaving the footpaths and the level's
+	# gameplay masks alone. Linear distance keeps tread pitch through bends.
+	var track := _track_segments()
+	var axes := PackedVector4Array()
+	var spans := PackedVector2Array()
+	var length_m := 0.0
+	var last := Vector2.INF
+	for segment: Array in track:
+		var a: Vector2 = segment[0]
+		var b: Vector2 = segment[1]
+		if a != last:
+			length_m = 0.0
+		var along := a.direction_to(b)
+		axes.append(Vector4(a.x, a.y, along.x, along.y))
+		spans.append(Vector2(a.distance_to(b), length_m))
+		length_m += a.distance_to(b)
+		last = b
+	assert(axes.size() <= 12)
+	if not axes.is_empty():
+		mat.set_shader_parameter("road_count", axes.size())
+		axes.resize(12)
+		spans.resize(12)
+		mat.set_shader_parameter("road", axes)
+		mat.set_shader_parameter("span", spans)
+	return mat
+
+
+func _track_segments() -> Array:
+	return []
 
 
 # ---------------------------------------------------------------- materials
@@ -168,24 +151,24 @@ func _make_materials() -> void:
 	m_cap.radial_segments = 10
 	m_cap.rings = 4
 	for i in 3:
-		shards.append(_shard_mesh(400 + i))
+		shards.append(PressureIce.slab(i))
 	super()
 	mats["bark"] = Shaders.bark_material(Color(0.17, 0.13, 0.1), Color(0.33, 0.27, 0.21))
 	# white paint: no photoscan for it, the procedural surface reads fine
 	mats["white"] = Shaders.structure_material(Color(0.74, 0.76, 0.78), Color(0.84, 0.85, 0.87), 0.85, 0.35, 0.55, 0.15, 0.07, 1.5, cover_color)
-	_std("radome", Color(0.86, 0.88, 0.9), 0.45)
+	var shell := ShaderMaterial.new()
+	shell.shader = preload("res://scripts/environment/radome.gdshader")
+	shell.set_shader_parameter("powder", load("res://assets/environment/snow.png"))
+	mats["radome"] = shell
 	_std("dish", Color(0.82, 0.83, 0.85), 0.35, 0.5).cull_mode = BaseMaterial3D.CULL_DISABLED
 	_std("tread", Color(0.05, 0.05, 0.055), 0.9)
 	_std("glass", Color(0.08, 0.1, 0.12), 0.08, 0.3)
-	_std("pine", Color(0.07, 0.15, 0.1), 0.9)
 	_std("snowcap", Color(0.8, 0.84, 0.9), 0.85)
 	var flag := _std("flag", Color(0.85, 0.18, 0.08), 0.8)
 	flag.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mats["window"] = Shaders.windows()
 	mats["lit"] = Shaders.windows(Color(1.0, 0.78, 0.48))
-	var glacier := _std("glacier", Color(0.36, 0.56, 0.7), 0.2)
-	glacier.rim_enabled = true
-	glacier.rim = 0.4
+	mats["glacier"] = PressureIce.material()
 	var clear := _std("clear_ice", Color(0.55, 0.78, 0.92, 0.5), 0.05)
 	clear.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	clear.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -196,9 +179,9 @@ func _make_materials() -> void:
 	beacon.albedo_color = Color(4.0, 0.4, 0.2)
 	mats["beacon"] = beacon
 	var ice := ShaderMaterial.new()
-	ice.shader = Shader.new()
-	ice.shader.code = ICE
-	ice.set_shader_parameter("noise_tex", Shaders.noise_tex(Color.BLACK, Color.WHITE, 0.04, 256, 4, true))
+	ice.shader = preload("res://scripts/environment/lake.gdshader")
+	ice.set_shader_parameter("powder", load("res://assets/environment/snow.png"))
+	ice.set_shader_parameter("brine", load("res://assets/environment/brine.png"))
 	mats["ice"] = ice
 	mats["thorn"] = Shaders.enemy_skin(Color(0.25, 0.08, 0.12), Color(1.0, 0.25, 0.5), 2.0)
 	kit_mat_override = {"rock": mats.rock}
@@ -372,7 +355,7 @@ func _station() -> void:
 	var b := {"z": STATION_Z, "hx": hx, "hz": hz, "h": h, "t": t, "mat": c, "side_door": 2.4, "roof_mat": mats.white}
 	_occupy(Vector2(0, STATION_Z), Vector2(10, 8))
 	var top := _shell(b)
-	FieldKit.new().station(deco, b, "arctic")
+	PolarKit.new().station(deco, b, "arctic")
 	# corner posts and a white trim band
 	for s in [-1.0, 1.0]:
 		for zc in [z0, z1]:
@@ -446,7 +429,7 @@ func _radome(base: Vector3) -> void:
 	body.add_child(cs)
 	body.position = base + Vector3.UP * 1.6
 	nav_region.add_child(body)
-	_deco_mesh(m_sph, mats.radome, Vector3.ZERO, Vector3.ONE * 1.95, Vector3.ZERO, body)
+	_deco_mesh(PolarKit.dome(), mats.radome, Vector3.ZERO, Vector3.ONE * 1.95, Vector3.ZERO, body)
 	_deco_mesh(m_sph, mats.beacon, base + Vector3.UP * 3.6, Vector3.ONE * 0.1, Vector3.ZERO, null, false)
 
 
@@ -574,6 +557,10 @@ func _barrels() -> void:
 ## (The campaign's Frost zone builds it at its own spot: `c`, `r`, and the
 ## ship frozen into it at `ship` / `ship_yaw`.)
 func _lake(c := LAKE, r := LAKE_R, ship := SHIP, ship_yaw := SHIP_YAW) -> void:
+	var basin := Vector4(c.x, c.y, r.x, r.y)
+	snow_cover.set_shader_parameter("basin", basin)
+	mats.ice.set_shader_parameter("basin", basin)
+	mats.ice.set_shader_parameter("mask_tex", snow_cover.get_shader_parameter("mask_tex"))
 	_deco_mesh(m_cyl, mats.ice, Vector3(c.x, ICE_Y, c.y), Vector3(r.x * 1.08, 0.02, r.y * 1.08), Vector3.ZERO, null, false)
 	# pressure ridges: slabs of lake ice pushed up along a few cracks
 	for k in 26:
@@ -768,6 +755,7 @@ func _seed(at := SEED) -> void:
 		[Vector3(-1.2, 0, -2.6), Vector3(2.4, 6.2, 1.6), Vector3(0.3, 2.2, 0.15)],
 		[Vector3(3.2, 0, 2.0), Vector3(1.2, 2.6, 1.2), Vector3(0.1, 0.6, -0.45)],
 		[Vector3(-3.4, 0, -0.6), Vector3(1.4, 3.0, 1.3), Vector3(-0.2, 0.2, 0.5)]]
+	var clear_shell := [_shard_mesh(400), _shard_mesh(401), _shard_mesh(402)]
 	var shards_i := 0
 	for sd in ice:
 		var p: Vector3 = c + sd[0]
@@ -781,7 +769,7 @@ func _seed(at := SEED) -> void:
 		col.position = Vector3(p.x, height_at(p.x, p.z) + sz.y * 0.35, p.z)
 		col.rotation = sd[2]
 		nav_region.add_child(col)
-		_deco_mesh(shards[shards_i % 3], mats.clear_ice, Vector3.ZERO, sz * 0.5, Vector3.ZERO, col, false)
+		_deco_mesh(clear_shell[shards_i % 3], mats.clear_ice, Vector3.ZERO, sz * 0.5, Vector3.ZERO, col, false)
 		shards_i += 1
 	for k in 10:
 		var a := rng.randf() * TAU
@@ -905,9 +893,7 @@ func _pines() -> void:
 				break
 		if ok:
 			spots.append(p)
-	var trunks: Array = []
-	var tiers: Array = []
-	var caps: Array = []
+	var trees := Conifer.new()
 	for p in spots:
 		var sc := rng.randf_range(0.75, 1.2)
 		var body := StaticBody3D.new()
@@ -922,23 +908,48 @@ func _pines() -> void:
 		nav_region.add_child(body)
 		_occupy(p, Vector2(1.2, 1.2))
 		tree_spots.append(p)
-		if use_kit:
-			_kit_add("Pine_%d" % rng.randi_range(1, 5), _ground_xf(p, sc, 0.2), "tree")
-			continue
-		var base := body.position
-		var hgt := 7.5 * sc
-		trunks.append(Transform3D(Basis().scaled(Vector3(0.22 * sc, hgt * 0.5, 0.22 * sc)), base + Vector3.UP * hgt * 0.25))
-		for k in 4:
-			var f := float(k) / 4.0
-			var w := (2.4 - f * 1.7) * sc
-			var y := hgt * (0.22 + f * 0.2)
-			var tb := Basis(Vector3.UP, rng.randf() * TAU)
-			tiers.append(Transform3D(tb.scaled(Vector3(w, hgt * 0.32, w)), base + Vector3.UP * (y + hgt * 0.16)))
-			caps.append(Transform3D(tb.scaled(Vector3(w * 0.82, hgt * 0.14, w * 0.82)), base + Vector3.UP * (y + hgt * 0.2)))
-	if not trunks.is_empty():
-		_multimesh(m_cyl, mats.bark, trunks)
-		_multimesh(m_cone, mats.pine, tiers)
-		_multimesh(m_cone, mats.snowcap, caps)
+		_place_conifer(trees, p, sc)
+	trees.plant(self)
+
+
+## Preserve the two placement streams. The old kit selected one of
+## five assets then a yaw. The procedural tree rolled four tier angles.
+func _place_conifer(trees: Conifer, p: Vector2, sc: float) -> void:
+	var form: int
+	var xf: Transform3D
+	if use_kit:
+		form = (rng.randi_range(1, 5) - 1) % trees.forms.size()
+		xf = _ground_xf(p, sc, 0.2)
+		xf.basis.y *= maxf(1.0, 0.962 / sc)
+	else:
+		form = mini(floori(rng.randf() * trees.forms.size()), trees.forms.size() - 1)
+		var yaw := rng.randf() * TAU
+		var width := rng.randf_range(0.88,1.06) * sc
+		var h := maxf(0.96, sc * rng.randf_range(0.94,1.06))
+		xf = Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(width,h,width)), Vector3(p.x, height_at(p.x,p.y), p.y))
+	trees.forms[form].append(xf)
+
+
+## A tapered cloth with a bound edge, fitted directly to the pole as
+## it leans. Keep the marker colour separate from the paint on the tanks.
+func _markers(poles: Array, flags: Array) -> void:
+	_multimesh(m_cyl, mats.wood, poles, [], false, 2)
+	var cloth := SurfaceTool.new()
+	cloth.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 10:
+		for k: int in [0, 1, 2, 2, 1, 3]:
+			var u := (i + k % 2) / 10.0
+			var v := 1.0 if k >= 2 else 0.0
+			var y := (0.5 - v) * (0.26 - 0.031 * u) - 0.051 * u * u
+			var z := 0.027 * sin(7.7 * u) + (v - 0.5) * 0.018 * u
+			cloth.set_uv(Vector2(u, v))
+			cloth.add_vertex(Vector3(0.4 * u, y, z))
+	cloth.generate_normals()
+	cloth.index()
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://scripts/environment/marker.gdshader")
+	Shaders.register_wind(mat)
+	_multimesh(cloth.commit(), mat, flags, [], false, 2)
 
 
 ## Bamboo route flags along the trodden tracks, as polar stations mark them.
@@ -957,9 +968,8 @@ func _flag_lines() -> void:
 			var lean := Basis(Vector3(side.x, 0, side.y), rng.randf_range(-0.08, 0.08))
 			poles.append(Transform3D(lean * Basis.from_scale(Vector3(0.025, 1.7, 0.025)), Vector3(p.x, y + 0.7, p.y)))
 			var fb := lean * Basis(Vector3.UP, rng.randf_range(-0.4, 0.4) + atan2(dir.x, dir.y))
-			flags.append(Transform3D(fb * Basis.from_scale(Vector3(0.4, 0.26, 0.01)), Vector3(p.x, y + 1.38, p.y) + fb * Vector3(0.2, 0, 0)))
-	_multimesh(m_cyl, mats.wood, poles, [], false, 2)
-	_multimesh(m_box, mats.flag, flags, [], false, 2)
+			flags.append(Transform3D(fb, Vector3(p.x, y + 0.7, p.y) + lean.y * 0.68))
+	_markers(poles, flags)
 
 
 ## Dead grass poking through the snow in sheltered spots, by rocks and trees.

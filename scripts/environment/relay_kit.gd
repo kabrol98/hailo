@@ -10,7 +10,7 @@ func station(parent: Node, b: Dictionary, level: String) -> void:
 	var top: float = b.h + 0.4
 	_panels(front + b.t * 0.5)
 	_awning(front)
-	_receiver(Vector3(-1.5, top + 1.9, b.z + 2.6))
+	_receiver(Vector3(-1.5, top + 1.9, b.z + 2.6), CLAY)
 	super(parent, b, level)
 
 
@@ -71,21 +71,3 @@ func _awning(z: float) -> void:
 			_plate(Vector3(x + side * 0.229, 0, 0.028), Vector3(0.032, 2.32, 0.027), EDGE)
 		for k in 3:
 			_plate(Vector3(side * 1.42, -0.8 + k * 0.81, 0.052), Vector3(0.032, 0.45, 0.009), SAFETY)
-
-
-func _receiver(center: Vector3) -> void:
-	var dish := Basis.from_euler(Vector3(-0.85, 0.6, 0))
-	for i in 20:
-		var turn := dish * Basis(Vector3.UP, (i + 0.5) * TAU / 20.0)
-		frame = Transform3D(turn, center)
-		_plate(Vector3(0, 0.257, 1.639), Vector3(0.543, 0.088, 0.087), STEEL)
-		# Rear stiffeners follow the conical receiver. Four on the
-		# listening side converge at the feed horn.
-		frame = Transform3D(turn * Basis(Vector3.RIGHT, -0.368), center + turn * Vector3(0, -0.306, 0.243))
-		_plate(Vector3(0, -0.016, 0), Vector3(0.052, 0.092, 1.558), EDGE)
-		if i % 5 == 0:
-			frame = Transform3D(turn * Basis(Vector3.RIGHT, 0.59), center + turn * Vector3(0, 1.4, 0))
-			_plate(Vector3(0, 0, 0), Vector3(0.042, 0.041, 2.012), STEEL)
-	frame = Transform3D(dish, center)
-	_plate(Vector3(0, 1.409, -0.14), Vector3(0.29, 0.38, 0.28), STEEL, 0.071)
-	_plate(Vector3(0, 1.25, -0.17), Vector3(0.34, 0.056, 0.34), CLAY)

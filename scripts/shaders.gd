@@ -402,6 +402,7 @@ uniform float grass_tile = 0.36;
 uniform float dirt_tile = 0.42;
 uniform float mud_tile = 0.33;
 uniform float mud_drift = 1.0;
+uniform float uv_drift = 1.0;
 uniform float rock_tile = 0.25;
 uniform vec3 grass_tint : source_color = vec3(0.75, 0.91, 0.63);
 uniform float grass_saturation = 1.08;
@@ -432,7 +433,7 @@ void fragment() {
 	float macro2 = texture(mask_tex, wpos.xz * 0.043 + 0.37).r;
 	// grass: two scales to hide repetition
 	// Break up the grid on broad expanses without swimming as the camera moves.
-	vec2 drift = vec2(macro,macro2) * 0.41;
+	vec2 drift = vec2(macro,macro2) * 0.41 * uv_drift;
 	vec2 gu = p * grass_tile + drift;
 	vec3 ga = texture(grass_alb, gu).rgb;
 	vec3 ga2 = texture(grass_alb, gu * 0.23 + 0.5).rgb;
