@@ -267,14 +267,14 @@ func _make_materials() -> void:
 	mats["chitin"] = _alien(mats.chitin_base, 0.55, 1.2, 0.3, 0.9)
 	mats["rock"] = mats.chitin
 	mats["brood"] = Brood.skin()
-	var kit := Brood.new()
-	m_rib = kit.rib()
+	var brood_parts := Brood.new()
+	m_rib = brood_parts.rib()
 	var splinter := Splinter.new()
 	m_splinters = [splinter.shard(0), splinter.shard(1), splinter.shard(2)]
-	m_aperture = kit.aperture()
-	m_knuckle = kit.nodule(false)
-	m_blister = kit.nodule(true)
-	m_quill = kit.quill()
+	m_aperture = brood_parts.aperture()
+	m_knuckle = brood_parts.nodule(false)
+	m_blister = brood_parts.nodule(true)
+	m_quill = brood_parts.quill()
 	var line := ShaderMaterial.new()
 	line.shader = preload("res://scripts/environment/conduit.gdshader")
 	line.set_shader_parameter("skin", load("res://assets/environment/cuticle.png"))
@@ -805,9 +805,9 @@ func _barrels() -> void:
 
 # The campaign powers down this one mesh. The cage is independent.
 func _heart(center: Vector3, scale_v: float) -> MeshInstance3D:
-	var kit := Reactor.new()
-	var core := _deco_mesh(kit.heart(), mats.core, center, Vector3.ONE*2.5*scale_v, Vector3.ZERO, null, false)
-	var cage := kit.ring()
+	var reactor_parts := Reactor.new()
+	var core := _deco_mesh(reactor_parts.heart(), mats.core, center, Vector3.ONE*2.5*scale_v, Vector3.ZERO, null, false)
+	var cage := reactor_parts.ring()
 	for k in 2:
 		_deco_mesh(cage, mats.brood, center, Vector3.ONE*scale_v, Vector3(0.5+k*0.9,k*1.3,0.3-k*0.5))
 	return core
@@ -931,11 +931,11 @@ func _claw(mesh: Mesh, c: Vector3, floor_y: float, dir: Vector3, side: Vector3, 
 ## arching over the main pool, spores drifting up.
 func _hatchery(c := HATCH) -> void:
 	_occupy(Vector2(c.x, c.z), Vector2(9, 9))
-	var kit := Brood.new()
-	var pod := kit.pod()
-	var mature := kit.pod(false, true)
-	var young := kit.pod(true)
-	var spine := kit.spine(false)
+	var pod_parts := Brood.new()
+	var pod := pod_parts.pod()
+	var mature := pod_parts.pod(false, true)
+	var young := pod_parts.pod(true)
+	var spine := pod_parts.spine(false)
 	# big pods are cover
 	var placed := 0
 	var tries := 0

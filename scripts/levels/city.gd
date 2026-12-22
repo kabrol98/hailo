@@ -684,8 +684,8 @@ func _facade(fc: Vector3, n: Vector3, length: float, h: float, style: Dictionary
 		return
 	# ground floor: shop windows and rusty shutters under a sign band
 	var sc: Color = [Color(0.5, 0.1, 0.08), Color(0.1, 0.2, 0.35), Color(0.12, 0.28, 0.16), Color(0.55, 0.45, 0.12), Color(0.2, 0.2, 0.22), Color(0.6, 0.6, 0.58)][rng.randi() % 6]
-	var show := _street_front(fc,n)
-	if show:
+	var street_facing := _street_front(fc,n)
+	if street_facing:
 		# Hash only the address. Rebuilding a neighbouring block cannot
 		# move the pipe or repaint this shop's lettering.
 		var address := hash(Vector3i((fc + n*0.5)*8.0))
@@ -704,7 +704,7 @@ func _facade(fc: Vector3, n: Vector3, length: float, h: float, style: Dictionary
 		# campaign sets a bespoke interior against the same wall.
 		var shutter := rng.randf() < 0.45
 		var broken := not shutter and rng.randf() < 0.3
-		if not show:
+		if not street_facing:
 			continue
 		if shutter:
 			_batch(m_box, mats.shutter, _fxf(Vector3(sstep - 0.6, 2.9, 0.1), p + Vector3.UP * 1.6 + n * 0.05, t, n))
@@ -715,7 +715,7 @@ func _facade(fc: Vector3, n: Vector3, length: float, h: float, style: Dictionary
 			if awning:
 				var ab := Basis(t, Vector3.UP, n) * Basis(Vector3.RIGHT, 0.35)
 				_batch(m_box, mats.fabric, Transform3D(ab * Basis.from_scale(Vector3(sstep - 0.4, 0.04, 1.5)), p + Vector3.UP * 3.0 + n * 0.75), ac)
-	if not show:
+	if not street_facing:
 		return
 	# a pillar between each shop
 	for i in shop_cols + 1:
@@ -1510,11 +1510,11 @@ func _crash(o := Vector3.ZERO) -> void:
 	pod.position = Vector3(b.x + 1.0, gy + 1.2, b.z - 0.5)
 	pod.rotation = Vector3(0.0, 0.5, 1.15)
 	nav_region.add_child(pod)
-	var kit := Impact.new()
+	var impact_parts := Impact.new()
 	var rind := Impact.skin()
 	rind.set_shader_parameter("seam_color", Vector3(1.0,0.044,0.211))
-	var tooth := kit.quill()
-	_deco_mesh(kit.seed_case(), rind, Vector3.ZERO, Vector3.ONE, Vector3.ZERO, pod)
+	var tooth := impact_parts.quill()
+	_deco_mesh(impact_parts.seed_case(), rind, Vector3.ZERO, Vector3.ONE, Vector3.ZERO, pod)
 	for k in 7:
 		var a := TAU * k / 7.0
 		var so := Vector3(sin(a) * 1.8, rng.randf_range(-2.5, 2.5), cos(a) * 1.8)
@@ -1526,7 +1526,7 @@ func _crash(o := Vector3.ZERO) -> void:
 	for pair: Array in [[root,tip,1.9],[root+Vector3.BACK*2.0,Vector3(ex+2.0,9.0,3.0+o.z),0.8]]:
 		var a: Vector3 = pair[0]
 		var end: Vector3 = pair[1]
-		var blade := kit.harpoon(a.distance_to(end),pair[2])
+		var blade := impact_parts.harpoon(a.distance_to(end),pair[2])
 		var spine := _deco_mesh(blade,rind,Vector3.ZERO,Vector3.ONE)
 		spine.transform = _rod_xf(a,end,1.0).orthonormalized()
 	# Split the root into fingers across the facade. The main spine still
@@ -1571,7 +1571,7 @@ func _crash(o := Vector3.ZERO) -> void:
 		var yaw := a + rng.randf_range(-0.3,0.3)
 		paths.append([Transform3D(Basis(Vector3.UP,yaw),p),length])
 	if not paths.is_empty():
-		_deco_mesh(kit.runners(self,b,paths),rind,b,Vector3.ONE,Vector3.ZERO,null,false)
+		_deco_mesh(impact_parts.runners(self,b,paths),rind,b,Vector3.ONE,Vector3.ZERO,null,false)
 	_torn_wall(hit)
 	_wreck_fire(Vector3(ex - 0.4, hit.y - 1.2, hit.z - 1.5))
 	_wreck_fire(Vector3(b.x + 3.0, gy + 2.0, b.z + 3.5))
