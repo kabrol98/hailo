@@ -19,6 +19,7 @@ var forms := [[], [], []]
 
 func _init() -> void:
 	wood.shader = preload("res://scripts/environment/bark.gdshader")
+	wood.set_shader_parameter("frozen", true)
 	wood.set_shader_parameter("bark", load("res://assets/environment/bark.png"))
 	cap.shader = preload("res://scripts/environment/conifer.gdshader")
 	cap.set_shader_parameter("powder", load("res://assets/environment/snow.png"))
@@ -29,13 +30,13 @@ func _init() -> void:
 
 
 func plant(arena: Node) -> void:
-	var previous: float = arena.vegetation_cell
-	arena.vegetation_cell = 38.0
+	var previous: float = arena.chunk_size
+	arena.chunk_size = 32.0
 	for i in forms.size():
 		if not forms[i].is_empty():
-			var far := tree(i, true) if arena.chunk_size > 0 else null
+			var far := tree(i, true) if previous > 0 else null
 			arena._multimesh(tree(i, false), null, forms[i], [], true, 1, far)
-	arena.vegetation_cell = previous
+	arena.chunk_size = previous
 
 
 func _leader(form: int, t: float) -> Vector3:
@@ -60,7 +61,7 @@ func tree(form: int, far: bool) -> ArrayMesh:
 			var a := 2.399 * i + form
 			var dir := Vector3(cos(a), 0.24 * sin(a * 2.0), sin(a))
 			var root := _leader(form, (1.87 + i * 0.23) / TOPS[form])
-			var end := root + dir * (0.48 + 0.39 * (i % 3))
+			var end := root + dir * (0.47 + 0.226 * (i % 3))
 			_limb([_ring(root, 0.094), _ring(root.lerp(end, 0.68) + Vector3.DOWN * 0.071, 0.053), _ring(end, 0.015)], 5)
 	var rows := 9 if form == 1 else 8
 	for j in rows:
@@ -70,15 +71,15 @@ func tree(form: int, far: bool) -> ArrayMesh:
 		for i in arms:
 			var a := azimuth + TAU * i / arms + rng.randf_range(-0.306, 0.306)
 			var dir := Vector3(cos(a), 0, sin(a))
-			var w: float = (4.32 + (TOPS[form] - 4.61) * t + rng.randf_range(-0.17, 0.152)) / TOPS[form]
+			var w: float = (4.48 + (TOPS[form] - 4.63) * t + rng.randf_range(-0.17, 0.152)) / TOPS[form]
 			var root := _leader(form, w)
 			var strike := 1.0 + (0.32 if form == 2 else 0.119) * cos(a)
 			var reach: float = REACH[form] * (1.0 - 0.89 * t) * rng.randf_range(0.729, 1.048) * strike
-			var bend := rng.randf_range(-0.35,0.31) * reach
-			var droop := (0.23 + 0.62 * t) * reach * rng.randf_range(0.73,1.06)
-			var depth := rng.randf_range(0.71,1.061) * (1.0 - 0.62 * t)
-			var tilt := rng.randf_range(0.04, 0.31) + 0.513 * t
-			var weight := rng.randf_range(0.64,1.0)
+			var bend := rng.randf_range(-0.35, 0.31) * reach
+			var droop := minf(0.716, (0.19 + 0.47 * t) * reach * rng.randf_range(0.71, 1.05))
+			var depth := rng.randf_range(0.71, 1.061) * (1.0 - 0.62 * t)
+			var tilt := rng.randf_range(-0.083, 0.107) + 0.341 * t * t
+			var weight := rng.randf_range(0.64, 1.0)
 			_arm(root, dir, reach, bend, droop, depth, tilt, weight, far)
 	var mesh := _commit(timber, wood)
 	_commit(limbs, cap, mesh)
@@ -89,25 +90,25 @@ func tree(form: int, far: bool) -> ArrayMesh:
 
 # Snow presses the central arc down, while the new growth turns up again.
 func _arc(dir: Vector3, reach: float, bend: float, droop: float, tilt: float, t: float) -> Vector3:
-	return dir * reach * t + dir.cross(Vector3.UP) * bend * t * t + Vector3.UP * (tilt * t * t - droop * sin(2.106 * t))
+	return dir * reach * t + dir.cross(Vector3.UP) * bend * t * t + Vector3.UP * (tilt * t * t - droop * sin(1.85 * t))
 
 
 func _arm(root: Vector3, dir: Vector3, reach: float, bend: float, droop: float, depth: float, tilt: float, weight: float, far: bool) -> void:
 	var side := dir.cross(Vector3.UP)
-	var rows := 3 if far else 6
-	var sides := 4 if far else 7
+	var rows := 2 if far else 5
+	var sides := 4 if far else 6
 	var last: Array = []
 	for j in rows + 1:
 		var t := float(j) / rows
 		var center := root + _arc(dir, reach, bend, droop, tilt, t)
-		var size := depth * (0.639 * (1.0 - t) + 0.54 * sin(t * PI) + 0.048)
+		var size := depth * (0.417 * (1.0 - t) + 0.694 * sin(t * PI) + 0.029)
 		var ring: Array = []
 		for i in sides + 1:
 			var angle := TAU * i / sides - PI * 0.5
 			var lobe := 0.91 + 0.15 * cos(9.7 * t + weight * 4.8 + angle)
 			var p := center + side * cos(angle) * size * 0.673 * lobe + Vector3.UP * size * sin(angle) * 0.384
 			var n := (side * cos(angle) * 0.81 + Vector3.UP * sin(angle) + dir * (t - 0.21)).normalized()
-			var col := Color(0.48 + t * 0.44 + 0.076 * weight, weight * (0.47 + 0.46 * sin(angle)), t)
+			var col := Color(0.51 + t * 0.41 + 0.076 * weight, weight * (0.498 + 0.413 * sin(angle)), t)
 			var uv := Vector2(t * reach, float(i) / sides)
 			ring.append([p, n, col, uv])
 			if i > 0 and j > 0:
@@ -122,11 +123,11 @@ func _arm(root: Vector3, dir: Vector3, reach: float, bend: float, droop: float, 
 	var elbow := root + _arc(dir, reach, bend, droop, tilt, 0.52)
 	var end := root + _arc(dir, reach, bend, droop, tilt, 0.956)
 	_limb([_ring(root, 0.087 * depth), _ring(elbow, 0.056 * depth), _ring(end, 0.017)], 4)
-	for k in (5 if reach > 1.28 else 3):
-		var t := 0.232 + 0.151 * k
+	for k in (4 if reach > 1.28 else 2):
+		var t := 0.218 + 0.207 * k
 		for kside: float in [-1, 1]:
 			var start := root + _arc(dir, reach, bend, droop, tilt, t)
-			var width := (0.51 + sin(PI * t) * 0.34) * depth
+			var width := (0.54 + sin(PI * t) * 0.37) * depth
 			var axis := (dir * (0.76 + 0.38 * t) + side * kside * (1.12 - t * 0.45)).normalized()
 			var slope := 0.43 + 0.357 * sin(k * 1.627 + kside)
 			_spray(start + side * (0.227 * width * kside), axis, width, slope, t, weight)

@@ -3,6 +3,9 @@
 uniform sampler2D powder : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D brine : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec4 basin;
+uniform sampler2D site_mask : filter_linear, repeat_disable;
+uniform float site_width;
+
 const vec2 WIND = vec2(0.8742,0.4856);
 const vec2 ACROSS = vec2(-0.4856,0.8742);
 
@@ -21,4 +24,17 @@ void shore(vec2 d, vec4 drift, vec4 crystals, float weight, inout vec3 base, ino
 	vec2 wave = WIND * (drift.r-0.5) + ACROSS * (drift.g-0.5);
 	slope = mix(slope,wave * 1.16 + (crystals.rg - 0.5) * 0.43,weight);
 	rough = mix(rough,0.63 + 0.27 * fleck,weight);
+}
+
+// A shadowed wind scour and its thin upwind lip, common to trees,
+// stone and pressure ridges. Sample in metres on both sides of the bank.
+void scour(vec2 p, vec2 d, vec4 drift, inout vec3 base, inout float rough) {
+	vec2 uv = (p + d * 0.27) / site_width + 0.5;
+	float depth = texture(site_mask,uv).r;
+	float upwind = texture(site_mask,uv + WIND * 0.29 / site_width).r;
+	float rim = max(0.0,upwind - depth);
+	float compact = clamp(depth * (1.18 + drift.b - 0.5),0.0,1.0);
+	base *= mix(vec3(1.0),vec3(0.263,0.41,0.56),compact);
+	base += vec3(0.414,0.451,0.501) * rim * (0.21 + 0.76 * drift.a);
+	rough = mix(rough,0.49 + 0.19 * drift.a,compact * 0.78);
 }

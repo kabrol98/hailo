@@ -3,6 +3,7 @@ shader_type spatial;
 uniform sampler2D bark : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D topography : filter_nearest, repeat_disable;
 uniform int extent = 0;
+uniform bool frozen = false;
 varying vec3 world;
 varying float moss_side;
 void vertex() {
@@ -32,6 +33,13 @@ void fragment() {
 	float moss = smoothstep(0.62, 0.88, water * 0.63 + relief.a * 0.46 + stain.a * 0.58 + tone * 0.12);
 	vec3 wood = mix(vec3(0.047,0.031,0.022),vec3(0.34,0.226,0.136),tone * tone);
 	vec3 lichen = mix(vec3(0.055,0.083,0.033),vec3(0.26,0.32,0.106),tone * tone);
+	if (frozen) {
+		// Rime catches only the windward edges of the bark plates.
+		float ice = smoothstep(0.22,0.77,moss_side + 0.56 * (tone - 0.5));
+		wood *= vec3(0.68,0.77,0.89);
+		lichen = mix(vec3(0.147,0.182,0.187),vec3(0.56,0.684,0.776),ice) * (0.46 + tone);
+		moss = clamp(moss * 0.52 + ice * (0.097 + 0.57 * stain.a),0.0,1.0);
+	}
 	ALBEDO = mix(wood, lichen, moss) * COLOR.r * (0.93 + 0.14 * sin(world.y + world.z));
 	AO = clamp(0.53 + tone * 0.62, 0.25, 1.0);
 	AO_LIGHT_AFFECT = 0.28;

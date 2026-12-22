@@ -34,5 +34,6 @@ void fragment() {
 	vec2 slope = (pressure.rg - 0.5) * 0.37 + (air.rg - 0.5) * 0.051;
 	slope += (snow.rg - 0.5) * (0.024 + frost * 0.85);
 	shore(noise,snow,crystals,bank,ALBEDO,slope,ROUGHNESS);
+	scour(p,noise,snow,ALBEDO,ROUGHNESS);
 	NORMAL = mat3(VIEW_MATRIX) * normalize(vec3(slope.x,1.0,slope.y));
 }

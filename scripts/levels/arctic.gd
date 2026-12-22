@@ -6,6 +6,7 @@ extends "res://scripts/arena.gd"
 ## north-east and, to the north-west, a Thorn seed frozen into glacial ice.
 ## The Thorn come in through eight gaps in the cliffs.
 
+const Drift = preload("res://scripts/environment/drift.gd")
 const Conifer = preload("res://scripts/environment/conifer.gd")
 const PolarKit = preload("res://scripts/environment/polar_kit.gd")
 const PressureIce = preload("res://scripts/environment/pressure_ice.gd")
@@ -37,6 +38,7 @@ var m_cone: CylinderMesh
 var m_cap: CapsuleMesh
 var snow: CPUParticles3D
 var snow_cover: ShaderMaterial
+var scour_mask: Image
 ## Jagged, flat-shaded ice chunks (a few variants).
 var shards: Array = []
 
@@ -74,6 +76,8 @@ func _terrain_material() -> Material:
 	mat.set_shader_parameter("powder", load("res://assets/environment/snow.png"))
 	mat.set_shader_parameter("brine", load("res://assets/environment/brine.png"))
 	snow_cover = mat
+	var size := grid_half * 2 * Drift.PIXELS_PER_M
+	scour_mask = Image.create(size, size, false, Image.FORMAT_R8)
 	# Use actual snowcat routes, leaving the footpaths and the level's
 	# gameplay masks alone. Linear distance keeps tread pitch through bends.
 	var track := _track_segments()
@@ -99,6 +103,20 @@ func _terrain_material() -> Material:
 		mat.set_shader_parameter("road", axes)
 		mat.set_shader_parameter("span", spans)
 	return mat
+
+
+func _kit_flush() -> void:
+	# Finish the contact field only after both layouts have placed all
+	# the cover. Upload a single red channel and release the CPU copy.
+	for p: Vector2 in tree_spots:
+		Drift.stamp(scour_mask, p, 1.47)
+		Drift.stamp(scour_mask, p + Vector2(0.48, 0.29), 2.17, 0.33)
+	var site := ImageTexture.create_from_image(scour_mask)
+	for m: ShaderMaterial in [snow_cover, mats.ice]:
+		m.set_shader_parameter("site_mask", site)
+		m.set_shader_parameter("site_width", float(grid_half) * 2)
+	scour_mask = null
+	super()
 
 
 func _track_segments() -> Array:
@@ -233,9 +251,6 @@ func _shard_mesh(seed_v: int) -> ArrayMesh:
 func _kit_cfg(cat: String) -> Array:
 	var c: Array = KIT_CFG[cat].duplicate()
 	match cat:
-		"tree":
-			c[2] = Color(0.5, 0.52, 1.0)
-			c[0] = 0.25
 		"grass":
 			c[2] = Color(1.0, 0.82, 0.9)
 			c[0] = 1.2
@@ -508,6 +523,9 @@ func _snowcat(pos: Vector3, yaw: float, wrecked: bool, roll := 0.0) -> void:
 	root.position = pos
 	root.rotation = Vector3(0, yaw, roll)
 	nav_region.add_child(root)
+	for k in range(-2, 3):
+		var foot := root.transform * Vector3(0, 0, k)
+		Drift.stamp(scour_mask, Vector2(foot.x, foot.z), 2.36, 0.94)
 	# burnt out: the cab and cargo box blackened, the paint scorched
 	var cab_mat: Material = mats.metal_dark if wrecked else mats.orange
 	_box(Vector3(2.4, 1.0, 5.0), Vector3(0, 1.2, 0), mats.orange, Vector3.ZERO, false, root)
@@ -519,17 +537,12 @@ func _snowcat(pos: Vector3, yaw: float, wrecked: bool, roll := 0.0) -> void:
 	for s in [-1.0, 1.0]:
 		_rod(root.transform * Vector3(s * 1.1, 0.9, 2.5), root.transform * Vector3(s * 0.9, 0.7, 3.1), 0.06, mats.metal_dark)
 		_box(Vector3(0.75, 0.85, 5.6), Vector3(s * 1.15, 0.45, 0), mats.tread, Vector3.ZERO, false, root)
-		for k in 4:
-			_deco_mesh(m_cyl, mats.metal_dark, Vector3(s * 1.53, 0.45, -1.9 + k * 1.27), Vector3(0.3, 0.04, 0.3), Vector3(0, 0, PI / 2), root, false)
-		for k in 7:
-			_box(Vector3(0.07,0.12,0.15),Vector3(s*1.51,0.81,k*0.81-2.43),mats.metal_dark,Vector3.ZERO,false,root)
-		for k in 3:
-			_box(Vector3(0.05,1.39,0.085),Vector3(s*1.18,2.4,-2.22+k),mats.metal_dark,Vector3.ZERO,false,root)
 		_box(Vector3(0.05, 0.55, 1.5), Vector3(s * 1.16, 2.45, 1.2), mats.glass, Vector3.ZERO, false, root)
 	if not wrecked:
 		_box(Vector3(1.4, 0.15, 0.25), Vector3(0, 2.98, 1.6), mats.metal_dark, Vector3.ZERO, false, root)
 		for s in [-1.0, 1.0]:
 			_deco_mesh(m_sph, mats.lamp, Vector3(s * 0.5, 3.1, 1.6), Vector3.ONE * 0.1, Vector3.ZERO, root, false)
+	PolarKit.new().snowcat(root, wrecked)
 	_occupy(Vector2(pos.x, pos.z), Vector2(3.5, 3.5))
 
 
@@ -571,6 +584,7 @@ func _lake(c := LAKE, r := LAKE_R, ship := SHIP, ship_yaw := SHIP_YAW) -> void:
 		if absf(sl.x) < 6.5 and absf(sl.z) < 16.0:
 			continue
 		var s := Vector3(rng.randf_range(0.5, 1.2), rng.randf_range(0.2, 0.45), rng.randf_range(0.4, 0.9))
+		Drift.stamp(scour_mask, p, s.x + s.z * 0.59, 0.92)
 		_deco_mesh(shards[k % 3], mats.glacier, Vector3(p.x, ICE_Y + 0.05, p.y), s,
 			Vector3(rng.randf_range(-0.5, 0.5), rng.randf() * TAU, rng.randf_range(-0.5, 0.5)))
 
@@ -830,6 +844,7 @@ func _rocks() -> void:
 		if not _is_free(p, 2.0) or p.length() < 22.0 or _mask_at(path_mask, p.x, p.y) > 0.5 or _lake_e(p) < 1.2:
 			continue
 		var s := rng.randf_range(0.8, 2.4)
+		Drift.stamp(scour_mask, p, 1.68 * s)
 		var body := StaticBody3D.new()
 		var cs := CollisionShape3D.new()
 		var sh := SphereShape3D.new()

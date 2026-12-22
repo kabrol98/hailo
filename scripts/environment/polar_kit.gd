@@ -131,3 +131,47 @@ func _porch(parent: Node, front: float) -> void:
 			_plate(Vector3(x, 0.81 + i * 0.271, 2.435), Vector3(0.13, 0.099, 0.023), FLASH, 0.0, -s * 0.32)
 		_plate(Vector3(x * 0.851, 3.308, 2.777), Vector3(0.982, 0.162, 0.041), RUST)
 		_plate(Vector3(x * 0.851, 3.308, 2.818), Vector3(0.814, 0.043, 0.014), WARM)
+
+
+## Parked vehicles face +Z. Use the escort's road wheels and track pitch
+## but leave the heater payload on the moving convoy alone.
+func snowcat(parent: Node3D, wrecked: bool) -> void:
+	var enamel := STEEL if wrecked else ORANGE
+	for side in [-1, 1]:
+		_running_gear(side)
+		frame.origin.x = side * 1.153
+		_plate(Vector3(-1.2 * side, 1.946, -0.01), Vector3(1.83, 0.346, 0.076), enamel, 0.059)
+		_plate(Vector3(-1.2 * side, 2.451, 0.03), Vector3(0.079, 0.64, 0.046), STEEL)
+		_plate(Vector3(-1.85 * side, 2.027, 0.066), Vector3(0.292, 0.063, 0.054), SEAL)
+		_plate(Vector3(-0.277 * side, 2.318, 0.016), Vector3(0.104, 1.09, 0.094), SEAL)
+		_plate(Vector3(-1.175 * side, 2.854, -0.027), Vector3(2.221, 0.118, 0.15), STEEL, 0.027)
+		for k in 3:
+			var x: float = side * (0.133 + k * 1.07)
+			_plate(Vector3(x, 2.39, 0.015), Vector3(0.089, 1.474, 0.087), SEAL)
+			_plate(Vector3(x, 1.919, 0.102), Vector3(0.147, 0.2, 0.056), EDGE, 0.021)
+		_plate(Vector3(1.2 * side, 2.54, 0.021), Vector3(0.688, 0.098, 0.022), RUST)
+		_plate(Vector3(1.2 * side, 3.132, -0.014), Vector3(2.483, 0.098, 0.116), STEEL)
+		for k in 5:
+			_plate(Vector3(-2.21 + 1.1 * k, 1.042, 0.39), Vector3(0.483, 0.043, 0.014), FLASH)
+	frame = Transform3D(Basis(Vector3.RIGHT, -0.15), Vector3(0, 2.5, 2.21))
+	_plate(Vector3(0, 0, 0.024), Vector3(0.108, 0.659, 0.061), SEAL)
+	for side: float in [-1,1]:
+		_plate(Vector3(0.491 * side, -0.081, 0.078), Vector3(0.661,0.032,0.012), STEEL, 0.0, -0.231 * side)
+	frame = Transform3D(Basis.IDENTITY, Vector3(0, 0, 2.5))
+	_plate(Vector3(0, 1.367, -0.005), Vector3(1.371, 0.591, 0.089), SEAL, 0.135)
+	for i in 5:
+		_plate(Vector3(0, 1.162 + i * 0.1, 0.084), Vector3(1.163, 0.038, 0.056), EDGE)
+	for side: float in [-1, 1]:
+		_plate(Vector3(0.93 * side, 1.42, -0.01), Vector3(0.382, 0.293, 0.093), STEEL, 0.05)
+		_plate(Vector3(0.93 * side, 1.42, 0.083), Vector3(0.296, 0.127, 0.059), SEAL if wrecked else FLASH, 0.043)
+		_plate(Vector3(0.98 * side, 2.48, -0.38), Vector3(0.073, 0.78, 0.207), STEEL)
+	_plate(Vector3(0, 2.904, -0.591), Vector3(2.375, 0.148, 0.486), enamel, 0.035)
+	frame = Transform3D(Basis(Vector3.RIGHT, -0.35), Vector3(0, 0.6, 3.2))
+	for side: float in [-1, 1]:
+		_plate(Vector3(1.473 * side, 0, 0.068), Vector3(0.198, 0.84, 0.028), STEEL)
+		for i in 3:
+			_plate(Vector3(1.473 * side, i * 0.243 - 0.21, 0.096), Vector3(0.197, 0.106, 0.019), FLASH, 0.0, side * 0.391)
+	_plate(Vector3(0, -0.417, 0.069), Vector3(3.209, 0.114, 0.043), EDGE)
+	var trim := MeshInstance3D.new()
+	trim.mesh = _finish()
+	parent.add_child(trim)

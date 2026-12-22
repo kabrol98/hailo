@@ -39,6 +39,8 @@ void ground_finish(vec3 world, vec3 geom, vec2 paint, vec2 layers, inout vec3 ba
 	relief = mix(relief,vec3(-geom.xz,1.0),lip_ice);
 	relief.xy += glacier_slope * geom.y;
 
+	scour(p,d,drift,base,rough);
+
 	// Filter each cleat before the track as a whole shrinks to a pixel.
 	// Take derivatives here, outside the nearest-segment search.
 	float px = max(length(dFdx(p)),length(dFdy(p)));

@@ -464,6 +464,7 @@ func _apex_arena() -> void:
 		col.position = Vector3(p.x, py + s.y * 0.45, p.z)
 		col.rotation = Vector3(ar.randf_range(-0.12, 0.12), -a, ar.randf_range(-0.12, 0.12))
 		nav_region.add_child(col)
+		Drift.stamp(scour_mask, Vector2(p.x, p.z), (s.x + s.z) * 0.69)
 		_deco_mesh(shards[i % 3], mats.glacier, Vector3.ZERO, s * 0.6, Vector3.ZERO, col)
 	# floodlights on poles at the shore, pointing in (they come on at dusk)
 	for a in [0.9, 2.3, 4.0, 5.4]:
@@ -531,6 +532,7 @@ func _zone_rocks() -> void:
 		if not _is_free(p, 2.5) or _mask_at(path_mask, p.x, p.y) > 0.4 or _lake_zone_e(p) < 1.2 or _ridge_height(p) > 1.0:
 			continue
 		var s := rng.randf_range(0.8, 2.4)
+		Drift.stamp(scour_mask, p, 1.68 * s)
 		var body := StaticBody3D.new()
 		var cs := CollisionShape3D.new()
 		var sh := SphereShape3D.new()
