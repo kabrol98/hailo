@@ -105,30 +105,35 @@ func _shell() -> void:
 		Vector3(0.65,-0.315,2.2),Vector3(-0.65,-0.315,2.2),Vector3.DOWN)
 
 
+# All three layers follow the same rake, including the pillar between
+# the two windows. A different slope lets the metal cut into the glazing.
+func _side(s: float, depth: float, y: float, z: float) -> Vector3:
+	var width := lerpf(0.836,0.675,inverse_lerp(0.344,0.952,y))
+	return Vector3(s*(width + depth),y,z)
+
+
 func _cabin() -> void:
 	# Taper the roof both ways, kick the rear quarter windows up and
 	# inset the glass between a black weather seal and painted posts.
 	for s: float in [-1,1]:
 		var lateral := Vector3.RIGHT * s
-		var v0 := Vector3(s * 0.836,0.344,-1.57)
-		var v1 := Vector3(s * 0.675,0.952,-1.052)
-		var v2 := Vector3(s * 0.675,0.952,0.347)
-		var v3 := Vector3(s * 0.836,0.344,1.011)
+		var v0 := _side(s,0.0,0.344,-1.57)
+		var v1 := _side(s,0.0,0.952,-1.052)
+		var v2 := _side(s,0.0,0.952,0.347)
+		var v3 := _side(s,0.0,0.344,1.011)
 		_coat(ENAMEL)
 		_panel(v0,v1,v2,v3,lateral)
 		_panel(v1,v2,Vector3(s*0.61,1.019,0.329),Vector3(s*0.61,1.019,-1.03),Vector3.UP)
 		_panel(Vector3(s*0.61,1.019,-1.03),Vector3(s*0.61,1.019,0.329),
 			Vector3(0,1.041,0.329),Vector3(0,1.041,-1.03),Vector3.UP)
 		for inset: float in [0,0.029]:
-			var g := (0.012 if inset > 0 else 0.005) * s
+			var gap := 0.013 if inset > 0.0 else 0.006
 			_coat(GLASS if inset > 0 else GASKET,0.108 if inset > 0 else 0.63)
-			_panel(Vector3(s*0.816+g,0.459+inset,-1.263+inset),
-				Vector3(s*(0.695+inset*0.234)+g,0.905-inset,-0.946+inset),
-				Vector3(s*(0.695+inset*0.234)+g,0.905-inset,0.316-inset),
-				Vector3(s*0.83+g,0.387+inset,0.891-inset),lateral)
+			_panel(_side(s,gap,0.459+inset,-1.263+inset),_side(s,gap,0.905-inset,-0.946+inset),
+				_side(s,gap,0.905-inset,0.316-inset),_side(s,gap,0.387+inset,0.891-inset),lateral)
 		_coat(GASKET)
-		_panel(Vector3(s*0.852,0.39,-0.439),Vector3(s*0.704,0.919,-0.339),
-			Vector3(s*0.704,0.919,-0.231),Vector3(s*0.852,0.39,-0.324),lateral)
+		_panel(_side(s,0.022,0.406,-0.439),_side(s,0.022,0.906,-0.339),
+			_side(s,0.022,0.906,-0.231),_side(s,0.022,0.406,-0.324),lateral)
 		var front := s > 0.0
 		var bottom := 1.011 if front else -1.57
 		var top := 0.347 if front else -1.052
