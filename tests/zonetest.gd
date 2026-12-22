@@ -8,6 +8,13 @@ extends Node
 ## Prints PASS / FAIL per check and exits with the number of failures.
 
 const EnemyScript = preload("res://scripts/enemy.gd")
+## A post can snap inside a new heart on the sidewalk, to a roof above
+## solid cover in the desert, or to a disconnected ridge in Frost.
+const SEED_SITES := {
+	"meridian": Vector3(45.6, 0, 59.25),
+	"desert": Vector3(10.59966, 0, 96.2113),
+	"frost": Vector3(53, 0, 110),
+}
 
 var main: Node
 var fails := 0
@@ -31,6 +38,15 @@ func _run() -> void:
 		main.test_finished(fails)
 		return
 	print("Zone: %s" % main.Zones.current)
+	if SEED_SITES.has(main.Zones.current):
+		# A cold load can arrive before either map's first synchronization.
+		var events: Node = main.campaign.events
+		var at := _ground(arena, SEED_SITES[main.Zones.current])
+		# On the ridge, also cover the case where only the guards survived.
+		var hp := 0.0 if main.Zones.current == "frost" else 180.0
+		events.load_state({"grown": [{"at": at, "heart": hp, "id": "event.hive.1",
+			"squad": [{"i": 0}, {"i": 1}, {"i": 2}]}]})
+		_check("saving during startup retains the hive", events.save_state().grown.size() == 1)
 	for defense in main.campaign.holdouts:
 		_check_defense(defense)
 	# the boss's signature unlock is a real catalogue item
@@ -94,16 +110,13 @@ func _check_posts(arena: Node) -> void:
 	var blocked := PackedStringArray()
 	var off_nav := PackedStringArray()
 	var squads: Array = arena.squads()
-	# A post can snap inside the heart on a Meridian sidewalk or to a
-	# roof in the desert. Test the ground spawn against the live heart.
-	var seed_sites := {
-		"meridian": Vector3(45.6, 0, 59.25),
-		"desert": Vector3(10.59966, 0, 96.2113),
-	}
-	if seed_sites.has(main.Zones.current):
+	if SEED_SITES.has(main.Zones.current):
 		var events: Node = main.campaign.events
-		var hive: Dictionary = events._add_grown(_ground(arena, seed_sites[main.Zones.current]), -1.0, null, "")
-		squads.append({"id": hive.id, "members": hive.squad.roster})
+		events._restore_grown()  # the world is paused in zonetest
+		_check("the seed hive and its guards return after sync",
+			events.grown.size() == 1 and events.grown[0].squad.roster.size() == 3)
+		for hive in events.grown:
+			squads.append({"id": hive.id, "members": hive.squad.roster, "hive": hive.at})
 		await get_tree().physics_frame
 	for sq in squads:
 		for member in sq.members:
@@ -123,6 +136,10 @@ func _check_posts(arena: Node) -> void:
 				var c := NavigationServer3D.map_get_closest_point(map, p)
 				if Vector2(c.x - p.x, c.z - p.z).length() > 0.75 or absf(c.y - p.y) > 1.5:
 					off_nav.append(label)
+				if sq.has("hive"):
+					var home := NavigationServer3D.map_get_closest_point(map, sq.hive)
+					var path := NavigationServer3D.map_get_path(map, c, home, true)
+					_check(label + " can return to the seed hive", not path.is_empty() and path[-1].distance_to(home) < 0.5)
 			guard.free()
 	_check("squad spawns clear solid cover", blocked.is_empty(), ", ".join(blocked))
 	_check("mobile guards start on their navmesh", off_nav.is_empty(), ", ".join(off_nav))

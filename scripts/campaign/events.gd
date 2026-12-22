@@ -51,6 +51,7 @@ const POD_MAX := 2
 const POD_CHANCE := 0.5
 const POD_FALL := 2.5
 const GROWN_HP := 450.0
+const GROWN_RADIUS := 1.2
 const GROWN_SALVAGE := 150
 const GROWN_CORES := 2
 const HUNT_CHANCE := 0.5
@@ -97,6 +98,8 @@ var fallen: Dictionary = {}
 var pods: Array = []
 ## [{id, at, heart (HivePart or null), squad}]
 var grown: Array = []
+## Saved hives awaiting the two navigation maps used to place the guards.
+var _resume_grown: Array = []
 ## {outpost, at, squad, members (specs), ending}
 var hunt: Dictionary = {}
 var last_patrol_day := -1
@@ -206,6 +209,7 @@ func _physics_process(delta: float) -> void:
 	_t = TICK
 	if not director.nav_ready:
 		return
+	_restore_grown()
 	_tick_pods(TICK)
 	_tick_raid(TICK)
 	if first_night == "running" and _alive() and _flat(player.global_position, fn_center()) > LEAVE_R:
@@ -658,7 +662,7 @@ func _add_grown(at: Vector3, heart_hp: float, roster, id: String) -> Dictionary:
 	if heart_hp != 0.0:
 		var h := HivePart.new()
 		h.kind = "heart"
-		h.size = 1.2
+		h.size = GROWN_RADIUS
 		h.max_health = GROWN_HP * (1.0 + 0.5 * (threat() - 1))
 		h.color = Color(0.9, 0.2, 0.6)
 		h.name = id.replace(".", "_")
@@ -673,45 +677,63 @@ func _add_grown(at: Vector3, heart_hp: float, roster, id: String) -> Dictionary:
 	for i in types.size():
 		var a := TAU * i / types.size()
 		members.append({"type": types[i], "post": _post_round(at, a), "yaw": -a - PI * 0.5})
-	if g.heart != null:
-		_move_blocked_guards(at, g.heart.size, members)
+	# Surviving guards keep their posts if the heart dies before a save.
+	_move_blocked_guards(at, GROWN_RADIUS, members)
 	g.squad = _add_squad({"id": id, "home": at, "leash": 30.0, "members": members}, roster)
 	grown.append(g)
 	return g
 
 
-## A snapped post can be inside the solid heart added after the bake.
-## Keep every clear post, then try nearby bearings for obstructed guards.
+## A post can snap inside the new heart, onto the top of a building
+## or onto an isolated ridge. Keep the original posts wherever possible.
 func _move_blocked_guards(at: Vector3, radius: float, members: Array) -> void:
 	var agent: Dictionary = arena.NAV_AGENTS[0]
-	var clearance: float = radius + agent.radius
+	var shape := CapsuleShape3D.new()
+	shape.radius = agent.radius
+	shape.height = agent.height
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = shape
+	query.collision_mask = 1 | EnemyScript.ENEMY_ONLY_LAYER
+	var clearance := radius + shape.radius
 	for member in members:
-		if _flat(member.post, at) >= clearance:
+		if _guard_can_return(member.post, at, clearance, query):
 			continue
-		# Use the small navmesh capsule at Squad.spawn's actual height.
-		# The closest navigable surface can be a roof above solid cover.
-		var shape := CapsuleShape3D.new()
-		shape.radius = agent.radius
-		shape.height = agent.height
-		var query := PhysicsShapeQueryParameters3D.new()
-		query.shape = shape
-		query.collision_mask = 1 | EnemyScript.ENEMY_ONLY_LAYER
 		var a := -float(member.yaw) - PI * 0.5
-		# A completely enclosed hive has no usable arc. Its rim is
-		# the last resort, keeping the post outside the heart.
+		# Reserve the rim as a last resort if no clear arc exists.
 		member.post = at + Vector3(cos(a), 0, sin(a)) * clearance
 		for k in 11:
 			var b := a + 0.6 * ceilf(k / 2.0) * (1.0 if k % 2 == 1 else -1.0)
 			var p := _snap(at + Vector3(cos(b), 0, sin(b)) * 4.0, true)
-			p.y = arena.height_at(p.x, p.z)
-			if _flat(p, at) < clearance or not _on_navmesh(p):
-				continue
 			if members.any(func(other): return other != member and _flat(other.post, p) < 2.0 * shape.radius):
 				continue
-			query.transform = Transform3D(Basis.IDENTITY, p + Vector3.UP * (0.3 + shape.height * 0.5))
-			if arena.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty():
+			if _guard_can_return(p, at, clearance, query):
 				member.post = p
 				break
+
+
+func _guard_can_return(post: Vector3, at: Vector3, clearance: float, query: PhysicsShapeQueryParameters3D) -> bool:
+	if _flat(post, at) < clearance:
+		return false
+	# Match Squad.spawn's actual height even if the snap found a roof.
+	post.y = arena.height_at(post.x, post.z)
+	if not _on_navmesh(post):
+		return false
+	var shape := query.shape as CapsuleShape3D
+	query.transform = Transform3D(Basis.IDENTITY, post + Vector3.UP * (0.3 + shape.height * 0.5))
+	if not arena.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty():
+		return false
+	var map: RID = arena.nav_maps[0].map
+	var home := NavigationServer3D.map_get_closest_point(map, at)
+	var path := NavigationServer3D.map_get_path(map, post, home, true)
+	return not path.is_empty() and path[-1].distance_to(home) < 0.5
+
+
+func _restore_grown() -> void:
+	if _resume_grown.is_empty() or not _routes_ready():
+		return
+	for g in _resume_grown:
+		_add_grown(g.at, float(g.get("heart", 0.0)), g.get("squad", []), str(g.get("id", "")))
+	_resume_grown.clear()
 
 
 func _tick_grown() -> void:
@@ -944,7 +966,7 @@ func save_state() -> Dictionary:
 			hp = float(pod.node.health)
 		ps.append({"at": pod.at, "age": float(pod.age), "hp": hp})
 	d["pods"] = ps
-	var gs: Array = []
+	var gs := _resume_grown.duplicate()
 	for g in grown:
 		var hp := 0.0
 		if g.heart != null and is_instance_valid(g.heart):
@@ -984,8 +1006,8 @@ func load_state(d: Dictionary) -> void:
 		var pod := {"at": p.at, "age": float(p.get("age", 0.0)), "node": null}
 		pods.append(pod)
 		_land_pod(pod, float(p.get("hp", -1.0)))
-	for g in d.get("grown", []):
-		_add_grown(g.at, float(g.get("heart", 0.0)), g.get("squad", []), str(g.get("id", "")))
+	_resume_grown = d.get("grown", []).duplicate()
+	_restore_grown()
 	var h = d.get("hunt", {})
 	if h is Dictionary and not h.is_empty():
 		var members: Array = h.get("members", [])
