@@ -28,6 +28,7 @@ extends Node
 
 const Raid = preload("res://scripts/campaign/raid.gd")
 const SquadScript = preload("res://scripts/campaign/squad.gd")
+const EnemyScript = preload("res://scripts/enemy.gd")
 const HivePart = preload("res://scripts/campaign/hive_part.gd")
 const Difficulty = preload("res://scripts/difficulty.gd")
 const Effects = preload("res://scripts/effects.gd")
@@ -672,9 +673,45 @@ func _add_grown(at: Vector3, heart_hp: float, roster, id: String) -> Dictionary:
 	for i in types.size():
 		var a := TAU * i / types.size()
 		members.append({"type": types[i], "post": _post_round(at, a), "yaw": -a - PI * 0.5})
+	if g.heart != null:
+		_move_blocked_guards(at, g.heart.size, members)
 	g.squad = _add_squad({"id": id, "home": at, "leash": 30.0, "members": members}, roster)
 	grown.append(g)
 	return g
+
+
+## A snapped post can be inside the solid heart added after the bake.
+## Keep every clear post, then try nearby bearings for obstructed guards.
+func _move_blocked_guards(at: Vector3, radius: float, members: Array) -> void:
+	var agent: Dictionary = arena.NAV_AGENTS[0]
+	var clearance: float = radius + agent.radius
+	for member in members:
+		if _flat(member.post, at) >= clearance:
+			continue
+		# Use the small navmesh capsule at Squad.spawn's actual height.
+		# The closest navigable surface can be a roof above solid cover.
+		var shape := CapsuleShape3D.new()
+		shape.radius = agent.radius
+		shape.height = agent.height
+		var query := PhysicsShapeQueryParameters3D.new()
+		query.shape = shape
+		query.collision_mask = 1 | EnemyScript.ENEMY_ONLY_LAYER
+		var a := -float(member.yaw) - PI * 0.5
+		# A completely enclosed hive has no usable arc. Its rim is
+		# the last resort, keeping the post outside the heart.
+		member.post = at + Vector3(cos(a), 0, sin(a)) * clearance
+		for k in 11:
+			var b := a + 0.6 * ceilf(k / 2.0) * (1.0 if k % 2 == 1 else -1.0)
+			var p := _snap(at + Vector3(cos(b), 0, sin(b)) * 4.0, true)
+			p.y = arena.height_at(p.x, p.z)
+			if _flat(p, at) < clearance or not _on_navmesh(p):
+				continue
+			if members.any(func(other): return other != member and _flat(other.post, p) < 2.0 * shape.radius):
+				continue
+			query.transform = Transform3D(Basis.IDENTITY, p + Vector3.UP * (0.3 + shape.height * 0.5))
+			if arena.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty():
+				member.post = p
+				break
 
 
 func _tick_grown() -> void:

@@ -76,7 +76,7 @@ func _run() -> void:
 			var end: Vector3 = path[path.size() - 1] if path.size() > 0 else from
 			_check(tag + "landing zone reaches %s" % name, path.size() > 1 and end.distance_to(goal) < 1.5,
 				"%d points, ends %.1f m away at %s, goal %s" % [path.size(), end.distance_to(goal), end.round(), goal.round()])
-	_check_posts(arena)
+	await _check_posts(arena)
 	_chunk_bakes(arena)
 	await _hollows(arena)
 	print("ZONETEST DONE: %d failure(s)" % fails)
@@ -93,7 +93,19 @@ func _check_posts(arena: Node) -> void:
 	query.shape = capsule
 	var blocked := PackedStringArray()
 	var off_nav := PackedStringArray()
-	for sq in arena.squads():
+	var squads: Array = arena.squads()
+	# A post can snap inside the heart on a Meridian sidewalk or to a
+	# roof in the desert. Test the ground spawn against the live heart.
+	var seed_sites := {
+		"meridian": Vector3(45.6, 0, 59.25),
+		"desert": Vector3(10.59966, 0, 96.2113),
+	}
+	if seed_sites.has(main.Zones.current):
+		var events: Node = main.campaign.events
+		var hive: Dictionary = events._add_grown(_ground(arena, seed_sites[main.Zones.current]), -1.0, null, "")
+		squads.append({"id": hive.id, "members": hive.squad.roster})
+		await get_tree().physics_frame
+	for sq in squads:
 		for member in sq.members:
 			var guard := EnemyScript.new()
 			guard.setup(member.type, 1)
