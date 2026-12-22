@@ -43,6 +43,27 @@ func _init(arena: Node = null) -> void:
 	Shaders.register_wind(leaves)
 
 
+# A loose screen at the jungle perimeter. The low outer shoots hide the
+# bank. A narrower, taller leader leaves gaps between clumps at eye level.
+func thicket() -> ArrayMesh:
+	distant = true
+	skyline = true
+	timber.begin(Mesh.PRIMITIVE_TRIANGLES)
+	crown.begin(Mesh.PRIMITIVE_TRIANGLES)
+	rng.seed = 87426
+	for i in 5:
+		var a := i * 2.4
+		var d := Vector3(cos(a), 0, sin(a))
+		var reach := 0.29 if i == 0 else 0.37 + sin(i * 7.12) * 0.106
+		var p := d * reach + Vector3.UP * (0.876 - i * 0.136)
+		var bend := d * 0.12 + Vector3.UP * 0.175
+		_limb([_ring(d * 0.069 - Vector3.UP * 0.29, 0.047), _ring(bend, 0.024), _ring(p, 0.009)], 4)
+		_parasol(p, 1, 0.318 + 0.065 * cos(i * 2.493))
+	var mesh := _commit(timber, wood)
+	_commit(crown, leaves, mesh)
+	return mesh
+
+
 func tree(form: int, far := false, outer := false) -> ArrayMesh:
 	distant = far
 	skyline = outer
@@ -53,9 +74,8 @@ func tree(form: int, far := false, outer := false) -> ArrayMesh:
 		Vector4(-0.04, 0.38, 0.01, 0.69), Vector4(-0.04, 0.95, 0.05, 0.63),
 		Vector4(0.03, 1.8, 0.09, 0.585), Vector4(0, 2.5, 0.09, 0.54)]
 	bole.append_array(LEADERS[form])
-	_limb(bole, 9 if far else 32, 2.0, true)
-	if not far:
-		_buttresses(form)
+	_limb(bole, 9 if far else 32, 2.0, true, false, 2.2)
+	_buttresses(form)
 	# Radiating scaffold branches split again before taking the leaves.
 	var heads: Array[Vector3] = [_pos(bole.back())]
 	for i in 8:
@@ -79,6 +99,12 @@ func tree(form: int, far := false, outer := false) -> ArrayMesh:
 		heads.append(fork)
 	for head in heads:
 		_parasol(head, form)
+	if skyline:
+		# Shoots in the crotches of the lowest buttresses.
+		for i in 1 + form:
+			var a := i * 2.4 + form * 1.037
+			var axil := Vector3(cos(a) * 0.76, 0.44 + i * 0.45 + form * 0.18, sin(a) * 0.76)
+			_parasol(axil, form, 0.87 - i * 0.115 - form * 0.06)
 	var mesh := _commit(timber, wood)
 	_commit(crown, leaves, mesh)
 	return mesh
@@ -100,6 +126,12 @@ func _buttresses(form: int) -> void:
 		var s := d.cross(Vector3.UP)
 		var bend := 0.32 * cos(a * 2)
 		var foot := foot_at(a, form)
+		if distant:
+			# Keep the low, spreading foot when the small forks disappear.
+			_limb([_ring(d * 0.34 + Vector3.UP * (1.69 + 0.5 * cos(i)), 0.21),
+				_ring(d * 0.85 + Vector3.UP * 0.31 + s * bend * 0.49, 0.252),
+				_ring(foot - Vector3.UP * 0.085, 0.117), _ring(foot * 1.11 - Vector3.UP * 0.28, 0.04)], 4, 1.0, false, true)
+			continue
 		_limb([_ring(d * 0.32 + Vector3.UP * (2.04 + 0.71 * cos(i)), 0.15),
 			_ring(d * 0.5 + Vector3.UP * 1.18 - s * bend * 0.39, 0.21),
 			_ring(d * 0.72 + Vector3.UP * 0.55, 0.237),
@@ -279,7 +311,7 @@ func palm() -> ArrayMesh:
 		rings.append(_ring(p + Vector3.UP * 0.055, r + 0.056))
 	rings.append(Vector4(0, 10.0, 0, 0.93))
 	rings.append(Vector4(0, 10.26, 0, 0.08))
-	_limb(rings, 12, 1.0, true)
+	_limb(rings, 12, 1.0, true, false, 0.85)
 	return _commit(timber, wood)
 
 

@@ -12,6 +12,7 @@ var trees := [[], [], []]
 var border := [[], [], []]
 var stones: Array = []
 var tufts: Array = []
+var thickets: Array = []
 var ferns: Array = []
 var chips: Array = []
 var palms: Array = []
@@ -32,8 +33,18 @@ func terrain() -> ShaderMaterial:
 func contacts(arena: Node, trails: Array) -> void:
 	# Paint after placement. The mask is visual only and never enters the
 	# height field, path weights, AI cover cells or narrow-phase collision.
-	var size := int(arena.grid_half) * 2 * PIXELS_PER_M
-	var site := Image.create(size, size, false, Image.FORMAT_RG8)
+	var width := int(arena.grid_half) * 2
+	# The outer forest outlasts the sun shadow distance. Lay in the
+	# broad contacts at one pixel per metre before adding fine roots.
+	var site := Image.create(width, width, false, Image.FORMAT_RG8)
+	for stand: Array in border:
+		for xf: Transform3D in stand:
+			var p := Vector2(xf.origin.x, xf.origin.z)
+			var spread := xf.basis.x.length()
+			Drift.stamp(site, p, 3.28 * spread, 0.98, 0, 1)
+			var toe := xf * Vector3(1.52, 0.0, -1.13)
+			Drift.stamp(site, Vector2(toe.x, toe.z), 2.35 * spread, 0.72, 0, 1)
+	site.resize(width * PIXELS_PER_M, width * PIXELS_PER_M, Image.INTERPOLATE_BILINEAR)
 	for pos: Vector2 in arena.tree_spots:
 		Drift.stamp(site, pos, 2.24)
 	for form in Grove.FORMS:
@@ -54,7 +65,7 @@ func contacts(arena: Node, trails: Array) -> void:
 	for segment: Array in trails:
 		_track(site, segment[0], segment[1])
 	soil.set_shader_parameter("site_mask", ImageTexture.create_from_image(site))
-	soil.set_shader_parameter("site_width", float(size) / PIXELS_PER_M)
+	soil.set_shader_parameter("site_width", float(width))
 
 
 func fig(pos: Vector3, r: float, scale_f: float, yaw: float) -> void:
@@ -90,6 +101,8 @@ func border_fig(pos: Vector3, h: float, r: float) -> void:
 func plant(arena: Node, trails: Array) -> void:
 	_debris(arena, trails)
 	var grove := Grove.new(arena)
+	if not thickets.is_empty():
+		arena._multimesh(grove.thicket(), null, thickets, [], true, 2 if arena.use_kit else 1)
 	if not palms.is_empty():
 		arena._multimesh(grove.palm(), null, palms)
 		arena._multimesh(grove.frond(), null, fronds)
@@ -125,6 +138,8 @@ func collect(model: String, xf: Transform3D, category: String) -> bool:
 	match model:
 		"Grass_Common_Tall", "Grass_Wispy_Tall":
 			tufts.append(xf)
+		"Bush_Common":
+			thickets.append(xf)
 		"Bush_Common_Flowers":
 			flowering.append(xf)
 		"Flower_3_Group", "Flower_4_Group":

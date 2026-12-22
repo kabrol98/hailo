@@ -21,9 +21,10 @@ static func _pos(r: Vector4) -> Vector3:
 
 # Parallel transport keeps the bark running along a limb, even at a bent
 # elbow. Use a whole number of wraps so the seam has matching derivatives.
-func _limb(rings: Array, sides: int, repeats := 1.0, trunk := false, root := false) -> void:
+func _limb(rings: Array, sides: int, repeats := 1.0, trunk := false, root := false, embed := 0.0) -> void:
 	var last: Array = []
 	var offset := 0.0
+	var grain := 0.51 if trunk else 0.82
 	var ref := Vector3.RIGHT
 	for j in rings.size():
 		var p := _pos(rings[j])
@@ -35,7 +36,10 @@ func _limb(rings: Array, sides: int, repeats := 1.0, trunk := false, root := fal
 			ref = Vector3.FORWARD
 		ref = ref.slide(axis).normalized()
 		var side := ref.cross(axis)
-		offset += prev.distance_to(p) * (0.51 if trunk else 0.82)
+		offset += prev.distance_to(p) * grain
+		# Carry the bottom rim through the downhill face. Extend its bark
+		# coordinates too, leaving every ring above it in the same place.
+		var depth := embed if j == 0 else 0.0
 		var ring: Array = []
 		for i in sides + 1:
 			var u := float(i) / sides
@@ -51,7 +55,9 @@ func _limb(rings: Array, sides: int, repeats := 1.0, trunk := false, root := fal
 			var shade := clampf(0.53 + smoothstep(-0.1, 1.12, v.y) * 0.38 + ridge, 0.28, 1.0)
 			var moss := 0.95 - smoothstep(0.0, 2.3, v.y) * 0.82
 			var conform := 1.0 - smoothstep(0.16, 0.68, p.y) if root else 0.0
-			ring.append([v, n, Plane(tangent.slide(n).normalized(), -1), Vector2(u * repeats, offset), Color(shade, moss, conform)])
+			v.y -= depth
+			var uv := Vector2(u * repeats, offset - depth * grain)
+			ring.append([v, n, Plane(tangent.slide(n).normalized(), -1), uv, Color(shade, moss, conform)])
 			if i > 0 and j > 0:
 				for pt in [last[i-1], last[i], ring[i-1], ring[i-1], last[i], ring[i]]:
 					timber.set_normal(pt[1])

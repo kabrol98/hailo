@@ -8,10 +8,16 @@ The three branch plans in [grove.gd](../../../scripts/environment/grove.gd)
 share a buttressed foot. The near and far versions reuse the same branch and
 spray positions. The far version bends the sprays in two sections and uses
 fewer sides on the limbs. Only the outer forest thins out whole sprays.
+Beyond the perimeter, short shoots at the foot of each fig break up the
+backlit silhouette. Five woody stems support each thicket at the trail
+entrance. Both layouts halve the size of the screen near enemy spawns.
 
 The same figs grow at the procedural and kit sites. The level consumes
 its original random draws for both. Further detail uses its own seeds.
-The roots sample the terrain triangle under each flexible vertex. Their
+The roots sample the terrain triangle under each flexible vertex. Trunks
+continue below their downhill edge, with the same bark scale underground
+and above. Broad patches of litter under the outer trees are painted at
+one pixel per metre before the finer four-pixel-per-metre pass. The roots'
 footprints, the existing boulders and the threshold darken a separate contact
 mask. Its green channel records compression down both sides of a track.
 Only the renderer sees this image. The height field, two navigation maps,
@@ -253,3 +259,25 @@ Compare `next_draws` too. The wave director uses the global random stream
 after level construction. A missing pigment or pulse choice can change
 which enemies arrive first, even when every site and collider matches.
 Run the project's level, navigation, campaign and bot tests as well.
+
+## Check downhill tree bases
+
+[roots.gd](roots.gd) reads the transforms the renderer received. Use the
+Metal editor build for this check. The headless dummy renderer can return
+identity transforms. Repeat with procedural vegetation and materials on
+Jungle, Desert and Arctic and their campaign maps. The check excludes low
+shrubs and the city, where some trees sit on concrete planters.
+
+```sh
+HOME="$(mktemp -d)" tools/ci/godot_run.sh --name=roots --timeout=120 \
+    --expect='^ROOTS checked=[1-9][0-9]* exposed=0 ' -- \
+    --embedded --debug --fixed-fps 60 --audio-driver Dummy --resolution 480x270 \
+    --path . --script "$PWD/docs/art/environment/roots.gd" -- --autotest \
+    --godmode --zone=jungle --preset=high --materials=hd --veg=kit
+```
+
+The last number is the highest point on a bottom rim relative to the
+terrain in metres. A positive value marks a rim above the surface. Check
+the printed position from the downhill side, then inspect the same tree
+with its shadow beyond the camera's shadow distance. The crown and the
+tips of individual roots still need a moving visual check.

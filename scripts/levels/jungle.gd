@@ -522,14 +522,23 @@ func _border_jungle() -> void:
 				if Vector2(sp.x, sp.z).distance_to(p) < 6.0:
 					near_spawn = true
 			var br := rng.randf_range(1.8, 3.4) * (0.5 if near_spawn else 1.0)
-			bushes[rng.randi() % 3].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(br, br * rng.randf_range(0.6, 1.0), br)), Vector3(p.x, height_at(p.x, p.y) + br * 0.35, p.y)))
+			var form := rng.randi() % 3
+			var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(br, br * rng.randf_range(0.6, 1.0), br))
+			var xf := Transform3D(basis, Vector3(p.x, height_at(p.x, p.y), p.y))
+			if plant_pass:
+				if form == 0:
+					site.collect("Plant_1_Big", xf.scaled_local(Vector3.ONE * 0.72), "plant")
+				else:
+					site.collect("Bush_Common", xf, "bush")
+			else:
+				xf.origin.y += br * 0.35
+				bushes[form].append(xf)
 	if not plant_pass:
 		_multimesh(m_trunk, mats.bark, trunks)
 		_multimesh(m_sph, mats.leaf_dark, cores, [], false)
-	for k in 3:
-		if not plant_pass:
+		for k in 3:
 			_multimesh(canopies[k], leaf_mats[k], cans[k])
-		_multimesh(canopies[(k + 1) % 3], leaf_mats[k], bushes[k], [], true)
+			_multimesh(canopies[(k + 1) % 3], leaf_mats[k], bushes[k], [], true)
 
 
 func _grass() -> void:

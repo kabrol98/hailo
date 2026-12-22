@@ -52,7 +52,7 @@ func tree(form: int, far: bool) -> ArrayMesh:
 	for i in range(1, 10):
 		var t := i / 9.0
 		stem.append(_ring(_leader(form, t), 0.356 * (1.0 - t) + 0.034))
-	_limb(stem, 6 if far else 14, 2, true)
+	_limb(stem, 6 if far else 14, 2, true, false, 0.5)
 	# Bare stubs below the first live whorl. Keep long boughs well up
 	# above the player and the tallest Thorn.
 	if not far:

@@ -31,6 +31,8 @@ void ground_finish(vec3 world, vec3 geom, vec2 paint, vec2 layers, inout vec3 ba
 	relief.xy = relief.xy * (1.0 - soil * (0.26 + pressure * 0.31)) + (s.rg * 2.0 - 1.0) * (soil * 0.73 + leaf * 0.47);
 	relief.xy *= 1.0 - polished * soil * 0.78;
 	rough = mix(rough, 0.81 - polished * 0.62 + (s.b - 0.5) * 0.11, soil);
+	// Litter under trees interrupts the long highlight on backlit grass.
+	rough = mix(rough, 0.92, 0.93 * site.r * (1.0 - layers.y) * margin);
 	// The cockpit dug into loam. The tail slid across the grass, leaving
 	// two lighter scuffs separated by the belly of the cargo compartment.
 	vec2 rel = p - impact.xy;
