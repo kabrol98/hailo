@@ -63,6 +63,14 @@ func finish() -> void:
 	field = null
 
 
+static func signboard() -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://scripts/environment/signboard.gdshader")
+	mat.set_shader_parameter("grit", load("res://assets/environment/silt.png"))
+	mat.set_shader_parameter("names", load("res://assets/environment/signs.png"))
+	return mat
+
+
 static func paint() -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://scripts/environment/road_paint.gdshader")

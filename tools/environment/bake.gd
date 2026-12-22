@@ -17,7 +17,7 @@ func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(MASTER))
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIR))
 	var args := OS.get_cmdline_user_args()
-	for key in ["bark", "silt", "blade", "spray", "sand", "strata", "snow", "brine", "fir", "binder", "spall"]:
+	for key in ["bark", "silt", "blade", "spray", "sand", "strata", "snow", "brine", "fir", "binder", "spall", "signs"]:
 		if not args.is_empty() and not args.has(key):
 			continue
 		rng.seed = 71485 + key.hash()
@@ -36,6 +36,10 @@ func _initialize() -> void:
 			"brine": _brine()
 			"binder": _binder()
 			"spall": _spall()
+			"signs":
+				var signs := preload("res://tools/environment/lettering.gd").new().build()
+				_save(signs.save_png(DIR + "signs.png"))
+				continue
 			"fir":
 				_fir()
 				continue

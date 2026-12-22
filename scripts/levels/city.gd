@@ -45,6 +45,7 @@ const SITE := Vector3(-39.5, 0, 0)
 const CRASH := Vector3(40, 0, 1)
 const RUIN := Rect2(30, -46, 16, 16)
 
+var trees := preload("res://scripts/environment/elm.gd").new()
 var roads := Streetworks.new()
 var lots: Array = []          # [Rect2, height, material, collide]
 var solid_rects: Array = []   # everything that hides a neighbour's wall
@@ -185,6 +186,7 @@ func _make_materials() -> void:
 	_std("netting", Color(0.16, 0.3, 0.22), 0.95).cull_mode = BaseMaterial3D.CULL_DISABLED
 	_std("blue_band", Color(0.04, 0.09, 0.28), 0.5, 0.2)
 	_std("hydrant", Color(0.55, 0.06, 0.04), 0.5, 0.3)
+	mats["shop"] = Streetworks.signboard()
 	mats["paint"] = Streetworks.paint()
 	for kind in ["sidewalk", "plaza", "curb"]:
 		mats[kind] = Streetworks.paving(kind)
@@ -235,10 +237,12 @@ func _batch(mesh: Mesh, mat: Material, xf: Transform3D, col := Color(1, 1, 1), s
 
 func _flush_batches() -> void:
 	roads.finish()
+	trees.flush(self)
 	for key in batches:
 		var b: Dictionary = batches[key]
 		var first := deco.get_child_count()
-		var colored: bool = b.mat == mats.lit or b.mat == mats.auto or (b.mat is StandardMaterial3D and (b.mat as StandardMaterial3D).vertex_color_use_as_albedo)
+		var colored: bool = b.mat in [mats.lit, mats.auto, mats.shop] or (
+			b.mat is StandardMaterial3D and (b.mat as StandardMaterial3D).vertex_color_use_as_albedo)
 		_multimesh(b.mesh, b.mat, b.xf, b.col if colored else [], b.shadows)
 		if b.group != "":
 			for i in range(first, deco.get_child_count()):
@@ -679,7 +683,13 @@ func _facade(fc: Vector3, n: Vector3, length: float, h: float, style: Dictionary
 	var sc: Color = [Color(0.5, 0.1, 0.08), Color(0.1, 0.2, 0.35), Color(0.12, 0.28, 0.16), Color(0.55, 0.45, 0.12), Color(0.2, 0.2, 0.22), Color(0.6, 0.6, 0.58)][rng.randi() % 6]
 	var show := _street_front(fc,n)
 	if show:
-		_batch(m_box, mats.sign, _fxf(Vector3(length - 0.8, 0.75, 0.14), fc + Vector3.UP * 3.65 + n * 0.07, t, n), sc)
+		# Hash only the address. Rebuilding a neighbouring block cannot
+		# move the pipe or repaint this shop's lettering.
+		var address := hash(Vector3i((fc + n*0.5)*8.0))
+		sc.a = float(address % 16)/15.0
+		_batch(m_box, mats.shop, _fxf(Vector3(length - 0.8, 0.75, 0.14), fc + Vector3.UP * 3.65 + n * 0.07, t, n), sc)
+		if length > 6.0:
+			_downpipe(fc + t * (length*0.5 - 0.453)*(1 if address%2 else -1),n,t,h,address)
 	var awning := rng.randf() < 0.45
 	var ac: Color = [Color(0.55, 0.1, 0.08), Color(0.12, 0.3, 0.2), Color(0.2, 0.25, 0.45), Color(0.65, 0.55, 0.3)][rng.randi() % 4]
 	var shop_cols := maxi(1, int((length - 1.0) / 3.4))
@@ -708,6 +718,17 @@ func _facade(fc: Vector3, n: Vector3, length: float, h: float, style: Dictionary
 	for i in shop_cols + 1:
 		var u := -length * 0.5 + 0.5 + sstep * i
 		_batch(m_box, mats.concrete, _fxf(Vector3(0.45, 3.3, 0.18), fc + t * u + Vector3.UP * 1.65 + n * 0.09, t, n), Color(1, 1, 1), false)
+
+
+func _downpipe(corner: Vector3, n: Vector3, t: Vector3, h: float, address: int) -> void:
+	var mat: Material = mats.pole if address%5 < 3 else mats.metal_dark
+	var p := corner + n*0.276
+	var top := p+Vector3.UP*(h-0.332)
+	_rod(p+Vector3.UP*0.317,top,0.077,mat,false)
+	_rod(p+Vector3.UP*0.171,p+Vector3.UP*1.092,0.122,mats.metal_dark,false)
+	_batch(m_box,mat,_fxf(Vector3(0.273,0.387,0.257),top+Vector3.DOWN*0.361,t,n),Color.WHITE,false)
+	for i in range(1,ceili(h),4):
+		_batch(m_box,mat,_fxf(Vector3(0.202,0.071,0.366),corner+Vector3.UP*i+n*0.186,t,n),Color.WHITE,false)
 
 
 func _street_front(_fc: Vector3, _normal: Vector3) -> bool:
@@ -1216,8 +1237,7 @@ func _bench(p: Vector3, yaw: float) -> void:
 	_batch(m_box, mats.wood, b.transform * _bxf(Vector3(1.8, 0.5, 0.08), Vector3(0, 0.45, -0.28)))
 
 
-## A park tree: the asset pack's broadleaf when present, else a trunk with a
-## rounded crown. Always gets a trunk collider.
+## Keep the original trunk and draw order in either pack configuration.
 func _park_tree(p: Vector2, ground: float, sc: float) -> void:
 	var body := StaticBody3D.new()
 	var cs := CylinderShape3D.new()
@@ -1229,13 +1249,8 @@ func _park_tree(p: Vector2, ground: float, sc: float) -> void:
 	body.add_child(col)
 	body.position = Vector3(p.x, ground, p.y)
 	nav_region.add_child(body)
-	if use_kit:
-		_kit_add("CommonTree_%d" % rng.randi_range(1, 5), Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * sc), body.position - Vector3.UP * 0.1), "tree")
-	else:
-		_deco_mesh(m_trunk, mats.bark, Vector3(0, 1.8 * sc, 0), Vector3(0.3, 3.6, 0.3) * sc, Vector3.ZERO, body)
-		# crowns lifted so their undersides clear the bulwark (2.7 m) at sc >= 0.9
-		_deco_mesh(m_sph, mats.leaf_city, Vector3(0, 4.6 * sc + 0.8, 0), Vector3(2.4, 2.0, 2.4) * sc, Vector3(0, rng.randf() * TAU, 0), body)
-		_deco_mesh(m_sph, mats.leaf_city, Vector3(0.8, 3.8 * sc + 0.8, 0.4), Vector3(1.6, 1.4, 1.6) * sc, Vector3.ZERO, body)
+	var pick := rng.randi_range(1,5) if use_kit else hash(Vector2i(p*10))
+	trees.add(body.position, rng.randf()*TAU, sc, pick%3)
 
 
 ## Mercer Park: lawn, trees, a bandstand, benches and a fallen tree.
