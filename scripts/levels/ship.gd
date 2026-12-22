@@ -54,6 +54,7 @@ uniform float pool_energy = 0.9;
 uniform vec2 core_xz = vec2(34.0, -32.0);
 uniform vec2 base_xz = vec2(0.0, -4.0);
 uniform float base_clear = 22.0;
+uniform vec4 impact;
 """
 const TERRAIN_GLOW := """
 	{
@@ -81,6 +82,19 @@ const TERRAIN_GLOW := """
 		// plates from the wet seams at night. Keep pools magenta.
 		EMISSION += vec3(0.007,0.009,0.017) * shell.b * (1.0 - GLOW_POOL) * (1.0 - GLOW_TRAIL * 0.8);
 		ALBEDO *= 1.0 - GLOW_POOL * 0.6;
+		// The tow marks trail from the two hot nacelles. Let the
+		// ridges catch more soot and the recessed seams stay wet.
+		vec2 rel = xz - impact.xy;
+		vec2 drag = vec2(dot(rel,vec2(impact.w,-impact.z)),dot(rel,impact.zw));
+		vec2 radius = (drag + vec2(0.0,1.2)) / vec2(6.4,11.7);
+		float dust = smoothstep(0.37,0.67,0.3*va + 0.31*vb + 0.39*shell.b);
+		float ash = 1.0-smoothstep(0.25,1.32,dot(radius,radius)+(0.54-dust)*0.71);
+		float d = abs(abs(drag.x)-1.91 + (vb-0.5)*0.42);
+		float skid = (1.0-smoothstep(0.213,0.91,d)) * (1.0-smoothstep(2.0,9.0,abs(drag.y+6.79)));
+		float heat = max(ash*(0.56+dust*0.26),skid*0.93) * (1.0-seams*0.47);
+		ALBEDO = mix(ALBEDO,vec3(0.023,0.017,0.021)*(0.61+0.75*vb),heat);
+		ROUGHNESS = mix(ROUGHNESS,0.768,heat);
+		EMISSION *= 1.0 - 0.87*heat;
 	}
 """
 
@@ -135,6 +149,7 @@ var hull_noise := FastNoiseLite.new()
 var m_cone: CylinderMesh
 var m_torus: TorusMesh
 var m_rib: ArrayMesh
+var deck_skin: ShaderMaterial
 ## Batched decoration: "mesh|material|shadows" -> {mesh, mat, shadows, xf}
 var batches := {}
 
@@ -209,6 +224,7 @@ func _terrain_material() -> Material:
 	m.set_shader_parameter("froth", load("res://assets/environment/froth.png"))
 	m.set_shader_parameter("core_xz", Vector2(CORE.x, CORE.z))
 	m.set_shader_parameter("base_xz", Vector2(BASE.x, BASE.z))
+	deck_skin = m
 	return m
 
 
@@ -995,7 +1011,7 @@ func _dropship(base := DROP) -> void:
 	_occupy(Vector2(base.x, base.z), Vector2(10, 9))
 	var yaw := 0.9
 	var b := Basis(Vector3.UP, yaw)
-	_deco_mesh(m_cyl, mats.scorch, base + Vector3(0, 0.03, 0), Vector3(9, 0.02, 7), Vector3.ZERO, null, false)
+	deck_skin.set_shader_parameter("impact", Vector4(base.x, base.z, b.z.x, b.z.z))
 	var fuselage := _box(Vector3(5.0, 3.4, 12.0), base + b * Vector3(0, 1.1, 0), mats.olive, Vector3(0.16, yaw, -0.08))
 	var cockpit := _box(Vector3(4.0, 2.6, 3.5), base + b * Vector3(0.3, 0.4, 7.0), mats.metal_dark, Vector3(0.42, yaw, -0.12))
 	var wing := _box(Vector3(11.0, 0.35, 3.0), base + b * Vector3(-4.5, 1.9, -1.0), mats.olive, Vector3(0, yaw, -0.28))

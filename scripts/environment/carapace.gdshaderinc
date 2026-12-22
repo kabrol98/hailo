@@ -39,17 +39,26 @@ void ground_finish(vec3 world, vec3 geom, vec2 paint, vec2 layers, inout vec3 ba
 	vec3 dx = dFdx(world);
 	vec3 dy = dFdy(world);
 	if (wall>0.001) {
-		vec2 freq = vec2(0.038,-0.023);
-		vec4 along = textureGrad(armor,world.xy*freq,dx.xy*freq,dy.xy*freq);
-		vec4 across = textureGrad(armor,world.zy*freq,dx.zy*freq,dy.zy*freq);
+		// Bow the large plates around the broken sections of the hull.
+		// Their scales change slowly while small ribs grow down each side.
+		vec2 freq = vec2(0.041,-0.026);
+		vec3 bend = vec3(axis.x,world.y,axis.y);
+		bend += vec3(1.79,2.67,1.53) * sin(world.yzy*vec3(0.21,0.084,0.19)
+			+ world.xxz*vec3(0.12,0.112,0.141));
+		vec4 along = textureGrad(armor,bend.xy*freq,dx.xy*freq,dy.xy*freq);
+		vec4 across = textureGrad(armor,bend.zy*freq,dx.zy*freq,dy.zy*freq);
 		float side = smoothstep(0.216,0.737,abs(geom.x));
 		vec4 casing = mix(along,across,side);
-		float growth = smoothstep(0.208,0.719,casing.b+0.251*(accretion.b-0.461));
+		vec2 scale = vec2(0.248,0.114);
+		vec4 grit = mix(textureGrad(cuticle,bend.xy*scale,dx.xy*scale,dy.xy*scale),
+			textureGrad(cuticle,bend.zy*scale,dx.zy*scale,dy.zy*scale),side);
+		float rind = smoothstep(0.281,0.694,accretion.b+0.39*(grit.a-0.41));
+		float growth = smoothstep(0.208,0.719,casing.b+0.29*(rind-0.5)+0.37*(grit.b-0.5));
 		float pits = smoothstep(0.062,0.618,casing.a);
-		vec3 slate = mix(vec3(0.026,0.016,0.036),vec3(0.136,0.086,0.117),growth);
-		base = mix(base*0.514,slate,0.756)*(1.0-pits*0.716);
-		rough = mix(0.528,0.251,pits+growth*0.268);
-		relief.xy = relief.xy*0.343 + vec2(1.0-side,side)*(casing.r-0.5)*0.684;
+		vec3 slate = mix(vec3(0.024,0.014,0.029),mix(rim,vec3(0.139,0.076,0.086),rind),growth);
+		base = mix(base*0.514,slate,0.759)*(1.0-pits*(0.34+0.47*rind))*(0.68+0.624*grit.b);
+		rough = mix(0.554,0.27,pits+growth*0.251);
+		relief.xy = relief.xy*0.294 + vec2(1.0-side,side)*((casing.r-0.5)*0.65+(grit.r-0.5)*0.388);
 	}
 	base = mix(crust,base,wall);
 	float wet = max(joint, smoothstep(0.531,0.714,accretion.b + fine.a*0.19));

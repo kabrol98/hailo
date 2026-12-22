@@ -22,7 +22,7 @@ func station(parent: Node, b: Dictionary, level: String) -> void:
 	_plate(Vector3(0,3.357,-0.104),Vector3(5.444,0.452,0.221),SEAL,0.06,0,true)
 	_plate(Vector3(0,3.566,0.117),Vector3(5.468,0.069,0.042),PALE)
 	_plate(Vector3(0,3.179,0.117),Vector3(3.441,0.037,0.008),LIGHT)
-	_stencil(parent,Vector3(0,3.376,0.121),"05    /    BREACH",0.243)
+	_stencil(parent,Vector3(0,3.376,0.121),PAINT[level][2],0.243)
 	for side: float in [-1,1]:
 		var x := 2.4*side
 		_plate(Vector3(x,1.591,-0.161),Vector3(0.181,3.182,0.183),STEEL,0.021,0,true)
@@ -50,11 +50,15 @@ func station(parent: Node, b: Dictionary, level: String) -> void:
 			_plate(Vector3(x+(i-1.5)*0.091,0.825,0.154),Vector3(0.053,0.043,0.014),GAUGE if i<=slot else EDGE)
 	# The exit side faces the approach from the chamber.
 	frame = Transform3D(Basis(Vector3.UP,PI),Vector3(0,0,b.z-b.hz-0.25))
-	_plate(Vector3(1.9,2,0.368), Vector3(2.44,1.714,0.048),SEAL,0.168,0,true)
-	_plate(Vector3(1.9,2,0.416),Vector3(2.297,1.58,0.073),PALE,0.113)
-	_stencil(parent,Vector3(1.9,2.114,0.498),"05",1.25)
-	_plate(Vector3(1.9,1.519,0.489), Vector3(1.682,0.049,0.026),RUST)
-	super(parent,b,level)
+	# The exterior ribs project 60 mm beyond the wall. Seat the back
+	# plate against a rib, with two short rails for the outer edges.
+	for y: float in [1.382, 2.611]:
+		_plate(Vector3(1.9, y, 0), Vector3(2.13, 0.13, 0.063), STEEL)
+	_plate(Vector3(1.9, 2, 0.062), Vector3(2.44, 1.714, 0.048), SEAL, 0.168, 0, true)
+	_plate(Vector3(1.9, 2, 0.11), Vector3(2.297, 1.58, 0.073), PALE, 0.113)
+	_stencil(parent, Vector3(1.9, 2.114, 0.192), "05", 1.25)
+	_plate(Vector3(1.9, 1.519, 0.183), Vector3(1.682, 0.049, 0.026), RUST)
+	super(parent, b.merged({"sign": ""}, true), level)
 
 
 func tower(parent: Node, base: Vector3, access: Vector3, level: String) -> void:
@@ -76,7 +80,8 @@ func tower(parent: Node, base: Vector3, access: Vector3, level: String) -> void:
 		_plate(Vector3(0,8.553,0.488),Vector3(5.994,0.092,0.018),PALE)
 		for s: float in [-1,1]:
 			var x := s*2.3
-			_plate(Vector3(x*0.817,4.437,-0.247),Vector3(1.18,0.133,0.166),STEEL,0.02,s*0.77,true)
+			# The standard diagonal terminates here, against the slab.
+			_plate(Vector3(s*1.383, 4.806, -0.319), Vector3(0.336, 0.14, 0.294), STEEL, 0.025, 0, true)
 			_plate(Vector3(x*0.752,7.836,-0.248),Vector3(1.732,0.12,0.179),STEEL,0.021,-s*0.717,true)
 			for y: float in [0.24,0.716,4.692,7.812]:
 				_plate(Vector3(x,y,-0.19),Vector3(0.436,0.283,0.12),STEEL,0.049,0,true)

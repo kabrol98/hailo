@@ -92,6 +92,8 @@ func _plate(p: Vector3, size: Vector3, col: Color, clip := 0.0, tilt := 0.0, clo
 
 
 func _stencil(parent: Node, p: Vector3, text: String, scale_m: float) -> void:
+	if text.is_empty():
+		return
 	var label := Label3D.new()
 	label.text = text
 	label.font_size = 96

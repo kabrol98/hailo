@@ -108,6 +108,7 @@ func _init() -> void:
 func _layout() -> void:
 	_define_zones()
 	_terrain()
+	deck_skin.set_shader_parameter("core_xz", Vector2(HEART.x, HEART.z))
 	_bounds()
 	_zone_hull()
 	_great_ribs()
