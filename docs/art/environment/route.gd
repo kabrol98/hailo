@@ -125,6 +125,34 @@ func _run() -> void:
 			await _walk(Vector2(12.3, -114.8), Vector2(1, -124), 0.78)
 			await _walk(Vector2(6.6, -117.5), Vector2(0, -127), 0.69)
 			await _look(Vector2(0, -127), 47, 5.91)
+		"airlock":
+			_start(Vector2(-6.4,21.43), Vector2(-2.14,14.23))
+			await _roll()
+			await _walk(Vector2(0.46,20.87), Vector2(0.55,16.97), 0.76)
+			await _walk(Vector2(0.43,13.61), Vector2(0.35,-2), 0.82)
+			await _walk(Vector2(-2.3,5.26), Vector2(-3.9,-2), 0.89)
+			await _look(Vector2(0,-2), 52, 2.81)
+			await _walk(Vector2(0.19,-3.421), Vector2(1.01,-9), 0.69)
+		"hatchery":
+			_start(Vector2(-108.1,111.2), Vector2(-122,116.4))
+			await _roll()
+			await _walk(Vector2(-116.57,113.18), Vector2(-125,119), 0.74)
+			await _walk(Vector2(-121.32,110.61), Vector2(-127.67,111.25), 0.62)
+			await _walk(Vector2(-125.72,113.27), Vector2(-130.76,115.47), 0.63)
+			await _look(Vector2(-123.5,120.6), 68, 4.86)
+			await _walk(Vector2(-125.6,118.13), Vector2(-126,125.7), 0.72)
+		"heart":
+			_start(Vector2(-10.73,-121.02),Vector2(-1.7,-142.08))
+			await _roll()
+			await _walk(Vector2(-9.41,-132.22),Vector2(0,-148.2),0.88)
+			await _walk(Vector2(-4.64,-138.91),Vector2(0.6,-150),0.84)
+			await _look(Vector2(0.0,-150),75,8.39)
+			await _walk(Vector2(-0.2,-138.12),Vector2(4.2,-149),0.72)
+			await _look(Vector2(0.0,-150),49,5.82)
+		"membrane":
+			_start(Vector2(-124.78,34.48), Vector2(-125.2,61.6))
+			await _roll()
+			await _breach()
 		"stalker", "lancer":
 			_start(Vector2(-48.3, 11.42), Vector2(-32, 9.5))
 			await _roll()
@@ -271,3 +299,33 @@ func _recover(drop: Node3D) -> void:
 	if player.weapons[player.current].id != id:
 		push_error("Could not equip " + id)
 	print("EQUIPPED ", tick, " ", player.weapons[player.current].id)
+
+
+# Fire on the two unshielded pylons powering the optional western pass.
+# Wait for a real gate opening. A walk through the membrane is not scripted
+# until the game has accepted the damage and released the collision.
+func _breach() -> void:
+	var membranes: Node = main.campaign.hazards.membranes
+	var id := "hatchery_pass"
+	for pylon in membranes.live_pylons(id):
+		var target: Vector3 = pylon.global_position + Vector3.UP * 2.55
+		for j in 762:
+			if not is_instance_valid(pylon) or not pylon.is_alive():
+				print("ACTION ", tick, " pylon down ", target)
+				break
+			_face(target,0.271)
+			var fire := j >= 31
+			player.in_aim = j > 22
+			player.in_fire_just = fire and not player.in_fire
+			player.in_fire = fire
+			await _advance()
+		player.in_fire = false
+		player.in_fire_just = false
+		player.in_aim = false
+	if not membranes.is_open(id):
+		push_error("Pylons still feeding " + id)
+		return
+	print("ACTION ", tick, " opened ", id)
+	await _look(Vector2(-125,60),58,5.13)
+	await _walk(Vector2(-125.3,49),Vector2(-125,65),1.0)
+	await _walk(Vector2(-125.1,65.23),Vector2(-123.7,92),1.0)

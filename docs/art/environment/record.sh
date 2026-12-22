@@ -22,7 +22,7 @@ case "$take" in
     pass|spire) level=desert; zone=desert ;;
     convoy|lake) level=arctic; zone=frost ;;
     precinct|arcade|square) level=city; zone=meridian ;;
-    airlock|hatchery) level=ship; zone=hulk ;;
+    airlock|hatchery|heart|membrane) level=ship; zone=hulk ;;
 esac
 if [ -n "$zone" ]; then
     case "$day" in
