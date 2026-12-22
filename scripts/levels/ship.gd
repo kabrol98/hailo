@@ -147,7 +147,10 @@ var pools: Array = []
 var floor_noise := FastNoiseLite.new()
 var hull_noise := FastNoiseLite.new()
 var m_cone: CylinderMesh
-var m_torus: TorusMesh
+var m_aperture: ArrayMesh
+var m_knuckle: ArrayMesh
+var m_blister: ArrayMesh
+var m_quill: ArrayMesh
 var m_rib: ArrayMesh
 var deck_skin: ShaderMaterial
 ## Batched decoration: "mesh|material|shadows" -> {mesh, mat, shadows, xf}
@@ -252,11 +255,6 @@ func _make_materials() -> void:
 	m_cone.bottom_radius = 1.0
 	m_cone.height = 1.0
 	m_cone.radial_segments = 8
-	m_torus = TorusMesh.new()
-	m_torus.inner_radius = 4.5
-	m_torus.outer_radius = 5.1
-	m_torus.rings = 40
-	m_torus.ring_segments = 10
 	super()
 	# watchtowers become steel scaffolds
 	mats["wood"] = mats.metal
@@ -266,14 +264,17 @@ func _make_materials() -> void:
 	mats["corrode"] = _alien(mats.corrode_base, 0.2, 0.9, 0.25, 0.5)
 	mats["chitin"] = _alien(mats.chitin_base, 0.55, 1.2, 0.3, 0.9)
 	mats["rock"] = mats.chitin
-	mats["spike"] = Shaders.enemy_skin(Color(0.25, 0.08, 0.12), Color(1.0, 0.25, 0.5), 2.0)
 	mats["brood"] = Brood.skin()
-	m_rib = Brood.new().rib()
+	var kit := Brood.new()
+	m_rib = kit.rib()
+	m_aperture = kit.aperture()
+	m_knuckle = kit.nodule(false)
+	m_blister = kit.nodule(true)
+	m_quill = kit.quill()
 	var line := ShaderMaterial.new()
 	line.shader = preload("res://scripts/environment/conduit.gdshader")
 	line.set_shader_parameter("skin", load("res://assets/environment/cuticle.png"))
 	mats["conduit"] = line
-	mats["membrane"] = Shaders.enemy_skin(Color(0.2, 0.05, 0.12), THORN, 2.2)
 	mats["core"] = Reactor.light(THORN, 4.5)
 	var spore := ShaderMaterial.new()
 	spore.shader = Shaders._shader("ship_spore", SPORE_SHADER)
@@ -585,8 +586,8 @@ func _entries() -> void:
 			_batch(m_box, mats.corrode, Transform3D(b.scaled_local(Vector3(rng.randf_range(1.2, 2.4), rng.randf_range(2.0, 4.0), 0.15)), hp))
 		# membrane ring: the wound the Thorn push through
 		var ring := MeshInstance3D.new()
-		ring.mesh = m_torus
-		ring.material_override = mats.membrane
+		ring.mesh = m_aperture
+		ring.material_override = mats.brood
 		ring.transform = Transform3D(Basis(side, out, Vector3.UP).scaled_local(Vector3(1.0, 1.4, 1.15)), mouth + Vector3.UP * 3.4 - out * 0.6)
 		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		deco.add_child(ring)
@@ -598,7 +599,7 @@ func _entries() -> void:
 				var off: Vector3 = side * s * (k * 0.5) - out * (k * 0.35)
 				var hgt := 2.8 - k * 0.7
 				var rot := Basis.from_euler(Vector3(rng.randf_range(-0.25, 0.25), 0, s * rng.randf_range(0.1, 0.3)))
-				_batch(m_cone, mats.spike, Transform3D(rot.scaled_local(Vector3(0.3, hgt, 0.3)), base + off + Vector3.UP * hgt * 0.45), false)
+				_batch(m_quill, mats.brood, Transform3D(rot.scaled_local(Vector3(0.3, hgt, 0.3)), base + off + Vector3.UP * hgt * 0.45), false)
 
 
 # ---------------------------------------------------------------- the forward base
@@ -842,7 +843,7 @@ func _reactor() -> void:
 		var p := c + Vector3(cos(a), 0, sin(a)) * rng.randf_range(9.0, 12.0)
 		p.y = height_at(p.x, p.z)
 		var hgt := rng.randf_range(1.0, 2.6)
-		_batch(m_cone, mats.spike, Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.3, 0.3), 0, rng.randf_range(-0.3, 0.3))).scaled_local(Vector3(0.25, hgt, 0.25)), p + Vector3.UP * hgt * 0.4), false)
+		_batch(m_quill, mats.brood, Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.3, 0.3), 0, rng.randf_range(-0.3, 0.3))).scaled_local(Vector3(0.25, hgt, 0.25)), p + Vector3.UP * hgt * 0.4), false)
 	var ca := deg_to_rad(165.0)
 	var cache_pos := c + Vector3(cos(ca), 0, sin(ca)) * 7.6
 	_ammo_cache("alien", Vector3(cache_pos.x, height_at(cache_pos.x, cache_pos.z), cache_pos.z))
@@ -1098,12 +1099,12 @@ func _growths() -> void:
 		nav_region.add_child(body)
 		for k in 3:
 			var o := Vector3(rng.randf_range(-0.5, 0.5), rng.randf_range(0.0, 0.4), rng.randf_range(-0.5, 0.5)) * s
-			_batch(m_rock, mats.chitin, Transform3D(Basis.from_euler(Vector3(rng.randf() * 0.4, rng.randf() * TAU, 0)).scaled_local(Vector3(s * 1.0, s * 0.75, s * 0.9) * (1.0 - k * 0.2)), body.position + o))
+			_batch(m_knuckle, mats.brood, Transform3D(Basis.from_euler(Vector3(rng.randf() * 0.4, rng.randf() * TAU, 0)).scaled_local(Vector3(s * 1.0, s * 0.75, s * 0.9) * (1.0 - k * 0.2)), body.position + o))
 		if rng.randf() < 0.5:
 			for k in rng.randi_range(1, 3):
 				var hgt := rng.randf_range(1.0, 2.2) * s
 				var o := Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4)) * s
-				_batch(m_cone, mats.spike, Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.35, 0.35), 0, rng.randf_range(-0.35, 0.35))).scaled_local(Vector3(0.18, hgt, 0.18) * s), body.position + o + Vector3.UP * (s * 0.4 + hgt * 0.4)), false)
+				_batch(m_quill, mats.brood, Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.35, 0.35), 0, rng.randf_range(-0.35, 0.35))).scaled_local(Vector3(0.18, hgt, 0.18) * s), body.position + o + Vector3.UP * (s * 0.4 + hgt * 0.4)), false)
 		_occupy(p, Vector2(s, s))
 
 
@@ -1138,7 +1139,7 @@ func _scatter() -> void:
 		for k in rng.randi_range(3, 7):
 			var p := cpos + Vector2(rng.randf_range(-1.5, 1.5), rng.randf_range(-1.5, 1.5))
 			var s := rng.randf_range(0.12, 0.3)
-			_batch(m_sph, mats.membrane, Transform3D(Basis().scaled(Vector3(s, s * 0.6, s)), Vector3(p.x, height_at(p.x, p.y) + s * 0.1, p.y)), false)
+			_batch(m_blister, mats.brood, Transform3D(Basis().scaled(Vector3(s, s * 0.6, s)), Vector3(p.x, height_at(p.x, p.y) + s * 0.1, p.y)), false)
 	# spores hanging in the air round the hatchery and the reactor
 	var spore_mesh := SphereMesh.new()
 	spore_mesh.radius = 1.0

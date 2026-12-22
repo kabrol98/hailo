@@ -286,3 +286,97 @@ func rib() -> ArrayMesh:
 		rows.append(row)
 	_sweep(rows)
 	return _finish()
+
+
+# A split lip where the spawn tunnels rupture the hull. The lit ridge
+# continues all the way round. The slower waves control how far each
+# flange reaches toward the surrounding steel. Hide the UV seam below
+# the floor. Local Y points down the passage, Z is vertical.
+func aperture() -> ArrayMesh:
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var steps := 144
+	var sides := 16
+	var rows := []
+	for j in steps + 1:
+		var t := float(j) / steps
+		var angle := t * TAU - PI / 2
+		var axis := Vector3(cos(angle), 0, sin(angle))
+		var ripple := 0.099*sin(5*angle+0.37) + 0.054*cos(8*angle)
+		var beat := 18*angle + 1.848*sin(angle*3) + 0.57*cos(angle*5)
+		var wave := 0.5 + 0.5*cos(beat)
+		var flange := wave * wave * (0.679 + 0.321*sin(angle*7-0.51))
+		var row := []
+		for i in sides + 1:
+			var u := float(i) / sides
+			var a := TAU * u
+			var x := cos(a)
+			var y := sin(a)
+			var tip := smoothstep(-0.38, 0.88, x)
+			var lip := smoothstep(0.084, 0.813, -x)
+			var size := 5.067 + ripple + 0.591*x + tip*(0.211+flange*0.529)
+			var depth := 0.174*sin(4*angle) - (0.412+0.248*flange)*y + 0.18*tip
+			var seam := 1.0 - smoothstep(0.16, 0.43, absf(x+0.342))
+			var p := axis * size + Vector3.UP*depth
+			var glow := (0.239*lip + 0.831*seam) * (1.0-0.43*wave)
+			var col := Color(0.496+wave*0.479, 0.622*lip+0.34*seam, glow, tip*flange)
+			row.append([p, Vector2(u*3.0, t*18.0), col])
+		rows.append(row)
+	_sweep(rows, true)
+	return _finish()
+
+
+# Growths on the floor. Overlapping knuckles of old armour enclose a
+# recessed pore. Small blisters have less crust and a higher light level.
+func nodule(young: bool) -> ArrayMesh:
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var sides := 10 if young else 20
+	var profile := [
+		Vector3(-1, 0.01, 0), Vector3(-0.37, 0.86, 0), Vector3(0, 0.96, 0.1),
+		Vector3(0.41, 0.964, 0.213), Vector3(0.69, 0.791, 0.365),
+		Vector3(0.92, 0.44, 0.217), Vector3(0.848, 0.057, 0.84), Vector3(0.8, 0.002, 1)
+	]
+	if not young:
+		profile[3] = Vector3(0.235, 1.011, 0.53)
+		profile.insert(4, Vector3(0.258, 0.863, 0))
+		profile.insert(5, Vector3(0.372, 0.936, 0.068))
+		profile.insert(8, Vector3(0.971, 0.319, 0.81))
+		profile.insert(9, Vector3(0.928, 0.216, 0.15))
+	var rows := []
+	for j in profile.size():
+		var level: Vector3 = profile[j]
+		var row := []
+		for i in sides + 1:
+			var u := float(i) / sides
+			var a := TAU*u + level.x*0.313
+			var rib := 0.5 + 0.5*cos(5*TAU*u)
+			var r := level.y*(0.908 + 0.117*rib + 0.044*sin(a*3.0))
+			var h := level.x + (0.071*sin(a*3.0)+rib*0.114)*level.y
+			var p := Vector3(cos(a)*r + 0.131*level.x, h, sin(a)*r)
+			var tender := smoothstep(0.59, 0.96, level.z)
+			var light := level.z*(0.161+rib*0.12) if not young else level.z*0.66
+			var col := Color(0.514+rib*0.231+level.z*0.263, 0.7 if young else tender, light, 0 if young else level.z)
+			row.append([p, Vector2(u*(1.0 if young else 3.0), j*0.167), col])
+		rows.append(row)
+	_sweep(rows)
+	return _finish()
+
+
+# Narrow translucent barbs. Keep the old cones' unit lengths and hinge
+# at ground level, but arch the spine out of the base toward the light.
+func quill() -> ArrayMesh:
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rows := []
+	for j in 11:
+		var t := j * 0.1
+		var row := []
+		for i in 13:
+			var u := i / 12.0
+			var a := TAU*u + t*1.152
+			var ridge := 0.5+0.5*cos(TAU*u*3)
+			var r := pow(maxf(0.001, 1.0-t), 0.81)*(0.831+ridge*0.223)
+			var p := Vector3(cos(a)*r + t*t*0.662, t-0.5, sin(a)*r*0.79)
+			var col := Color(0.611+ridge*0.37, 0.343+t*0.542, (0.07+ridge*0.724)*t, t*t*0.41)
+			row.append([p, Vector2(u, t*1.71), col])
+		rows.append(row)
+	_sweep(rows)
+	return _finish()

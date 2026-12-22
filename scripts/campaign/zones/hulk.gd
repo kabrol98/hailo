@@ -338,8 +338,8 @@ func _zone_hull() -> void:
 			_batch(m_box, mats.hull, _beam_xf(foot + Vector3.DOWN, foot + Vector3.UP * 14.0, out, 2.6, 2.4))
 		_batch(m_box, mats.hull, _beam_xf(mouth - side * 8.0 + Vector3.UP * 11.0, mouth + side * 8.0 + Vector3.UP * 11.5, out, 2.0, 2.6))
 		var ring := MeshInstance3D.new()
-		ring.mesh = m_torus
-		ring.material_override = mats.membrane
+		ring.mesh = m_aperture
+		ring.material_override = mats.brood
 		ring.transform = Transform3D(Basis(side, out, Vector3.UP).scaled_local(Vector3(1.0, 1.4, 1.15)), mouth + Vector3.UP * 3.4 - out * 0.6)
 		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		deco.add_child(ring)
@@ -509,7 +509,7 @@ func _chamber() -> void:
 		var p := c + Vector3(cos(a), 0, sin(a)) * rng.randf_range(12.0, 15.0)
 		p.y = height_at(p.x, p.z)
 		var hgt := rng.randf_range(1.0, 2.6)
-		_batch(m_cone, mats.spike, Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.3, 0.3), 0, rng.randf_range(-0.3, 0.3))).scaled_local(Vector3(0.25, hgt, 0.25)), p + Vector3.UP * hgt * 0.4), false)
+		_batch(m_quill, mats.brood, Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.3, 0.3), 0, rng.randf_range(-0.3, 0.3))).scaled_local(Vector3(0.25, hgt, 0.25)), p + Vector3.UP * hgt * 0.4), false)
 	# keep scatter off the floor the Colossus walks and the holdout ring
 	_occupy(Vector2(c.x, c.z), Vector2(44, 44))
 
@@ -683,12 +683,12 @@ func _zone_growths() -> void:
 		add_child(guard)
 		for k in 3:
 			var o := Vector3(rng.randf_range(-0.5, 0.5), rng.randf_range(0.0, 0.4), rng.randf_range(-0.5, 0.5)) * s
-			_batch(m_rock, mats.chitin, Transform3D(Basis.from_euler(Vector3(rng.randf() * 0.4, rng.randf() * TAU, 0)).scaled_local(Vector3(s * 1.0, s * 0.75, s * 0.9) * (1.0 - k * 0.2)), body.position + o))
+			_batch(m_knuckle, mats.brood, Transform3D(Basis.from_euler(Vector3(rng.randf() * 0.4, rng.randf() * TAU, 0)).scaled_local(Vector3(s * 1.0, s * 0.75, s * 0.9) * (1.0 - k * 0.2)), body.position + o))
 		if rng.randf() < 0.5:
 			for k in rng.randi_range(1, 3):
 				var hgt := rng.randf_range(1.0, 2.2) * s
 				var o := Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4)) * s
-				_batch(m_cone, mats.spike, Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.35, 0.35), 0, rng.randf_range(-0.35, 0.35))).scaled_local(Vector3(0.18, hgt, 0.18) * s), body.position + o + Vector3.UP * (s * 0.4 + hgt * 0.4)), false)
+				_batch(m_quill, mats.brood, Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.35, 0.35), 0, rng.randf_range(-0.35, 0.35))).scaled_local(Vector3(0.18, hgt, 0.18) * s), body.position + o + Vector3.UP * (s * 0.4 + hgt * 0.4)), false)
 		_occupy(p, Vector2(s, s))
 
 
@@ -709,7 +709,7 @@ func _zone_scatter() -> void:
 		for k in rng.randi_range(3, 7):
 			var p := cpos + Vector2(rng.randf_range(-1.5, 1.5), rng.randf_range(-1.5, 1.5))
 			var s := rng.randf_range(0.12, 0.3)
-			_sbatch(m_sph, mats.membrane, Transform3D(Basis().scaled(Vector3(s, s * 0.6, s)), Vector3(p.x, height_at(p.x, p.y) + s * 0.1, p.y)))
+			_sbatch(m_blister, mats.brood, Transform3D(Basis().scaled(Vector3(s, s * 0.6, s)), Vector3(p.x, height_at(p.x, p.y) + s * 0.1, p.y)))
 	var spore_mesh := SphereMesh.new()
 	spore_mesh.radius = 1.0
 	spore_mesh.height = 2.0
