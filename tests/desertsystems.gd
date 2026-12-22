@@ -91,9 +91,12 @@ func _run() -> void:
 	camp.director.disable()
 	main.start_game()
 	player.godmode = true
-	for m in arena.nav_maps:
-		while NavigationServer3D.map_get_iteration_id(m.map) == 0:
-			await get_tree().physics_frame
+	# The first iteration can be an empty map while the mesa is syncing.
+	# Use the campaign's check for actual geometry on both maps.
+	if await _until(func(): return camp.events._routes_ready(), 10.0) < 0.0:
+		_check("both navigation maps have usable geometry", false)
+		main.test_finished(fails)
+		return
 	await _secs(1.0)
 	hz = camp.hazards
 	apex = camp.by_id.get("desert.apex.spire")
