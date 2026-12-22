@@ -120,7 +120,7 @@ func tower(parent: Node, base: Vector3, access: Vector3, level: String) -> void:
 				_plate(Vector3(x, 5.65, 0.063), Vector3(0.89, 0.65, 0.053), RUBBER, 0.081)
 				_plate(Vector3(x, 5.71, 0.116), Vector3(0.83, 0.45, 0.023), MOSS, 0.065)
 				_plate(Vector3(x, 5.42, 0.116), Vector3(0.72, 0.059, 0.013), SAFETY if i == 0 else EDGE)
-	_ramp_trim(base, access)
+	_ramp_trim(base, access, RUBBER)
 	super(parent, base, access, level)
 
 
@@ -138,23 +138,6 @@ func _rear(parent: Node) -> void:
 	_plate(Vector3(3.02, 3.14, 0.01), Vector3(8.01, 0.1, 0.33), STEEL)
 	for x: float in [0.0, 5.97]:
 		_plate(Vector3(x, 3.08, 0.166), Vector3(1.33, 0.093, 0.11), WARM)
-
-
-func _ramp_trim(base: Vector3, access: Vector3) -> void:
-	var rise := Vector3.UP * 5.175 - access * 11.0
-	var edge := Vector3.UP.cross(access)
-	var up := edge.cross(rise).normalized()
-	frame = Transform3D(Basis(edge, rise.normalized(), up), base + access * 13.6)
-	var length_m := rise.length()
-	for side: float in [-1, 1]:
-		var x := side * 1.142
-		_plate(Vector3(x, length_m / 2, 0), Vector3(0.14, length_m, 0.044), STEEL)
-		for k in 6:
-			_plate(Vector3(x, 0.43 + k * 2.01, 0.044), Vector3(0.083, 0.48, 0.009), SAFETY)
-			_plate(Vector3(x, 1.11 + k * 2.01, 0.044), Vector3(0.086, 0.09, 0.013), EDGE, 0.035)
-	for i in 18:
-		var t := (i + 0.5) / 18
-		_plate(Vector3(0, length_m * t, 0), Vector3(2.13, 0.071, 0.023), RUBBER, 0.022)
 
 
 func _marker(parent: Node, pos: Vector3) -> void:

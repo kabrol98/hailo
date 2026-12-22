@@ -34,3 +34,20 @@ func _receiver(center: Vector3, paint: Color, size := 1.0, segments := 20) -> vo
 	frame = Transform3D(dish, center)
 	_plate(Vector3(0, 1.409, -0.14), Vector3(0.29, 0.38, 0.28), STEEL, 0.071)
 	_plate(Vector3(0, 1.25, -0.17), Vector3(0.34, 0.056, 0.34), paint)
+
+
+func _ramp_trim(base: Vector3, access: Vector3, tread: Color) -> void:
+	var rise := Vector3.UP * 5.175 - access * 11.0
+	var edge := Vector3.UP.cross(access)
+	var up := edge.cross(rise).normalized()
+	frame = Transform3D(Basis(edge, rise.normalized(), up), base + access * 13.6)
+	var length_m := rise.length()
+	for side: float in [-1, 1]:
+		var x := side * 1.142
+		_plate(Vector3(x, length_m / 2, 0), Vector3(0.14, length_m, 0.044), STEEL)
+		for k in 6:
+			_plate(Vector3(x, 0.43 + k * 2.01, 0.044), Vector3(0.083, 0.48, 0.009), SAFETY)
+			_plate(Vector3(x, 1.11 + k * 2.01, 0.044), Vector3(0.086, 0.09, 0.013), EDGE, 0.035)
+	for i in 18:
+		var t := (i + 0.5) / 18
+		_plate(Vector3(0, length_m * t, 0), Vector3(2.13, 0.071, 0.023), tread, 0.022)

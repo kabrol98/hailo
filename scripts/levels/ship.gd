@@ -8,6 +8,7 @@ extends "res://scripts/arena.gd"
 ## dropship that flew the base in. The Thorn pour out of eight ruptured
 ## corridors in the hull walls.
 
+const BreachKit = preload("res://scripts/environment/breach_kit.gd")
 const Salvage = preload("res://scripts/environment/salvage.gd")
 const Brood = preload("res://scripts/environment/brood.gd")
 const Reactor = preload("res://scripts/environment/reactor.gd")
@@ -242,7 +243,9 @@ func _make_materials() -> void:
 	m_torus.ring_segments = 10
 	super()
 	# watchtowers become steel scaffolds
-	mats["wood"] = mats.grate
+	mats["wood"] = mats.metal
+	mats["gabion"] = BreachKit.revetment()
+	fuel_finish = BreachKit.fuel_shell()
 	mats["hull"] = _alien(mats.hull_base, 0.3, 1.0, 0.55, 0.35)
 	mats["corrode"] = _alien(mats.corrode_base, 0.2, 0.9, 0.25, 0.5)
 	mats["chitin"] = _alien(mats.chitin_base, 0.55, 1.2, 0.3, 0.9)
@@ -583,8 +586,8 @@ func _entries() -> void:
 func _base() -> void:
 	_hesco_ring()
 	_hq()
-	_tower(Vector3(-14, 0, -15), Vector3(-1, 0, 0))
-	_tower(Vector3(14, 0, 8), Vector3(1, 0, 0))
+	_tower(Vector3(-14, 0, -15), Vector3(-1, 0, 0), BreachKit.new())
+	_tower(Vector3(14, 0, 8), Vector3(1, 0, 0), BreachKit.new())
 	_module(Vector3(-11, 0, 10.5), 0.0, mats.olive)
 	_module(Vector3(13, 0, -17), 0.0, mats.metal)
 	# sandbag nests in front of each gate
@@ -600,6 +603,7 @@ func _base() -> void:
 	_box(Vector3(2.0, 1.5, 1.3), Vector3(8, 0.75, 14), mats.metal_dark)
 	_box(Vector3(1.6, 0.3, 1.0), Vector3(8, 1.65, 14), mats.grate)
 	_light(Vector3(8, 1.95, 14), Color(0.6, 1.0, 0.6), 0.6, 4.0)
+	BreachKit.new().utilities(deco)
 	# cable run from the generator to the command post
 	_cable([Vector3(8, 0.05, 13.3), Vector3(5, 0.05, 6), Vector3(2.5, 0.05, -1.5)], 0.06, mats.tyre, false)
 	# floodlight masts at the other two corners
@@ -639,7 +643,7 @@ func _barrier(a2: Vector2, b2: Vector2) -> void:
 	for i in n + 1:
 		var p := a.lerp(b, float(i) / maxf(n, 1))
 		p.y = height_at(p.x, p.z)
-		_box(Vector3(1.05, 1.4, 1.05), p + Vector3.UP * 0.7, mats.sandbag, Vector3(0, yaw, 0))
+		_box(Vector3(1.05, 1.4, 1.05), p + Vector3.UP * 0.7, mats.gabion, Vector3(0, yaw, 0))
 		var basis := Basis(Vector3.UP, yaw)
 		for sx in [-1.0, 1.0]:
 			_batch(m_box, mats.metal_dark, Transform3D(basis.scaled_local(Vector3(0.035, 1.42, 0.035)), p + basis * Vector3(sx * 0.53, 0.71, 0.53)), false)
@@ -667,7 +671,7 @@ func _hq() -> void:
 	var b := {"z": HQ_Z, "hx": hx, "hz": hz, "h": h, "t": t, "mat": c, "door": door, "side_door": 2.4}
 	_occupy(Vector2(0, HQ_Z), Vector2(hx + 2, hz + 2))
 	var top := _shell(b)
-	FieldKit.new().station(deco, b, "ship")
+	BreachKit.new().station(deco, b, "ship")
 	# tread-plate floor
 	_box(Vector3(hx * 2, 0.1, hz * 2), Vector3(0, 0.05, HQ_Z), Shaders.deck_material(), Vector3.ZERO, false)
 	# prefab panel joints on the outside
@@ -759,6 +763,7 @@ func _module(pos: Vector3, yaw: float, mat: Material) -> void:
 	# skids it was dropped in on
 	for s in [-1.0, 1.0]:
 		_box(Vector3(size.x + 0.3, 0.15, 0.2), Vector3(0, -size.y * 0.5 - 0.08, s * 1.0), mats.metal_dark, Vector3.ZERO, false, body)
+	BreachKit.new().module(body, "COMMS" if pos.x>0.0 else "SUPPLY")
 	_occupy(Vector2(pos.x, pos.z), Vector2(3.4, 3.4))
 
 
