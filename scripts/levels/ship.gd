@@ -9,6 +9,7 @@ extends "res://scripts/arena.gd"
 ## corridors in the hull walls.
 
 const Brood = preload("res://scripts/environment/brood.gd")
+const Reactor = preload("res://scripts/environment/reactor.gd")
 
 ## Deck layers: chitin plates, trodden rubble, glowing slime, hull plating on
 ## the walls.
@@ -103,27 +104,6 @@ const ALIEN_GLOW := """
 		float vfade = 1.0 - smoothstep(60.0, 140.0, length(VERTEX));
 		EMISSION = vein_color * vein * pulse * vein_energy * (1.0 - moss) * mix(0.3, 1.0, vfade);
 	}
-"""
-
-## The reactor heart: a dark sphere boiling with Thorn light.
-const CORE_SHADER := """
-shader_type spatial;
-uniform vec3 glow : source_color = vec3(1.0, 0.2, 0.8);
-uniform float energy = 3.0;
-varying vec3 lp;
-void vertex() {
-	lp = VERTEX;
-}
-void fragment() {
-	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.5);
-	vec3 p = lp * 2.2;
-	float swirl = sin(p.x * 3.0 + TIME * 1.1 + sin(p.y * 2.0 + TIME * 0.7)) * sin(p.z * 2.6 - TIME * 0.9 + sin(p.x * 1.7));
-	float beat = pow(0.5 + 0.5 * sin(TIME * 2.2), 3.0);
-	ALBEDO = vec3(0.04, 0.01, 0.03);
-	ROUGHNESS = 0.15;
-	METALLIC = 0.3;
-	EMISSION = glow * energy * (0.45 + 0.3 * swirl + 0.55 * beat) * (1.0 - 0.6 * fres) + glow * fres * 0.6;
-}
 """
 
 ## Spores hanging in the air, drifting and flickering.
@@ -270,11 +250,7 @@ func _make_materials() -> void:
 	mats["brood"] = Brood.skin()
 	mats["conduit"] = Shaders.enemy_skin(Color(0.09, 0.06, 0.09), THORN, 0.7)
 	mats["membrane"] = Shaders.enemy_skin(Color(0.2, 0.05, 0.12), THORN, 2.2)
-	var core := ShaderMaterial.new()
-	core.shader = Shaders._shader("ship_core", CORE_SHADER)
-	core.set_shader_parameter("glow", THORN)
-	core.set_shader_parameter("energy", 4.5)
-	mats["core"] = core
+	mats["core"] = Reactor.light(THORN, 4.5)
 	var spore := ShaderMaterial.new()
 	spore.shader = Shaders._shader("ship_spore", SPORE_SHADER)
 	spore.set_shader_parameter("color", Color(1.0, 0.45, 0.85))
@@ -792,6 +768,16 @@ func _barrels() -> void:
 
 # ---------------------------------------------------------------- landmarks
 
+# The campaign powers down this one mesh. The cage is independent.
+func _heart(center: Vector3, scale_v: float) -> MeshInstance3D:
+	var kit := Reactor.new()
+	var core := _deco_mesh(kit.heart(), mats.core, center, Vector3.ONE*2.5*scale_v, Vector3.ZERO, null, false)
+	var cage := kit.ring()
+	for k in 2:
+		_deco_mesh(cage, mats.brood, center, Vector3.ONE*scale_v, Vector3(0.5+k*0.9,k*1.3,0.3-k*0.5))
+	return core
+
+
 ## The reactor heart: a sphere of Thorn light held up by six claws in a bowl
 ## of glowing fluid, with conduits running off to the hull. The alien cache
 ## grows at its foot.
@@ -802,26 +788,7 @@ func _reactor() -> void:
 	# high enough that the near-vertical containment ring clears the bulwark
 	# (2.7 m) where it dips over the bowl: rings have no collider
 	var core_y := floor_y + 6.3
-	var core := MeshInstance3D.new()
-	core.mesh = m_sph
-	core.material_override = mats.core
-	core.position = Vector3(c.x, core_y, c.z)
-	core.scale = Vector3.ONE * 2.5
-	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	deco.add_child(core)
-	# containment rings round the core
-	var rmesh := TorusMesh.new()
-	rmesh.inner_radius = 3.1
-	rmesh.outer_radius = 3.5
-	rmesh.rings = 36
-	rmesh.ring_segments = 8
-	for k in 2:
-		var ring := MeshInstance3D.new()
-		ring.mesh = rmesh
-		ring.material_override = mats.hull
-		ring.position = core.position
-		ring.rotation = Vector3(0.5 + k * 0.9, k * 1.3, 0.3 - k * 0.5)
-		deco.add_child(ring)
+	var core := _heart(Vector3(c.x,core_y,c.z),1.0)
 	_glow_light(core.position, THORN, 1.2, 18.0)
 	var claw := Brood.new().spine(true)
 	# claws: curve up and in round the core; their lower halves are cover

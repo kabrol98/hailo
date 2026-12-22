@@ -476,26 +476,8 @@ func _chamber() -> void:
 	_occupy(Vector2(c.x, c.z), Vector2(11, 11))
 	var floor_y := height_at(c.x, c.z)
 	var core_y := floor_y + 6.3 * s
-	var core := MeshInstance3D.new()
-	core.mesh = m_sph
-	core.material_override = mats.core
-	core.position = Vector3(c.x, core_y, c.z)
-	core.scale = Vector3.ONE * 2.5 * s
-	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	deco.add_child(core)
+	var core := _heart(Vector3(c.x,core_y,c.z),s)
 	core.add_to_group("reactor_core")
-	var rmesh := TorusMesh.new()
-	rmesh.inner_radius = 3.1 * s
-	rmesh.outer_radius = 3.5 * s
-	rmesh.rings = 40
-	rmesh.ring_segments = 8
-	for k in 2:
-		var ring := MeshInstance3D.new()
-		ring.mesh = rmesh
-		ring.material_override = mats.hull
-		ring.position = core.position
-		ring.rotation = Vector3(0.5 + k * 0.9, k * 1.3, 0.3 - k * 0.5)
-		deco.add_child(ring)
 	_glow_light(core.position, THORN, 2.0, 30.0)
 	var claw := Brood.new().spine(true)
 	for k in 6:

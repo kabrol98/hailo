@@ -16,11 +16,11 @@ static func skin() -> ShaderMaterial:
 
 # A row is a complete cross section, duplicated at the UV seam. Differentiate
 # along the two actual curves to keep light moving smoothly over a hooked tip.
-func _sweep(rows: Array) -> void:
+func _sweep(rows: Array, closed := false) -> void:
 	var n: int = rows[0].size() - 1
 	for j in rows.size():
-		var below: Array = rows[maxi(j - 1, 0)]
-		var above: Array = rows[mini(j + 1, rows.size() - 1)]
+		var below: Array = rows[-2 if closed and j == 0 else maxi(j - 1, 0)]
+		var above: Array = rows[1 if closed and j == rows.size()-1 else mini(j + 1, rows.size() - 1)]
 		var r: Array = rows[j]
 		for i in n + 1:
 			var du: Vector3 = r[(i + 1) % n][0] - r[posmod(i - 1, n)][0]

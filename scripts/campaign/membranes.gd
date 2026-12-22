@@ -407,7 +407,7 @@ class Pylon extends StaticBody3D:
 	var health := 500.0
 	var alive := true
 	var shielded := false
-	var _bulb: StandardMaterial3D
+	var _bulb: ShaderMaterial
 	var _shield: MeshInstance3D
 	var _flash := 0.0
 	var _spark_cd := 0.0
@@ -436,12 +436,7 @@ class Pylon extends StaticBody3D:
 			_shell = weakref(shell)
 		stalk.mesh = shell
 		add_child(stalk)
-		_bulb = StandardMaterial3D.new()
-		_bulb.albedo_color = Color(0.5, 0.1, 0.3)
-		_bulb.emission_enabled = true
-		_bulb.emission = Color(1.0, 0.3, 0.8)
-		_bulb.emission_energy_multiplier = 2.5
-		_bulb.roughness = 0.2
+		_bulb = preload("res://scripts/environment/reactor.gd").light(Color(1.0, 0.3, 0.8), 2.5, true)
 		var bulb := MeshInstance3D.new()
 		var sm := SphereMesh.new()
 		sm.radius = 0.6
@@ -509,7 +504,7 @@ class Pylon extends StaticBody3D:
 				elif not near and is_in_group("hive_part"):
 					remove_from_group("hive_part")
 		var beat := pow(maxf(sin(_t * 3.0), 0.0), 5.0)
-		_bulb.emission_energy_multiplier = 2.0 + beat * 2.5 + (6.0 if _flash > 0.0 else 0.0)
+		_bulb.set_shader_parameter("energy", 2.0 + beat * 2.5 + (6.0 if _flash > 0.0 else 0.0))
 
 	func take_damage(amount: float, _kind: String, _from: Vector3, hit_pos = null) -> String:
 		if not alive:
