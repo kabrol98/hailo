@@ -4,6 +4,7 @@ extends "res://scripts/arena.gd"
 
 const RainKit = preload("res://scripts/environment/rain_kit.gd")
 const Floodplain = preload("res://scripts/environment/floodplain.gd")
+const Sedge = preload("res://scripts/environment/sedge.gd")
 const Kestrel = preload("res://scripts/environment/kestrel.gd")
 var site: Floodplain
 # Isolation for matched visual QA. The game normally builds all three passes.
@@ -74,7 +75,7 @@ func _make_materials() -> void:
 		fuel_finish = RainKit.fuel_shell()
 	if plant_pass:
 		grass_clumping = 1.0
-		mats.grass.set_shader_parameter("tip_tint", Color(0.91, 1.01, 0.97))
+		mats["sedge"] = Sedge.material()
 	var leaf_cols := [[Color(0.1, 0.27, 0.06), Color(0.3, 0.5, 0.12)], [Color(0.13, 0.3, 0.05), Color(0.38, 0.52, 0.12)],
 		[Color(0.06, 0.2, 0.07), Color(0.2, 0.4, 0.14)]]
 	var tints := [Color(1, 1, 1), Color(1.05, 1.0, 0.85), Color(0.85, 0.95, 0.9)]
@@ -322,7 +323,10 @@ func _creek() -> void:
 	# reeds along the banks
 	var reeds: Array = []
 	var cols: Array = []
-	for i in 150 * (creek_pts.size() - 1):
+	var flowering := []
+	var copper := []
+	var stands := 150 * (creek_pts.size() - 1)
+	for i in stands:
 		var seg := rng.randi() % (creek_pts.size() - 1)
 		var a: Vector2 = creek_pts[seg]
 		var b: Vector2 = creek_pts[seg + 1]
@@ -330,10 +334,22 @@ func _creek() -> void:
 		var dirv := (b - a).normalized()
 		var p := a.lerp(b, rng.randf()) + Vector2(-dirv.y, dirv.x) * side * rng.randf_range(2.8, 4.5)
 		var s := rng.randf_range(1.4, 2.6)
-		reeds.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s * 0.6, s, s * 0.6)), Vector3(p.x, height_at(p.x, p.y) + 0.27 * s, p.y)))
-		cols.append(Color(0.25, 0.35, 0.12).lerp(Color(0.45, 0.45, 0.2), rng.randf()))
-	var blade := Shaders.grass_clump(0.55)
-	_multimesh(blade, mats.grass, reeds, cols, false, 2)
+		var scale_v := Vector3(s * 0.6, s, s * 0.6)
+		var pos := Vector3(p.x, height_at(p.x, p.y) + 0.27 * s, p.y)
+		var xf := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(scale_v), pos)
+		var tint := Color(0.25, 0.35, 0.12).lerp(Color(0.45, 0.45, 0.2), rng.randf())
+		if plant_pass and i % 7 == (stands - 1) % 7:
+			flowering.append(xf)
+			copper.append(tint)
+		else:
+			reeds.append(xf)
+			cols.append(tint)
+	if not plant_pass:
+		_multimesh(Shaders.grass_clump(0.55), mats.grass, reeds, cols, false, 2)
+		return
+	var rushes := Sedge.new()
+	_multimesh(rushes.tuft(true), mats.sedge, reeds, cols, false, 2)
+	_multimesh(rushes.tuft(true, true), mats.sedge, flowering, copper, false, 2)
 
 
 func _rocks() -> void:
@@ -507,7 +523,7 @@ func _border_jungle() -> void:
 
 
 func _grass() -> void:
-	var blade := Shaders.grass_clump(0.55)
+	var blade := Sedge.new().tuft(false) if plant_pass else Shaders.grass_clump(0.55)
 	var tufts: Array = []
 	var cols: Array = []
 	var target := int(_count(GRASS_BASE_COUNT) * GRASS_MAX_DENSITY * grass_scale)
@@ -527,7 +543,7 @@ func _grass() -> void:
 		tufts.append(Transform3D(basis.scaled(Vector3(s, s, s)), Vector3(p.x, height_at(p.x, p.y) + 0.25 * s, p.y)))
 		cols.append(Color(0.14, 0.3, 0.07).lerp(Color(0.4, 0.43, 0.14), rng.randf()))
 	grass_total = tufts.size()
-	grass_mm = _multimesh(blade, mats.grass, tufts, cols, false, 2)
+	grass_mm = _multimesh(blade, mats.sedge if plant_pass else mats.grass, tufts, cols, false, 2)
 	if chunk_size > 0.0:
 		grass_mms = last_mms
 

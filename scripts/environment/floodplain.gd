@@ -3,6 +3,7 @@ extends RefCounted
 ## original site plan. All additional variation comes from the site itself.
 const Drift = preload("res://scripts/environment/drift.gd")
 const Grove = preload("res://scripts/environment/grove.gd")
+const Sedge = preload("res://scripts/environment/sedge.gd")
 const Shaders = preload("res://scripts/shaders.gd")
 const PIXELS_PER_M := Drift.PIXELS_PER_M
 const WATER_Y := -0.34
@@ -183,6 +184,10 @@ func _debris(arena: Node, trails: Array) -> void:
 # Trace the actual waterline. In the campaign the creek meanders across
 # a broad valley, so a fixed offset from the centre misses the shallows.
 func _shoals(arena: Node, rng: RandomNumberGenerator) -> void:
+	var fringe := []
+	var tints := []
+	var bank := RandomNumberGenerator.new()
+	bank.seed = 77561
 	for i in arena.creek_pts.size() - 1:
 		var a: Vector2 = arena.creek_pts[i]
 		var b: Vector2 = arena.creek_pts[i + 1]
@@ -193,7 +198,22 @@ func _shoals(arena: Node, rng: RandomNumberGenerator) -> void:
 			for side: int in [-1, 1]:
 				var shore := _waterline(arena, x, z, side)
 				if is_finite(shore):
-					_bank_group(arena, rng, Vector2(x, shore), side)
+					var p := Vector2(x, shore)
+					_bank_group(arena, rng, p, side)
+					# Patches of short growth hold fine gravel at the low water mark.
+					var density := 0.39 * sin(x * 0.73 + side) + 0.37 * cos(x * 0.295 + side * 4.0)
+					for j in maxi(0, roundi(3.5 + density * 6.4)):
+						var q := p + Vector2(bank.randf_range(-0.51, 0.51), bank.randf_range(-0.21, 0.28))
+						var size := bank.randf_range(0.21, 0.61)
+						var xf := Drift.seat(arena, q, bank.randf() * TAU, size)
+						if j % 2 == 0:
+							chips.append(xf)
+						if xf.origin.y >= WATER_Y - 0.08:
+							fringe.append(xf.translated_local(Vector3.UP * 0.249))
+							tints.append(Color("455729").lerp(Color("899342"), bank.randf()))
+	if not fringe.is_empty():
+		arena._multimesh(Sedge.new().tuft(false), arena.mats.sedge, fringe, tints, false, 2)
+		arena.density_mms.append_array(arena.last_mms)
 
 
 func _waterline(arena: Node, x: int, z: int, side: int) -> float:
