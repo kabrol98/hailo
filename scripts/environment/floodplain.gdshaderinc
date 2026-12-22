@@ -3,6 +3,8 @@
 uniform sampler2D silt : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D site_mask : filter_linear, repeat_disable;
 uniform float site_width;
+// Impact centre and the Kestrel's local +Z direction in world XZ.
+uniform vec4 impact;
 
 void ground_finish(vec3 world, vec3 geom, vec2 paint, vec2 layers, inout vec3 base, inout vec3 relief, inout float rough) {
 	vec2 p = world.xz;
@@ -29,4 +31,19 @@ void ground_finish(vec3 world, vec3 geom, vec2 paint, vec2 layers, inout vec3 ba
 	relief.xy = relief.xy * (1.0 - soil * (0.26 + pressure * 0.31)) + (s.rg * 2.0 - 1.0) * (soil * 0.73 + leaf * 0.47);
 	relief.xy *= 1.0 - polished * soil * 0.78;
 	rough = mix(rough, 0.81 - polished * 0.62 + (s.b - 0.5) * 0.11, soil);
+	// The cockpit dug into loam. The tail slid across the grass, leaving
+	// two lighter scuffs separated by the belly of the cargo compartment.
+	vec2 rel = p - impact.xy;
+	vec2 scar = vec2(dot(rel,vec2(impact.w,-impact.z)),dot(rel,impact.zw));
+	vec2 ditch = (scar + vec2(0.39,1.68)) * vec2(0.163,0.081);
+	float fringe = (f.x-0.5)*0.56 + (s.b-0.5)*0.24;
+	float charred = 1.0 - smoothstep(0.324,1.41,dot(ditch,ditch)+fringe);
+	float gouge = abs(abs(scar.x)-1.983 + (f.y-0.5)*0.291);
+	float drag = (1.0-smoothstep(0.13,0.643,gouge))*(1.0-smoothstep(0.71,5.83,abs(scar.y-7.74)));
+	vec3 carbon = mix(vec3(0.013,0.011,0.009),vec3(0.074,0.048,0.034),grain);
+	base = mix(base, carbon, charred*0.871);
+	base = mix(base, earth*0.609, drag*0.878);
+	relief.xy += (s.rg - 0.5)*(0.76*charred + 0.46*drag);
+	rough = mix(rough, 0.728+0.119*grain, charred);
+	rough = mix(rough, 0.27, drag*0.81);
 }

@@ -4,6 +4,7 @@ extends "res://scripts/arena.gd"
 
 const RainKit = preload("res://scripts/environment/rain_kit.gd")
 const Floodplain = preload("res://scripts/environment/floodplain.gd")
+const Kestrel = preload("res://scripts/environment/kestrel.gd")
 var site: Floodplain
 # Isolation for matched visual QA. The game normally builds all three passes.
 var ground_pass := not OS.get_cmdline_user_args().has("--jungle-pass=plants")
@@ -260,8 +261,38 @@ func _ruins(base := Vector3(-31, 0, -29)) -> void:
 func _crash_site(base := Vector3(29, 0, 27), yaw := 0.55) -> void:
 	_occupy(Vector2(base.x, base.z), Vector2(11, 9))
 	var b := Basis(Vector3.UP, yaw)
-	_deco_mesh(m_cyl, mats.scorch, base + Vector3(0, 0.02, 0), Vector3(10, 0.02, 8), Vector3.ZERO, null, false)
+	if ground_pass:
+		site.soil.set_shader_parameter("impact", Vector4(base.x, base.z, b.z.x, b.z.z))
+	else:
+		_deco_mesh(m_cyl, mats.scorch, base + Vector3(0, 0.02, 0), Vector3(10, 0.02, 8), Vector3.ZERO, null, false)
 	var fuselage := _box(Vector3(5.5, 4.0, 13.0), base + b * Vector3(0, 1.4, 0), mats.metal, Vector3(0, yaw, 0.12))
+	if not outpost_pass:
+		_old_freighter(fuselage)
+	var cabin := _box(Vector3(4.5, 3.0, 4.5), base + b * Vector3(0.4, 0.9, -8.5), mats.metal_dark, Vector3(0.25, yaw, 0.2))
+	var wing := _box(Vector3(9.0, 0.35, 3.2), base + b * Vector3(5.5, 1.6, 1.5), mats.metal_dark, Vector3(0, yaw, 0.35))
+	var engine := _cyl(1.1, 3.6, base + b * Vector3(-4.0, 1.0, 3.0), mats.olive, true, Vector3(PI / 2, yaw, 0))
+	var wreck := Kestrel.new()
+	if outpost_pass:
+		wreck.cargo(deco, fuselage, cabin, wing, engine)
+	for i in 8:
+		var dp := base + Vector3(rng.randf_range(-10, 10), 0, rng.randf_range(-8, 8))
+		var ds := Vector3(rng.randf_range(0.6, 2.0), rng.randf_range(0.3, 1.2), rng.randf_range(0.6, 2.4))
+		if absf(dp.x - base.x) < 4 and absf(dp.z - base.z) < 7:
+			continue
+		var chunk := _box(ds, dp + Vector3.UP * ds.y * 0.4, mats.metal_dark, Vector3(rng.randf() * 0.4, rng.randf() * TAU, rng.randf() * 0.4))
+		if outpost_pass:
+			wreck.shard(chunk, ds, i)
+	if outpost_pass:
+		wreck.mount(deco)
+	# the Thorn have grown an ammo pod out of the wreck
+	var pod_pos := base + b * Vector3(-5.5, 0, -3.0)
+	_ammo_cache("alien", Vector3(pod_pos.x, height_at(pod_pos.x, pod_pos.z), pod_pos.z))
+	var fire_pos := base + b * Vector3(0.4, 2.8, -8.0)
+	_wreck_fire(fire_pos)
+
+
+# Keep the original shell available to the ground and vegetation studies.
+func _old_freighter(fuselage: Node3D) -> void:
 	for s in [-1, 1]:
 		for k in 6:
 			var z := k*2.15 - 5.35
@@ -271,20 +302,6 @@ func _crash_site(base := Vector3(29, 0, 27), yaw := 0.55) -> void:
 	_box(Vector3(4.5,3.4,0.16),Vector3(0,0,6.52),mats.metal_dark,Vector3.ZERO,false,fuselage)
 	for k in 8:
 		_box(Vector3(3.9,0.24,0.085),Vector3(0,1.3-k*0.38,6.63),mats.olive,Vector3.ZERO,false,fuselage)
-	_box(Vector3(4.5, 3.0, 4.5), base + b * Vector3(0.4, 0.9, -8.5), mats.metal_dark, Vector3(0.25, yaw, 0.2))
-	_box(Vector3(9.0, 0.35, 3.2), base + b * Vector3(5.5, 1.6, 1.5), mats.metal_dark, Vector3(0, yaw, 0.35))
-	_cyl(1.1, 3.6, base + b * Vector3(-4.0, 1.0, 3.0), mats.olive, true, Vector3(PI / 2, yaw, 0))
-	for i in 8:
-		var dp := base + Vector3(rng.randf_range(-10, 10), 0, rng.randf_range(-8, 8))
-		var ds := Vector3(rng.randf_range(0.6, 2.0), rng.randf_range(0.3, 1.2), rng.randf_range(0.6, 2.4))
-		if absf(dp.x - base.x) < 4 and absf(dp.z - base.z) < 7:
-			continue
-		_box(ds, dp + Vector3.UP * ds.y * 0.4, mats.metal_dark, Vector3(rng.randf() * 0.4, rng.randf() * TAU, rng.randf() * 0.4))
-	# the Thorn have grown an ammo pod out of the wreck
-	var pod_pos := base + b * Vector3(-5.5, 0, -3.0)
-	_ammo_cache("alien", Vector3(pod_pos.x, height_at(pod_pos.x, pod_pos.z), pod_pos.z))
-	var fire_pos := base + b * Vector3(0.4, 2.8, -8.0)
-	_wreck_fire(fire_pos)
 
 
 func _creek() -> void:
