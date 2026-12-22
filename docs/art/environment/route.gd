@@ -1,0 +1,200 @@
+extends SceneTree
+## Offline film driver. Only the initial pose and opponent spawn are staged.
+## Walk the real capsule. Fire the player's gun against the live AI.
+const Factory = preload("res://scripts/enemy_factory.gd")
+const Drops = preload("res://scripts/weapon_pickup.gd")
+var main: Node
+var player: CharacterBody3D
+var take := "trail"
+var tick := 0
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	seed(210)
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--take="):
+			take = arg.get_slice("=", 1)
+	main = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	current_scene = main
+	main.waves.process_mode = Node.PROCESS_MODE_DISABLED
+	player = main.player
+	player.autobot = false
+	player.scripted = true
+	player.godmode = true
+	for i in 12:
+		await physics_frame
+	while NavigationServer3D.map_get_iteration_id(main.world.get_world_3d().navigation_map) == 0:
+		await physics_frame
+	if not main.campaign:
+		main.waves.wave = 1
+		main.waves.in_wave = true
+		Drops.on_wave_started(self, 1)
+	else:
+		print("CLOCK ", main.campaign.clock.t, " ", main.campaign.clock.phase)
+	seed(210)
+	match take:
+		"trail":
+			_start(Vector2(-47, 11.68), Vector2(-33, 9.7))
+			await _roll()
+			await _walk(Vector2(-40.8, 10.36), Vector2(-36.45, 10.7), 0.64)
+			await _walk(Vector2(-34.4, 9.50), Vector2(-29.0, 9.7), 0.68)
+			await _walk(Vector2(-31.5, 9.25), Vector2(-37.1, 11.03), 0.38)
+			await _look(Vector2(-37, 11.0), 46, 1.86)
+			await _look(Vector2(-21.0, 8.3), 64, 2.0)
+			await _walk(Vector2(-19.8, 8.3), Vector2(-8.3, 7.2), 1.0)
+			await _walk(Vector2(-12.6, 7.35), Vector2(-2.5, 6.5), 0.95)
+			await _walk(Vector2(-4, 6.9), Vector2(0, 4.4), 0.79)
+			await _walk(Vector2(0, 8.35), Vector2(0, 4.15), 0.54)
+			await _look(Vector2(0, 4.1), 47, 1.84)
+		"creek", "bank":
+			_start(Vector2(-34.0, 44.6), Vector2(-20, 46.0))
+			await _roll()
+			await _walk(Vector2(-23.6, 46.1), Vector2(-17.2, 46.5), 0.65)
+			await _walk(Vector2(-20.1, 45.95), Vector2(-15.3, 38.1), 0.48)
+			if take == "bank":
+				await _walk(Vector2(-21.1, 41.5), Vector2(-24.7, 18.0), 0.64)
+				await _walk(Vector2(-21.8, 39.7), Vector2(-25.9, 16.0), 0.38)
+				await _look(Vector2(-17.0, 9.0), 65, 3.33)
+			else:
+				await _look(Vector2(-16.0, 15.7), 60, 2.3)
+		"overlook":
+			_start(Vector2(5, -61), Vector2(0, 4))
+			await _roll()
+			await _walk(Vector2(3.21, -38.2), Vector2(0, 4), 0.94)
+			await _walk(Vector2(5, -61), Vector2(0, 4), 0.93)
+			await _look(Vector2(0, 4), 42, 4.0)
+		"crossing":
+			_start(Vector2(-30, 68.1), Vector2(-18.0, 69.5))
+			await _roll()
+			await _walk(Vector2(-15.5, 69.22), Vector2(-3, 70.8), 0.72)
+			await _look(Vector2(-8, 57), 61, 4.2)
+		"pass":
+			_start(Vector2(-96, 26), Vector2(-30, 14))
+			await _roll()
+			await _walk(Vector2(-77, 21.7), Vector2(-63.0, 17.2), 0.89)
+			await _walk(Vector2(-67, 20.4), Vector2(-58, 18.6), 0.76)
+			await _look(Vector2(-30, 14), 44, 3.6)
+		"spire":
+			_start(Vector2(66, -120), Vector2(132, -140))
+			await _roll()
+			await _look(Vector2(132, -140), 44, 13.5)
+			await _walk(Vector2(83, -126), Vector2(132, -140), 0.81)
+			await _look(Vector2(132, -140), 55, 14.0)
+		"stalker", "lancer":
+			_start(Vector2(-48.3, 11.42), Vector2(-32, 9.5))
+			await _roll()
+			await _encounter()
+		_:
+			push_error("Unknown route " + take)
+			quit(1)
+			return
+	print("END TICK ", tick, " at ", player.global_position)
+	print("ROUTE DONE ", take)
+	main.finish()
+
+
+func _ground(p: Vector2) -> Vector3:
+	return Vector3(p.x, main.arena.height_at(p.x, p.y) + 0.03, p.y)
+
+
+func _start(at: Vector2, aim: Vector2) -> void:
+	player.global_position = _ground(at)
+	player.velocity = Vector3.ZERO
+	player.rotation.y = atan2(at.x - aim.x, at.y - aim.y)
+	player.head.rotation.x = -0.043
+
+
+func _roll() -> void:
+	for i in 32:
+		await physics_frame
+	print("FIRST FRAME ", Engine.get_frames_drawn())
+	for i in 32:
+		await _advance()
+
+
+func _advance() -> void:
+	tick += 1
+	await physics_frame
+	if tick % 30 == 0:
+		print("ROUTE ", tick, " ", player.global_position, " ", player.rotation.y, " ", player.head.rotation.x)
+
+
+func _face(at: Vector3, response: float) -> void:
+	var delta: Vector3 = at - player.camera.global_position
+	var yaw := atan2(-delta.x, -delta.z)
+	var pitch := atan2(delta.y, Vector2(delta.x, delta.z).length())
+	var angle := wrapf(yaw - player.rotation.y, -PI, PI)
+	player.rotation.y += clampf(angle * response, -0.060, 0.060)
+	player.head.rotation.x = lerpf(player.head.rotation.x, pitch, response)
+
+
+func _walk(to: Vector2, toward: Vector2, pace: float) -> void:
+	for i in 270:
+		var step := (_ground(to) - player.global_position).slide(Vector3.UP)
+		if step.length() < 0.19:
+			return
+		_face(_ground(toward) + Vector3.UP * 1.15, 0.08)
+		var wish := player.basis.inverse() * step.normalized()
+		player.in_move = Vector2(wish.x, wish.z) * pace
+		await _advance()
+	push_error("Blocked on approach to %s at %s" % [to, player.global_position])
+
+
+func _look(at: Vector2, frames: int, h: float) -> void:
+	player.in_move = Vector2.ZERO
+	for j in frames:
+		_face(_ground(at) + Vector3.UP * h, 0.098)
+		await _advance()
+
+
+func _encounter() -> void:
+	var enemy := Factory.create(take, 1)
+	enemy.player = player
+	enemy.position = _ground(Vector2(-32.2, 9.42))
+	enemy.rotation.y = atan2(enemy.position.x-player.position.x, enemy.position.z-player.position.z)
+	main.world.add_child(enemy)
+	main.waves.alive_count = 1
+	enemy.died.connect(main.waves._on_enemy_died)
+	var last := ""
+	var shots := 0
+	var landed := false
+	var down := 0
+	var target := enemy.global_position
+	var drop: Node3D
+	for i in 534:
+		if not is_instance_valid(enemy) or not enemy.alive:
+			player.in_fire = false
+			player.in_fire_just = false
+			down += 1
+			if down == 2:
+				for item in get_nodes_in_group("weapon_pickup"):
+					if not item.rack:
+						drop = item
+						print("DROP ", tick, " ", item.state.id)
+			if is_instance_valid(drop):
+				target = target.lerp(drop.global_position, smoothstep(4, 43, down))
+			if down > 110:
+				break
+		else:
+			target = enemy.global_position + Vector3.UP * (0.82 if take == "stalker" else 1.08)
+			var clip: String = enemy.anim.current_animation
+			if clip != "" and clip != last:
+				print("ACTION ", tick, " ", clip, " range ", snappedf(player.position.distance_to(enemy.position), 0.01))
+				last = clip
+			if take == "stalker" and enemy.landings > 0:
+				landed = true
+				target.y += 0.16
+			shots = enemy.shots
+			var trigger := i >= (216 if take == "stalker" else 194)
+			player.in_fire_just = trigger and not player.in_fire
+			player.in_fire = trigger
+		_face(target, 0.23)
+		await _advance()
+	print("ATTACKS ", shots, " landed ", landed, " kills ", main.waves.kills, " pickup ", is_instance_valid(drop))
+	if shots == 0 or (take == "stalker" and not landed) or main.waves.kills != 1 or not is_instance_valid(drop):
+		push_error("Incomplete encounter " + take)

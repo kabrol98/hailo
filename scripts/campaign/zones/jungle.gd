@@ -94,6 +94,10 @@ func _layout() -> void:
 	_ferns()
 
 
+func _trail_segments() -> Array:
+	return trails
+
+
 func _define_zones() -> void:
 	flat_zones = [
 		[Vector2(SPRING.x, SPRING.z), 17.0],
