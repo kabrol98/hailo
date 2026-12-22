@@ -840,7 +840,7 @@ func _precinct() -> void:
 	var trim := CivicKit.new()
 	trim.watch_room(top,z1)
 	trim.station(deco, b, "city")
-	_box(Vector3(hx * 2, 0.02, hz * 2), Vector3(0, PAVE + 0.012, PZ), Shaders.deck_material(), Vector3.ZERO, false)
+	_box(Vector3(hx * 2, 0.02, hz * 2), Vector3(0, PAVE + 0.012, PZ), CivicKit.duty_floor("city"), Vector3.ZERO, false)
 	var ex := hx + 0.45
 	# blue police band and the name over the door
 	for s in [-1.0, 1.0]:

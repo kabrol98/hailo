@@ -242,7 +242,7 @@ func _station() -> void:
 	_occupy(Vector2(0, STATION_Z), Vector2(10, 8))
 	var top := _shell(b)
 	RelayKit.new().station(deco, b, "desert")
-	_box(Vector3(hx * 2, 0.12, hz * 2), Vector3(0, 0.06, STATION_Z), Shaders.deck_material(), Vector3.ZERO, false)
+	_box(Vector3(hx * 2, 0.12, hz * 2), Vector3(0, 0.06, STATION_Z), RelayKit.duty_floor("desert"), Vector3.ZERO, false)
 	# back parapet leaves a gap where the ramp arrives
 	_parapet(b, top, 3.4, 6.6)
 	_roof_ramp(b, 5.0, top, mats.metal)

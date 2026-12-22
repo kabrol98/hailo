@@ -339,12 +339,24 @@ func _check_shape(id: String, arena: Node3D, maps: Array) -> void:
 	for f in fams:
 		if not CACHE_FAMILIES.has(f):
 			_check("%s: ammo cache family '%s' is known" % [id, f], false, "expected %s" % str(CACHE_FAMILIES))
-	var rack := 0
+	var rack := []
+	var signs := {}
 	for n in arena.find_children("*", "", true, false):
 		if n.get_script() == WeaponPickup and n.rack:
-			rack += 1
-	_expect("%s: exactly one armory (%d rack weapons)" % [id, Weapons.RACK.size()], rack == Weapons.RACK.size(),
-		"%d rack weapons" % rack)
+			rack.append(n)
+		elif n is Label3D:
+			signs[n.text] = n.global_position
+	_expect("%s: exactly one armory (%d rack weapons)" % [id, Weapons.RACK.size()], rack.size() == Weapons.RACK.size(),
+		"%d rack weapons" % rack.size())
+	# The Jungle isolation passes intentionally keep the original bare rack.
+	if id == "jungle" and not arena.outpost_pass:
+		return
+	for gun: Node3D in rack:
+		var title: String = Weapons.DEFS[gun.rack_id].name
+		var plate: Vector3 = signs.get(title, Vector3.INF)
+		var delta := gun.global_position - plate
+		_check("%s: %s is above its own armory plate" % [id, title],
+			absf(delta.x) < 0.01 and absf(delta.z) < 0.22 and delta.y > 0.0 and delta.y < 1.0)
 
 
 func _nav_name(nm: NavigationMesh) -> String:

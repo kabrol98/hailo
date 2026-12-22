@@ -584,13 +584,12 @@ func _armory(wall_z: float) -> void:
 	_box(Vector3(8.0, 0.06, 0.25), Vector3(0, 0.72, wall_z + 0.14), mats.metal, Vector3.ZERO, false)
 	_light(Vector3(0, 2.6, wall_z + 0.8), Color(1.0, 0.9, 0.75), 0.9, 5.0)
 	FieldKit.new()._stencil(nav_region, Vector3(0, 2.08, wall_z + 0.096), "ARMORY", 0.14)
-	var n := Weapons.RACK.size()
-	for i in n:
+	for i in Weapons.RACK.size():
 		var p := WeaponPickup.new()
 		p.state = Weapons.new_state(Weapons.RACK[i])
 		p.rack = true
 		nav_region.add_child(p)
-		p.position = Vector3((i - (n - 1) * 0.5) * 1.55, 1.45, wall_z + 0.22)
+		p.position = Vector3(Weapons.rack_x(i), 1.45, wall_z + 0.22)
 
 
 ## A limited ammo cache: "human" (magazines, Arc Caster, frags) or "alien"

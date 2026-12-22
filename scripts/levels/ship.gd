@@ -702,7 +702,7 @@ func _hq() -> void:
 	var top := _shell(b)
 	BreachKit.new().station(deco, b, "ship")
 	# tread-plate floor
-	_box(Vector3(hx * 2, 0.1, hz * 2), Vector3(0, 0.05, HQ_Z), Shaders.deck_material(), Vector3.ZERO, false)
+	_box(Vector3(hx * 2, 0.1, hz * 2), Vector3(0, 0.05, HQ_Z), BreachKit.duty_floor("ship"), Vector3.ZERO, false)
 	# prefab panel joints on the outside
 	for i in 7:
 		var x := -hx + 0.2 + i * (hx * 2 - 0.4) / 6.0

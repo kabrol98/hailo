@@ -166,16 +166,24 @@ func _bunker() -> void:
 		"roof_overhang": 0.0, "parapet_t": 0.4, "parapet_off": 0.1, "parapet_margin": 0.3}
 	_occupy(Vector2(0, -7), Vector2(13, 13))
 	var top := _shell(b)
-	_trim().station(deco, b, "jungle")
+	var stores := Vector3(5.5, 0.0, cz - 4.8)
+	var table := Vector3(-3.0, 0.0, cz + 2.5)
+	_trim().station(deco, b.merged({"stores": stores, "table": table}), "jungle")
+	if outpost_pass:
+		RainKit.survey(self, table)
 	# floor slab
-	_box(Vector3(16.0, 0.12, 12.0), Vector3(0, 0.06, cz), Shaders.deck_material(), Vector3.ZERO, false)
+	var floor_mat := RainKit.duty_floor("jungle") if outpost_pass else Shaders.deck_material()
+	if outpost_pass:
+		floor_mat.set_shader_parameter("desk", Vector4(table.x, table.z - cz, 0.5, 1.25))
+		floor_mat.set_shader_parameter("stores", Vector4(stores.x, stores.z - cz, 1.25, 0.5))
+	_box(Vector3(16.0, 0.12, 12.0), Vector3(0, 0.06, cz), floor_mat, Vector3.ZERO, false)
 	_parapet(b, top, 2.7, 6.7)
 	_roof_ramp(b, 5.0, top, mats.metal)
 	_box(Vector3(1.3, 1.3, 1.3), Vector3(-6.2, 0.65, cz - 4.2), mats.crate)
 	_box(Vector3(1.3, 1.3, 1.3), Vector3(-6.2, 1.95, cz - 4.2), mats.crate, Vector3(0, 0.3, 0))
 	_box(Vector3(1.3, 1.3, 1.3), Vector3(-4.8, 0.65, cz - 4.4), mats.crate)
-	_box(Vector3(2.5, 1.1, 1.0), Vector3(5.5, 0.55, cz - 4.8), mats.metal_dark)
-	_box(Vector3(1.0, 1.1, 2.5), Vector3(-3.0, 0.55, cz + 2.5), mats.olive)
+	_box(Vector3(2.5, 1.1, 1.0), stores + Vector3.UP * 0.55, mats.metal_dark)
+	_box(Vector3(1.0, 1.1, 2.5), table + Vector3.UP * 0.55, mats.olive)
 	# human ammo cache by the east wall
 	_ammo_cache("human", Vector3(5.6, 0.12, cz + 1.2), PI / 2)
 	_armory(cz - 6.0 + 0.3)

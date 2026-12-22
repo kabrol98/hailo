@@ -374,7 +374,7 @@ func _station() -> void:
 	for s in [-1.0, 1.0]:
 		for zc in [z0, z1]:
 			_box(Vector3(0.7, h + 0.1, 0.7), Vector3(s * hx, (h + 0.1) / 2, zc), mats.white, Vector3.ZERO, false)
-	_box(Vector3(hx * 2, 0.12, hz * 2), Vector3(0, 0.06, STATION_Z), Shaders.deck_material(), Vector3.ZERO, false)
+	_box(Vector3(hx * 2, 0.12, hz * 2), Vector3(0, 0.06, STATION_Z), PolarKit.duty_floor("arctic"), Vector3.ZERO, false)
 	# window bands on every outside face
 	for s in [-1.0, 1.0]:
 		for i in 2:

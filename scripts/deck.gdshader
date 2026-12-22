@@ -7,6 +7,13 @@ uniform sampler2D patina : filter_linear_mipmap, repeat_enable;
 uniform vec3 enamel : source_color = vec3(0.46, 0.50, 0.51);
 uniform vec3 marking : source_color = vec3(0.98, 0.66, 0.20);
 uniform bool exterior = false;
+uniform bool field_worn = false;
+uniform bool west_door = true;
+uniform sampler2D tracks : hint_default_black, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform vec3 residue : source_color = vec3(0.369, 0.242, 0.164);
+uniform float slurry = 0.23;
+uniform vec4 desk = vec4(0.0);
+uniform vec4 stores = vec4(0.0);
 varying vec2 pos;
 varying vec2 half_size;
 varying vec3 local_normal;
@@ -19,6 +26,12 @@ void vertex() {
 // Filter long thin markings when looking along the floor.
 float stripe(float d, float width, float aa) {
 	return 1.0 - smoothstep(width - aa, width + aa, abs(d));
+}
+
+// Falloff from the contact edge of a rectangular furnishing, in metres.
+float footprint(vec4 bounds) {
+	vec2 uv = abs(pos-bounds.xy) - bounds.zw;
+	return step(0.01, bounds.z) * (1.0 - smoothstep(0.0,0.31,length(max(uv,vec2(0)))));
 }
 
 void fragment() {
@@ -59,6 +72,36 @@ void fragment() {
 	AO = (0.44 + 0.56 * cavity) * mix(0.52, 1.0, smoothstep(0.0, 0.85, rim));
 	AO_LIGHT_AFFECT = 0.6;
 	vec2 relief = (tile.rg * 2.0 - 1.0) * top;
+	if (field_worn) {
+		// Transfer mud across the seams, from the front and through side doors.
+		// The second pair turns in from two different sides of the room.
+		vec2 front = vec2(pos.x, half_size.y - pos.y);
+		vec2 side = vec2(pos.y * sign(pos.x), edge.x);
+		vec2 sole = texture(tracks, front * 0.25 + vec2(0.5, 0.0)).rg;
+		vec2 crossing = texture(tracks, side * 0.25 + vec2(0.5, 0.0)).rg;
+		float open_side = float(west_door || pos.x > 0.0);
+		sole = max(sole, crossing * open_side * 0.88);
+		float abrasion = texture(patina, pos * vec2(0.048, 0.065)).r;
+		float toe = length(front * vec2(1.36, 0.82));
+		float drift = min(toe, length(side * vec2(1.46, 0.97)) + (1.0-open_side)*8.0);
+		float drag = 1.0 - smoothstep(0.11, 2.97, drift);
+		float edge_dust = 1.0 - smoothstep(0.24, 1.05, rim);
+		// Hold the coarse stain together even when the grit mips out.
+		float smudge = abrasion*0.78 + stain*0.18 + fine*0.04 - 0.5;
+		float grit = smoothstep(-0.09, 0.125, smudge + drag*0.22 - 0.185) * drag;
+		float film = (1.0-smoothstep(-0.017,0.019,smudge - 0.149*drag + 0.10))*drag;
+		float dust = clamp(grit*0.65 + film*0.29 + edge_dust*(0.37 + smudge),0.0,0.96) * top;
+		ALBEDO = mix(ALBEDO, residue * (0.61 + 0.66*smudge + tile.b*0.68), dust);
+		ALBEDO = mix(ALBEDO, residue * (0.34 + tile.b*0.33 + max(slurry - 0.38, 0.0)*2.28), smoothstep(0.012, 0.447, sole.r)*top);
+		float damp = max(film, smoothstep(0.014,0.324,sole.g));
+		ROUGHNESS = mix(ROUGHNESS, slurry + (fine-0.5)*0.074, max(damp,dust));
+		METALLIC *= 1.0 - max(sole.g, dust);
+		relief *= 1.0 - 0.84*damp;
+		float contact = max(footprint(desk),footprint(stores));
+		AO *= 1.0 - contact * 0.84;
+		ALBEDO *= 1.0 - contact * 0.33;
+	}
+
 	vec3 n = local_normal + vec3(relief.x, 0.0, relief.y);
 	// Remove the box scale before rotating tangent detail to the camera.
 	mat3 basis = mat3(normalize(MODEL_MATRIX[0].xyz), normalize(MODEL_MATRIX[1].xyz), normalize(MODEL_MATRIX[2].xyz));

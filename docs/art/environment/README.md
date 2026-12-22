@@ -31,6 +31,19 @@ Vegetation cells divide the dense wave forest into 40 m sections. They do
 not enable campaign visibility limits on a wave map. The procedural option
 uses the same source-built meshes without the optional asset packs.
 
+At the water, look for folded reeds with copper seed heads and patches
+of short growth among the gravel. The stem and head respond to wind
+together. The camera in the wave `creek` still is above the bank. For
+a water-level check, add
+`--view=stems:-24.23,0.63,45.1,-23.4,0.66,43.25,62`.
+
+Inside, walk down the lane to the second issue bay. The same boot soles
+leave pigment and a wider wet edge. Their orientation is local to the
+door. The survey print on the western table uses the current level's
+height and path grids. Its contour interval is 20 cm on the wave map
+and 1 m in the larger campaign valley. Check it with
+`--view=chart:-1.94,1.758,0.626,-2.96,1.109,0.442,67`.
+
 ## Desert Relay
 
 The pass frames the orange station between a broken ironstone cap and
@@ -76,7 +89,8 @@ The moving convoy keeps its original drive and damage model.
 Use `--zone=meridian --zone-clock --only=precinct,arcade,square,growth`.
 Follow the lane from Precinct 14 past the broken bus, then approach the
 arcade from outside the fire. [Streetworks](../../../scripts/environment/streetworks.gd)
-fits each grate to an existing curb and keeps it off weak floor panels. Burning windows leave a soot plume above their lintels.
+fits each grate to an existing curb and keeps it off weak floor panels. Burning windows leave a soot plume above their
+lintels.
 Street fires use the active hazard centres and radii.
 
 The east crater is at (40, 1) on the wave map and (128, 1) in the
@@ -120,11 +134,11 @@ tools/ci/godot_run.sh --name=tiles --timeout=300 --expect='TILES DONE' -- \
 tools/ci/godot_run.sh --name=import --timeout=900 -- --headless --import
 ```
 
-The bake writes 15 PNGs. Twelve pack linear data. RG stores the slopes,
+The bake writes 16 PNGs. Twelve pack linear relief data. RG stores the slopes,
 B carries the cavity and curvature shading and A has a material-specific
 mask. Keep mipmaps enabled, preserve alpha as data and leave normal-map
-conversion off. The other three images are two colour cutouts and a mask
-for the lettering.
+conversion off. The remaining images carry two colour cutouts, lettering and traces
+of the boot soles.
 
 | Tiles | Detail |
 | --- | --- |
@@ -134,6 +148,7 @@ for the lettering.
 | `binder`, `spall` | Aggregate and cracks in pavement |
 | `scutes`, `cuticle`, `froth` | Plate joints, chitin grain and bubbles |
 | `spray`, `fir` | Broadleaf and conifer cutouts in sRGB |
+| `tracks` | Pigment in red and damp contact in green, four metres across |
 | `signs` | Sixteen shop names from the [stroke alphabet](../../../tools/environment/lettering.gd) |
 
 ## Reproduce a walk
@@ -149,6 +164,8 @@ retains the log and the encoded clip, and checks that the clip decodes.
 ```sh
 bash docs/art/environment/record.sh . build/candidate trail day
 bash docs/art/environment/record.sh . build/candidate bank day
+bash docs/art/environment/record.sh . build/candidate resupply dusk
+bash docs/art/environment/record.sh . build/candidate crossing night
 bash docs/art/environment/record.sh . build/candidate stalker dusk
 bash docs/art/environment/record.sh . build/candidate lancer dusk
 bash docs/art/environment/record.sh . build/candidate overlook dusk
@@ -185,7 +202,7 @@ Knockback can change the route in both of those live takes.
 
 For a matched comparison check the CAMERA lines. Each contains the frame
 count and a digest of the camera transform and FOV for every tick. Compare
-the CLOCK, ROUTE, ACTION, DROP, ATTACKS and END TICK lines too. Discard a
+the CLOCK, ROUTE, ACTION, DROP, PROMPT, EQUIPPED, ATTACKS and END TICK lines too. Discard a
 mismatched pair or show each run independently. The frame rate in the
 result is the capture rate. Use the fullscreen harness in the project
 README for performance measurements.
