@@ -37,6 +37,7 @@ var cliff_noise := FastNoiseLite.new()
 var m_cone: CylinderMesh
 var m_cap: CapsuleMesh
 var snow: CPUParticles3D
+var shelter := AABB()
 var snow_cover: ShaderMaterial
 var scour_mask: Image
 ## Jagged, flat-shaded ice chunks (a few variants).
@@ -368,6 +369,7 @@ func _station() -> void:
 	# for it, the other enemies use them
 	var b := {"z": STATION_Z, "hx": hx, "hz": hz, "h": h, "t": t, "mat": c, "side_door": 2.4, "roof_mat": mats.white}
 	_occupy(Vector2(0, STATION_Z), Vector2(10, 8))
+	shelter = AABB(Vector3(-hx, 0, STATION_Z-hz), Vector3(hx*2, h+0.4, hz*2))
 	var top := _shell(b)
 	var radio := Vector3(-5.6, 0, STATION_Z + 3.4)
 	var filters := Vector3(-7.0, 0, STATION_Z - 3.8)
@@ -1045,13 +1047,11 @@ func _snowfall() -> void:
 	snow.scale_amount_min = 0.5
 	snow.scale_amount_max = 1.3
 	var q := QuadMesh.new()
-	q.size = Vector2(0.045, 0.045)
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.95, 0.97, 1.0)
-	m.roughness = 1.0
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	m.emission_enabled = true
-	m.emission = Color(0.2, 0.22, 0.26)
+	q.size = Vector2(0.064, 0.064)
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://scripts/environment/snowfall.gdshader")
+	m.set_shader_parameter("ceiling", Vector3(0, shelter.end.y, shelter.get_center().z))
+	m.set_shader_parameter("radius", Vector2(shelter.size.x, shelter.size.z) * 0.5)
 	q.material = m
 	snow.mesh = q
 	snow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
