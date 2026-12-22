@@ -42,3 +42,26 @@ void ground_finish(vec3 world, vec3 geom, vec2 paint, vec2 layers, inout vec3 ba
 	slope += relief.xy*(0.221+0.421*dust+0.121*pool);
 	relief.xy = mix(slope,relief.xy,wall);
 }
+
+// Pink brood pools and green acid share a viscous flow. Keep the two
+// signals separate even at night and use the map's original pool mask.
+uniform sampler2D froth : filter_linear_mipmap_anisotropic, repeat_enable;
+
+vec3 pool_light(vec2 p, float fill, float shimmer, vec3 tint, inout float rough, inout vec3 n, mat3 view) {
+	vec2 dx = dFdx(p);
+	vec2 dy = dFdy(p);
+	if (fill <= 0.001) {
+		return vec3(0.0);
+	}
+	vec2 flow = vec2(0.017,0.011) * TIME;
+	vec4 swell = textureGrad(froth,p*0.134 + flow,dx*0.134,dy*0.134);
+	vec4 spray = textureGrad(froth,p*0.377 - flow*0.86 + (swell.rg-0.5)*0.143,dx*0.377,dy*0.377);
+	float lens = max(swell.a,spray.a);
+	float frosted = smoothstep(0.289,0.643,swell.b*0.61+spray.b*0.43);
+	float lip = 4.0*fill*(1.0-fill);
+	vec2 slope = (swell.rg-0.5)*0.371 + (spray.rg-0.5)*0.141;
+	n = normalize(mix(n,view*normalize(vec3(slope.x,1.0,slope.y)),fill*0.96));
+	rough = mix(rough,0.086+0.185*lens,fill);
+	vec3 spark = vec3(0.81,0.244,0.368) * lens * (0.34+0.612*lip);
+	return (tint*(0.197+0.769*frosted+lip*0.536)+spark)*fill*shimmer;
+}

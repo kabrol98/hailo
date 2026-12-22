@@ -10,6 +10,7 @@ static func skin() -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://scripts/environment/brood.gdshader")
 	mat.set_shader_parameter("cuticle", load("res://assets/environment/cuticle.png"))
+	mat.set_shader_parameter("lenses", load("res://assets/environment/froth.png"))
 	return mat
 
 
@@ -43,9 +44,9 @@ func _finish() -> ArrayMesh:
 
 # Broad at the base of the sac. The rim parts to reveal the glowing lobes,
 # then turns back in as narrow, uneven hooks above the crown.
-func pod(juvenile := false) -> ArrayMesh:
+func pod(juvenile := false, mature := false) -> ArrayMesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var count := 4 if juvenile else 5
+	var count := 4 if juvenile else (6 if mature else 5)
 	var sides := count * (4 if juvenile else 8)
 	var steps := 10 if juvenile else 18
 	var rows := []
@@ -67,6 +68,10 @@ func pod(juvenile := false) -> ArrayMesh:
 	_sweep(rows)
 	for l in count:
 		_sepal(l, count, juvenile)
+		if not juvenile:
+			_bract(l, count, false, 1.219 if mature else 0.0)
+			if mature:
+				_bract(l, count, true, 1.076)
 	return _finish()
 
 
@@ -99,12 +104,48 @@ func _sepal(l: int, count: int, juvenile: bool) -> void:
 			var lip := 1.0-smoothstep(0.06, 0.465, absf(z))
 			var a := start + phase + x*v.z*PI/count*(1.0+0.077*sin(2.08*start+v.x))
 			var y := v.x + 0.044*sin(start*2.0)*lift - 0.041*lip*sin(v.x*3.6)*(1.0-lift)
-			var depth := (z*0.617 + 0.43*keel + 0.134*lip + 0.043*cos(13.0*x)*outer)*v.w
+			var depth := (z*0.617 + 0.627*keel + 0.134*lip + 0.043*cos(13.0*x)*outer)*v.w
 			var radius := v.y + depth + 0.064*sin(3.0*start+0.708)*lift
 			var p := Vector3(cos(a)*radius, y, sin(a)*radius)
 			var ao := (0.48 + 0.31*outer + 0.16*keel)*lerpf(0.45, 1.0, smoothstep(-0.91, -0.26, v.x))
-			var light := lip*(0.135+0.249*lift)
+			var light := lip*(0.215+0.371*lift)
 			row.append([p, Vector2(u, (v.x+1.4)*0.687), Color(ao, 0, light, keel*0.692 + lip*0.374)])
+		rows.append(row)
+	_sweep(rows)
+
+
+# Paired lips and leg-like flanges disappear into the deck. Their outside
+# sweep is kept inside the foot's existing radius above ankle height.
+func _bract(l: int, count: int, crown: bool, variation: float) -> void:
+	var a := TAU*l/count
+	var bend := sin(a+variation)
+	var rows := []
+	for j in 10:
+		var t := j/9.0
+		var hook := smoothstep(0.586,1.0,t)
+		var y := -1.262 + (1.127+0.145*bend)*t
+		var r := 0.701 + 0.38*pow(1.0-t, 2.0) + 0.183*sin(PI*t)
+		var angle := a + 0.53 + t*0.498 + 0.226*bend
+		var thick := 0.211 - 0.043*t
+		if crown:
+			y = 0.419+t*(0.883+bend*0.194)
+			r = 0.431+0.334*smoothstep(0.0,0.471,t)+sin(PI*t)*0.131+hook*(0.093-0.103*bend)
+			angle = a + 0.311 + t*0.393
+			thick = 0.172-0.091*t
+		var dir := Vector3(cos(angle),0,sin(angle))
+		var scale_v := thick * (1.0-hook*0.996)
+		var row := []
+		for i in 13:
+			var u := i/12.0
+			var x := sin(TAU*u)
+			var z := cos(TAU*u)
+			var spur := pow(maxf(0.0,z), 5)
+			var offset := dir*(0.713*z+0.314*spur)+Vector3(-dir.z,0,dir.x)*x*1.256
+			var pos := Vector3.UP*y + dir*r + offset*scale_v
+			var wear := 0.56*spur + 0.26*hook
+			var value := 0.46 + 0.286*z + 0.106*spur
+			var light := maxf(0.0, x-0.6)*0.47 * (1.0-hook)
+			row.append([pos, Vector2(u,t*0.628), Color(value,0,light,wear)])
 		rows.append(row)
 	_sweep(rows)
 

@@ -72,7 +72,8 @@ const TERRAIN_GLOW := """
 		float vfade = 1.0 - smoothstep(35.0, 75.0, length(VERTEX));
 		float v = ridge * patchy * (0.3 + 0.7 * flow) * (1.0 - GLOW_TRAIL * 0.9) * GLOW_CRACK * vfade;
 		float shimmer = 0.7 + 0.3 * sin(TIME * 0.9 + xz.x * 0.4 + xz.y * 0.3);
-		EMISSION = vein_color * v * vein_energy + pool_color * GLOW_POOL * pool_energy * shimmer;
+		EMISSION = vein_color * v * vein_energy;
+		EMISSION += pool_light(xz,GLOW_POOL,shimmer,pool_color*pool_energy,ROUGHNESS,NORMAL,mat3(VIEW_MATRIX));
 		// Very dim blue light in the cuticle separates the walkable
 		// plates from the wet seams at night. Keep pools magenta.
 		EMISSION += vec3(0.007,0.009,0.017) * shell.b * (1.0 - GLOW_POOL) * (1.0 - GLOW_TRAIL * 0.8);
@@ -223,6 +224,7 @@ func _terrain_material() -> Material:
 	m.set_shader_parameter("vein_color", THORN)
 	m.set_shader_parameter("armor", load("res://assets/environment/scutes.png"))
 	m.set_shader_parameter("cuticle", load("res://assets/environment/cuticle.png"))
+	m.set_shader_parameter("froth", load("res://assets/environment/froth.png"))
 	m.set_shader_parameter("core_xz", Vector2(CORE.x, CORE.z))
 	m.set_shader_parameter("base_xz", Vector2(BASE.x, BASE.z))
 	return m
@@ -929,6 +931,7 @@ func _hatchery(c := HATCH) -> void:
 	_occupy(Vector2(c.x, c.z), Vector2(9, 9))
 	var kit := Brood.new()
 	var pod := kit.pod()
+	var mature := kit.pod(false, true)
 	var young := kit.pod(true)
 	var spine := kit.spine(false)
 	# big pods are cover
@@ -958,7 +961,7 @@ func _hatchery(c := HATCH) -> void:
 		body.position = Vector3(p2.x, height_at(p2.x, p2.y) + 0.9 * s, p2.y)
 		body.rotation = Vector3(rng.randf_range(-0.2, 0.2), rng.randf() * TAU, rng.randf_range(-0.2, 0.2))
 		nav_region.add_child(body)
-		_deco_mesh(pod, mats.brood, Vector3.ZERO, Vector3.ONE * s, Vector3.ZERO, body)
+		_deco_mesh(mature if s > 1.046 else pod, mats.brood, Vector3.ZERO, Vector3.ONE * s, Vector3.ZERO, body)
 		# smaller pods round its foot
 		for k in rng.randi_range(2, 4):
 			var b := rng.randf() * TAU

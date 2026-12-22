@@ -24,12 +24,19 @@ void fragment() {
 	float spume = smoothstep(0.216,0.52,b.a+micro.a*0.39);
 	float rim = 1.0-smoothstep(0.031,0.181+0.638*cell+spume*0.172,boundary);
 	float scum = max(rim,(1.0-depth)*spume*0.922);
-	vec2 slope = (a.rg-0.5)*0.407 + (b.rg-0.5)*0.283 + (micro.rg-0.5)*0.122;
-	NORMAL = normalize(mix(NORMAL,mat3(VIEW_MATRIX)*normalize(vec3(slope.x,1.0,slope.y)),0.55+0.391*depth));
+	// Foam thins into a translucent residue on slopes. Let the wall
+	// show through long before the actual height cutoff.
+	float rise = 1.0-smoothstep(0.0,1.155,-UV.y);
+	float cling = 1.0-depth;
+	float stain = smoothstep(0.266,0.623,micro.b*0.361+cell*0.663+0.131*b.a);
+	float run = 1.0-smoothstep(0.02,0.71+stain*0.533,rise);
+	float spread = smoothstep(0.0,0.084+0.366*(1.0-stain),boundary);
+	vec2 slope = (a.rg-0.5)*0.361 + (b.rg-0.5)*0.211 + (micro.rg-0.5)*0.106;
+	NORMAL = normalize(mix(NORMAL,mat3(VIEW_MATRIX)*normalize(vec3(slope.x,1.0,slope.y)),0.25+0.693*depth));
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	ALBEDO = mix(vec3(0.019,0.058,0.003),vec3(0.163,0.231,0.026),cell) + vec3(0.22,0.41,0.054)*scum;
-	EMISSION = tint * (0.086+0.261*cell+0.126*spume+0.047*fres+scum*(0.204+spume*0.351));
-	ROUGHNESS = 0.123+scum*0.366;
+	ALBEDO = mix(vec3(0.019,0.058,0.003),vec3(0.163,0.231,0.026),cell) + vec3(0.129,0.271,0.036)*scum;
+	EMISSION = tint * (0.069+0.168*cell+0.121*spume+0.043*fres+scum*(0.119+spume*0.312));
+	ROUGHNESS = 0.131+scum*0.193+0.271*cling;
 	SPECULAR = 0.562;
-	ALPHA = 0.74+0.13*depth+0.077*scum;
+	ALPHA = (0.812 + 0.079*scum - cling*(0.488-0.297*stain)) * (0.064+0.936*run) * (0.319+0.681*spread);
 }
