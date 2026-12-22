@@ -13,11 +13,11 @@ extends "res://scripts/arena.gd"
 const SHIP_GROUND := {
 	"hd_layers": {"grass": "slate_floor_02", "dirt": "rocks_ground_08", "mud": "muddy_tracks", "rock": "metal_plate_02"},
 	"hd_params": {"grass_tint": Color(0.55, 0.47, 0.6), "grass_saturation": 0.35, "wet_amount": 1.0,
-		"grass_tile": 0.11, "dirt_tile": 0.3, "mud_tile": 0.22, "rock_tile": 0.05},
+		"grass_tile": 0.151, "dirt_tile": 0.367, "mud_tile": 0.22, "rock_tile": 0.05, "macro_dirt": 0.15},
 	"proc_colors": {"grass": [Color(0.07, 0.05, 0.075), Color(0.2, 0.15, 0.2)],
 		"dirt": [Color(0.15, 0.12, 0.1), Color(0.29, 0.24, 0.2)],
 		"mud": [Color(0.05, 0.025, 0.05), Color(0.13, 0.06, 0.12)]},
-	"proc_params": {"wet_amount": 1.0},
+	"proc_params": {"wet_amount": 1.0,"macro_dirt": 0.15},
 }
 
 ## The Thorn's vein glow (enemy.gd's default, the alien cache, the spawn spikes).
@@ -59,6 +59,9 @@ const TERRAIN_GLOW := """
 		float vb = texture(mask_tex, xz * 0.12 + vec2(0.73, 0.41)).r;
 		float vbw = fwidth(vb);
 		ridge = max(ridge, (1.0 - smoothstep(vbw * 0.5, vbw * 1.5 + 0.005, abs(vb - 0.5))) * 0.4);
+		vec4 shell = texture(armor,plate_axis(xz) * 0.129);
+		float seams = smoothstep(0.261,0.731,shell.a);
+		ridge = max(ridge * (0.21 + shell.a*0.56),seams * smoothstep(0.262,0.681,vb));
 		float dcore = distance(xz, core_xz);
 		float patchy = smoothstep(0.53, 0.66, texture(mask_tex, xz * 0.016 + vec2(0.6)).r);
 		patchy = max(patchy, (1.0 - smoothstep(8.0, 18.0, dcore)) * 0.7);
@@ -68,6 +71,9 @@ const TERRAIN_GLOW := """
 		float v = ridge * patchy * (0.3 + 0.7 * flow) * (1.0 - GLOW_TRAIL * 0.9) * GLOW_CRACK * vfade;
 		float shimmer = 0.7 + 0.3 * sin(TIME * 0.9 + xz.x * 0.4 + xz.y * 0.3);
 		EMISSION = vein_color * v * vein_energy + pool_color * GLOW_POOL * pool_energy * shimmer;
+		// Very dim blue light in the cuticle separates the walkable
+		// plates from the wet seams at night. Keep pools magenta.
+		EMISSION += vec3(0.007,0.009,0.017) * shell.b * (1.0 - GLOW_POOL) * (1.0 - GLOW_TRAIL * 0.8);
 		ALBEDO *= 1.0 - GLOW_POOL * 0.6;
 	}
 """
@@ -202,7 +208,7 @@ func _alien(src: ShaderMaterial, cover: float, energy: float, irid: float, scale
 
 
 func _terrain_material() -> Material:
-	var src := Shaders.terrain_material(SHIP_GROUND)
+	var src := Shaders.terrain_material(SHIP_GROUND, preload("res://scripts/environment/carapace.gdshaderinc"))
 	var glow := TERRAIN_GLOW
 	if Shaders.use_hd:
 		glow = glow.replace("GLOW_TRAIL", "max(tdirt, slope)").replace("GLOW_POOL", "tmud") \
@@ -213,6 +219,8 @@ func _terrain_material() -> Material:
 		glow = glow.replace("GLOW_TRAIL", "clamp(dirt, 0.0, 1.0)").replace("GLOW_POOL", "mud").replace("GLOW_CRACK", "0.7")
 	var m := _reshade(src, "ship_terrain_" + ("hd" if Shaders.use_hd else "proc"), TERRAIN_GLOW_UNIFORMS, glow)
 	m.set_shader_parameter("vein_color", THORN)
+	m.set_shader_parameter("armor", load("res://assets/environment/scutes.png"))
+	m.set_shader_parameter("cuticle", load("res://assets/environment/cuticle.png"))
 	m.set_shader_parameter("core_xz", Vector2(CORE.x, CORE.z))
 	m.set_shader_parameter("base_xz", Vector2(BASE.x, BASE.z))
 	return m

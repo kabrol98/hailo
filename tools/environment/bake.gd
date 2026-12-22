@@ -17,7 +17,7 @@ func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(MASTER))
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIR))
 	var args := OS.get_cmdline_user_args()
-	for key in ["bark", "silt", "blade", "spray", "sand", "strata", "snow", "brine", "fir", "binder", "spall", "signs"]:
+	for key in ["bark", "silt", "blade", "spray", "sand", "strata", "snow", "brine", "fir", "binder", "spall", "signs", "scutes", "cuticle"]:
 		if not args.is_empty() and not args.has(key):
 			continue
 		rng.seed = 71485 + key.hash()
@@ -36,6 +36,8 @@ func _initialize() -> void:
 			"brine": _brine()
 			"binder": _binder()
 			"spall": _spall()
+			"scutes": _scutes()
+			"cuticle": _cuticle()
 			"signs":
 				var signs := preload("res://tools/environment/lettering.gd").new().build()
 				_save(signs.save_png(DIR + "signs.png"))
@@ -351,6 +353,63 @@ func _spall() -> void:
 		var d := mask[k]
 		tone[k] = lerpf(tone[k], 0.18, smoothstep(0.028, 0.26, d))
 		height[k] -= 0.893 * d
+
+
+# A tile of 63 overlapping bony shields. Draw the rolled lip separately
+# from the recessed wet seam. Vary each row's bend and branching wax lines.
+func _scutes() -> void:
+	var tide := _noise(0.008,4)
+	var coral := _noise(0.023,4)
+	var scratch := _noise(0.133,3)
+	var staggering := [0.03,0.53,0.94,0.26,0.81,0.47,0.74]
+	for y in N:
+		for x in N:
+			var k := y * N+x
+			var a := tide.get_pixel(x,y).r-0.5
+			var b := coral.get_pixel(x,y).r-0.5
+			var c := scratch.get_pixel(x,y).r-0.5
+			var s := (x+0.5)*7.0/N + a*0.19 + b*0.091 + 0.044*sin(TAU*y*2.0/N)
+			var phase: float = staggering[posmod(floori(s),7)]
+			var u := (s-floorf(s))*2.0-1.0
+			var t := (y+0.5)*9.0/N + phase + a*0.23 + b*0.121 + c*0.025
+			t += 0.392*pow(absf(u),1.73) + 0.037*sin(8.0*u+phase*TAU)
+			var v := t-floorf(t)
+			var edge := (1.0-absf(u))*0.668
+			var gap := minf(edge,minf(v,1.0-v))
+			var cover := smoothstep(0.005,0.056,gap)
+			var lip := smoothstep(0.821,0.975,v)
+			var crest := (1.0-smoothstep(0.028,0.276,absf(u+0.3*a))) * smoothstep(0.13,0.85,v)
+			var flutes := cos(TAU*(absf(u)*(4.189-v*0.877)+v*1.676+0.56*b))
+			var grain := cos(TAU*(v*15.0 + sin(u * 4.5) + 1.027*b))
+			var scale := sin(floorf(t)*TAU*4.0/9.0 + phase*TAU)
+			var body := (3.41 + v*3.77 + lip*1.1 + 2.463*crest - 1.624*u*u) * cover
+			height[k] = body + (flutes*0.282 + grain*0.104)*cover + a*2.86 + 1.445*b + 0.666*c
+			tone[k] = 0.128 + cover*(0.204 + 0.126*lip + 0.118*crest + 0.053*scale + 0.044*flutes)
+			tone[k] += 0.299*a + 0.247*b + 0.153*c
+			mask[k] = 1.0 - smoothstep(0.004,0.051,gap)
+
+
+# Fine pearlescent ribbons and pore mouths run with the grain. Their
+# alignment follows the limb on a pod and the ship's length on the deck.
+func _cuticle() -> void:
+	var sweep := _noise(0.006,4)
+	var rough := _noise(0.039,4)
+	var pits := _noise(0.093,3)
+	for y in N:
+		for x in N:
+			var k := y * N+x
+			var a := sweep.get_pixel(x,y).r-0.5
+			var b := rough.get_pixel(x,y).r-0.5
+			var c := pits.get_pixel(x,y).r-0.5
+			var f := x*1.0/N + a*0.046 + 0.006*b
+			var rib := sin(TAU*(f*36.0 + 0.406*sin(TAU*y*3.0/N)))
+			var grain := sin(TAU*(f*133.0 + a*1.568 + 0.489*b))
+			var hollow := smoothstep(0.254,0.389,c+0.287*b)
+			var welt := smoothstep(0.131,0.226,c+0.287*b)*(1.0-hollow)
+			var noise := rng.randf()-0.5
+			height[k] = a*1.573 + b*0.892 + rib*0.324 + grain*0.141 + noise*0.09 - hollow*1.221 + welt*0.175
+			tone[k] = 0.406 + a*0.37 + b*0.314 + rib*0.061 + grain*0.033 + noise*0.072 - hollow*0.23
+			mask[k] = clampf(0.359 + grain*0.244 + b*0.46 + welt*0.351 - hollow,0.0,1.0)
 
 
 func _bake(key: String) -> void:
