@@ -134,6 +134,7 @@ var floor_noise := FastNoiseLite.new()
 var hull_noise := FastNoiseLite.new()
 var m_cone: CylinderMesh
 var m_torus: TorusMesh
+var m_rib: ArrayMesh
 ## Batched decoration: "mesh|material|shadows" -> {mesh, mat, shadows, xf}
 var batches := {}
 
@@ -199,8 +200,7 @@ func _terrain_material() -> Material:
 		glow = glow.replace("GLOW_TRAIL", "max(tdirt, slope)").replace("GLOW_POOL", "tmud") \
 			.replace("GLOW_CRACK", "mix(0.45, 1.0, 1.0 - smoothstep(0.3, 0.75, go.r))")
 	else:
-		# no rock layer without the texture pack: darken the walls to hull metal
-		glow = "\tfloat slope = smoothstep(0.12, 0.32, 1.0 - wnorm.y);\n\tALBEDO = mix(ALBEDO, vec3(0.08, 0.075, 0.09), slope);\n" + glow
+		# The shared finish now supplies the vertical shell in both paths.
 		glow = glow.replace("GLOW_TRAIL", "clamp(dirt, 0.0, 1.0)").replace("GLOW_POOL", "mud").replace("GLOW_CRACK", "0.7")
 	var m := _reshade(src, "ship_terrain_" + ("hd" if Shaders.use_hd else "proc"), TERRAIN_GLOW_UNIFORMS, glow)
 	m.set_shader_parameter("vein_color", THORN)
@@ -252,7 +252,11 @@ func _make_materials() -> void:
 	mats["rock"] = mats.chitin
 	mats["spike"] = Shaders.enemy_skin(Color(0.25, 0.08, 0.12), Color(1.0, 0.25, 0.5), 2.0)
 	mats["brood"] = Brood.skin()
-	mats["conduit"] = Shaders.enemy_skin(Color(0.09, 0.06, 0.09), THORN, 0.7)
+	m_rib = Brood.new().rib()
+	var line := ShaderMaterial.new()
+	line.shader = preload("res://scripts/environment/conduit.gdshader")
+	line.set_shader_parameter("skin", load("res://assets/environment/cuticle.png"))
+	mats["conduit"] = line
 	mats["membrane"] = Shaders.enemy_skin(Color(0.2, 0.05, 0.12), THORN, 2.2)
 	mats["core"] = Reactor.light(THORN, 4.5)
 	var spore := ShaderMaterial.new()
@@ -437,7 +441,7 @@ func _hull() -> void:
 				pts.append(Vector3(x, height_at(x, s * e) + 0.5, s * e))
 				e += 1.5
 			for k in pts.size() - 1:
-				_batch(m_box, hull, _beam_xf(pts[k], pts[k + 1], Vector3.RIGHT, 1.8, 1.4))
+				_batch(m_rib, mats.brood, _beam_xf(pts[k], pts[k + 1], Vector3.RIGHT, 1.8, 1.4))
 	# frames up the end walls (bow and stern)
 	for i in 9:
 		var z := -48.0 + i * 12.0
@@ -450,7 +454,7 @@ func _hull() -> void:
 				pts.append(Vector3(s * e, height_at(s * e, z) + 0.5, z))
 				e += 1.5
 			for k in pts.size() - 1:
-				_batch(m_box, hull, _beam_xf(pts[k], pts[k + 1], Vector3.BACK, 1.8, 1.4))
+				_batch(m_rib, mats.brood, _beam_xf(pts[k], pts[k + 1], Vector3.BACK, 1.8, 1.4))
 	# the ribs: ellipses from wall top to wall top
 	for x in RIBS:
 		var spans: Array = [[0.0, PI]] if RIBS[x] == "full" else ([[0.0, 1.05], [PI - 0.75, PI]] if x < 0 else [[0.0, 0.7], [PI - 1.2, PI]])
@@ -463,8 +467,8 @@ func _hull() -> void:
 				var pt := _rib_point(x, th, 0.0)
 				var pin := _rib_point(x, th, 2.6)
 				if k > 0:
-					_batch(m_box, hull, _beam_xf(prev, pt, Vector3.RIGHT, 2.4, 2.0))
-					_batch(m_box, hull, _beam_xf(prev_in, pin, Vector3.RIGHT, 1.0, 0.7))
+					_batch(m_rib, mats.brood, _beam_xf(prev, pt, Vector3.RIGHT, 2.4, 2.0))
+					_batch(m_rib, mats.brood, _beam_xf(prev_in, pin, Vector3.RIGHT, 1.0, 0.7))
 					if k % 2 == 0:
 						_batch(m_box, hull, _beam_xf(pt, pin, Vector3.RIGHT, 0.6, 0.5, 0.0))
 				prev = pt

@@ -295,7 +295,6 @@ func _flush_batches() -> void:
 ## Frames up the hull walls every 16 m, the corridor entrances in them, and
 ## torn plates along the top.
 func _zone_hull() -> void:
-	var hull: Material = mats.hull
 	var n := int(half * 2.0 / 16.0)
 	for i in n + 1:
 		var t := -half + i * 16.0
@@ -317,7 +316,7 @@ func _zone_hull() -> void:
 				e += 2.0
 			var side_v := Vector3(along.x, 0, along.y)
 			for k in pts.size() - 1:
-				_batch(m_box, hull, _beam_xf(pts[k], pts[k + 1], side_v, 2.2, 1.6))
+				_batch(m_rib, mats.brood, _beam_xf(pts[k], pts[k + 1], side_v, 2.2, 1.6))
 			if i % 2 == 0 and pts.size() > 2:
 				# a stringer across to the next frame
 				var top: Vector3 = pts[pts.size() - 2]
@@ -371,8 +370,8 @@ func _great_ribs() -> void:
 				var pt := _zrib_point(z, th, 0.0)
 				var pin := _zrib_point(z, th, 4.5)
 				if k > 0:
-					_batch(m_box, hull, _beam_xf(prev, pt, Vector3.BACK, 5.0, 4.0))
-					_batch(m_box, hull, _beam_xf(prev_in, pin, Vector3.BACK, 2.0, 1.4))
+					_batch(m_rib, mats.brood, _beam_xf(prev, pt, Vector3.BACK, 5.0, 4.0))
+					_batch(m_rib, mats.brood, _beam_xf(prev_in, pin, Vector3.BACK, 2.0, 1.4))
 					if k % 2 == 0:
 						_batch(m_box, hull, _beam_xf(pt, pin, Vector3.BACK, 1.0, 0.9, 0.0))
 				prev = pt
@@ -458,7 +457,7 @@ func _corridor() -> void:
 		pts[0].y = height_at(pts[0].x, z) + 0.5
 		pts[8].y = height_at(pts[8].x, z) + 0.5
 		for i in 8:
-			_batch(m_box, mats.hull, _beam_xf(pts[i], pts[i + 1], Vector3.BACK, 1.4, 1.2))
+			_batch(m_rib, mats.brood, _beam_xf(pts[i], pts[i + 1], Vector3.BACK, 1.4, 1.2))
 		if k % 2 == 0:
 			_hanging_cable(pts[2], pts[6], 1.4, 0.24, mats.conduit)
 		if k % 3 == 1:

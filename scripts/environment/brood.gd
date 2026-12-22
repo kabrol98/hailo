@@ -255,3 +255,34 @@ func pylon() -> ArrayMesh:
 			rows.append(row)
 		_sweep(rows)
 	return _finish()
+
+
+# Linked vertebrae for overhead ribs and the side frames. Flared shoulders
+# at one end overlap the next segment. Close the conspicuous broken ends.
+func rib() -> ArrayMesh:
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var profile := [Vector2(-0.527,0.002), Vector2(-0.531,0.362), Vector2(-0.452,0.411),
+		Vector2(-0.11,0.405), Vector2(0.261,0.492), Vector2(0.329,0.508),
+		Vector2(0.381,0.422), Vector2(0.528,0.386), Vector2(0.539,0.002)]
+	var rows := []
+	for j in profile.size():
+		var v: Vector2 = profile[j]
+		var row := []
+		for i in 17:
+			var u := i/16.0
+			var x := cos(u*TAU)
+			var z := sin(u*TAU)
+			var flute := pow(absf(x),6)
+			var keel := pow(absf(z),9)
+			var lobe := 0.5+0.5*cos(6.0*u*TAU)
+			var collar := 1.0 if j==5 else 0.0
+			var shaft := 1.0 if j>1 and j<6 else 0.0
+			var y := v.x + shaft*(flute*0.123 - keel*0.127)*(0.24 if j==2 else 1.0)
+			var extent := v.y*(0.914+0.134*lobe+0.183*keel)
+			var light := (0.053+0.221*flute)*shaft + 0.207*collar*keel
+			var wear := collar*0.61+0.11*keel+0.179*lobe
+			var pos := Vector3(x*extent,y,z*extent)
+			row.append([pos,Vector2(u*2,v.x+0.543),Color(0.364+shaft*0.411+0.18*lobe,0,light,wear)])
+		rows.append(row)
+	_sweep(rows)
+	return _finish()

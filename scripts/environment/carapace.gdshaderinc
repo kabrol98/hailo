@@ -33,6 +33,24 @@ void ground_finish(vec3 world, vec3 geom, vec2 paint, vec2 layers, inout vec3 ba
 	vec3 crust = mix(base*vec3(0.918,0.871,0.911),bone,0.843*shell);
 	crust = mix(crust,vec3(0.143,0.107,0.096)*(0.53+0.89*fine.b),0.42*dust);
 	crust = mix(crust,vec3(0.079,0.01,0.066)*(0.631+fine.b*0.662),pool*0.692);
+	// On the sides, the armour plates turn up the torn hull. Use two
+	// vertical projections and gradients from the undisturbed world
+	// position to avoid stretching at corners and at the foot of a slope.
+	vec3 dx = dFdx(world);
+	vec3 dy = dFdy(world);
+	if (wall>0.001) {
+		vec2 freq = vec2(0.038,-0.023);
+		vec4 along = textureGrad(armor,world.xy*freq,dx.xy*freq,dy.xy*freq);
+		vec4 across = textureGrad(armor,world.zy*freq,dx.zy*freq,dy.zy*freq);
+		float side = smoothstep(0.216,0.737,abs(geom.x));
+		vec4 casing = mix(along,across,side);
+		float growth = smoothstep(0.208,0.719,casing.b+0.251*(accretion.b-0.461));
+		float pits = smoothstep(0.062,0.618,casing.a);
+		vec3 slate = mix(vec3(0.026,0.016,0.036),vec3(0.136,0.086,0.117),growth);
+		base = mix(base*0.514,slate,0.756)*(1.0-pits*0.716);
+		rough = mix(0.528,0.251,pits+growth*0.268);
+		relief.xy = relief.xy*0.343 + vec2(1.0-side,side)*(casing.r-0.5)*0.684;
+	}
 	base = mix(crust,base,wall);
 	float wet = max(joint, smoothstep(0.531,0.714,accretion.b + fine.a*0.19));
 	float polish = mix(0.493+(fine.b-0.47)*0.259,0.146,wet);
