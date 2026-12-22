@@ -576,17 +576,30 @@ func _gates() -> void:
 		body.position = Vector3(at.x, (top + bottom) * 0.5, at.z)
 		body.basis = b
 		nav_region.add_child(body)
-		# frame: posts at the ends (up the walls) and a lintel
-		for s in [-1.0, 1.0]:
-			var foot: Vector3 = at + b * Vector3(s * (hw + 0.4), 0, 0)
-			foot.y = height_at(foot.x, foot.z) - 1.0
-			_batch(m_box, mats.hull, _beam_xf(foot, Vector3(foot.x, top + 1.5, foot.z), b.x, 1.6, 1.8))
-		_batch(m_box, mats.hull, _beam_xf(at + b * Vector3(-hw - 1.0, 0, 0) + Vector3.UP * (top + 0.6 - at.y),
-			at + b * Vector3(hw + 1.0, 0, 0) + Vector3.UP * (top + 0.6 - at.y), Vector3.UP, 1.4, 2.0))
+		_gate_frame(Vector3(at.x,top,at.z),b,hw)
 		_occupy(Vector2(at.x, at.z), Vector2(hw + 1.0, hw + 1.0) if absf(yaw) > 0.7 else Vector2(hw + 1.0, 3.0))
 		for p in spec.pylons:
 			_occupy(Vector2(p.x, p.z), Vector2(2.5, 2.5))
 		gates[str(spec.id)] = {"body": body, "mesh": mi, "spec": spec}
+
+
+# Arc the two branches in from the banks. Small teeth bridge the seam
+# at the top of the membrane. They stay on the header when it tears away.
+func _gate_frame(c: Vector3, b: Basis, hw: float) -> void:
+	var count := ceili(hw/3.6)
+	for s: float in [-1,1]:
+		var side := b.x*s
+		var tip := c + side*(hw+0.568) + Vector3.UP*0.369
+		var foot := tip
+		foot.y = minf(height_at(tip.x,tip.z)-1.0,tip.y-0.5)
+		_batch(m_rib,mats.brood,_beam_xf(foot,tip+Vector3.UP*0.437,b.x,2.11,2.18))
+		for j in count:
+			var f := (j+1.0)/count
+			var p := c + side*(hw+0.568)*(1.0-f) + Vector3.UP*(0.146+0.264*sin(f*PI))
+			_batch(m_rib,mats.brood,_beam_xf(tip,p,Vector3.UP,1.91+0.38*f,2.368))
+			var fang := p + side*1.18
+			_batch(m_quill,mats.brood,_beam_xf(fang,fang-Vector3.UP*(1.302+f*0.476)-side*0.56,b.x,0.543,0.813,0.0))
+			tip = p
 
 
 # ---------------------------------------------------------------- objective props
