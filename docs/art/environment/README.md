@@ -43,6 +43,8 @@ door. The survey print on the western table uses the current level's
 height and path grids. Its contour interval is 20 cm on the wave map
 and 1 m in the larger campaign valley. Check it with
 `--view=chart:-1.94,1.758,0.626,-2.96,1.109,0.442,67`.
+Other stations use [phosphor instruments](../../../scripts/environment/signal.gdshader).
+The direction finder, band levels and oscilloscope traces are decorative.
 
 ## Desert Relay
 
@@ -80,8 +82,14 @@ and the vertical pieces along the glacier share a fractured profile.
 The Seed's transparent casing is independent of those pieces.
 
 Check a flag against the snow at dusk, the road in a whiteout, and the
-tanks behind the fuel shed. Force a storm with `--blizzard`. The standing and overturned wrecks
-share the parked snowcat kit. Their scorch masks follow the snow under each vehicle.
+tanks behind the fuel shed. Force a storm with `--blizzard`. Snow should
+stay outside the station and remain visible through the open doors.
+The stills tool carries a frozen, seeded volume of snow between cameras
+and restores the weather after each clock change. For comparisons with
+an older revision use the same `tests/views.gd` on both sides.
+
+The standing and overturned wrecks share the parked snowcat kit.
+Their scorch masks follow the snow under each vehicle.
 The moving convoy keeps its original drive and damage model.
 
 ## Meridian
