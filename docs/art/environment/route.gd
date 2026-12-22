@@ -176,7 +176,9 @@ func _run() -> void:
 			await _look(Vector2(-123.5,120.6), 45, 4.86)
 			await _walk(Vector2(-125.6,118.13), Vector2(-126,125.7), 0.712)
 			await _walk(Vector2(-124.8,123.83), Vector2(-122.74,125.3), 0.77)
-			await _look(Vector2(-121.22,118.83), 48, 2.57)
+			# Keep this paired take inside the first four seconds. The next
+			# hit can launch the player and change the final camera poses.
+			await _look(Vector2(-121.22,118.83), 26, 2.57)
 		"heart":
 			_start(Vector2(-10.73,-121.02),Vector2(-1.7,-142.08))
 			await _roll()

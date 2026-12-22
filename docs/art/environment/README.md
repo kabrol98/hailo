@@ -198,7 +198,9 @@ The `seal` study keeps guards paused to isolate the gate. It still relies
 on real ammunition, reloads, damage and the opening condition. The stuck
 watcher can flag those paused guards. Use `membrane` to play the same
 approach under fire. Use `hatchery` for a longer approach to the eggs.
-Knockback can change the route in both of those live takes.
+Knockback can change the route in both of those live takes. The shorter
+`clutch` ends four seconds into the live crossing, before the hit that
+deflected the camera in the original longer study.
 
 For a matched comparison check the CAMERA lines. Each contains the frame
 count and a digest of the camera transform and FOV for every tick. Compare
