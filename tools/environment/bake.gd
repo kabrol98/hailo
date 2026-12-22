@@ -17,7 +17,7 @@ func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(MASTER))
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIR))
 	var args := OS.get_cmdline_user_args()
-	for key in ["bark", "silt", "blade", "spray", "sand", "strata", "snow", "brine", "fir"]:
+	for key in ["bark", "silt", "blade", "spray", "sand", "strata", "snow", "brine", "fir", "binder", "spall"]:
 		if not args.is_empty() and not args.has(key):
 			continue
 		rng.seed = 71485 + key.hash()
@@ -34,6 +34,8 @@ func _initialize() -> void:
 			"strata": _strata()
 			"snow": _snow()
 			"brine": _brine()
+			"binder": _binder()
+			"spall": _spall()
 			"fir":
 				_fir()
 				continue
@@ -283,6 +285,68 @@ func _fracture(start: Vector2, dir: Vector2, length_px: float, width: float, for
 		p += dir * step
 		distance += step
 		kinks += 1
+
+
+## Hot mix. The 1.8 m tile holds 2-22 mm chips in the binder. Alpha
+## records exposed stone for the roughness and wetness passes.
+func _binder() -> void:
+	var wear := _noise(0.012)
+	for y in N:
+		for x in N:
+			var k := y * N + x
+			var p := wear.get_pixel(x,y).r
+			var h := rng.randf() * 0.41 + p * 0.56
+			height[k] = h
+			tone[k] = 0.19 + h * 0.26 + 0.091 * rng.randf()
+	for i in 55600:
+		var center := Vector2(rng.randf() * N, rng.randf() * N)
+		var radius: float = 0.73 + pow(rng.randf(), 3.3) * 5.92
+		var axis := Vector2.from_angle(rng.randf() * PI)
+		var squash := rng.randf_range(0.74, 1.96)
+		var peak := rng.randf_range(0.63, 1.71)
+		var value := rng.randf_range(0.348,0.811)
+		var slope := rng.randf_range(-0.37, 0.37)
+		var half_size := ceili(radius + 1.0)
+		for y in range(-half_size,half_size+1):
+			for x in range(-half_size,half_size+1):
+				var p := center.floor() + Vector2(x,y)
+				var v := (p-center) / radius
+				var u := axis.dot(v)
+				var w := axis.cross(v) * squash
+				var r := maxf(maxf(absf(u),absf(w)),(absf(u+w) + 0.034) * 0.794)
+				if r > 1.07:
+					continue
+				var k := (int(p.y) & LAST) * N + (int(p.x) & LAST)
+				var light := clampf(1.0 + u * slope, 0.67, 1.13)
+				var core := 1.0 - smoothstep(0.37,1.07,r)
+				var h := (peak * light + rng.randf_range(-0.09,0.09)) * core
+				if h > height[k]:
+					height[k] = h
+					tone[k] = lerpf(tone[k], value * light, core)
+					mask[k] = maxf(mask[k],core)
+
+
+## A much longer tile of settled joints and crumbling edges, also sampled
+## on the cast concrete. Save the fracture depths for the asphalt patch.
+func _spall() -> void:
+	var grain := _noise(0.079, 3)
+	var wear := _noise(0.009, 6)
+	for y in N:
+		for x in N:
+			var k := y * N + x
+			var sand := grain.get_pixel(x,y).r
+			var slab := wear.get_pixel(x,y).r
+			var erosion := smoothstep(0.596,0.854,slab + 0.29 * (sand - 0.5))
+			height[k] = 0.43 * sand + slab * 1.4 + 0.18 * rng.randf() - erosion * 1.67
+			tone[k] = 0.273 + sand * 0.16 + slab * 0.176 - 0.24 * erosion
+	for i in 12:
+		var p := Vector2(rng.randf() * N, rng.randf() * N)
+		var axis := Vector2.from_angle(rng.randf() * TAU)
+		_fracture(p, axis, rng.randf_range(141,833), rng.randf_range(1.54,3.41), 2)
+	for k in tone.size():
+		var d := mask[k]
+		tone[k] = lerpf(tone[k], 0.042, smoothstep(0.005, 0.21, d))
+		height[k] -= 2.237 * d
 
 
 func _bake(key: String) -> void:

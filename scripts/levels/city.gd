@@ -7,12 +7,14 @@ extends "res://scripts/arena.gd"
 ## north-east of the precinct has collapsed into the street. The Thorn come in
 ## along the eight streets that run out of the district.
 
+const Streetworks = preload("res://scripts/environment/streetworks.gd")
+
 ## Ground layers: asphalt streets, rubble around craters and collapses, the
 ## park lawn, and rubble again on the crater walls.
 const CITY_GROUND := {
 	"hd_layers": {"grass": "asphalt_02", "dirt": "rubble", "mud": "leafy_grass", "rock": "rubble"},
 	"hd_params": {"grass_tint": Color(1.0, 1.0, 1.0), "grass_saturation": 0.9, "wet_amount": 0.0,
-		"grass_tile": 0.22, "dirt_tile": 0.42, "mud_tile": 0.36, "rock_tile": 0.35, "macro_dirt": 0.12},
+		"uv_drift": 0.32, "grass_tile": 0.168, "dirt_tile": 0.42, "mud_tile": 0.36, "rock_tile": 0.35, "macro_dirt": 0.12},
 	"proc_colors": {"grass": [Color(0.1, 0.1, 0.1), Color(0.25, 0.25, 0.24)],
 		"dirt": [Color(0.3, 0.28, 0.25), Color(0.52, 0.5, 0.46)],
 		"mud": [Color(0.12, 0.2, 0.07), Color(0.28, 0.36, 0.14)]},
@@ -40,6 +42,7 @@ const SITE := Vector3(-39.5, 0, 0)
 const CRASH := Vector3(40, 0, 1)
 const RUIN := Rect2(30, -46, 16, 16)
 
+var roads := Streetworks.new()
 var lots: Array = []          # [Rect2, height, material, collide]
 var solid_rects: Array = []   # everything that hides a neighbour's wall
 var slabs: Array = []         # [Rect2, material]
@@ -94,7 +97,23 @@ func _layout() -> void:
 
 
 func _terrain_material() -> Material:
-	return Shaders.terrain_material(CITY_GROUND)
+	return roads.asphalt(self, CITY_GROUND)
+
+
+## Each street crosses three blocks. Meridian overrides this with its
+## open segments, omitting the side streets built over in the campaign.
+func open_segments() -> Array:
+	var segments: Array = []
+	for line: float in [-RC, RC]:
+		for middle: float in [-RC * 2, 0, RC * 2]:
+			segments.append([Vector2(line, middle - RC), Vector2(line, middle + RC)])
+			segments.append([Vector2(middle - RC, line), Vector2(middle + RC, line)])
+	return segments
+
+
+func _wreck_fire(fire_pos: Vector3) -> void:
+	roads.scorch(fire_pos, 3.48)
+	super(fire_pos)
 
 
 # ---------------------------------------------------------------- materials
@@ -170,11 +189,7 @@ func _make_materials() -> void:
 	_std("netting", Color(0.16, 0.3, 0.22), 0.95).cull_mode = BaseMaterial3D.CULL_DISABLED
 	_std("blue_band", Color(0.04, 0.09, 0.28), 0.5, 0.2)
 	_std("hydrant", Color(0.55, 0.06, 0.04), 0.5, 0.3)
-	var paint := _std("paint", Color(0.85, 0.85, 0.8), 0.7)
-	paint.albedo_texture = Shaders.noise_tex(Color(0.45, 0.45, 0.43), Color(1, 1, 1), 0.08, 256, 3, true)
-	paint.uv1_triplanar = true
-	paint.uv1_world_triplanar = true
-	paint.uv1_scale = Vector3(0.35, 0.35, 0.35)
+	mats["paint"] = Streetworks.paint()
 	var fabric := _std("fabric", Color(1, 1, 1), 0.95)
 	fabric.vertex_color_use_as_albedo = true
 	fabric.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -221,6 +236,7 @@ func _batch(mesh: Mesh, mat: Material, xf: Transform3D, col := Color(1, 1, 1), s
 
 
 func _flush_batches() -> void:
+	roads.finish()
 	for key in batches:
 		var b: Dictionary = batches[key]
 		var first := deco.get_child_count()
@@ -938,6 +954,7 @@ func _car(pos: Vector3, yaw: float, paint: Material, kind := "car", roll := 0.0)
 	var cab := _box(Vector3(1.6, 0.6, 2.2), Vector3(0, 0.67, -0.25), body_mat, Vector3.ZERO, true, body)
 	cab.get_child(1).visible = false
 	var xf := body.transform
+	roads.vehicle(xf, burnt)
 	var gm: Material = mats.hole if burnt else mats.glass
 	# Raked glass and roof pillars follow the rolled body, including wrecks.
 	_batch(m_box, gm, xf * _bxf(Vector3(1.62, 0.53, 1.65), Vector3(0, 0.64, -0.35)), Color.WHITE, false)
