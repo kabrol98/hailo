@@ -368,25 +368,27 @@ func _scutes() -> void:
 			var a := tide.get_pixel(x,y).r-0.5
 			var b := coral.get_pixel(x,y).r-0.5
 			var c := scratch.get_pixel(x,y).r-0.5
-			var s := (x+0.5)*7.0/N + a*0.19 + b*0.091 + 0.044*sin(TAU*y*2.0/N)
+			var s := (x+0.5)*7.0/N + a*0.126 + b*0.038 + 0.068*sin(TAU*y*2.0/N)
 			var phase: float = staggering[posmod(floori(s),7)]
 			var u := (s-floorf(s))*2.0-1.0
-			var t := (y+0.5)*9.0/N + phase + a*0.23 + b*0.121 + c*0.025
-			t += 0.392*pow(absf(u),1.73) + 0.037*sin(8.0*u+phase*TAU)
+			var rib := sqrt(u*u+0.01)
+			var t := (y+0.5)*9.0/N + phase + a*0.136 + b*0.047 + c*0.013
+			t += 0.484*pow(rib,1.12) + 0.024*sin(8.0*u+phase*TAU)
 			var v := t-floorf(t)
 			var edge := (1.0-absf(u))*0.668
 			var gap := minf(edge,minf(v,1.0-v))
-			var cover := smoothstep(0.005,0.056,gap)
-			var lip := smoothstep(0.821,0.975,v)
-			var crest := (1.0-smoothstep(0.028,0.276,absf(u+0.3*a))) * smoothstep(0.13,0.85,v)
-			var flutes := cos(TAU*(absf(u)*(4.189-v*0.877)+v*1.676+0.56*b))
-			var grain := cos(TAU*(v*15.0 + sin(u * 4.5) + 1.027*b))
+			var cover := smoothstep(0.005,0.064,gap)
+			var lip := smoothstep(0.836,0.975,v)
+			var crest := (1.0-smoothstep(0.011,0.306,absf(u+0.136*a))) * smoothstep(0.04,0.56,v)
+			var wing := v + (0.471-v*0.257)*rib - 0.084*u*u + 0.068*b
+			var flutes := cos(TAU*(wing*6.9 + phase))
+			var grain := cos(TAU*(wing*18.0 + 0.172*sin(11.0*u) + 0.416*b))
 			var scale := sin(floorf(t)*TAU*4.0/9.0 + phase*TAU)
-			var body := (3.41 + v*3.77 + lip*1.1 + 2.463*crest - 1.624*u*u) * cover
-			height[k] = body + (flutes*0.282 + grain*0.104)*cover + a*2.86 + 1.445*b + 0.666*c
-			tone[k] = 0.128 + cover*(0.204 + 0.126*lip + 0.118*crest + 0.053*scale + 0.044*flutes)
-			tone[k] += 0.299*a + 0.247*b + 0.153*c
-			mask[k] = 1.0 - smoothstep(0.004,0.051,gap)
+			var body := (3.68 + v*4.86 + lip*1.41 + 4.655*crest - 2.14*u*u) * cover
+			height[k] = body + (flutes*0.546 + grain*0.126)*cover*(1.0-crest) + a*2.27 + 1.022*b + 0.415*c
+			tone[k] = 0.119 + cover*(0.181 + 0.198*lip + 0.218*crest + 0.046*scale + 0.041*flutes)
+			tone[k] += v*0.073 + 0.245*a + 0.15*b + 0.104*c
+			mask[k] = 1.0 - smoothstep(0.002,0.043,gap)
 
 
 # Fine pearlescent ribbons and pore mouths run with the grain. Their
