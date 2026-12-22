@@ -21,6 +21,7 @@ const BOULDER := [
 	Vector3(0.28,0.93,0.93), Vector3(0.35,0.86,0.69), Vector3(0.39,0.88,0.73),
 	Vector3(0.52,0.87,0.95), Vector3(0.75,0.69,0.97), Vector3(0.855,0.41,0.86),
 ]
+var ground: ShaderMaterial
 var columns := [[], [], []]
 var blocks := [[], [], []]
 var fragments: Array = []
@@ -90,6 +91,36 @@ func _scree(arena: Node) -> void:
 		for j in ceili(a.distance_to(b) * 1.6):
 			var p := a.lerp(b, roll.randf()) + bank * roll.randf_range(1.8, 4.43) * (1 if j % 2 else -1)
 			fragments.append(Drift.seat(arena, p, roll.randf() * TAU, roll.randf_range(0.65, 2.1)))
+
+
+# Suppress ripples and collect the darker material shed by each outcrop.
+# The stamp under the relay also anchors its wing walls and awning posts.
+func contacts(arena: Node, vegetation: RefCounted) -> void:
+	var size := int(arena.grid_half) * 2 * Drift.PIXELS_PER_M
+	var site := Image.create(size, size, false, Image.FORMAT_R8)
+	for group: Array in columns:
+		for xf: Transform3D in group:
+			Drift.stamp(site, Vector2(xf.origin.x, xf.origin.z), 2.77)
+	for group: Array in blocks:
+		for xf: Transform3D in group:
+			Drift.stamp(site, Vector2(xf.origin.x, xf.origin.z), xf.basis.x.length() * 1.76)
+	for p: Vector2 in arena.tree_spots:
+		Drift.stamp(site, p, 1.43)
+	for group: Array in vegetation.tufts:
+		for xf: Transform3D in group:
+			Drift.stamp(site, Vector2(xf.origin.x, xf.origin.z), xf.basis.x.length() * 0.89, 0.84)
+	for xf: Transform3D in vegetation.canes:
+		if xf.basis.y.length() > 1.5:
+			Drift.stamp(site, Vector2(xf.origin.x, xf.origin.z), 0.94)
+	for i in 34:
+		var x := i * 0.5 - 8.25
+		if absf(x) >= 1.5:
+			Drift.stamp(site, Vector2(x, 2.75), 1.15)
+		Drift.stamp(site, Vector2(x, -8.75), 1.15)
+	for side: float in [-1,1]:
+		Drift.stamp(site, Vector2(2.4 * side, 4.9), 0.76)
+	ground.set_shader_parameter("site_mask", ImageTexture.create_from_image(site))
+	ground.set_shader_parameter("site_width", float(size) / Drift.PIXELS_PER_M)
 
 
 func build(arena: Node) -> void:

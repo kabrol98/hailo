@@ -90,6 +90,12 @@ static func build(arena: Node, level: String) -> void:
 			# peaks do not read as a continuous wall around the player.
 			var saddle := smoothstep(-0.6, 0.57, noise.get_noise_2dv(p * 0.19 + Vector2(75, 41)))
 			var y := h * profile * (0.24 + 0.76 * saddle)
+			if level == "desert":
+				# Resistant beds hold a lip. Keep the low saddles open.
+				var bed := y * 4.0
+				var tooth := noise.get_noise_2dv(p * 3.71) * 0.073
+				y = (floorf(bed) + smoothstep(0.07, 0.72, fposmod(bed, 1.0))) * 0.173 + y * 0.308
+				y += profile * tooth * (0.41 + 0.59 * saddle)
 			st.set_color(Color(y, 0, 0))
 			st.add_vertex(Vector3(p.x, peak * y - 6.0, p.y))
 			if row > 0:
@@ -99,17 +105,21 @@ static func build(arena: Node, level: String) -> void:
 					st.add_index(index)
 	st.generate_normals()
 	var mat := ShaderMaterial.new()
-	mat.shader = Shaders._shader("horizon", ROCK)
-	mat.set_shader_parameter("detail", Shaders.noise_tex(Color.BLACK, Color.WHITE, 0.045, 512, 5))
-	var palette: Array = {
-		"arctic": [Color("3c485a"), Color("ecf4ff"), 0.82, 0.23],
-		"desert": [Color("9b5436"), Color("d49562"), 1.0, 0.78],
-		"jungle": [Color("39403e"), Color("38502b"), 0.6, 0.22],
-	}.get(level, [Color("49413b"), Color("797369"), 0.78, 0.35])
-	mat.set_shader_parameter("stone", palette[0])
-	mat.set_shader_parameter("cap", palette[1])
-	mat.set_shader_parameter("snowline", palette[2])
-	mat.set_shader_parameter("strata", palette[3])
+	if level == "desert":
+		mat.shader = load("res://scripts/environment/mesas.gdshader")
+		mat.set_shader_parameter("strata", load("res://assets/environment/strata.png"))
+		mat.set_shader_parameter("fault", Shaders.noise_tex(Color.BLACK, Color.WHITE, 0.045, 512, 5))
+	else:
+		mat.shader = Shaders._shader("horizon", ROCK)
+		mat.set_shader_parameter("detail", Shaders.noise_tex(Color.BLACK, Color.WHITE, 0.045, 512, 5))
+		var palette: Array = {
+			"arctic": [Color("3c485a"), Color("ecf4ff"), 0.82, 0.23],
+			"jungle": [Color("39403e"), Color("38502b"), 0.6, 0.22],
+		}.get(level, [Color("49413b"), Color("797369"), 0.78, 0.35])
+		mat.set_shader_parameter("stone", palette[0])
+		mat.set_shader_parameter("cap", palette[1])
+		mat.set_shader_parameter("snowline", palette[2])
+		mat.set_shader_parameter("strata", palette[3])
 	var mi := MeshInstance3D.new()
 	mi.name = "Watershed"
 	mi.mesh = st.commit()

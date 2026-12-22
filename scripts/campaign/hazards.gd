@@ -365,7 +365,7 @@ func _apply_storm() -> void:
 	env.fog_light_color = base_fog.lerp(base_fog.lerp(sand, 0.7), k)
 	var vol: bool = at.vol_fog_on
 	var base_d := float(cur.fog_density) * (0.45 if vol else 1.0)
-	env.fog_density = lerpf(base_d, STORM_FOG * (0.6 if vol else 1.0), k)
+	env.fog_density = lerpf(base_d, STORM_FOG * (0.51 if vol else 0.76), k)
 	env.fog_height_density = lerpf(float(cur.fog_height_density), 0.0, k)
 	env.fog_sun_scatter = lerpf(float(cur.sun_scatter), 0.35, k)
 	# The dust scatters skylight even in the shadow of the mesa. Carry its

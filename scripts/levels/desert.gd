@@ -6,7 +6,11 @@ extends "res://scripts/arena.gd"
 ## The Thorn come in through eight canyon mouths.
 
 const Canyon = preload("res://scripts/environment/canyon.gd")
+const Salvage = preload("res://scripts/environment/salvage.gd")
+const RelayKit = preload("res://scripts/environment/relay_kit.gd")
+const Snags = preload("res://scripts/environment/snags.gd")
 var canyon: Canyon
+var scrubland: Snags
 
 ## Ground layers: sand, trodden trails, the cracked riverbed, cliff rock.
 const DESERT_GROUND := {
@@ -27,7 +31,6 @@ var wadi_pts: Array = []
 var dune_noise := FastNoiseLite.new()
 var cliff_noise := FastNoiseLite.new()
 var m_cone: CylinderMesh
-var m_cap: CapsuleMesh
 
 
 func _init() -> void:
@@ -61,12 +64,16 @@ func _terrain_material() -> Material:
 	mat.set_shader_parameter("sand", load("res://assets/environment/sand.png"))
 	mat.set_shader_parameter("gravel", load("res://assets/environment/silt.png"))
 	mat.set_shader_parameter("strata", load("res://assets/environment/strata.png"))
+	canyon.ground = mat
 	return mat
 
 
 func _kit_flush() -> void:
+	canyon.contacts(self, scrubland)
 	canyon.build(self)
 	canyon = null
+	scrubland.build(self)
+	scrubland = null
 	super()
 
 
@@ -97,26 +104,25 @@ func _make_procedural_materials() -> void:
 
 func _make_materials() -> void:
 	canyon = Canyon.new()
+	scrubland = Snags.new()
 	m_cone = CylinderMesh.new()
 	m_cone.top_radius = 0.0
 	m_cone.bottom_radius = 1.0
 	m_cone.height = 1.0
 	m_cone.radial_segments = 8
-	m_cap = CapsuleMesh.new()
-	m_cap.radius = 0.5
-	m_cap.height = 2.0
-	m_cap.radial_segments = 9
-	m_cap.rings = 4
 	super()
-	mats["bark"] = Shaders.bark_material(Color(0.25, 0.2, 0.15), Color(0.48, 0.41, 0.33))
-	mats["cactus"] = Shaders.structure_material(Color(0.24, 0.31, 0.18), Color(0.38, 0.45, 0.28), 0.0, 1.2, 0.9, 0.0, 0.2, 7.0)
-	_std("dish", Color(0.82, 0.82, 0.8), 0.35, 0.6)
-	_std("solar", Color(0.04, 0.06, 0.12), 0.12, 0.4)
+	fuel_finish = RelayKit.fuel_shell()
+	_std("dish", Color(0.82, 0.82, 0.8), 0.35, 0.6).cull_mode = BaseMaterial3D.CULL_DISABLED
+	var cells := ShaderMaterial.new()
+	cells.shader = preload("res://scripts/environment/solar.gdshader")
+	cells.set_shader_parameter("dust", load("res://assets/environment/silt.png"))
+	mats["solar"] = cells
 	_std("tyre", Color(0.05, 0.05, 0.05), 0.9)
 	_std("glass", Color(0.12, 0.15, 0.17), 0.08, 0.2)
-	var canvas := _std("canvas", Color(0.55, 0.47, 0.33), 0.95)
-	canvas.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_std("scrub", Color(0.34, 0.31, 0.18), 1.0)
+	var canvas := ShaderMaterial.new()
+	canvas.shader = preload("res://scripts/environment/canvas.gdshader")
+	canvas.set_shader_parameter("dust", load("res://assets/environment/silt.png"))
+	mats["canvas"] = canvas
 	var beacon := StandardMaterial3D.new()
 	beacon.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	beacon.albedo_color = Color(4.0, 0.4, 0.2)
@@ -124,16 +130,11 @@ func _make_materials() -> void:
 	kit_mat_override = {"rock": mats.rock}
 
 
-## The pack's foliage dried out: straw grass, olive-brown bushes.
+## Dry the remaining wisps of grass to straw.
 func _kit_cfg(cat: String) -> Array:
 	var c: Array = KIT_CFG[cat].duplicate()
-	match cat:
-		"grass":
-			c[2] = Color(1.3, 0.9, 0.85)
-		"bush", "plant":
-			c[2] = Color(1.9, 0.82, 0.85)
-		"tree", "twisted":
-			c[2] = Color(1.4, 0.95, 0.7)
+	if cat == "grass":
+		c[2] = Color(1.3, 0.9, 0.85)
 	return c
 
 
@@ -236,7 +237,7 @@ func _station() -> void:
 	var b := {"z": STATION_Z, "hx": hx, "hz": hz, "h": h, "t": t, "mat": c, "door": 3.0, "side_door": 2.4, "header": 0.4}
 	_occupy(Vector2(0, STATION_Z), Vector2(10, 8))
 	var top := _shell(b)
-	FieldKit.new().station(deco, b, "desert")
+	RelayKit.new().station(deco, b, "desert")
 	_box(Vector3(hx * 2, 0.12, hz * 2), Vector3(0, 0.06, STATION_Z), Shaders.deck_material(), Vector3.ZERO, false)
 	# back parapet leaves a gap where the ramp arrives
 	_parapet(b, top, 3.4, 6.6)
@@ -256,7 +257,7 @@ func _station() -> void:
 	for i in 4:
 		var pz := STATION_Z - 2.6 + i * 1.5
 		_box(Vector3(3.2, 0.06, 1.2), Vector3(4.2, top + 0.85, pz), mats.solar, Vector3(-0.45, 0, 0))
-		_box(Vector3(0.1, 0.6, 0.1), Vector3(4.2, top + 0.3, pz + 0.2), mats.metal_dark, Vector3.ZERO, false)
+		_box(Vector3(0.1, 0.95, 0.1), Vector3(4.2, top + 0.475, pz + 0.2), mats.metal_dark, Vector3.ZERO, false)
 
 
 func _towers() -> void:
@@ -308,10 +309,13 @@ func _truck(pos: Vector3, yaw: float) -> void:
 		_box(Vector3(0.28,0.16,0.045), Vector3(s*0.9,-0.28,1.02), mats.lamp, Vector3.ZERO, false, cab)
 		for k in 5:
 			_box(Vector3(0.048,1.78,0.09), Vector3(1.26*s,1.1,k-2.0), mats.metal_dark, Vector3.ZERO, false, bed)
+	var wheel := m_cyl.duplicate() as CylinderMesh
+	wheel.radial_segments = 32
 	for z in [2.4, -0.4, -2.2]:
 		for s in [-1.0, 1.0]:
-			_deco_mesh(m_cyl, mats.tyre, pos + b * Vector3(s * 1.1, 0.5, z), Vector3(0.5, 0.35, 0.5), Vector3(0, yaw, PI / 2))
-			_deco_mesh(m_cyl, mats.metal, pos + b * Vector3(s*1.28,0.5,z), Vector3(0.3,0.08,0.3),Vector3(0,yaw,PI/2))
+			_deco_mesh(wheel, mats.tyre, pos + b * Vector3(s * 1.1, 0.5, z), Vector3(0.5, 0.35, 0.5), Vector3(0, yaw, PI / 2))
+			_deco_mesh(wheel, mats.metal, pos + b * Vector3(s*1.28,0.5,z), Vector3(0.3,0.08,0.3),Vector3(0,yaw,PI/2))
+	Salvage.new().truck(deco, Transform3D(b, pos))
 	_occupy(Vector2(pos.x, pos.z), Vector2(3.5, 3.5))
 
 
@@ -377,13 +381,16 @@ func _wreck(base := WRECK) -> void:
 	_occupy(Vector2(base.x, base.z), Vector2(10, 9))
 	var yaw := -0.7
 	var b := Basis(Vector3.UP, yaw)
-	_deco_mesh(m_cyl, mats.scorch, base + Vector3(0, 0.03, 0), Vector3(9, 0.02, 7), Vector3.ZERO, null, false)
-	_box(Vector3(5.0, 3.4, 12.0), base + b * Vector3(0, 1.1, 0), mats.metal, Vector3(0.18, yaw, -0.1))
+	canyon.ground.set_shader_parameter("impact", Vector2(base.x, base.z))
+	var fuselage := _box(Vector3(5.0, 3.4, 12.0), base + b * Vector3(0, 1.1, 0), mats.metal, Vector3(0.18, yaw, -0.1))
 	_box(Vector3(4.0, 2.6, 3.5), base + b * Vector3(0.3, 0.4, 7.0), mats.metal_dark, Vector3(0.45, yaw, -0.15))
-	_box(Vector3(10.0, 0.35, 3.0), base + b * Vector3(-4.0, 1.9, -1.0), mats.metal_dark, Vector3(0, yaw, -0.3))
+	var wing := _box(Vector3(10.0, 0.35, 3.0), base + b * Vector3(-4.0, 1.9, -1.0), mats.metal_dark, Vector3(0, yaw, -0.3))
 	_box(Vector3(3.0, 0.3, 2.4), base + b * Vector3(5.5, 0.6, -0.5), mats.metal_dark, Vector3(0.2, yaw + 0.5, 0.5))
+	var engines: Array[Transform3D] = []
 	for s in [-1.0, 1.0]:
-		_cyl(0.9, 2.8, base + b * Vector3(s * 1.9, 2.2, -6.5), mats.olive, true, Vector3(PI / 2 + 0.18, yaw, 0))
+		var engine := _cyl(0.9, 2.8, base + b * Vector3(s * 1.9, 2.2, -6.5), mats.olive, true, Vector3(PI / 2 + 0.18, yaw, 0))
+		engines.append(engine.transform)
+	Salvage.new().wreck(deco, fuselage.transform, wing.transform, engines)
 	for i in 7:
 		var dp := base + Vector3(rng.randf_range(-10, 10), 0, rng.randf_range(-8, 8))
 		if absf(dp.x - base.x) < 4 and absf(dp.z - base.z) < 6:
@@ -510,14 +517,16 @@ func _dead_trees() -> void:
 		body.position = pos
 		nav_region.add_child(body)
 		if use_kit:
-			_kit_add("DeadTree_%d" % rng.randi_range(1, 5), _ground_xf(p, rng.randf_range(0.7, 1.05), 0.15), "tree")
+			scrubland.snag(rng.randi_range(1, 5), _ground_xf(p, rng.randf_range(0.7, 1.05), 0.06))
 		else:
+			# Preserve the old height, lean and three draws per fallen limb
+			# so all subsequent cover still has the same seed and positions.
 			var h := rng.randf_range(4.0, 6.5)
-			_deco_mesh(m_trunk, mats.bark, Vector3(0, h * 0.5 - 0.3, 0), Vector3(0.3, h, 0.3), Vector3(rng.randf_range(-0.08, 0.08), 0, 0), body)
-			for k in rng.randi_range(2, 4):
-				var a := rng.randf() * TAU
-				var y := rng.randf_range(h * 0.45, h * 0.9)
-				_deco_mesh(m_trunk, mats.bark, Vector3(sin(a) * 0.6, y, cos(a) * 0.6), Vector3(0.1, rng.randf_range(1.5, 2.6), 0.1), Vector3(cos(a) * 0.9, 0, -sin(a) * 0.9), body)
+			var yaw := rng.randf() * TAU
+			var limbs := rng.randi_range(2, 4)
+			for k in limbs * 3:
+				rng.randf()
+			scrubland.snag(limbs, Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * (h / 6.0)), pos))
 		tree_spots.append(p)
 		_occupy(p, Vector2(1.0, 1.0))
 
@@ -546,7 +555,7 @@ func _cacti() -> void:
 		body.rotation.y = rng.randf() * TAU
 		nav_region.add_child(body)
 		var r := rng.randf_range(0.28, 0.38)
-		_deco_mesh(m_cap, mats.cactus, Vector3(0, hgt * 0.5, 0), Vector3(r * 2.0, hgt * 0.5, r * 2.0), Vector3.ZERO, body)
+		scrubland.cane(body, Vector3(0, hgt * 0.5, 0), Vector3.ZERO, r, hgt)
 		if hgt > 2.4:
 			for k in rng.randi_range(1, 3):
 				var side := 1.0 if k % 2 == 0 else -1.0
@@ -559,15 +568,14 @@ func _cacti() -> void:
 				var elbow_pos := a * Vector3(side * (r + 0.3), y, 0)
 				var elbow_rot := a.get_euler() + Vector3(0, 0, PI / 2)
 				var arm_pos := a * Vector3(side * (r + 0.55), y + up * 0.5, 0)
-				_deco_mesh(m_cap, mats.cactus, elbow_pos, Vector3(ar * 2.0, 0.35, ar * 2.0), elbow_rot, body)
-				_deco_mesh(m_cap, mats.cactus, arm_pos, Vector3(ar * 2.0, up * 0.5, ar * 2.0), a.get_euler(), body)
+				scrubland.cane(body, elbow_pos, elbow_rot, ar, 0.7)
+				scrubland.cane(body, arm_pos, a.get_euler(), ar, up)
 				_cactus_arm_collider(body, elbow_pos, elbow_rot, ar, 0.7)
 				_cactus_arm_collider(body, arm_pos, a.get_euler(), ar, up)
 		_occupy(p, Vector2(0.8, 0.8))
 
 
-## A capsule collider matching one cactus arm mesh (m_cap scaled to radius
-## `radius`, total height `length`).
+## A capsule collider matching the round caps on each cactus arm.
 func _cactus_arm_collider(body: StaticBody3D, pos: Vector3, rot: Vector3, radius: float, length: float) -> void:
 	var shape := CapsuleShape3D.new()
 	shape.radius = radius
@@ -584,19 +592,13 @@ func _scrub() -> void:
 	var spots: Array = tree_spots.duplicate()
 	for i in _count(90):
 		spots.append(Vector2(rng.randf_range(-half, half), rng.randf_range(-half, half)))
-	var bushes: Array = []
 	for t in spots:
 		for k in 2:
 			var p: Vector2 = t + Vector2(rng.randf_range(-3.0, 3.0), rng.randf_range(-3.0, 3.0))
 			if not _is_free(p, 0.5) or _mask_at(path_mask, p.x, p.y) > 0.4 or absf(p.x) > half or absf(p.y) > half or not _ground_ok(p):
 				continue
-			if use_kit:
-				_kit_add("Bush_Common", _ground_xf(p, rng.randf_range(0.6, 1.1), 0.15), "bush")
-			else:
-				var s := rng.randf_range(0.5, 1.0)
-				bushes.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * 0.6, s)), Vector3(p.x, height_at(p.x, p.y) + s * 0.2, p.y)))
-	if not bushes.is_empty():
-		_multimesh(m_sph, mats.scrub, bushes, [], true, 2)
+			var scale_m := rng.randf_range(0.6, 1.1) if use_kit else rng.randf_range(0.5, 1.0)
+			scrubland.scrub(_ground_xf(p, scale_m, 0.02))
 	if not use_kit:
 		return
 	var placed := 0

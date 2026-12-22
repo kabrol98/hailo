@@ -9,7 +9,7 @@ share a buttressed foot. The near and far versions reuse the same branch and
 spray positions. The far version bends the sprays in two sections and uses
 fewer sides on the limbs. Only the outer forest thins out whole sprays.
 
-The same figures grow at the procedural and kit sites. The level consumes
+The same figs grow at the procedural and kit sites. The level consumes
 its original random draws for both. Further detail uses its own seeds.
 The roots sample the terrain triangle under each flexible vertex. Their
 footprints, the existing boulders and the threshold darken a separate contact
@@ -31,6 +31,32 @@ Vegetation cells divide the dense wave forest into 40 m sections. They do
 not enable campaign visibility limits on a wave map. The procedural option
 uses the same source-built meshes without the optional asset packs.
 
+## Desert Relay
+
+The pass frames the orange station between a broken ironstone cap and
+sun-bleached snags. Bands dip at the same angle across cliff, cap and
+fallen blocks. Surface relief follows the dune elevation. The channel
+keeps the existing green mask and its cracked mud. Dark gravel collects
+at the toe of the slopes. The wreck leaves an irregular ash stain on
+the slope, evaluated with the same grit map as the windblown sand.
+
+[Snags](../../../scripts/environment/snags.gd) generates bark sweeps,
+folded yuccas and rounded cactus arms. The arm coordinates and radius
+come from the same values as their capsule shapes. [Relay 02](../../../scripts/environment/relay_kit.gd)
+adds grit trays, a framed awning and the dish assembly. The hauler and
+downed transport use their existing transforms, including the roll of
+the buried fuselage.
+
+Compare the pass and spire with and without a forced storm. Dust veils
+the sky and scatters light across shadowed parts of the canyon. Weather
+timers, sight reduction and the Lancer lock distance stay the same.
+Use a clean destination for each invocation of the stills tool.
+
+```sh
+tools/shots.sh desert --zone=desert --zone-clock --only=pass,spire,relay,wreck --out=build/desert-clear
+tools/shots.sh desert --zone=desert --zone-clock --only=pass,spire --sandstorm --out=build/desert-storm
+```
+
 ## Rebuild the tiles
 
 Run this in an imported worktree with Godot 4.7.2 and an isolated HOME.
@@ -46,9 +72,9 @@ tools/ci/godot_run.sh --name=tiles --timeout=300 --expect='TILES DONE' -- \
 tools/ci/godot_run.sh --name=import --timeout=900 -- --headless --import
 ```
 
-Bark, silt and blade are linear images. RG holds relief, B carries value
-with cavity and curvature, and A marks lichen, litter or leaf damage.
-Spray is a cutout in sRGB. Use mipmaps for all four. Retain the channel
+Bark, silt, blade, sand and strata are linear images. RG holds relief, B carries value
+with cavity and curvature, and A marks lichen, litter, leaf damage, lee exposure or iron oxide.
+Spray is a cutout in sRGB. Use mipmaps for all tiles. Retain the channel
 packing in the import sidecars.
 
 ## Reproduce a walk
@@ -68,6 +94,8 @@ bash docs/art/environment/record.sh . build/candidate stalker dusk
 bash docs/art/environment/record.sh . build/candidate lancer dusk
 bash docs/art/environment/record.sh . build/candidate overlook dusk
 bash docs/art/environment/record.sh . build/recovery lancer dusk --recover
+bash docs/art/environment/record.sh . build/candidate pass day
+bash docs/art/environment/record.sh . build/candidate spire dusk
 ```
 
 The trail and bank are two continuous takes. The former passes the fig,
