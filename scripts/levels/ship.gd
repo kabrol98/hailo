@@ -8,6 +8,7 @@ extends "res://scripts/arena.gd"
 ## dropship that flew the base in. The Thorn pour out of eight ruptured
 ## corridors in the hull walls.
 
+const Salvage = preload("res://scripts/environment/salvage.gd")
 const Brood = preload("res://scripts/environment/brood.gd")
 const Reactor = preload("res://scripts/environment/reactor.gd")
 
@@ -986,13 +987,15 @@ func _dropship(base := DROP) -> void:
 	var yaw := 0.9
 	var b := Basis(Vector3.UP, yaw)
 	_deco_mesh(m_cyl, mats.scorch, base + Vector3(0, 0.03, 0), Vector3(9, 0.02, 7), Vector3.ZERO, null, false)
-	_box(Vector3(5.0, 3.4, 12.0), base + b * Vector3(0, 1.1, 0), mats.olive, Vector3(0.16, yaw, -0.08))
-	_box(Vector3(4.0, 2.6, 3.5), base + b * Vector3(0.3, 0.4, 7.0), mats.metal_dark, Vector3(0.42, yaw, -0.12))
-	_box(Vector3(3.0, 0.9, 0.08), base + b * Vector3(0.3, 1.45, 8.8), mats.glass, Vector3(0.42, yaw, -0.12), false)
-	_box(Vector3(11.0, 0.35, 3.0), base + b * Vector3(-4.5, 1.9, -1.0), mats.olive, Vector3(0, yaw, -0.28))
-	_box(Vector3(3.0, 0.3, 2.4), base + b * Vector3(5.5, 0.6, -0.5), mats.metal_dark, Vector3(0.2, yaw + 0.5, 0.5))
+	var fuselage := _box(Vector3(5.0, 3.4, 12.0), base + b * Vector3(0, 1.1, 0), mats.olive, Vector3(0.16, yaw, -0.08))
+	var cockpit := _box(Vector3(4.0, 2.6, 3.5), base + b * Vector3(0.3, 0.4, 7.0), mats.metal_dark, Vector3(0.42, yaw, -0.12))
+	var wing := _box(Vector3(11.0, 0.35, 3.0), base + b * Vector3(-4.5, 1.9, -1.0), mats.olive, Vector3(0, yaw, -0.28))
+	var stump := _box(Vector3(3.0, 0.3, 2.4), base + b * Vector3(5.5, 0.6, -0.5), mats.metal_dark, Vector3(0.2, yaw + 0.5, 0.5))
+	var engines: Array[Transform3D] = []
 	for s in [-1.0, 1.0]:
-		_cyl(0.9, 2.8, base + b * Vector3(s * 1.9, 2.2, -6.5), mats.metal, true, Vector3(PI / 2 + 0.16, yaw, 0))
+		var engine := _cyl(0.9, 2.8, base + b * Vector3(s * 1.9, 2.2, -6.5), mats.metal, true, Vector3(PI / 2 + 0.16, yaw, 0))
+		engines.append(engine.transform)
+	Salvage.new().wreck(deco, fuselage, cockpit, wing, stump, engines, true)
 	# rear ramp down, crates spilled out of it
 	_deco_mesh(m_box, mats.grate, base + b * Vector3(0, 0.35, -7.6), Vector3(3.6, 0.15, 3.2), Vector3(0.35, yaw, 0))
 	for k in 4:

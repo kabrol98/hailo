@@ -387,14 +387,14 @@ func _wreck(base := WRECK) -> void:
 	var b := Basis(Vector3.UP, yaw)
 	canyon.ground.set_shader_parameter("impact", Vector2(base.x, base.z))
 	var fuselage := _box(Vector3(5.0, 3.4, 12.0), base + b * Vector3(0, 1.1, 0), mats.metal, Vector3(0.18, yaw, -0.1))
-	_box(Vector3(4.0, 2.6, 3.5), base + b * Vector3(0.3, 0.4, 7.0), mats.metal_dark, Vector3(0.45, yaw, -0.15))
+	var cockpit := _box(Vector3(4.0, 2.6, 3.5), base + b * Vector3(0.3, 0.4, 7.0), mats.metal_dark, Vector3(0.45, yaw, -0.15))
 	var wing := _box(Vector3(10.0, 0.35, 3.0), base + b * Vector3(-4.0, 1.9, -1.0), mats.metal_dark, Vector3(0, yaw, -0.3))
-	_box(Vector3(3.0, 0.3, 2.4), base + b * Vector3(5.5, 0.6, -0.5), mats.metal_dark, Vector3(0.2, yaw + 0.5, 0.5))
+	var stump := _box(Vector3(3.0, 0.3, 2.4), base + b * Vector3(5.5, 0.6, -0.5), mats.metal_dark, Vector3(0.2, yaw + 0.5, 0.5))
 	var engines: Array[Transform3D] = []
 	for s in [-1.0, 1.0]:
 		var engine := _cyl(0.9, 2.8, base + b * Vector3(s * 1.9, 2.2, -6.5), mats.olive, true, Vector3(PI / 2 + 0.18, yaw, 0))
 		engines.append(engine.transform)
-	Salvage.new().wreck(deco, fuselage.transform, wing.transform, engines)
+	Salvage.new().wreck(deco, fuselage, cockpit, wing, stump, engines, false)
 	for i in 7:
 		var dp := base + Vector3(rng.randf_range(-10, 10), 0, rng.randf_range(-8, 8))
 		if absf(dp.x - base.x) < 4 and absf(dp.z - base.z) < 6:
