@@ -10,6 +10,7 @@ extends "res://scripts/arena.gd"
 
 const BreachKit = preload("res://scripts/environment/breach_kit.gd")
 const Salvage = preload("res://scripts/environment/salvage.gd")
+const Splinter = preload("res://scripts/environment/splinter.gd")
 const Brood = preload("res://scripts/environment/brood.gd")
 const Reactor = preload("res://scripts/environment/reactor.gd")
 
@@ -151,6 +152,7 @@ var m_aperture: ArrayMesh
 var m_knuckle: ArrayMesh
 var m_blister: ArrayMesh
 var m_quill: ArrayMesh
+var m_splinters: Array[ArrayMesh] = []
 var m_rib: ArrayMesh
 var deck_skin: ShaderMaterial
 ## Batched decoration: "mesh|material|shadows" -> {mesh, mat, shadows, xf}
@@ -267,6 +269,8 @@ func _make_materials() -> void:
 	mats["brood"] = Brood.skin()
 	var kit := Brood.new()
 	m_rib = kit.rib()
+	var splinter := Splinter.new()
+	m_splinters = [splinter.shard(0), splinter.shard(1), splinter.shard(2)]
 	m_aperture = kit.aperture()
 	m_knuckle = kit.nodule(false)
 	m_blister = kit.nodule(true)
@@ -1060,6 +1064,14 @@ func _fallen_ribs(ribs: Array = FALLEN_RIBS) -> void:
 
 # ---------------------------------------------------------------- cover & detail
 
+## Render both faces on the body. Its original box still owns bullets,
+## navigation and cover. The reinforced edge is part of the mesh.
+func _shard(pos: Vector3, size: Vector3, rot: Vector3, index: int) -> void:
+	var body := _box(size, pos, mats.brood, rot)
+	var plate: MeshInstance3D = body.get_child(1)
+	plate.mesh = m_splinters[index % m_splinters.size()]
+
+
 ## Broken hull plates standing up out of the deck: tall cover in the open.
 func _shards() -> void:
 	var placed := 0
@@ -1075,10 +1087,7 @@ func _shards() -> void:
 		var yaw := rng.randf() * TAU
 		var tilt := rng.randf_range(-0.25, 0.25)
 		var y := height_at(p.x, p.y)
-		_box(Vector3(w, hgt, 0.5), Vector3(p.x, y + hgt * 0.42, p.y), mats.hull if placed % 3 else mats.corrode, Vector3(0, yaw, tilt))
-		# a rib flange along one edge
-		var bs := Basis.from_euler(Vector3(0, yaw, tilt))
-		_batch(m_box, mats.hull, Transform3D(bs.scaled_local(Vector3(0.5, hgt * 1.05, 1.1)), Vector3(p.x, y + hgt * 0.42, p.y) + bs * Vector3(w * 0.5, 0, 0)))
+		_shard(Vector3(p.x, y + hgt * 0.42, p.y), Vector3(w, hgt, 0.5), Vector3(0, yaw, tilt), placed)
 		_occupy(p, Vector2(w * 0.6, w * 0.6))
 
 

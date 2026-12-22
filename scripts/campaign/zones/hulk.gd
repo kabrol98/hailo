@@ -636,9 +636,7 @@ func _zone_shards() -> void:
 		var yaw := rng.randf() * TAU
 		var tilt := rng.randf_range(-0.25, 0.25)
 		var y := height_at(p.x, p.y)
-		_box(Vector3(w, hgt, 0.5), Vector3(p.x, y + hgt * 0.42, p.y), mats.hull if placed % 3 else mats.corrode, Vector3(0, yaw, tilt))
-		var bs := Basis.from_euler(Vector3(0, yaw, tilt))
-		_batch(m_box, mats.hull, Transform3D(bs.scaled_local(Vector3(0.5, hgt * 1.05, 1.1)), Vector3(p.x, y + hgt * 0.42, p.y) + bs * Vector3(w * 0.5, 0, 0)))
+		_shard(Vector3(p.x, y + hgt * 0.42, p.y), Vector3(w, hgt, 0.5), Vector3(0, yaw, tilt), placed)
 		_occupy(p, Vector2(w * 0.6, w * 0.6))
 
 
