@@ -635,6 +635,11 @@ func _landing_pad() -> void:
 	_sandbag_arc(c + Vector3(0, 0, 2), 11.0, -0.6, 0.6, 5)
 
 
+func _street_front(fc: Vector3, normal: Vector3) -> bool:
+	var offset := ARCADE - fc
+	return not (absf(normal.x) > 0.9 and absf(offset.z) < 14.0 and is_equal_approx(offset.dot(normal),6.0))
+
+
 ## The burning Halvorsen arcade through the north wall: a covered shopping
 ## street 12 m wide with its storeys burning above. A third way between the
 ## centre and the square, if you'll walk through fire.
@@ -646,10 +651,6 @@ func _arcade() -> void:
 	for s in [-1.0, 1.0]:
 		var x: float = c.x + s * 6.3
 		_box(Vector3(0.6, hgt, z1 - z0), Vector3(x, hgt * 0.5, c.z), mats.plaster_c)
-		# shop fronts inside, burnt out
-		for k in 5:
-			var p := Vector3(x - s * 0.32, 1.6, z0 + 3.0 + k * 5.5)
-			_batch(m_box, mats.hole if k % 2 == 0 else mats.burnt, _fxf(Vector3(3.6, 2.6, 0.04), p, Vector3(0, 0, 1), Vector3(-s, 0, 0)), Color(1, 1, 1), false)
 	# the floors above (solid) and the ceiling, with headers at both ends
 	# DOOR_CLEAR up (the bulwark fits)
 	_box(Vector3(13.2, 0.5, z1 - z0), Vector3(c.x, hgt + 0.25, c.z), mats.concrete)
@@ -668,15 +669,15 @@ func _arcade() -> void:
 				var wp := Vector3(c.x - 4.0 + col * 4.0, hgt + 2.2 + row * 3.4, fz)
 				var m: Material = mats.fire_glow if row == 0 and col != 1 else mats.hole
 				_batch(m_box, m, _bxf(Vector3(1.6, 1.9, 0.06), wp), Color(1, 1, 1), false)
+				if m == mats.fire_glow:
+					_soot(wp, Vector3.BACK*e, 1.6, 1.9)
 		_wreck_fire(Vector3(c.x - 4.0, hgt + 3.0, c.z + e * 13.0))
 	# fire: smoke, glow and wreckage inside
 	for f in FIRES.slice(0, 2):
 		var p: Vector3 = f[0]
 		_wreck_fire(p + Vector3.UP * 0.6)
 		_box(Vector3(2.2, 0.5, 1.6), p + Vector3(1.8, 0.25, 0.5), mats.burnt, Vector3(0, 0.6, 0.1), false)
-	var fascia := Vector3(c.x, 3.82, z1 + 0.22)
-	_batch(m_box, mats.metal_dark, _bxf(Vector3(7.6, 0.68, 0.16), fascia))
-	FieldKit.new()._stencil(deco, fascia + Vector3.BACK * 0.09, "HALVORSEN ARCADE", 0.42)
+	CivicKit.new().arcade(deco, c, DOOR_CLEAR, FIRES.slice(0,2))
 	_occupy(Vector2(c.x, c.z), Vector2(7, 15))
 
 
@@ -916,6 +917,7 @@ func _finish_bake(i: int, nm: NavigationMesh) -> void:
 
 ## Fire in the burning buildings and wrecks (the arcade's are its own).
 func _fire_sites() -> void:
+	Cinders.new().scatter(self, FIRES)
 	for f in FIRES.slice(2):
 		var p: Vector3 = f[0]
 		_wreck_fire(Vector3(p.x, height_at(p.x, p.z) + 0.7, p.z))

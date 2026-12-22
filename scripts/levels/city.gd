@@ -7,6 +7,8 @@ extends "res://scripts/arena.gd"
 ## north-east of the precinct has collapsed into the street. The Thorn come in
 ## along the eight streets that run out of the district.
 
+const Cinders = preload("res://scripts/environment/cinders.gd")
+const CivicKit = preload("res://scripts/environment/civic_kit.gd")
 const MotorPool = preload("res://scripts/environment/motor_pool.gd")
 const Streetworks = preload("res://scripts/environment/streetworks.gd")
 
@@ -167,6 +169,7 @@ func _make_materials() -> void:
 	m_cone.height = 1.0
 	m_cone.radial_segments = 8
 	m_quad = QuadMesh.new()
+	mats["plume"] = Cinders.plume()
 	super()
 	var c := cover_color
 	facade_mats = [mats.brick, mats.brick, mats.brick_dark, mats.plaster_a, mats.plaster_b, mats.plaster_c, mats.plaster_d, mats.concrete]
@@ -626,6 +629,7 @@ func _facade(fc: Vector3, n: Vector3, length: float, h: float, style: Dictionary
 				elif roll < broken_p + lit_p:
 					_batch(m_box, mats.lit, _fxf(Vector3((length - 1.2) / segs - 0.1, 1.45, 0.02), c + t * u + n * 0.04, t, n), _window_color(), false, "lamp_bulb")
 			if f == fire_f:
+				_soot(c,n,5.116,1.45)
 				_burn(c, n, t)
 	else:
 		var cols := maxi(1, int((length - 2.0) / float(style.pitch)))
@@ -641,7 +645,7 @@ func _facade(fc: Vector3, n: Vector3, length: float, h: float, style: Dictionary
 				var on_fire := f == fire_f and absi(i - fire_c) <= 1
 				if on_fire:
 					_batch(m_box, mats.fire_glow, _fxf(Vector3(ww, wh, 0.04), p + n * 0.02, t, n), Color(1, 1, 1), false)
-					_batch(m_box, mats.scorch, _fxf(Vector3(ww + 0.6, fh * 1.4, 0.02), p + Vector3.UP * (fh * 0.75) + n * 0.01, t, n), Color(1, 1, 1), false)
+					_soot(p, n, ww, wh)
 				elif roll < broken_p:
 					_batch(m_box, mats.hole, _fxf(Vector3(ww, wh, 0.04), p + n * 0.02, t, n), Color(1, 1, 1), false)
 				elif roll < broken_p + 0.04:
@@ -673,7 +677,9 @@ func _facade(fc: Vector3, n: Vector3, length: float, h: float, style: Dictionary
 		return
 	# ground floor: shop windows and rusty shutters under a sign band
 	var sc: Color = [Color(0.5, 0.1, 0.08), Color(0.1, 0.2, 0.35), Color(0.12, 0.28, 0.16), Color(0.55, 0.45, 0.12), Color(0.2, 0.2, 0.22), Color(0.6, 0.6, 0.58)][rng.randi() % 6]
-	_batch(m_box, mats.sign, _fxf(Vector3(length - 0.8, 0.75, 0.14), fc + Vector3.UP * 3.65 + n * 0.07, t, n), sc)
+	var show := _street_front(fc,n)
+	if show:
+		_batch(m_box, mats.sign, _fxf(Vector3(length - 0.8, 0.75, 0.14), fc + Vector3.UP * 3.65 + n * 0.07, t, n), sc)
 	var awning := rng.randf() < 0.45
 	var ac: Color = [Color(0.55, 0.1, 0.08), Color(0.12, 0.3, 0.2), Color(0.2, 0.25, 0.45), Color(0.65, 0.55, 0.3)][rng.randi() % 4]
 	var shop_cols := maxi(1, int((length - 1.0) / 3.4))
@@ -681,19 +687,31 @@ func _facade(fc: Vector3, n: Vector3, length: float, h: float, style: Dictionary
 	for i in shop_cols:
 		var u := -length * 0.5 + 0.5 + sstep * (i + 0.5)
 		var p := fc + t * u
-		if rng.randf() < 0.45:
+		# Retain all the lot's draws, including shops where the
+		# campaign sets a bespoke interior against the same wall.
+		var shutter := rng.randf() < 0.45
+		var broken := not shutter and rng.randf() < 0.3
+		if not show:
+			continue
+		if shutter:
 			_batch(m_box, mats.shutter, _fxf(Vector3(sstep - 0.6, 2.9, 0.1), p + Vector3.UP * 1.6 + n * 0.05, t, n))
 		else:
-			var gm: Material = mats.hole if rng.randf() < 0.3 else mats.window
+			var gm: Material = mats.hole if broken else mats.window
 			_batch(m_box, gm, _fxf(Vector3(sstep - 0.7, 2.5, 0.04), p + Vector3.UP * 1.65 + n * 0.02, t, n), Color(1, 1, 1), false)
 			_batch(m_box, mats.metal_dark, _fxf(Vector3(sstep - 0.5, 0.12, 0.12), p + Vector3.UP * 2.95 + n * 0.06, t, n), Color(1, 1, 1), false)
 			if awning:
 				var ab := Basis(t, Vector3.UP, n) * Basis(Vector3.RIGHT, 0.35)
 				_batch(m_box, mats.fabric, Transform3D(ab * Basis.from_scale(Vector3(sstep - 0.4, 0.04, 1.5)), p + Vector3.UP * 3.0 + n * 0.75), ac)
+	if not show:
+		return
 	# a pillar between each shop
 	for i in shop_cols + 1:
 		var u := -length * 0.5 + 0.5 + sstep * i
 		_batch(m_box, mats.concrete, _fxf(Vector3(0.45, 3.3, 0.18), fc + t * u + Vector3.UP * 1.65 + n * 0.09, t, n), Color(1, 1, 1), false)
+
+
+func _street_front(_fc: Vector3, _normal: Vector3) -> bool:
+	return true
 
 
 func _window_color() -> Color:
@@ -701,7 +719,12 @@ func _window_color() -> Color:
 	return c * rng.randf_range(0.45, 1.0)
 
 
-## Smoke and firelight out of a window at `p`.
+## Scorch a tapering plume into the wall above a burning window.
+func _soot(p: Vector3, normal: Vector3, w: float, h: float) -> void:
+	var xf := _fxf(Vector3(w*1.673, h*2.86, 1.0), p+Vector3.UP*h*1.52 + normal*0.024, Vector3.UP.cross(normal), normal)
+	_batch(m_quad,mats.plume,xf,Color.WHITE,false)
+
+
 func _burn(p: Vector3, n: Vector3, _t: Vector3) -> void:
 	_wreck_fire(p + n * 0.8 + Vector3.DOWN * 0.4)
 
@@ -790,7 +813,7 @@ func _precinct() -> void:
 	# door, narrower than DOOR_W: only the smaller enemies path through them
 	var b := {"z": PZ, "hx": hx, "hz": hz, "y0": y0, "h": h, "t": t, "mat": c, "door": 3.0, "west_door": 0.0, "east_door": 2.4, "header": 1.0}
 	var top := _shell(b)
-	FieldKit.new().station(deco, b, "city")
+	CivicKit.new().station(deco, b, "city")
 	_box(Vector3(hx * 2, 0.02, hz * 2), Vector3(0, PAVE + 0.012, PZ), Shaders.deck_material(), Vector3.ZERO, false)
 	var ex := hx + 0.45
 	# blue police band and the name over the door
