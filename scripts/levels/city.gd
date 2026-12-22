@@ -8,6 +8,7 @@ extends "res://scripts/arena.gd"
 ## along the eight streets that run out of the district.
 
 const Cinders = preload("res://scripts/environment/cinders.gd")
+const Square = preload("res://scripts/environment/square.gd")
 const CivicKit = preload("res://scripts/environment/civic_kit.gd")
 const MotorPool = preload("res://scripts/environment/motor_pool.gd")
 const Streetworks = preload("res://scripts/environment/streetworks.gd")
@@ -63,6 +64,7 @@ var facade_mats: Array = []
 var fires_left := 3
 var fleet := {}
 var wheel: ArrayMesh
+var seat: ArrayMesh
 var paints := [Color("a53624"), Color("dcd8c7"), Color("23436e"), Color("555e64"),
 	Color("dba20c"), Color("29262a"), Color("446451")]
 
@@ -834,7 +836,9 @@ func _precinct() -> void:
 	# door, narrower than DOOR_W: only the smaller enemies path through them
 	var b := {"z": PZ, "hx": hx, "hz": hz, "y0": y0, "h": h, "t": t, "mat": c, "door": 3.0, "west_door": 0.0, "east_door": 2.4, "header": 1.0}
 	var top := _shell(b)
-	CivicKit.new().station(deco, b, "city")
+	var trim := CivicKit.new()
+	trim.watch_room(top,z1)
+	trim.station(deco, b, "city")
 	_box(Vector3(hx * 2, 0.02, hz * 2), Vector3(0, PAVE + 0.012, PZ), Shaders.deck_material(), Vector3.ZERO, false)
 	var ex := hx + 0.45
 	# blue police band and the name over the door
@@ -1158,6 +1162,7 @@ func _barrels() -> void:
 func _plaza(o := Vector3.ZERO) -> void:
 	var b := PLAZA + o
 	var y := FLOOR_Y
+	Square.new().build(deco,b+Vector3.UP*y)
 	_occupy(Vector2(b.x, b.z), Vector2(6, 6))
 	# fountain: basin wall, dark water, plinth and obelisk
 	_cyl(5.0, 0.75, b + Vector3.UP * (y + 0.37), mats.stone)
@@ -1234,7 +1239,10 @@ func _plaza(o := Vector3.ZERO) -> void:
 
 func _bench(p: Vector3, yaw: float) -> void:
 	var b := _box(Vector3(1.8, 0.45, 0.6), p + Vector3.UP * 0.22, mats.wood, Vector3(0, yaw, 0))
-	_batch(m_box, mats.wood, b.transform * _bxf(Vector3(1.8, 0.5, 0.08), Vector3(0, 0.45, -0.28)))
+	b.get_child(1).visible = false
+	if not seat:
+		seat = Square.new().seat()
+	_batch(seat,seat.surface_get_material(0),Transform3D(b.basis,p))
 
 
 ## Keep the original trunk and draw order in either pack configuration.

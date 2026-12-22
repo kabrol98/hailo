@@ -57,8 +57,8 @@ func _finish() -> ArrayMesh:
 	return mesh
 
 
-# Extrude a clipped rectangle. The back meets a wall or the underlying prop.
-func _plate(p: Vector3, size: Vector3, col: Color, clip := 0.0, tilt := 0.0) -> void:
+# Extrude a clipped rectangle. Close the back only on free-standing parts.
+func _plate(p: Vector3, size: Vector3, col: Color, clip := 0.0, tilt := 0.0, closed := false) -> void:
 	var x := size.x * 0.5
 	var y := size.y * 0.5
 	var c := minf(clip, minf(x, y) * 0.92)
@@ -77,6 +77,12 @@ func _plate(p: Vector3, size: Vector3, col: Color, clip := 0.0, tilt := 0.0) -> 
 		st.add_vertex(front[i])
 		st.add_vertex(front[i + 1])
 	var dz := xf.basis.z * size.z
+	if closed:
+		st.set_normal(-xf.basis.z)
+		for i in range(1,rim.size()-1):
+			st.add_vertex(front[0]-dz)
+			st.add_vertex(front[i+1]-dz)
+			st.add_vertex(front[i]-dz)
 	for i in rim.size():
 		var a := front[i - 1]
 		var b := front[i]

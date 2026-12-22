@@ -187,3 +187,31 @@ func _gallery() -> void:
 		_plate(Vector3(x,0.474,0.376),Vector3(0.49,0.977,0.113),SEAL)
 		for i in 3:
 			_plate(Vector3(x,3.824+i*0.181,0.376),Vector3(0.545+i*0.379,0.172,0.094+i*0.123),BRONZE)
+
+
+# Clad only the solid posts. The barricaded openings stay at their full
+# height, both above and below the player's line of fire.
+func watch_room(top: float, z1: float) -> void:
+	for side in 2:
+		var outside := Basis(Vector3.UP,PI/2*side)
+		var mid := Vector3(5.1,top,z1) if side==0 else Vector3(9.0,top,z1-6.0)
+		var span := 8.2 if side==0 else 12.0
+		var pitch := 2.4 if side==0 else 3.8
+		for sign_z: float in [-1,1]:
+			var normal := outside.z*sign_z
+			frame = Transform3D(Basis(Vector3.UP.cross(normal),Vector3.UP,normal),mid+normal*0.2)
+			for k in 4:
+				var x := (k-1.5)*pitch
+				_plate(Vector3(x,1.64,-0.01),Vector3(0.464,2.552,0.082),NAVY,0.031)
+				_plate(Vector3(x,1.676,0.071),Vector3(0.226,2.204,0.047),STEEL,0.067)
+				for y: float in [0.746,2.582]:
+					_plate(Vector3(x,y,0.117),Vector3(0.126,0.118,0.024),EDGE,0.033)
+			for y: float in [0.924,2.447]:
+				_plate(Vector3(0,y,0.001),Vector3(span,0.114,0.13),SEAL)
+				_plate(Vector3(0,y,0.129),Vector3(span-0.078,0.033,0.036),BRONZE)
+			if sign_z > 0:
+				_plate(Vector3(0,3.34,0.248),Vector3(span+0.482,0.232,0.113),NAVY)
+				_plate(Vector3(0,3.271,0.358),Vector3(span+0.381,0.042,0.024),BRASS)
+				for i in range(-1,2):
+					_plate(Vector3(i*pitch,2.953,0),Vector3(pitch-0.433,0.179,0.285),STEEL)
+					_plate(Vector3(i*pitch,2.908,0.282),Vector3(pitch-0.628,0.032,0.023),MICA if i else SEAL)

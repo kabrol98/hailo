@@ -33,7 +33,7 @@ func _coat(col: Color, roughness := 0.32) -> void:
 
 func _trim(p: Vector3, size: Vector3, col: Color, clip := 0.0, roughness := 0.32, angle := 0.0) -> void:
 	_coat(col, roughness)
-	_plate(p, size, Color.WHITE, clip, angle)
+	_plate(p, size, Color.WHITE, clip, angle, true)
 
 
 func _panel(a: Vector3, b: Vector3, c: Vector3, d: Vector3, outside: Vector3) -> void:
