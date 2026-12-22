@@ -57,6 +57,54 @@ tools/shots.sh desert --zone=desert --zone-clock --only=pass,spire,relay,wreck -
 tools/shots.sh desert --zone=desert --zone-clock --only=pass,spire --sandstorm --out=build/desert-storm
 ```
 
+## Frost Array
+
+Use `--zone=frost --zone-clock --only=road,lake`. On the access road the
+cleats follow the two tread centres, 1.15 m either side of the escort
+route. On the lake the same brine and snow fields blend the bank into
+the level ice. [Pressure ridges](../../../scripts/environment/pressure_ice.gd)
+and the vertical pieces along the glacier share a fractured profile.
+The Seed's transparent casing is independent of those pieces.
+
+Check a flag against the snow at dusk, the road in a whiteout, and the
+tanks behind the fuel shed. Force a storm with `--blizzard`. The standing and overturned wrecks
+share the parked snowcat kit. Their scorch masks follow the snow under each vehicle.
+The moving convoy keeps its original drive and damage model.
+
+## Meridian
+
+Use `--zone=meridian --zone-clock --only=precinct,arcade,square,growth`.
+Follow the lane from Precinct 14 past the broken bus, then approach the
+arcade from outside the fire. [Streetworks](../../../scripts/environment/streetworks.gd)
+fits each grate to an existing curb and keeps it off weak floor panels. Burning windows leave a soot plume above their lintels.
+Street fires use the active hazard centres and radii.
+
+The east crater is at (40, 1) on the wave map and (128, 1) in the
+campaign, in XZ metres. [Impact](../../../scripts/environment/impact.gd)
+shares the Hulk's indexed sections. Both harpoons roll back into the
+armoured seed. The fractured brickwork has its own seed, so it cannot
+advance street or pickup placement. Check the side of the pod from
+ground level and watch for gaps under the broad end of the main blade.
+
+## Thorn Hulk
+
+Use `--zone=hulk --zone-clock --only=base,hatchery,corridor,heart`.
+The deck's long seams follow its forward axis. The membrane's feed lines
+meet a single gland. At Hatchery Pass the arched ribs stay overhead when
+the seal retracts. The heart, its clamps and the pylons retain their own
+damage, retraction and destruction states.
+
+[Brood](../../../scripts/environment/brood.gd) builds each shell from
+cross sections. Near and distant triangles reference the same positions,
+UVs, normals and colour channels. Red codes cavity light, green the soft
+tissue, blue the vein light and alpha the worn lip. Preserve the closing
+rows at tips and the groove on a closed ring when changing the indices.
+
+Acid follows the deck's actual triangles. Its shader clips at the same
+horizontal radius and height ceiling used by damage checks. The visual
+film has a slight lift above each vertex. Test at the sloped edge as well
+as the centre using `tools/test.sh full --only=gatetest`.
+
 ## Rebuild the tiles
 
 Run this in an imported worktree with Godot 4.7.2 and an isolated HOME.
@@ -72,10 +120,21 @@ tools/ci/godot_run.sh --name=tiles --timeout=300 --expect='TILES DONE' -- \
 tools/ci/godot_run.sh --name=import --timeout=900 -- --headless --import
 ```
 
-Bark, silt, blade, sand and strata are linear images. RG holds relief, B carries value
-with cavity and curvature, and A marks lichen, litter, leaf damage, lee exposure or iron oxide.
-Spray is a cutout in sRGB. Use mipmaps for all tiles. Retain the channel
-packing in the import sidecars.
+The bake writes 15 PNGs. Twelve pack linear data. RG stores the slopes,
+B carries the cavity and curvature shading and A has a material-specific
+mask. Keep mipmaps enabled, preserve alpha as data and leave normal-map
+conversion off. The other three images are two colour cutouts and a mask
+for the lettering.
+
+| Tiles | Detail |
+| --- | --- |
+| `bark`, `silt`, `blade` | Lichen, pressed leaf litter and leaf-edge damage |
+| `sand`, `strata` | Lee exposure and iron bands |
+| `snow`, `brine` | Scoured ice and subsurface fractures |
+| `binder`, `spall` | Aggregate and cracks in pavement |
+| `scutes`, `cuticle`, `froth` | Plate joints, chitin grain and bubbles |
+| `spray`, `fir` | Broadleaf and conifer cutouts in sRGB |
+| `signs` | Sixteen shop names from the [stroke alphabet](../../../tools/environment/lettering.gd) |
 
 ## Reproduce a walk
 
@@ -96,6 +155,15 @@ bash docs/art/environment/record.sh . build/candidate overlook dusk
 bash docs/art/environment/record.sh . build/recovery lancer dusk --recover
 bash docs/art/environment/record.sh . build/candidate pass day
 bash docs/art/environment/record.sh . build/candidate spire dusk
+bash docs/art/environment/record.sh . build/candidate convoy day
+bash docs/art/environment/record.sh . build/candidate lake dusk
+bash docs/art/environment/record.sh . build/candidate precinct day
+bash docs/art/environment/record.sh . build/candidate arcade dusk
+bash docs/art/environment/record.sh . build/candidate square day
+bash docs/art/environment/record.sh . build/candidate airlock day
+bash docs/art/environment/record.sh . build/candidate seal day
+bash docs/art/environment/record.sh . build/candidate clutch night
+bash docs/art/environment/record.sh . build/candidate heart dusk
 ```
 
 The trail and bank are two continuous takes. The former passes the fig,
@@ -107,10 +175,20 @@ Campaign clocks are held at 0.20, 0.55 and 0.75 for day, dusk and night.
 The two encounters disable the wave director and stage one live opponent.
 The invulnerable player follows the target and returns fire. The optional
 `--recover` ending approaches the drop, waits for the pickup prompt and
-checks that the player actually equips the weapon. Compare the
-ROUTE, ACTION, DROP and END TICK lines before aligning the clips. These
-shots check the view and sound of a real attack. They cannot establish
-frame rate. Use the fullscreen harness in the project README for timings.
+checks that the player actually equips the weapon.
+
+The `seal` study keeps guards paused to isolate the gate. It still relies
+on real ammunition, reloads, damage and the opening condition. The stuck
+watcher can flag those paused guards. Use `membrane` to play the same
+approach under fire. Use `hatchery` for a longer approach to the eggs.
+Knockback can change the route in both of those live takes.
+
+For a matched comparison check the CAMERA lines. Each contains the frame
+count and a digest of the camera transform and FOV for every tick. Compare
+the CLOCK, ROUTE, ACTION, DROP, ATTACKS and END TICK lines too. Discard a
+mismatched pair or show each run independently. The frame rate in the
+result is the capture rate. Use the fullscreen harness in the project
+README for performance measurements.
 
 ## Separate gameplay from decoration
 
