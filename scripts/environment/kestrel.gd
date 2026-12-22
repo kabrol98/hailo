@@ -44,7 +44,7 @@ func _cab(parent: Node, pose: Transform3D) -> void:
 		_plate(Vector3(s*1.589, -0.411, 2.302), Vector3(0.446, 0.237, 0.069), EDGE, 0.061)
 		for i in 3:
 			_plate(Vector3(s*(1.461 + i*0.132), -0.405, 2.371), Vector3(0.075, 0.138, 0.017), WARM if s > 0 else SEAL)
-	frame = pose * Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, -0.544), Vector3(0, 0.803, 1.788))
+	frame = pose * Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, -0.544), Vector3(0, 0.803, -1.788))
 	_plate(Vector3(0, 0, -0.24), Vector3(4.15, 1.678, 0.403), SEAL, 0.363, 0, true)
 	for s: float in [-1, 1]:
 		var x := 0.941*s
