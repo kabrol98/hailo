@@ -497,22 +497,12 @@ func _chamber() -> void:
 		ring.rotation = Vector3(0.5 + k * 0.9, k * 1.3, 0.3 - k * 0.5)
 		deco.add_child(ring)
 	_glow_light(core.position, THORN, 2.0, 30.0)
+	var claw := Brood.new().spine(true)
 	for k in 6:
 		var a := deg_to_rad(15.0 + k * 60.0)
 		var dir := Vector3(cos(a), 0, sin(a))
 		var side := Vector3(-dir.z, 0, dir.x)
-		var pts: Array = []
-		for st in 7:
-			var f := st / 6.0
-			pts.append(c + dir * (6.2 - 3.4 * f * f) * s + Vector3.UP * (floor_y - 0.6 + f * 8.6 * s))
-		for st in 6:
-			var w := lerpf(1.1, 0.45, st / 6.0) * s
-			if st < 2:
-				_solid_beam(pts[st], pts[st + 1], side, w, w * 1.2, mats.chitin)
-			else:
-				_batch(m_box, mats.chitin, _beam_xf(pts[st], pts[st + 1], side, w, w * 1.2))
-		var tip: Vector3 = pts[6]
-		_batch(m_cone, mats.spike, Transform3D(Basis(side, (tip - (pts[5] as Vector3)).normalized(), dir).scaled_local(Vector3(0.35, 1.6, 0.35) * s), tip + Vector3.UP * 0.6 * s), false)
+		_claw(claw, c, floor_y, dir, side, s)
 		# a conduit out across the floor to the wall, half buried
 		var far := c + dir * 44.0 + side * rng.randf_range(-6.0, 6.0)
 		var cpts: Array = []

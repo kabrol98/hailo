@@ -8,6 +8,8 @@ extends "res://scripts/arena.gd"
 ## dropship that flew the base in. The Thorn pour out of eight ruptured
 ## corridors in the hull walls.
 
+const Brood = preload("res://scripts/environment/brood.gd")
+
 ## Deck layers: chitin plates, trodden rubble, glowing slime, hull plating on
 ## the walls.
 const SHIP_GROUND := {
@@ -263,7 +265,7 @@ func _make_materials() -> void:
 	mats["chitin"] = _alien(mats.chitin_base, 0.55, 1.2, 0.3, 0.9)
 	mats["rock"] = mats.chitin
 	mats["spike"] = Shaders.enemy_skin(Color(0.25, 0.08, 0.12), Color(1.0, 0.25, 0.5), 2.0)
-	mats["egg"] = Shaders.enemy_skin(Color(0.22, 0.1, 0.16), THORN, 0.8)
+	mats["brood"] = Brood.skin()
 	mats["conduit"] = Shaders.enemy_skin(Color(0.09, 0.06, 0.09), THORN, 0.7)
 	mats["membrane"] = Shaders.enemy_skin(Color(0.2, 0.05, 0.12), THORN, 2.2)
 	var core := ShaderMaterial.new()
@@ -819,24 +821,13 @@ func _reactor() -> void:
 		ring.rotation = Vector3(0.5 + k * 0.9, k * 1.3, 0.3 - k * 0.5)
 		deco.add_child(ring)
 	_glow_light(core.position, THORN, 1.2, 18.0)
+	var claw := Brood.new().spine(true)
 	# claws: curve up and in round the core; their lower halves are cover
 	for k in 6:
 		var a := deg_to_rad(15.0 + k * 60.0)
 		var dir := Vector3(cos(a), 0, sin(a))
 		var side := Vector3(-dir.z, 0, dir.x)
-		var pts: Array = []
-		for s in 7:
-			var f := s / 6.0
-			pts.append(c + dir * (6.2 - 3.4 * f * f) + Vector3.UP * (floor_y - 0.6 + f * 8.6))
-		for s in 6:
-			var w := lerpf(1.1, 0.45, s / 6.0)
-			if s < 2:
-				_solid_beam(pts[s], pts[s + 1], side, w, w * 1.2, mats.chitin)
-			else:
-				_batch(m_box, mats.chitin, _beam_xf(pts[s], pts[s + 1], side, w, w * 1.2))
-		# a spike at the claw tip
-		var tip: Vector3 = pts[6]
-		_batch(m_cone, mats.spike, Transform3D(Basis(side, (tip - (pts[5] as Vector3)).normalized(), dir).scaled_local(Vector3(0.35, 1.6, 0.35)), tip + Vector3.UP * 0.6), false)
+		_claw(claw, c, floor_y, dir, side, 1.0)
 		# conduit off across the deck (half buried)
 		var far := c + dir * rng.randf_range(20.0, 30.0) + side * rng.randf_range(-6.0, 6.0)
 		var cpts: Array = []
@@ -917,10 +908,29 @@ func _bulkhead(d := DECK) -> void:
 	_glow_light(Vector3(d.x, 2.0, wz - 2.5), THORN, 1.4, 12.0)
 
 
+## Keep the original two solid segments under each claw. Place the whole
+## shell in the same frame, so the luminous grooves run across both joints.
+func _claw(mesh: Mesh, c: Vector3, floor_y: float, dir: Vector3, side: Vector3, scale_v: float) -> void:
+	var pts: Array = []
+	for j in 3:
+		var f := j / 6.0
+		pts.append(c + dir * (6.2 - 3.4 * f * f) * scale_v + Vector3.UP * (floor_y - 0.6 + f * 8.6 * scale_v))
+	for j in 2:
+		var w := lerpf(1.1, 0.45, j / 6.0) * scale_v
+		var root := _solid_beam(pts[j], pts[j+1], side, w, w * 1.2, mats.chitin)
+		root.get_child(1).visible = false
+	var frame := Basis(dir, Vector3.UP, side).scaled_local(Vector3.ONE * scale_v)
+	_batch(mesh, mats.brood, Transform3D(frame, c + Vector3.UP * (floor_y - 0.6)))
+
+
 ## The hatchery: egg pods clustered round pools of glowing fluid, spines
 ## arching over the main pool, spores drifting up.
 func _hatchery(c := HATCH) -> void:
 	_occupy(Vector2(c.x, c.z), Vector2(9, 9))
+	var kit := Brood.new()
+	var pod := kit.pod()
+	var young := kit.pod(true)
+	var spine := kit.spine(false)
 	# big pods are cover
 	var placed := 0
 	var tries := 0
@@ -948,28 +958,27 @@ func _hatchery(c := HATCH) -> void:
 		body.position = Vector3(p2.x, height_at(p2.x, p2.y) + 0.9 * s, p2.y)
 		body.rotation = Vector3(rng.randf_range(-0.2, 0.2), rng.randf() * TAU, rng.randf_range(-0.2, 0.2))
 		nav_region.add_child(body)
-		_deco_mesh(m_sph, mats.egg, Vector3.ZERO, Vector3(0.95, 1.45, 0.95) * s, Vector3.ZERO, body)
+		_deco_mesh(pod, mats.brood, Vector3.ZERO, Vector3.ONE * s, Vector3.ZERO, body)
 		# smaller pods round its foot
 		for k in rng.randi_range(2, 4):
 			var b := rng.randf() * TAU
 			var q := p2 + Vector2(cos(b), sin(b)) * rng.randf_range(1.0, 1.8) * s
 			var qs := rng.randf_range(0.3, 0.6)
-			_batch(m_sph, mats.egg, Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.4, 0.4), rng.randf() * TAU, 0)).scaled_local(Vector3(qs, qs * 1.4, qs)), Vector3(q.x, height_at(q.x, q.y) + qs * 0.5, q.y)))
+			var rot := Basis.from_euler(Vector3(rng.randf_range(-0.4, 0.4), rng.randf() * TAU, 0))
+			var pos := Vector3(q.x, height_at(q.x, q.y) + qs * 0.5, q.y)
+			_batch(young, mats.brood, Transform3D(rot.scaled_local(Vector3.ONE * qs), pos))
 	# spines arching over the main pool
 	for k in 4:
 		var a := k * TAU / 4.0 + 0.4
 		var dir := Vector3(cos(a), 0, sin(a))
 		var side := Vector3(-dir.z, 0, dir.x)
 		var pts: Array = []
-		for s in 8:
+		for s in 2:
 			var f := s / 7.0
 			pts.append(c + dir * (7.5 - 6.0 * f) + Vector3.UP * (sin(f * PI * 0.62) * 7.5 - 0.4))
-		for s in 7:
-			var w := lerpf(0.8, 0.25, s / 7.0)
-			if s == 0:
-				_solid_beam(pts[s], pts[s + 1], side, w, w, mats.chitin)
-			else:
-				_batch(m_box, mats.chitin, _beam_xf(pts[s], pts[s + 1], side, w, w))
+		var root := _solid_beam(pts[0], pts[1], side, 0.8, 0.8, mats.chitin)
+		root.get_child(1).visible = false
+		_batch(spine, mats.brood, Transform3D(Basis(dir, Vector3.UP, side), c + Vector3.DOWN * 0.4))
 	# spores rising off the pools
 	var sp := CPUParticles3D.new()
 	sp.amount = 48
