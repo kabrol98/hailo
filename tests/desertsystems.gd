@@ -148,6 +148,7 @@ func _sandstorm() -> void:
 	_check("the desert has sandstorms", not hz.storm_spec.is_empty())
 	_check("no storm at the start", not hz.storm and hz.storm_k == 0.0 and hz.storm_text() == "")
 	var base_fog: float = at.env.fog_density
+	var sky := Vector2(at.env.fog_sky_affect, at.env.volumetric_fog_sky_affect)
 	hz.start_storm()
 	_check("a storm lasts 3-5 minutes", hz.storm_left >= 180.0 and hz.storm_left <= 300.0, "%.0f s" % hz.storm_left)
 	_check("the HUD shows it", hz.storm_text().begins_with("SANDSTORM"), hz.storm_text())
@@ -156,6 +157,7 @@ func _sandstorm() -> void:
 	_check("it ramps in over 20 s", hz.storm_k >= 1.0)
 	_check("the fog thickens", at.env.fog_density > base_fog * 3.0, "%.4f -> %.4f" % [base_fog, at.env.fog_density])
 	_check("the sun dims", at.sun.light_energy < float(at._cur.sun_energy) * 0.7)
+	_check("dust covers the sky", at.env.fog_sky_affect > sky.x and at.env.volumetric_fog_sky_affect > sky.y)
 	# a lancer 40 m out, in the open by the landing pad
 	var pp: Vector3 = player.global_position
 	var e := _lancer(pp + Vector3(40.0, 0, 0))
@@ -191,6 +193,8 @@ func _sandstorm() -> void:
 		e.queue_free()
 	var want: float = float(at._cur.fog_density) * (0.45 if at.vol_fog_on else 1.0)
 	_check("the fog is put back", absf(at.env.fog_density - want) < 1e-5, "%.5f vs %.5f" % [at.env.fog_density, want])
+	_check("the dust clears from the sky", sky.is_equal_approx(Vector2(at.env.fog_sky_affect, at.env.volumetric_fog_sky_affect))
+		and at.env.volumetric_fog_emission.is_equal_approx(at._cur.vfog_emission))
 	# the timer: by day only, and only with time to finish before dusk
 	var n0: int = hz.storms
 	camp.clock.set_time(0.7)

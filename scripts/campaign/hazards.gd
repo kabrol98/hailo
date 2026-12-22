@@ -49,7 +49,7 @@ var membranes: Node
 
 const RAMP := 20.0
 const STORM_FOG := 0.03
-const STORM_VFOG := 0.06
+const STORM_VFOG := 0.021
 const SAND_COL := Color(0.8, 0.62, 0.4)
 ## The zone's sandstorm() spec, or {} (no storms).
 var storm_spec: Dictionary = {}
@@ -68,6 +68,7 @@ var _sand_mat: StandardMaterial3D
 var _dust_mat: StandardMaterial3D
 var _wind := Vector3(1, 0, 0.3).normalized()
 var _applied := false
+var _clear_sky: Vector2
 
 
 func setup() -> void:
@@ -353,8 +354,10 @@ func _apply_storm() -> void:
 	var cur: Dictionary = at._cur
 	if cur.is_empty():
 		return
-	_applied = true
 	var env: Environment = at.env
+	if not _applied:
+		_clear_sky = Vector2(env.fog_sky_affect, env.volumetric_fog_sky_affect)
+		_applied = true
 	var base_fog: Color = cur.fog
 	# sand in the light there is: tan by day, dull rust at dusk, dark at night
 	var lum := clampf((base_fog.r + base_fog.g + base_fog.b) / 3.0 / 0.7, 0.06, 1.0)
@@ -365,6 +368,12 @@ func _apply_storm() -> void:
 	env.fog_density = lerpf(base_d, STORM_FOG * (0.6 if vol else 1.0), k)
 	env.fog_height_density = lerpf(float(cur.fog_height_density), 0.0, k)
 	env.fog_sun_scatter = lerpf(float(cur.sun_scatter), 0.35, k)
+	# The dust scatters skylight even in the shadow of the mesa. Carry its
+	# colour across the skyline and keep the spire visible through the veil.
+	env.fog_sky_affect = lerpf(_clear_sky.x, 0.6, k)
+	env.volumetric_fog_sky_affect = lerpf(_clear_sky.y, 0.51, k)
+	var scattered := Color(0.49, 0.353, 0.243) * (lum * lum)
+	env.volumetric_fog_emission = (cur.vfog_emission as Color).lerp(scattered, k)
 	# volumetric fog scatters lamps and the flashlight: thinner and darker in
 	# low light, or at night the sand around you glows
 	env.volumetric_fog_density = lerpf(float(cur.vfog_density), STORM_VFOG * (0.25 + 0.75 * lum), k)
@@ -389,6 +398,9 @@ func _restore(at: Node) -> void:
 	env.fog_light_color = cur.fog
 	env.fog_height_density = cur.fog_height_density
 	env.fog_sun_scatter = cur.sun_scatter
+	env.fog_sky_affect = _clear_sky.x
+	env.volumetric_fog_sky_affect = _clear_sky.y
+	env.volumetric_fog_emission = cur.vfog_emission
 	env.volumetric_fog_density = cur.vfog_density
 	env.volumetric_fog_albedo = cur.vfog_albedo
 	env.ambient_light_energy = cur.ambient_energy
