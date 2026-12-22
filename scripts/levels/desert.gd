@@ -241,7 +241,9 @@ func _station() -> void:
 	var b := {"z": STATION_Z, "hx": hx, "hz": hz, "h": h, "t": t, "mat": c, "door": 3.0, "side_door": 2.4, "header": 0.4}
 	_occupy(Vector2(0, STATION_Z), Vector2(10, 8))
 	var top := _shell(b)
-	RelayKit.new().station(deco, b, "desert")
+	var radio := Vector3(-5.6, 0, STATION_Z + 3.4)
+	var filters := Vector3(-7.0, 0, STATION_Z - 3.8)
+	RelayKit.new().station(deco, b.merged({"radio": radio, "filters": filters}), "desert")
 	_box(Vector3(hx * 2, 0.12, hz * 2), Vector3(0, 0.06, STATION_Z), RelayKit.duty_floor("desert"), Vector3.ZERO, false)
 	# back parapet leaves a gap where the ramp arrives
 	_parapet(b, top, 3.4, 6.6)
@@ -249,8 +251,8 @@ func _station() -> void:
 	# inside: weapons rack, ammo cache, radio desks
 	_armory(z0 + t / 2)
 	_ammo_cache("human", Vector3(6.4, 0.12, STATION_Z + 3.2), PI / 2)
-	_comms_desk(-5.6, STATION_Z + 3.4, mats.glass)
-	_box(Vector3(0.9, 0.85, 2.6), Vector3(-7.0, 0.43, STATION_Z - 3.8), mats.metal_dark)
+	_comms_desk(radio.x, radio.z, RelayKit.signal_face(Color("eca84c")))
+	_box(Vector3(0.9, 0.85, 2.6), filters + Vector3.UP * 0.43, mats.metal_dark)
 	_light(Vector3(0, h - 0.3, STATION_Z), Color(1.0, 0.88, 0.68), 1.6, 11.0, true)
 	_light(Vector3(-5.6, h - 0.3, STATION_Z + 3.2), Color(0.6, 0.85, 1.0), 0.7, 5.0)
 	# canvas awning over the front door

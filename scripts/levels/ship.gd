@@ -292,10 +292,6 @@ func _make_materials() -> void:
 	beacon.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	beacon.albedo_color = Color(4.0, 0.4, 0.2)
 	mats["beacon"] = beacon
-	var screen := StandardMaterial3D.new()
-	screen.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	screen.albedo_color = Color(0.35, 1.1, 0.9)
-	mats["screen"] = screen
 
 
 # ---------------------------------------------------------------- batching
@@ -700,7 +696,8 @@ func _hq() -> void:
 	var b := {"z": HQ_Z, "hx": hx, "hz": hz, "h": h, "t": t, "mat": c, "door": door, "side_door": 2.4}
 	_occupy(Vector2(0, HQ_Z), Vector2(hx + 2, hz + 2))
 	var top := _shell(b)
-	BreachKit.new().station(deco, b, "ship")
+	var radio := Vector3(-4.2, 0, HQ_Z + 3.0)
+	BreachKit.new().station(deco, b.merged({"radio": radio}), "ship")
 	# tread-plate floor
 	_box(Vector3(hx * 2, 0.1, hz * 2), Vector3(0, 0.05, HQ_Z), BreachKit.duty_floor("ship"), Vector3.ZERO, false)
 	# prefab panel joints on the outside
@@ -717,7 +714,7 @@ func _hq() -> void:
 	# inside: weapons rack, ammo cache, comms desks
 	_armory(z0 + t / 2)
 	_ammo_cache("human", Vector3(5.0, 0.1, HQ_Z + 2.4), PI / 2)
-	_comms_desk(-4.2, HQ_Z + 3.0, mats.screen)
+	_comms_desk(radio.x, radio.z, BreachKit.signal_face(Color("6ee4cd")))
 	_light(Vector3(0, h - 0.3, HQ_Z), Color(1.0, 0.9, 0.75), 1.6, 10.0, true)
 	# awning and lamp over the front door
 	_awning(b, mats.canvas, Color(1.0, 0.8, 0.55), 1.0)

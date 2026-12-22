@@ -35,6 +35,12 @@ func station(parent: Node, b: Dictionary, level: String) -> void:
 		_dome_light(center)
 		if level in ["desert", "arctic"]:
 			_dome_light(center + Vector3(-5.6, 0, 3.2))
+	if b.has("filters"):
+		_locker(b.filters, PI/2, paint, Vector3(2.6,0.855,0.9))
+	if b.has("radio"):
+		var desk: Vector3 = b.radio
+		_locker(desk, 0, paint, Vector3(3.2, 0.855, 0.9))
+		_scope_mounts(desk, 1.0, 0.8, 1.15, paint)
 	super(parent, b, level)
 
 
@@ -136,3 +142,81 @@ func _dome_light(p: Vector3) -> void:
 	_plate(Vector3(0, 0, 0.17), Vector3(0.377, 0.204, 0.008), WARM, 0.098)
 	for s: float in [-1, 1]:
 		_plate(Vector3(s * 0.247, 0, 0.17), Vector3(0.026, 0.171, 0.013), EDGE)
+
+
+# Size the panels to the existing cover box. Their top lip is 35 mm high.
+func _locker(center: Vector3, yaw: float, paint: Color, size := Vector3(2.5,1.1,1.0)) -> void:
+	var stretch := size/Vector3(2.5,1.1,1.0)
+	var basis := Basis(Vector3.UP, yaw)
+	for i in 4:
+		var face := basis.rotated(Vector3.UP, i * PI/2)
+		var width := 2.5 if i % 2 == 0 else 1.0
+		var scale_v := stretch if i%2 == 0 else Vector3(stretch.z,stretch.y,stretch.x)
+		frame = Transform3D(face.scaled_local(scale_v), center + face.z * (3.5-width)*0.5*scale_v.z)
+		_plate(Vector3(0, 0.991, 0), Vector3(width + 0.04, 0.215, 0.022), STEEL, 0.022)
+		_plate(Vector3(0, 1.072, 0.022), Vector3(width - 0.06, 0.027, 0.016), EDGE)
+		_plate(Vector3(0, 0.20, 0.001), Vector3(width + 0.028, 0.17, 0.022), SEAL, 0.034)
+		for side: float in [-1, 1]:
+			_plate(Vector3(side*(width*0.5-0.049), 0.611, 0.015), Vector3(0.12,0.974,0.036), STEEL, 0.029)
+			_plate(Vector3(side*(width*0.5-0.049), 0.866, 0.051), Vector3(0.056,0.151,0.006), Color("95653d"))
+		if width < 1.5:
+			_plate(Vector3(0, 0.58, 0.006), Vector3(0.75, 0.545, 0.028), Color("242e30"), 0.043)
+			for row in 5:
+				_plate(Vector3(0, 0.42 + row * 0.079, 0.034), Vector3(0.57,0.048,0.023), STEEL, 0.012)
+		else:
+			for j in 3:
+				var x := (j-1)*0.751
+				_plate(Vector3(x, 0.579, 0.006), Vector3(0.73,0.561,0.019), paint, 0.044)
+				_plate(Vector3(x, 0.748, 0.025), Vector3(0.242,0.094,0.018), SEAL, 0.023)
+				_plate(Vector3(x, 0.774, 0.043), Vector3(0.219,0.028,0.025), EDGE, 0.012)
+				_plate(Vector3(x-0.19, 0.392, 0.025), Vector3(0.192,0.044,0.008), STEEL, 0.012)
+	frame = Transform3D(basis.scaled_local(stretch) * Basis(Vector3.RIGHT,-PI/2), center + Vector3.UP*size.y)
+	_plate(Vector3.ZERO, Vector3(2.52,1.01,0.021), Color("242e30"), 0.061)
+	_plate(Vector3(0,0,0.021), Vector3(2.459,0.943,0.014), paint, 0.037)
+	for s: float in [-1,1]:
+		_plate(Vector3(s*1.104,0,0.035), Vector3(0.213,0.864,0.009), SEAL, 0.036)
+		for i in 9:
+			_plate(Vector3(s*1.104,i*0.082-0.33,0.044),Vector3(0.13,0.032,0.009),EDGE)
+
+
+static func signal_face(tint: Color) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://scripts/environment/signal.gdshader")
+	mat.set_shader_parameter("phosphor", tint)
+	return mat
+
+
+func _scope_mounts(at: Vector3, pitch: float, width: float, h: float, paint: Color) -> void:
+	var face := Basis(Vector3.RIGHT, -0.2) * Basis(Vector3.UP, PI)
+	for k in [-1,0,1]:
+		var center := at + Vector3(k*pitch, h, 0.3)
+		frame = Transform3D(face, center)
+		_plate(Vector3(0,0,-0.094),Vector3(width+0.075,0.574,0.064),STEEL,0.058,0,true)
+		for side: float in [-1,1]:
+			_plate(Vector3(0,side*0.25,-0.035),Vector3(width+0.03,0.055,0.085),SEAL,0.022)
+			_plate(Vector3(side*(0.5*width-0.014),0,-0.035),Vector3(0.054,0.48,0.082),paint,0.014)
+		_plate(Vector3(-width*0.35,-0.25,0.05),Vector3(0.071,0.016,0.007),WARM)
+		frame = Transform3D(Basis.IDENTITY,center)
+		_plate(Vector3(0,-0.235,0.018),Vector3(0.169,0.155,0.076),SEAL,0.031,0,true)
+		frame = Transform3D(Basis(Vector3.RIGHT,-PI/2),at+Vector3(k*pitch,h-0.258,-0.084))
+		_plate(Vector3.ZERO,Vector3(width,0.349,0.023),SEAL,0.044)
+		for row in 4:
+			var y := (row-1.5)*0.071
+			for key in 9:
+				var x := 0.064 + (key - 4) * width * 0.077
+				_plate(Vector3(x,y,0.023), Vector3(width*0.061,0.048,0.015), STEEL if key else EDGE, 0.006)
+			_plate(Vector3(-width*0.36,y,0.023),Vector3(0.084,0.056,0.02),EDGE if row else SAFETY,0.014)
+
+# Door skins on the row of existing upright locker bodies.
+func _doors(front: Vector3, angle: float, count: int, pitch: float, paint: Color, trim: Color) -> void:
+	frame = Transform3D(Basis(Vector3.UP, angle), front)
+	for i in count:
+		var x := (i - (count - 1)*0.5)*pitch
+		_plate(Vector3(x,1.032,0.001), Vector3(pitch-0.031,1.904,0.012), SEAL)
+		_plate(Vector3(x,1.037,0.013), Vector3(pitch-0.072,1.788,0.017), paint, 0.033)
+		_plate(Vector3(x,1.784,0.03), Vector3(pitch-0.072,0.077,0.008), trim)
+		for j in 4:
+			_plate(Vector3(x,1.453+j*0.066,0.03), Vector3(pitch*0.54,0.037,0.009), SEAL,0.012)
+		_plate(Vector3(x-0.124,0.945,0.03), Vector3(0.072,0.26,0.023), STEEL,0.025)
+		_plate(Vector3(x-0.124,0.933,0.053), Vector3(0.031,0.162,0.021), EDGE,0.012)
+		_plate(Vector3(x+0.071,1.268,0.03), Vector3(0.143,0.072,0.013), EDGE)

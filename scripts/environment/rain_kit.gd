@@ -163,39 +163,6 @@ func _marker(parent: Node, pos: Vector3) -> void:
 	parent.add_child(light)
 
 
-# Give the two waist-high cover boxes replaceable doors and a raised lip.
-func _locker(center: Vector3, yaw: float, paint: Color) -> void:
-	var basis := Basis(Vector3.UP, yaw)
-	for i in 4:
-		var face := basis.rotated(Vector3.UP, i * PI/2)
-		var width := 2.5 if i % 2 == 0 else 1.0
-		frame = Transform3D(face, center + face.z * (3.5-width)*0.5)
-		_plate(Vector3(0, 0.991, 0), Vector3(width + 0.04, 0.215, 0.022), STEEL, 0.022)
-		_plate(Vector3(0, 1.072, 0.022), Vector3(width - 0.06, 0.027, 0.016), EDGE)
-		_plate(Vector3(0, 0.20, 0.001), Vector3(width + 0.028, 0.17, 0.022), SEAL, 0.034)
-		for side: float in [-1, 1]:
-			_plate(Vector3(side*(width*0.5-0.049), 0.611, 0.015), Vector3(0.12,0.974,0.036), STEEL, 0.029)
-			_plate(Vector3(side*(width*0.5-0.049), 0.866, 0.051), Vector3(0.056,0.151,0.006), BRONZE)
-		if width < 1.5:
-			_plate(Vector3(0, 0.58, 0.006), Vector3(0.75, 0.545, 0.028), RUBBER, 0.043)
-			for row in 5:
-				_plate(Vector3(0, 0.42 + row * 0.079, 0.034), Vector3(0.57,0.048,0.023), STEEL, 0.012)
-		else:
-			for j in 3:
-				var x := (j-1)*0.751
-				_plate(Vector3(x, 0.579, 0.006), Vector3(0.73,0.561,0.019), paint, 0.044)
-				_plate(Vector3(x, 0.748, 0.025), Vector3(0.242,0.094,0.018), SEAL, 0.023)
-				_plate(Vector3(x, 0.774, 0.043), Vector3(0.219,0.028,0.025), EDGE, 0.012)
-				_plate(Vector3(x-0.19, 0.392, 0.025), Vector3(0.192,0.044,0.008), STEEL, 0.012)
-	frame = Transform3D(basis * Basis(Vector3.RIGHT,-PI/2), center + Vector3.UP*1.10)
-	_plate(Vector3.ZERO, Vector3(2.52,1.01,0.021), RUBBER, 0.061)
-	_plate(Vector3(0,0,0.021), Vector3(2.459,0.943,0.014), paint, 0.037)
-	for s: float in [-1,1]:
-		_plate(Vector3(s*1.104,0,0.035), Vector3(0.213,0.864,0.009), SEAL, 0.036)
-		for i in 9:
-			_plate(Vector3(s*1.104,i*0.082-0.33,0.044),Vector3(0.13,0.032,0.009),EDGE)
-
-
 # The survey print follows the actual creek and footpaths, including the
 # campaign's different valley. It has no markers for enemies or objectives.
 static func survey(arena: Node, table: Vector3) -> void:

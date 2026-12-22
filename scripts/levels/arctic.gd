@@ -369,7 +369,9 @@ func _station() -> void:
 	var b := {"z": STATION_Z, "hx": hx, "hz": hz, "h": h, "t": t, "mat": c, "side_door": 2.4, "roof_mat": mats.white}
 	_occupy(Vector2(0, STATION_Z), Vector2(10, 8))
 	var top := _shell(b)
-	PolarKit.new().station(deco, b, "arctic")
+	var radio := Vector3(-5.6, 0, STATION_Z + 3.4)
+	var filters := Vector3(-7.0, 0, STATION_Z - 3.8)
+	PolarKit.new().station(deco, b.merged({"radio": radio, "filters": filters}), "arctic")
 	# corner posts and a white trim band
 	for s in [-1.0, 1.0]:
 		for zc in [z0, z1]:
@@ -394,12 +396,8 @@ func _station() -> void:
 	# inside: weapons rack, ammo cache, radar consoles, lockers
 	_armory(z0 + t / 2)
 	_ammo_cache("human", Vector3(6.4, 0.12, STATION_Z + 3.2), PI / 2)
-	var screen := _std("screen", Color(0.02, 0.05, 0.04), 0.3)
-	screen.emission_enabled = true
-	screen.emission = Color(0.3, 0.75, 0.6)
-	screen.emission_energy_multiplier = 0.6
-	_comms_desk(-5.6, STATION_Z + 3.4, screen)
-	_box(Vector3(0.9, 0.85, 2.6), Vector3(-7.0, 0.43, STATION_Z - 3.8), mats.metal_dark)
+	_comms_desk(radio.x, radio.z, PolarKit.signal_face(Color("73d49e")))
+	_box(Vector3(0.9, 0.85, 2.6), filters + Vector3.UP * 0.43, mats.metal_dark)
 	_box(Vector3(0.6, 2.0, 2.0), Vector3(7.3, 1.0, STATION_Z - 3.6), mats.blue)
 	_light(Vector3(0, h - 0.3, STATION_Z), Color(1.0, 0.88, 0.7), 1.6, 11.0, true)
 	_light(Vector3(-5.6, h - 0.3, STATION_Z + 3.2), Color(0.5, 1.0, 0.7), 0.6, 5.0)

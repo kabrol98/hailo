@@ -63,6 +63,7 @@ func station(parent: Node, b: Dictionary, level: String) -> void:
 				_glazing(side * 5.5)
 				_heater(side)
 	_porch(parent, front)
+	_doors(Vector3(7,0,b.z-3.6), -PI/2, 3, 0.66, Color("314556"), ORANGE)
 	super(parent, b, level)
 
 

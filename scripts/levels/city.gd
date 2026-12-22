@@ -839,7 +839,9 @@ func _precinct() -> void:
 	var top := _shell(b)
 	var trim := CivicKit.new()
 	trim.watch_room(top,z1)
-	trim.station(deco, b, "city")
+	var dispatch := Vector3(-5.4, y0, PZ + 3.6)
+	var counter := Vector3(3.2, y0, PZ - 0.4)
+	trim.station(deco, b.merged({"dispatch": dispatch, "counter": counter}), "city")
 	_box(Vector3(hx * 2, 0.02, hz * 2), Vector3(0, PAVE + 0.012, PZ), CivicKit.duty_floor("city"), Vector3.ZERO, false)
 	var ex := hx + 0.45
 	# blue police band and the name over the door
@@ -906,16 +908,17 @@ func _precinct() -> void:
 	# inside: weapons rack, ammo cache, desks, lockers and a holding cell
 	_armory(z0 + t / 2)
 	_ammo_cache("human", Vector3(6.4, PAVE, PZ + 3.4), PI / 2)
-	_box(Vector3(3.0, 0.8, 1.0), Vector3(-5.4, y0 + 0.4, PZ + 3.6), mats.metal_dark)
-	_box(Vector3(1.0, 0.8, 2.6), Vector3(3.2, y0 + 0.4, PZ - 0.4), mats.metal_dark)
+	_box(Vector3(3.0, 0.8, 1.0), dispatch + Vector3.UP * 0.4, mats.metal_dark)
+	_box(Vector3(1.0, 0.8, 2.6), counter + Vector3.UP * 0.4, mats.metal_dark)
 	for k in 5:
 		_box(Vector3(0.55, 2.0, 0.5), Vector3(-7.4 + k * 0.6, y0 + 1.0, z1 - 0.55), mats.olive, Vector3.ZERO, k == 0)
 	# holding cell in the north-west corner
 	for k in 9:
 		_rod(Vector3(-5.6, y0, z0 + 0.3 + k * 0.4), Vector3(-5.6, y0 + 2.6, z0 + 0.3 + k * 0.4), 0.025, mats.pole)
 	_box(Vector3(0.12, 2.6, 3.4), Vector3(-5.6, y0 + 1.3, z0 + 1.95), mats.hole, Vector3.ZERO, true).visible = false
+	var receiver := CivicKit.signal_face(Color("76b2bb"))
 	for i in 3:
-		_deco_mesh(m_box, mats.glass, Vector3(-6.3 + i * 0.9, y0 + 1.1, PZ + 3.9), Vector3(0.7, 0.45, 0.05), Vector3(-0.2, 0, 0), null, false)
+		_deco_mesh(m_box, receiver, Vector3(-6.3 + i * 0.9, y0 + 1.1, PZ + 3.9), Vector3(0.7, 0.45, 0.05), Vector3(-0.2, 0, 0), null, false)
 	_light(Vector3(-2, y0 + h - 0.3, PZ), Color(1.0, 0.92, 0.78), 1.6, 12.0, true)
 	_light(Vector3(5, y0 + h - 0.3, PZ + 2), Color(0.85, 0.92, 1.0), 0.9, 7.0)
 	_light(Vector3(5, uy + h2 - 0.3, PZ), Color(1.0, 0.85, 0.65), 0.9, 8.0)

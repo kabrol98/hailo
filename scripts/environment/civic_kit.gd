@@ -63,6 +63,7 @@ func station(parent: Node, b: Dictionary, level: String) -> void:
 	# Fastened fascia cap. The name and jambs come from the station kit.
 	_plate(Vector3(0,4.51,0),Vector3(5.406,0.132,0.643),NAVY,0.063)
 	_plate(Vector3(0,4.561,0.637),Vector3(5.284,0.035,0.022),BRASS)
+	_booking(parent,b)
 	super(parent,b,level)
 
 
@@ -215,3 +216,23 @@ func watch_room(top: float, z1: float) -> void:
 				for i in range(-1,2):
 					_plate(Vector3(i*pitch,2.953,0),Vector3(pitch-0.433,0.179,0.285),STEEL)
 					_plate(Vector3(i*pitch,2.908,0.282),Vector3(pitch-0.628,0.032,0.023),MICA if i else SEAL)
+
+func _booking(parent: Node, b: Dictionary) -> void:
+	_locker(b.dispatch, 0, NAVY, Vector3(3.0,0.8,1.0))
+	_scope_mounts(b.dispatch, 0.9, 0.7, 1.1, BRONZE)
+	_locker(b.counter, PI/2, NAVY, Vector3(2.6,0.8,1.0))
+	_doors(Vector3(-6.2,b.y0,b.z+b.hz-0.8), PI, 5, 0.6, JADE, BRONZE)
+	# Frame the nine original bars, which run along the cell's east wall.
+	var at := Vector3(-5.6,b.y0,b.z-b.hz+1.9)
+	frame = Transform3D(Basis(Vector3.UP,PI/2), at)
+	for y: float in [0.26, 1.029, 2.39]:
+		_plate(Vector3(0,y,-0.046),Vector3(3.351,0.096,0.098),STEEL,0.016,0,true)
+	for i in 9:
+		var x := (i-4)*0.4
+		_plate(Vector3(x,1.3,-0.025),Vector3(0.066,2.592,0.054),STEEL,0.01,0,true)
+		_plate(Vector3(x,1.029,0.052),Vector3(0.099,0.127,0.022),EDGE,0.037)
+	_plate(Vector3(0,2.57,-0.08),Vector3(3.357,0.206,0.162),SEAL,0.046,0,true)
+	_plate(Vector3(0,2.561,0.082),Vector3(1.012,0.21,0.037),BRONZE,0.036)
+	_stencil(parent,Vector3(0,2.554,0.123),"HOLDING",0.127)
+	_plate(Vector3(-0.976,1.08,-0.058),Vector3(0.508,0.357,0.122),NAVY,0.048,0,true)
+	_plate(Vector3(-0.981,1.11,0.064),Vector3(0.24,0.052,0.045),BRONZE,0.017)
