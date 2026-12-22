@@ -54,6 +54,32 @@ func _run() -> void:
 			await _walk(Vector2(-4, 6.9), Vector2(0, 4.4), 0.79)
 			await _walk(Vector2(0, 8.35), Vector2(0, 4.15), 0.54)
 			await _look(Vector2(0, 4.1), 47, 1.84)
+		"resupply":
+			_start(Vector2(0.28, 8.22), Vector2(-0.32, 3.04))
+			await _roll()
+			# Let the painted lane catch the light, then use the actual rack.
+			await _walk(Vector2(-0.29, 4.63), Vector2(0.06, 2.76), 0.57)
+			await _look(Vector2(0.11, 2.09), 37, 0.03)
+			await _walk(Vector2(0.25, 1.62), Vector2(-0.26, -0.32), 0.46, 0.15)
+			await _walk(Vector2(-0.91, -3.59), Vector2(-1.6, -7.67), 0.54)
+			await _look(Vector2(0.51, -7.67), 34, 1.53)
+			await _walk(Vector2(-1.55, -6.04), Vector2(-1.55, -7.67), 0.45)
+			await _look(Vector2(-1.55, -7.67), 48, 1.37)
+			if player.interact_target == null or player.interact_target.rack_id != "marksman":
+				push_error("No marksman rifle at the second bay")
+				main.finish()
+				return
+			print("PROMPT ", tick, " ", player.interact_target.rack_id)
+			player.in_interact = true
+			await _advance()
+			player.in_interact = false
+			await _look(Vector2(-1.55, -7.67), 39, 1.34)
+			if player.weapons[player.current].id != "marksman":
+				push_error("Could not take the marksman rifle")
+			print("EQUIPPED ", tick, " ", player.weapons[player.current].id)
+			await _look(Vector2(5.6, -0.8), 62, 0.88)
+			await _walk(Vector2(1.52, -2.69), Vector2(0, 4.25), 0.7)
+			await _look(Vector2(0, 4.25), 37, 1.44)
 		"creek", "bank":
 			_start(Vector2(-34.0, 44.6), Vector2(-20, 46.0))
 			await _roll()
@@ -225,12 +251,12 @@ func _face(at: Vector3, response: float) -> void:
 	player.head.rotation.x = lerpf(player.head.rotation.x, pitch, response)
 
 
-func _walk(to: Vector2, toward: Vector2, pace: float) -> void:
+func _walk(to: Vector2, toward: Vector2, pace: float, eye := 1.15) -> void:
 	for i in 270:
 		var step := (_ground(to) - player.global_position).slide(Vector3.UP)
 		if step.length() < 0.19:
 			return
-		_face(_ground(toward) + Vector3.UP * 1.15, 0.08)
+		_face(_ground(toward) + Vector3.UP * eye, 0.08)
 		var wish := player.basis.inverse() * step.normalized()
 		player.in_move = Vector2(wish.x, wish.z) * pace
 		await _advance()
