@@ -54,7 +54,11 @@ func _layout() -> void:
 
 
 func _terrain_material() -> Material:
-	return Shaders.terrain_material(DESERT_GROUND)
+	var mat := Shaders.terrain_material(DESERT_GROUND, preload("res://scripts/environment/dunes.gdshaderinc"))
+	mat.set_shader_parameter("sand", load("res://assets/environment/sand.png"))
+	mat.set_shader_parameter("gravel", load("res://assets/environment/silt.png"))
+	mat.set_shader_parameter("strata", load("res://assets/environment/strata.png"))
+	return mat
 
 
 # ---------------------------------------------------------------- materials

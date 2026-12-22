@@ -17,7 +17,7 @@ func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(MASTER))
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIR))
 	var args := OS.get_cmdline_user_args()
-	for key in ["bark", "silt", "blade", "spray"]:
+	for key in ["bark", "silt", "blade", "spray", "sand", "strata"]:
 		if not args.is_empty() and not args.has(key):
 			continue
 		rng.seed = 71485 + key.hash()
@@ -30,6 +30,8 @@ func _initialize() -> void:
 			"bark": _bark()
 			"silt": _silt()
 			"blade": _blade()
+			"sand": _sand()
+			"strata": _strata()
 			"spray":
 				_spray()
 				continue
@@ -129,6 +131,63 @@ func _silt() -> void:
 				else:
 					height[k] += (1.0 - v * v) * minf(width * 0.34, 2.8)
 					tone[k] = color * 0.7 + tone[k] * 0.3
+
+
+func _sand() -> void:
+	# A 3.8 m wind bed. Interference between nearby frequencies splits the
+	# crests. A long stoss slope and a steep return catch the low sun.
+	var drift := _noise(0.004, 3)
+	var trim := _noise(0.017, 3)
+	var flint := _noise(0.11, 3)
+	for y in N:
+		for x in N:
+			var k := y * N + x
+			var a := drift.get_pixel(x, y).r - 0.5
+			var b := trim.get_pixel(x, y).r - 0.5
+			var c := flint.get_pixel(x, y).r - 0.5
+			var dust := rng.randf() - 0.5
+			var u := float(x) / N
+			var v := (y + 64.0 * a + 11.0 * b + 2.4 * c) / N
+			var primary := TAU * (v * 15.0 + 0.33 * sin(TAU * u))
+			var secondary := TAU * (v * 19.0 - u * 2.0 + b * 0.48)
+			var r := sin(primary - 0.62 * sin(primary + 0.81))
+			var t := sin(secondary - 0.58 * sin(secondary + 0.75))
+			var ripple := lerpf(r, t, smoothstep(-0.19, 0.25, a + b * 0.35))
+			var lee := smoothstep(-0.09, 0.13, b * 0.14 + a * 0.38 - ripple * 0.22)
+			height[k] = ripple * 2.86 + a * 4.3 + b * 0.7 + c * 0.34 + dust * 0.31
+			tone[k] = 0.50 + ripple * 0.07 + b * 0.039 + dust * 0.1 - lee * 0.09
+			mask[k] = lee * (0.5 + c * 0.44) + 0.1 + dust * 0.2
+
+
+func _strata() -> void:
+	# Mineral layers, recesses between beds, and fractures that divide a
+	# layer into blocks. 6 m square on a sandstone face. Wrap every index.
+	var wide := _noise(0.006, 3)
+	var faults := _noise(0.022, 4)
+	var grit := _noise(0.115, 3)
+	var bands: Array[Vector4] = []
+	for i in 26:
+		bands.append(Vector4(rng.randf(), rng.randf(), rng.randf_range(0.45, 1.0), rng.randf_range(0.3, 1.4)))
+	for y in N:
+		for x in N:
+			var k := y * N + x
+			var a := wide.get_pixel(x, y).r - 0.5
+			var b := faults.get_pixel(x, y).r - 0.5
+			var c := grit.get_pixel(x, y).r - 0.5
+			var row := (y + a * 55.0 + b * 9.0 + c * 4.0) / N * bands.size()
+			var stratum := bands[posmod(floori(row), bands.size())]
+			var t := row - floorf(row)
+			var u := (x + a * 69.0 + b * 24.0 + c * 7.0) * 6.0 / N + stratum.y * 1.4
+			var joint := absf(u - roundf(u))
+			var ledge := smoothstep(0.0, stratum.w * 0.24, t) * smoothstep(0.0, 0.29, 1.0-t)
+			var intact := smoothstep(0.0, 0.044, joint) * 0.82 + 0.18
+			var notch := smoothstep(0.0, 0.064, absf(sin(row * TAU + b * 1.4)) + a)
+			var lip := smoothstep(0.0, 0.15, 1.0-t) * (1.0 - t * 0.28)
+			var pit := smoothstep(0.21, 0.38, b * 0.52 + c)
+			var layer := ledge * stratum.z * intact * notch
+			height[k] = (7.0 * layer + stratum.y * 4.8) * lip + a * 16.0 + b * 6.0 + c * 2.45 - pit * 2.4
+			tone[k] = 0.33 + a * 0.26 + b * 0.43 + c * 0.29 + layer * 0.2 + stratum.y * 0.18 - pit * 0.19
+			mask[k] = stratum.x * 0.63 + a * 0.37 + b * 0.25 + c * 0.13 + 0.16
 
 
 func _bake(key: String) -> void:
