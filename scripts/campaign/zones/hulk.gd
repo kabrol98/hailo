@@ -564,9 +564,6 @@ func membrane_gates() -> Array:
 ## Gate bodies (they block movement and the navmesh until membranes.gd opens
 ## them) and their chitin frames.
 func _gates() -> void:
-	if not mats.has("gate"):
-		var m := Shaders.enemy_skin(Color(0.3, 0.05, 0.16), THORN, 1.4)
-		mats["gate"] = m
 	for spec in membrane_gates():
 		var at: Vector3 = spec.at
 		var hw: float = spec.half_w
@@ -589,8 +586,14 @@ func _gates() -> void:
 		var mi := MeshInstance3D.new()
 		var bm := BoxMesh.new()
 		bm.size = Vector3(hw * 2.0, top - bottom, 0.5)
+		bm.subdivide_width = ceili(hw * 5.0)
+		bm.subdivide_height = 48
+		var skin := ShaderMaterial.new()
+		skin.shader = preload("res://scripts/environment/membrane.gdshader")
+		skin.set_shader_parameter("socket", gy + 7.0 - (top + bottom)*0.5)
+		skin.set_shader_parameter("cuticle", load("res://assets/environment/cuticle.png"))
 		mi.mesh = bm
-		mi.material_override = mats.gate
+		mi.material_override = skin
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		body.add_child(mi)
 		body.position = Vector3(at.x, (top + bottom) * 0.5, at.z)

@@ -218,7 +218,6 @@ func _draw_acid(pt: Dictionary) -> void:
 func _grow_pylons(id: String) -> void:
 	var g: Dictionary = gates[id]
 	var spec: Dictionary = g.spec
-	var top: Vector3 = spec.at + Vector3.UP * 8.0
 	for p in spec.pylons:
 		var py := Pylon.new()
 		py.max_health = PYLON_HP * (1.0 + 0.15 * (int(campaign.tier) - 1))
@@ -234,7 +233,6 @@ func _grow_pylons(id: String) -> void:
 		var from: Vector3 = py.global_position + Vector3.UP * 2.8
 		var gat: Vector3 = spec.at
 		var to := Vector3(gat.x, arena.height_at(gat.x, gat.z) + 7.0, gat.z)
-		to += (from - to).normalized() * 1.0
 		var beam := MeshInstance3D.new()
 		var cm := CylinderMesh.new()
 		cm.top_radius = 0.09
@@ -394,7 +392,10 @@ class Pylon extends StaticBody3D:
 	signal destroyed(p: Node)
 	const Fx = preload("res://scripts/effects.gd")
 	const Snd = preload("res://scripts/sfx.gd")
-	const Sh = preload("res://scripts/shaders.gd")
+	const Brood = preload("res://scripts/environment/brood.gd")
+	# Both gates and the Colossus grow these. Hold the mesh only as long
+	# as there is still a live stalk in the level.
+	static var _shell: WeakRef
 	## Where the bot aims: the bulb, this far up.
 	var size := 2.8
 	## In the "hive_part" group (the bot shoots it) when unshielded.
@@ -426,30 +427,15 @@ class Pylon extends StaticBody3D:
 		cs.shape = sh
 		cs.position.y = 1.8
 		add_child(cs)
-		var skin := Sh.enemy_skin(Color(0.16, 0.08, 0.12), Color(1.0, 0.25, 0.7), 0.6)
 		var stalk := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.28
-		cm.bottom_radius = 0.8
-		cm.height = 2.6
-		cm.radial_segments = 10
-		stalk.mesh = cm
-		stalk.material_override = skin
-		stalk.position.y = 1.3
+		stalk.name = "Stalk"
+		var shell: Mesh = _shell.get_ref() if _shell != null else null
+		if shell == null:
+			shell = Brood.new().pylon()
+			shell.surface_set_material(0, Brood.skin())
+			_shell = weakref(shell)
+		stalk.mesh = shell
 		add_child(stalk)
-		for i in 3:
-			var claw := MeshInstance3D.new()
-			var cc := CylinderMesh.new()
-			cc.top_radius = 0.0
-			cc.bottom_radius = 0.16
-			cc.height = 1.4
-			cc.radial_segments = 5
-			claw.mesh = cc
-			claw.material_override = skin
-			var a := TAU * i / 3.0
-			claw.position = Vector3(cos(a) * 0.45, 3.0, sin(a) * 0.45)
-			claw.rotation = Vector3(sin(a) * 0.5, 0, -cos(a) * 0.5)
-			add_child(claw)
 		_bulb = StandardMaterial3D.new()
 		_bulb.albedo_color = Color(0.5, 0.1, 0.3)
 		_bulb.emission_enabled = true
@@ -460,8 +446,8 @@ class Pylon extends StaticBody3D:
 		var sm := SphereMesh.new()
 		sm.radius = 0.6
 		sm.height = 1.3
-		sm.radial_segments = 14
-		sm.rings = 7
+		sm.radial_segments = 32
+		sm.rings = 16
 		bulb.mesh = sm
 		bulb.material_override = _bulb
 		bulb.position.y = size
@@ -479,14 +465,11 @@ class Pylon extends StaticBody3D:
 		var ss := SphereMesh.new()
 		ss.radius = 1.7
 		ss.height = 4.6
-		ss.radial_segments = 20
-		ss.rings = 10
+		ss.radial_segments = 48
+		ss.rings = 26
 		_shield.mesh = ss
-		var smat := StandardMaterial3D.new()
-		smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		smat.albedo_color = Color(0.5, 0.8, 1.0, 0.18)
-		smat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var smat := ShaderMaterial.new()
+		smat.shader = preload("res://scripts/environment/field.gdshader")
 		_shield.material_override = smat
 		_shield.position.y = 2.0
 		_shield.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

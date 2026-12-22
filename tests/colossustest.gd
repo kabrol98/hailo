@@ -279,6 +279,8 @@ func _knees() -> void:
 	_check("toppling interrupts the next acid shot", b._spit_cd >= 6.0)
 	_check("its shield pylons rise round the chamber", b.pylons_left() == fin.pylon_spots.size() and b.pylons_left() == 3
 		and b.live_pylons().all(func(p): return p.is_in_group("hive_part")))
+	_check("the boss pylons have stalks as well as lit targets", b.live_pylons().all(
+		func(p): return p.has_node("Stalk") and p.get_node("Stalk").mesh != null))
 	var res: String = b.take_damage(500.0, "ballistic", player.global_position, null)
 	_check("shielded, its body shrugs off damage", res == "armour" and str(b.status_text()).contains("pylons"))
 	await _secs(1.0)

@@ -173,3 +173,44 @@ func _barb(p: Vector3, axis: Vector3, out: Vector3, w: float) -> void:
 			row.append([pos, Vector2(u, f*0.63), color])
 		rows.append(row)
 	_sweep(rows)
+
+
+# A pylon's glowing damage target remains a separate mesh. Three ribs
+# twist away from its stalk to cup the target without masking the flash.
+func pylon() -> ArrayMesh:
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rows := []
+	for j in 21:
+		var t := j/20.0
+		var y := t*2.88 - 0.28
+		var w := 0.317 + 0.427*pow(1.0-t, 1.38) + 0.144*smoothstep(0.649, 0.825, t)
+		var row := []
+		for i in 25:
+			var u := i/24.0
+			var a := u*TAU + t*1.284
+			var keel := 0.5+0.5*cos(u*TAU*6)
+			var band := 0.5+0.5*cos(7.0*t*TAU+3.0*keel)
+			var r := w*(0.849+keel*0.231+band*0.131)
+			var pos := Vector3(cos(a)*r,y,sin(a)*r)
+			row.append([pos, Vector2(2*u,t*1.4),Color(0.484+keel*0.34,0,(1.0-keel)*0.495,band*keel*0.722)])
+		rows.append(row)
+	_sweep(rows)
+	for k in 3:
+		rows = []
+		for j in 19:
+			var t := j/18.0
+			var y := 1.49+2.236*t
+			var a := k*TAU/3.0 + 0.72+0.896*t
+			var dir := Vector3(cos(a),0,sin(a))
+			var center := dir*(0.266 + 0.391*smoothstep(0.06,0.519,t) - 0.228*smoothstep(0.724,1.0,t))
+			var w := (0.207+0.06*cos(t*TAU*1.9))*(1.0-0.998*smoothstep(0.317,1.0,t))
+			var row := []
+			for i in 15:
+				var u := i/14.0
+				var x := cos(TAU*u)
+				var offset := w*(dir*x*0.714 + Vector3(-dir.z,0,dir.x)*sin(TAU*u))
+				var pos := center + offset + Vector3.UP*y
+				row.append([pos,Vector2(u,t*1.64),Color(0.615+x*0.268,0,0.213*absf(x),0.17+t*0.678)])
+			rows.append(row)
+		_sweep(rows)
+	return _finish()
