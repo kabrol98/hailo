@@ -6,10 +6,11 @@ uniform sampler2D cuticle : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform vec3 glow : source_color;
 uniform float energy;
 uniform bool pylon;
+uniform float pulse_speed = 2.2;
 varying vec3 pos;
 
 void vertex() {
-	float beat = pow(0.5+0.5*sin(TIME*2.2),3.0);
+	float beat = pow(0.5+0.5*sin(TIME*pulse_speed),3.0);
 	if (!pylon) {
 		VERTEX *= 1.0-0.024*beat*COLOR.g;
 	}
@@ -26,10 +27,10 @@ void fragment() {
 	liquid += texture(lenses,dir.xz*0.53-slide+drift)*weights.y;
 	liquid += texture(lenses,dir.xy*0.53+slide-drift)*weights.z;
 	vec4 rind = texture(cuticle,UV*vec2(3.0,2.0));
-	float beat = pow(0.5+0.5*sin(TIME*2.2),3.0);
+	float beat = pow(0.5+0.5*sin(TIME*pulse_speed),3.0);
 	float edge = 1.0-clamp(dot(NORMAL,VIEW),0.0,1.0);
 	float lobe = smoothstep(0.174,0.712,liquid.b+liquid.a*0.28);
-	float plasma = 0.5+0.5*sin(10.0*dir.x+5.0*dir.y+2.75*sin(dir.y*4.0+dir.z*5.0-TIME)+TIME*1.2+2.68*lobe);
+	float plasma = 0.5+0.5*sin(10.0*dir.x+5.0*dir.y+2.75*sin(dir.y*4.0+dir.z*5.0-TIME)+TIME*(pulse_speed-1.0)+2.68*lobe);
 	float exposed = pylon ? 1.0 : COLOR.g;
 	float vein = pylon ? 0.0 : COLOR.b;
 	vec3 shell = mix(vec3(0.019,0.006,0.023),vec3(0.147,0.064,0.136),rind.b);

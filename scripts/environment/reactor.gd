@@ -9,6 +9,8 @@ static func light(tint: Color, energy: float, pylon_bulb := false) -> ShaderMate
 	mat.set_shader_parameter("glow", tint)
 	mat.set_shader_parameter("energy", energy)
 	mat.set_shader_parameter("pylon", pylon_bulb)
+	# One pulse per organ, including each pylon's former living skin.
+	mat.set_shader_parameter("pulse_speed", randf_range(1.98, 2.42))
 	mat.set_shader_parameter("cuticle", load("res://assets/environment/cuticle.png"))
 	mat.set_shader_parameter("lenses", load("res://assets/environment/froth.png"))
 	return mat

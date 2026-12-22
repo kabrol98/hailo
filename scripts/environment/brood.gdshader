@@ -3,6 +3,7 @@ uniform sampler2D cuticle : repeat_enable, filter_linear_mipmap_anisotropic;
 
 uniform sampler2D lenses : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform vec3 seam_color = vec3(0.86,0.025,0.527);
+uniform vec2 pulse = vec2(1.72, 0.0);
 varying float phase;
 
 void vertex() {
@@ -15,7 +16,7 @@ void fragment() {
 	float film = smoothstep(0.235,0.712,strata.b + (fine.a-0.5)*0.271);
 	float fresnel = pow(1.0 - clamp(dot(NORMAL,VIEW),0.0,1.0),2.3);
 	float exposed = COLOR.g;
-	float beating = 0.5 + 0.5*sin(TIME*1.72 + phase + UV.y*3.15);
+	float beating = 0.5 + 0.5*sin(TIME*pulse.x + pulse.y + phase + UV.y*3.15);
 	vec4 cells = texture(lenses, UV*vec2(1.0,0.686)+vec2(phase*0.233,0.273));
 	float depth = smoothstep(0.217,0.672,cells.b+0.18*cells.a);
 	float ridge = 0.5+0.5*cos(64.124*UV.y+3.136*film+sin(UV.x*25.133));

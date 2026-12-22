@@ -42,6 +42,8 @@ func _capture() -> void:
 		"spawns": _checksum([arena.player_spawn, arena.spawn_points]),
 		"sites": _checksum([arena.occupied, arena.cover_cells, arena.tree_spots]),
 		"rng": str(arena.rng.state),
+		# The shared stream also drives the wave shuffle and squad choices.
+		"next_draws": [randi(), randi(), randi()],
 	}
 	print("LAYOUT ", JSON.stringify(data))
 	main.finish()

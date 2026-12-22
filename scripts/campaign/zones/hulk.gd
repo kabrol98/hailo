@@ -541,6 +541,8 @@ func membrane_gates() -> Array:
 ## Gate bodies (they block movement and the navmesh until membranes.gd opens
 ## them) and their chitin frames.
 func _gates() -> void:
+	# As with the original shared skin, all gates beat at one rate.
+	var gate_pulse := randf_range(1.73, 2.09)
 	for spec in membrane_gates():
 		var at: Vector3 = spec.at
 		var hw: float = spec.half_w
@@ -567,6 +569,7 @@ func _gates() -> void:
 		bm.subdivide_height = 48
 		var skin := ShaderMaterial.new()
 		skin.shader = preload("res://scripts/environment/membrane.gdshader")
+		skin.set_shader_parameter("pulse_speed", gate_pulse)
 		skin.set_shader_parameter("socket", gy + 7.0 - (top + bottom)*0.5)
 		skin.set_shader_parameter("cuticle", load("res://assets/environment/cuticle.png"))
 		mi.mesh = bm

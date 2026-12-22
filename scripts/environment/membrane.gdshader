@@ -3,6 +3,7 @@ shader_type spatial;
 // Everything from here down retracts with the gate's existing tear animation.
 uniform sampler2D cuticle : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float socket;
+uniform float pulse_speed = 1.91;
 varying vec2 tissue;
 
 float strands(vec2 q) {
@@ -33,7 +34,7 @@ void fragment() {
 	float rib = smoothstep(0.702,1.0,vein);
 	float thread = 0.5+0.5*cos(4.616*line*6.0 + 3.773*skin.b);
 	float glow = smoothstep(0.876,1.0,thread)*smoothstep(0.292,0.642,skin.b);
-	float pulse = 0.659+0.234*sin(TIME*1.91-0.951*d);
+	float pulse = 0.659+0.234*sin(TIME*pulse_speed-0.951*d);
 	float spark = 1.0-smoothstep(0.032,0.118,abs(seam-0.24));
 	float shade = 0.446 + 0.842*fine.b + 0.318*skin.b + 0.071*thread;
 	vec3 bone = mix(vec3(0.025,0.002,0.019),vec3(0.173,0.024,0.084),vein);

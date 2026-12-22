@@ -82,8 +82,9 @@ func _make_materials() -> void:
 	for i in 3:
 		var tex := Shaders.leaf_cluster_texture(31 + i, leaf_cols[i][0], leaf_cols[i][1])
 		leaf_mats.append(Shaders.foliage_material(tex, tints[i], 1.0, 0.55))
-	if not plant_pass:
-		frond_mat = Shaders.foliage_material(Shaders.frond_texture(Color(0.12, 0.3, 0.07), Color(0.32, 0.5, 0.14)), Color(1, 1, 1), 1.6, 0.6)
+	# Both frond palettes draw their leaflet colours from the global RNG.
+	# Build them in the same order for every pass, before wave selection.
+	frond_mat = Shaders.foliage_material(Shaders.frond_texture(Color(0.12, 0.3, 0.07), Color(0.32, 0.5, 0.14)), Color(1, 1, 1), 1.6, 0.6)
 	fern_mat = Shaders.foliage_material(Shaders.frond_texture(Color(0.08, 0.24, 0.06), Color(0.24, 0.42, 0.1)), Color(1, 1, 1), 0.7, 0.5)
 
 

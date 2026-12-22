@@ -266,7 +266,12 @@ func _make_materials() -> void:
 	mats["corrode"] = _alien(mats.corrode_base, 0.2, 0.9, 0.25, 0.5)
 	mats["chitin"] = _alien(mats.chitin_base, 0.55, 1.2, 0.3, 0.9)
 	mats["rock"] = mats.chitin
+	# The four former skin materials each drew a pulse from the global RNG.
+	# Keep those draws here so seeded wave and squad choices stay in sync.
 	mats["brood"] = Brood.skin()
+	var rate := randf_range(1.55, 1.89)
+	var offset := randf_range(-0.65, 0.65)
+	mats.brood.set_shader_parameter("pulse", Vector2(rate, offset))
 	var brood_parts := Brood.new()
 	m_rib = brood_parts.rib()
 	var splinter := Splinter.new()
@@ -278,6 +283,7 @@ func _make_materials() -> void:
 	var line := ShaderMaterial.new()
 	line.shader = preload("res://scripts/environment/conduit.gdshader")
 	line.set_shader_parameter("skin", load("res://assets/environment/cuticle.png"))
+	line.set_shader_parameter("pulse_speed", randf_range(1.82, 2.18))
 	mats["conduit"] = line
 	mats["core"] = Reactor.light(THORN, 4.5)
 	var spore := ShaderMaterial.new()
