@@ -157,7 +157,9 @@ func _zone_atmosphere() -> void:
 
 
 func setup() -> void:
-	transmission.simulate = DisplayServer.get_name() == "headless"
+	# Stills pause the tree mid-transmission (e.g. --sandstorm). Match
+	# Soundscape's silent capture path and retain the normal subtitle timer.
+	transmission.simulate = DisplayServer.get_name() == "headless" or OS.get_cmdline_user_args().has("--views")
 	add_child(transmission)
 	zone = main.Zones.current
 	tier = int(main.Zones.info().tier)
