@@ -339,14 +339,14 @@ func _spall() -> void:
 			var erosion := smoothstep(0.596,0.854,slab + 0.29 * (sand - 0.5))
 			height[k] = 0.43 * sand + slab * 1.4 + 0.18 * rng.randf() - erosion * 1.67
 			tone[k] = 0.273 + sand * 0.16 + slab * 0.176 - 0.24 * erosion
-	for i in 12:
+	for i in 7:
 		var p := Vector2(rng.randf() * N, rng.randf() * N)
 		var axis := Vector2.from_angle(rng.randf() * TAU)
-		_fracture(p, axis, rng.randf_range(141,833), rng.randf_range(1.54,3.41), 2)
+		_fracture(p, axis, rng.randf_range(141, 727), rng.randf_range(0.916, 1.97), 1)
 	for k in tone.size():
 		var d := mask[k]
-		tone[k] = lerpf(tone[k], 0.042, smoothstep(0.005, 0.21, d))
-		height[k] -= 2.237 * d
+		tone[k] = lerpf(tone[k], 0.18, smoothstep(0.028, 0.26, d))
+		height[k] -= 0.893 * d
 
 
 func _bake(key: String) -> void:

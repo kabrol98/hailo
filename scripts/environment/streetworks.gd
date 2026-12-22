@@ -69,3 +69,53 @@ static func paint() -> ShaderMaterial:
 	mat.set_shader_parameter("binder", load("res://assets/environment/binder.png"))
 	mat.set_shader_parameter("cracks", load("res://assets/environment/spall.png"))
 	return mat
+
+
+static func paving(kind: String) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://scripts/environment/paving.gdshader")
+	mat.set_shader_parameter("binder", load("res://assets/environment/binder.png"))
+	mat.set_shader_parameter("spall", load("res://assets/environment/spall.png"))
+	mat.set_shader_parameter("curb", kind == "curb")
+	mat.set_shader_parameter("plaza", kind == "plaza")
+	if kind != "curb" and Shaders.use_hd:
+		var maps := Shaders.hd_maps("herringbone_pavement" if kind == "plaza" else "concrete_pavement")
+		mat.set_shader_parameter("scanned", true)
+		mat.set_shader_parameter("base_tex", maps[0])
+		mat.set_shader_parameter("normal_tex", maps[1])
+		mat.set_shader_parameter("orm_tex", maps[2])
+	return mat
+
+
+func drains(arena: Node) -> void:
+	var grate := preload("res://scripts/environment/drain.gd").new().build()
+	grate.resource_name = "Curb inlet"
+	var drains_xf: Array = []
+	for segment: Array in arena.open_segments():
+		var start: Vector2 = segment[0]
+		var line := start.direction_to(segment[1])
+		for side: float in [-1,1]:
+			var inward := line.orthogonal() * side
+			var normal := Vector3(inward.x, 0, inward.y)
+			# Each inlet needs an existing curb, a level base and no
+			# destructible floor or road marking in the way.
+			for at: float in [14.0, 29.75]:
+				var p: Vector2 = start + line * at + inward * (arena.ROAD - 0.233)
+				if arena._on_weak(p, 0.9) or absf(arena.height_at(p.x, p.y)) > 0.016:
+					continue
+				# The visual slab has a vertical curb, while its heightmap
+				# slopes over the first metre. Check the slab itself.
+				var wall := p + inward * 0.31
+				var supported := false
+				for slab: Array in arena.slabs:
+					var rect: Rect2 = slab[0]
+					if rect.has_point(wall - line * 0.54) and rect.has_point(wall + line * 0.54) and not rect.has_point(p):
+						supported = true
+						break
+				if not supported:
+					continue
+				var xf := Transform3D(Basis(Vector3.UP.cross(normal), Vector3.UP, normal), Vector3(p.x, 0, p.y))
+				drains_xf.append(xf)
+				Drift.stamp(field, p, 0.831, 0.57)
+	if not drains_xf.is_empty():
+		arena._multimesh(grate, null, drains_xf, [], false, 2)

@@ -123,8 +123,6 @@ func _make_hd_materials() -> void:
 	var c := cover_color
 	mats["concrete"] = Shaders.hd_structure_material("concrete_wall_004", 0.33, Color(1.2, 1.19, 1.15), 0.3, 1.0, 0.0, 0.3, 1.0, c)
 	mats["stone"] = Shaders.hd_structure_material("concrete_wall_004", 0.4, Color(1.35, 1.3, 1.2), 0.2, 1.0, 0.0, 0.2, 1.0, c)
-	mats["sidewalk"] = Shaders.hd_structure_material("concrete_pavement", 0.55, Color(1.0, 1.0, 0.98), 0.15, 1.0, 0.0, 0.25, 1.0, c)
-	mats["plaza"] = Shaders.hd_structure_material("herringbone_pavement", 0.5, Color(1.05, 1.0, 0.95), 0.15, 1.0, 0.0, 0.2, 1.0, c)
 	mats["brick"] = Shaders.hd_structure_material("brick_wall_001", 0.33, Color(0.9, 0.82, 0.78), 0.15, 1.0, 0.0, 0.55, 1.0, c)
 	mats["brick_dark"] = Shaders.hd_structure_material("brick_wall_001", 0.36, Color(0.55, 0.5, 0.48), 0.15, 1.0, 0.0, 0.5, 1.0, c)
 	mats["plaster_a"] = Shaders.hd_structure_material("painted_plaster_wall", 0.45, Color(0.88, 0.84, 0.76), 0.15, 1.0, 0.0, 0.6, 1.0, c)
@@ -144,8 +142,6 @@ func _make_procedural_materials() -> void:
 	var c := cover_color
 	mats["concrete"] = Shaders.structure_material(Color(0.5, 0.5, 0.48), Color(0.64, 0.64, 0.6), 0.3, 0.12, 0.88, 0.0, 0.05, 3.0, c)
 	mats["stone"] = Shaders.structure_material(Color(0.58, 0.56, 0.52), Color(0.72, 0.7, 0.66), 0.2, 0.2, 0.9, 0.0, 0.05, 3.0, c)
-	mats["sidewalk"] = Shaders.structure_material(Color(0.46, 0.46, 0.44), Color(0.6, 0.6, 0.57), 0.15, 0.25, 0.9, 0.0, 0.08, 3.0, c)
-	mats["plaza"] = Shaders.structure_material(Color(0.42, 0.38, 0.34), Color(0.6, 0.55, 0.5), 0.15, 0.4, 0.9, 0.0, 0.12, 5.0, c)
 	mats["brick"] = Shaders.structure_material(Color(0.32, 0.17, 0.13), Color(0.46, 0.27, 0.21), 0.15, 0.4, 0.9, 0.0, 0.1, 5.0, c)
 	mats["brick_dark"] = Shaders.structure_material(Color(0.2, 0.13, 0.11), Color(0.32, 0.22, 0.19), 0.15, 0.4, 0.9, 0.0, 0.1, 5.0, c)
 	mats["plaster_a"] = Shaders.structure_material(Color(0.56, 0.53, 0.47), Color(0.68, 0.65, 0.58), 0.15, 0.2, 0.9, 0.0, 0.05, 2.0, c)
@@ -190,6 +186,8 @@ func _make_materials() -> void:
 	_std("blue_band", Color(0.04, 0.09, 0.28), 0.5, 0.2)
 	_std("hydrant", Color(0.55, 0.06, 0.04), 0.5, 0.3)
 	mats["paint"] = Streetworks.paint()
+	for kind in ["sidewalk", "plaza", "curb"]:
+		mats[kind] = Streetworks.paving(kind)
 	var fabric := _std("fabric", Color(1, 1, 1), 0.95)
 	fabric.vertex_color_use_as_albedo = true
 	fabric.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -399,7 +397,12 @@ func _raw_height(x: float, z: float) -> Array:
 
 
 ## The paved slabs over the raised ground, with a concrete curb on each edge.
+func _on_weak(_p: Vector2, _margin: float) -> bool:
+	return false  # Only the Meridian campaign has collapsible floors.
+
+
 func _pavements() -> void:
+	roads.drains(self)
 	for sl in slabs:
 		var r: Rect2 = sl[0]
 		if r.size.x < 0.5 or r.size.y < 0.5:
@@ -411,7 +414,7 @@ func _pavements() -> void:
 				[Vector2(cw, r.size.y), Vector2(r.position.x + cw * 0.5, ctr.y)], [Vector2(cw, r.size.y), Vector2(r.end.x - cw * 0.5, ctr.y)]]:
 			var sz: Vector2 = e[0]
 			var p: Vector2 = e[1]
-			_batch(m_box, mats.concrete, _bxf(Vector3(sz.x, PAVE + 0.02, sz.y), Vector3(p.x, (PAVE + 0.02) * 0.5, p.y)), Color(1, 1, 1), false)
+			_batch(m_box, mats.curb, _bxf(Vector3(sz.x, PAVE + 0.02, sz.y), Vector3(p.x, (PAVE + 0.02) * 0.5, p.y)), Color(1, 1, 1), false)
 
 
 ## Lane dashes, crossings and stop lines (worn paint).
