@@ -9,7 +9,7 @@ const PIXELS_PER_M := 4
 
 # Soft contact at a placed object. Red is contact, leaving the other
 # channels free for surface markings. Clip at the terrain boundary.
-static func stamp(site: Image, pos: Vector2, radius: float, weight := 1.0) -> void:
+static func stamp(site: Image, pos: Vector2, radius: float, weight := 1.0, channel := 0) -> void:
 	var center := pos * PIXELS_PER_M + Vector2.ONE * (site.get_width() - 1) * 0.5
 	var r := radius * PIXELS_PER_M
 	for y in range(maxi(0, floori(center.y - r)), mini(site.get_height(), ceili(center.y + r))):
@@ -17,7 +17,7 @@ static func stamp(site: Image, pos: Vector2, radius: float, weight := 1.0) -> vo
 			var d := Vector2(x, y).distance_to(center) / r
 			var a := 1.0 - smoothstep(0.23, 1.0, d)
 			var pixel := site.get_pixel(x, y)
-			pixel.r = maxf(pixel.r, a * weight)
+			pixel[channel] = maxf(pixel[channel], a * weight)
 			site.set_pixel(x, y, pixel)
 
 

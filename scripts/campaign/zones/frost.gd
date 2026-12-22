@@ -324,7 +324,6 @@ func _heaters() -> void:
 		_snowcat(p, float(w[1]), true)
 		var y := height_at(p.x, p.z)
 		_wreck_fire(Vector3(p.x, y + 2.2, p.z))
-		_deco_mesh(m_cyl, mats.scorch, Vector3(p.x, y + 0.03, p.z), Vector3(3.2, 0.02, 2.6), Vector3(0, float(w[1]), 0), null, false)
 		heat.append([p, 9.0])
 
 

@@ -77,7 +77,7 @@ func _terrain_material() -> Material:
 	mat.set_shader_parameter("brine", load("res://assets/environment/brine.png"))
 	snow_cover = mat
 	var size := grid_half * 2 * Drift.PIXELS_PER_M
-	scour_mask = Image.create(size, size, false, Image.FORMAT_R8)
+	scour_mask = Image.create(size, size, false, Image.FORMAT_RG8)
 	# Use actual snowcat routes, leaving the footpaths and the level's
 	# gameplay masks alone. Linear distance keeps tread pitch through bends.
 	var track := _track_segments()
@@ -107,7 +107,7 @@ func _terrain_material() -> Material:
 
 func _kit_flush() -> void:
 	# Finish the contact field only after both layouts have placed all
-	# the cover. Upload a single red channel and release the CPU copy.
+	# the cover. Red is compacted snow, green is melt under burnt vehicles.
 	for p: Vector2 in tree_spots:
 		Drift.stamp(scour_mask, p, 1.47)
 		Drift.stamp(scour_mask, p + Vector2(0.48, 0.29), 2.17, 0.33)
@@ -179,7 +179,6 @@ func _make_materials() -> void:
 	shell.set_shader_parameter("powder", load("res://assets/environment/snow.png"))
 	mats["radome"] = shell
 	_std("dish", Color(0.82, 0.83, 0.85), 0.35, 0.5).cull_mode = BaseMaterial3D.CULL_DISABLED
-	_std("tread", Color(0.05, 0.05, 0.055), 0.9)
 	_std("glass", Color(0.08, 0.1, 0.12), 0.08, 0.3)
 	_std("snowcap", Color(0.8, 0.84, 0.9), 0.85)
 	var flag := _std("flag", Color(0.85, 0.18, 0.08), 0.8)
@@ -526,6 +525,10 @@ func _snowcat(pos: Vector3, yaw: float, wrecked: bool, roll := 0.0) -> void:
 	for k in range(-2, 3):
 		var foot := root.transform * Vector3(0, 0, k)
 		Drift.stamp(scour_mask, Vector2(foot.x, foot.z), 2.36, 0.94)
+		if wrecked and roll == 0.0:
+			var center := Vector2(foot.x, foot.z)
+			Drift.stamp(scour_mask, center, 3.84-0.19*absf(k), 1.0, 1)
+			Drift.stamp(scour_mask, center+Vector2(2.17, 1.11), 3.32, 0.42, 1)
 	# burnt out: the cab and cargo box blackened, the paint scorched
 	var cab_mat: Material = mats.metal_dark if wrecked else mats.orange
 	_box(Vector3(2.4, 1.0, 5.0), Vector3(0, 1.2, 0), mats.orange, Vector3.ZERO, false, root)
@@ -536,7 +539,6 @@ func _snowcat(pos: Vector3, yaw: float, wrecked: bool, roll := 0.0) -> void:
 	_box(Vector3(3.2, 0.9, 0.15), Vector3(0, 0.6, 3.2), mats.metal_dark if wrecked else mats.orange, Vector3(-0.35, 0, 0), false, root)
 	for s in [-1.0, 1.0]:
 		_rod(root.transform * Vector3(s * 1.1, 0.9, 2.5), root.transform * Vector3(s * 0.9, 0.7, 3.1), 0.06, mats.metal_dark)
-		_box(Vector3(0.75, 0.85, 5.6), Vector3(s * 1.15, 0.45, 0), mats.tread, Vector3.ZERO, false, root)
 		_box(Vector3(0.05, 0.55, 1.5), Vector3(s * 1.16, 2.45, 1.2), mats.glass, Vector3.ZERO, false, root)
 	if not wrecked:
 		_box(Vector3(1.4, 0.15, 0.25), Vector3(0, 2.98, 1.6), mats.metal_dark, Vector3.ZERO, false, root)
@@ -698,7 +700,6 @@ func _depot(c := DEPOT) -> void:
 	var w := c + Vector3(-6.5, 0, -4.5)
 	_snowcat(w, 0.6, true)
 	_wreck_fire(Vector3(w.x, height_at(w.x, w.z) + 2.2, w.z))
-	_deco_mesh(m_cyl, mats.scorch, Vector3(w.x, height_at(w.x, w.z) + 0.03, w.z), Vector3(3.2, 0.02, 2.6), Vector3(0, 0.6, 0), null, false)
 	_snowcat(c + Vector3(-1.0, 0, 9.5), 1.9, true, 1.4)
 	# drums and fuel crates
 	for p in [c + Vector3(1.5, 0, 0.5), c + Vector3(-1.0, 0, -8.0)]:

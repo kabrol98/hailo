@@ -133,11 +133,51 @@ func _porch(parent: Node, front: float) -> void:
 		_plate(Vector3(x * 0.851, 3.308, 2.818), Vector3(0.814, 0.043, 0.014), WARM)
 
 
-## Parked vehicles face +Z. Use the escort's road wheels and track pitch
-## but leave the heater payload on the moving convoy alone.
+# Wrap the track shoes around the two end wheels. Keep the contact patch
+# level and use the 4.4 cleats per metre stamped along the convoy road.
+func _track(side: float) -> void:
+	frame = Transform3D(Basis(Vector3.UP, side*PI/2), Vector3.RIGHT*side*0.771)
+	var tread := Color("202428")
+	_plate(Vector3(0, 0.452, 0), Vector3(5.386, 0.779, 0.75), tread, 0.273, 0, true)
+	for sign_x: float in [-1, 1]:
+		var y := 0.453+sign_x*0.397
+		for i in 20:
+			var x := (i-9.5)/4.4
+			_plate(Vector3(x, y, -0.004), Vector3(0.194, 0.111, 0.778), tread, 0, 0, true)
+			_plate(Vector3(x, y + 0.055*sign_x, -0.007), Vector3(0.07, 0.041, 0.784), STEEL, 0, 0, true)
+		for i in 6:
+			var a := (i-2.5)*PI/6
+			var p := Vector3(sign_x*(2.277+0.411*cos(a)), 0.452 + sin(a)*0.411, -0.004)
+			var angle := sign_x*a
+			_plate(p, Vector3(0.159, 0.219, 0.778), tread, 0.019, angle, true)
+			var outward := Vector3(sign_x*cos(a), sin(a), 0)
+			_plate(p + outward*0.089, Vector3(0.041, 0.076, 0.782), STEEL, 0, angle, true)
+
+
+func _equipment_door(wrecked: bool) -> void:
+	frame = Transform3D(Basis(Vector3.UP, PI), Vector3.FORWARD*2.4)
+	_plate(Vector3(0, 2.382, 0), Vector3(2.254, 1.324, 0.071), STEEL, 0.137)
+	_plate(Vector3(0, 2.382, 0.071), Vector3(2.102, 1.19, 0.04), SEAL, 0.122)
+	for s: float in [-1, 1]:
+		var x := s*0.499
+		_plate(Vector3(x, 2.382, 0.111), Vector3(0.966, 1.034, 0.029), STEEL if wrecked else SNOW, 0.088)
+		_plate(Vector3(x, 2.493, 0.14), Vector3(0.771, 0.602, 0.021), SEAL, 0.037)
+		for i in 4:
+			_plate(Vector3(x, 2.312+i*0.117, 0.161), Vector3(0.706, 0.066, 0.04), EDGE)
+		_plate(Vector3(x*0.64, 2.039, 0.14), Vector3(0.294, 0.111, 0.039), SEAL, 0.026)
+		_plate(Vector3(s*0.914, 1.421, 0.104), Vector3(0.416, 0.184, 0.053), STEEL, 0.023)
+		_plate(Vector3(s*0.914, 1.421, 0.157), Vector3(0.309, 0.094, 0.026), RUST if wrecked else WARM, 0.023)
+	_plate(Vector3(0, 0.981, 0.086), Vector3(2.517, 0.229, 0.168), STEEL, 0.064, 0, true)
+	for k in 5:
+		_plate(Vector3((k-2)*0.32, 0.981, 0.254), Vector3(0.119, 0.176, 0.014), FLASH, 0, -0.43)
+
+
+## Parked vehicles face +Z. The moving heater convoy has its own cargo.
 func snowcat(parent: Node3D, wrecked: bool) -> void:
 	var enamel := STEEL if wrecked else ORANGE
+	_equipment_door(wrecked)
 	for side in [-1, 1]:
+		_track(side)
 		_running_gear(side)
 		frame.origin.x = side * 1.153
 		_plate(Vector3(-1.2 * side, 1.946, -0.01), Vector3(1.83, 0.346, 0.076), enamel, 0.059)

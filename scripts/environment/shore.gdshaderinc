@@ -30,11 +30,21 @@ void shore(vec2 d, vec4 drift, vec4 crystals, float weight, inout vec3 base, ino
 // stone and pressure ridges. Sample in metres on both sides of the bank.
 void scour(vec2 p, vec2 d, vec4 drift, inout vec3 base, inout float rough) {
 	vec2 uv = (p + d * 0.27) / site_width + 0.5;
-	float depth = texture(site_mask,uv).r;
+	vec2 contact = texture(site_mask,uv).rg;
+	float depth = contact.r;
 	float upwind = texture(site_mask,uv + WIND * 0.29 / site_width).r;
 	float rim = max(0.0,upwind - depth);
 	float compact = clamp(depth * (1.18 + drift.b - 0.5),0.0,1.0);
 	base *= mix(vec3(1.0),vec3(0.263,0.41,0.56),compact);
 	base += vec3(0.414,0.451,0.501) * rim * (0.21 + 0.76 * drift.a);
 	rough = mix(rough,0.49 + 0.19 * drift.a,compact * 0.78);
+	// Charcoal settles into slush below the engine and disperses downwind.
+	// Keep a patchy rim of refrozen melt around the blackened snow.
+	float melt = smoothstep(0.027,0.689,contact.g*(1.04+0.54*d.y));
+	float soot = smoothstep(0.18,0.85,contact.g*(0.842+0.526*drift.b+0.49*d.x));
+	float band = melt*(1.0-soot);
+	vec3 coal = mix(vec3(0.014,0.015,0.017),vec3(0.073,0.054,0.042),drift.b);
+	base = mix(base,base*vec3(0.371,0.542,0.661),band);
+	base = mix(base,coal,soot);
+	rough = mix(mix(rough,0.142,band),0.34+0.424*drift.b,soot);
 }
