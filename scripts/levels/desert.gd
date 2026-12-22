@@ -69,11 +69,15 @@ func _terrain_material() -> Material:
 
 
 func _kit_flush() -> void:
+	# Keep the shadow caster bounds local, including in wave maps.
+	var previous_chunk := chunk_size
+	chunk_size = 32.0
 	canyon.contacts(self, scrubland)
 	canyon.build(self)
 	canyon = null
 	scrubland.build(self)
 	scrubland = null
+	chunk_size = previous_chunk
 	super()
 
 
