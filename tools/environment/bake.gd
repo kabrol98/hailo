@@ -147,14 +147,14 @@ func _sand() -> void:
 			var c := flint.get_pixel(x, y).r - 0.5
 			var dust := rng.randf() - 0.5
 			var u := float(x) / N
-			var v := (y + 64.0 * a + 11.0 * b + 2.4 * c) / N
-			var primary := TAU * (v * 15.0 + 0.33 * sin(TAU * u))
-			var secondary := TAU * (v * 19.0 - u * 2.0 + b * 0.48)
+			var v := (y + 31.0 * a + 4.4 * b + 0.68 * c) / N
+			var primary := TAU * (v * 15.0 + 0.26 * sin(TAU * u))
+			var secondary := TAU * (v * 19.0 - u * 2.0 + b * 0.17)
 			var r := sin(primary - 0.62 * sin(primary + 0.81))
 			var t := sin(secondary - 0.58 * sin(secondary + 0.75))
-			var ripple := lerpf(r, t, smoothstep(-0.19, 0.25, a + b * 0.35))
+			var ripple := lerpf(r, t, smoothstep(-0.19, 0.25, a + b * 0.13))
 			var lee := smoothstep(-0.09, 0.13, b * 0.14 + a * 0.38 - ripple * 0.22)
-			height[k] = ripple * 2.86 + a * 4.3 + b * 0.7 + c * 0.34 + dust * 0.31
+			height[k] = ripple * 2.33 + a * 4.3 + b * 0.7 + c * 0.34 + dust * 0.31
 			tone[k] = 0.50 + ripple * 0.07 + b * 0.039 + dust * 0.1 - lee * 0.09
 			mask[k] = lee * (0.5 + c * 0.44) + 0.1 + dust * 0.2
 

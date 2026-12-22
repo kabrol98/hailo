@@ -401,6 +401,7 @@ uniform sampler2D mask_tex : filter_linear, repeat_enable;
 uniform float grass_tile = 0.36;
 uniform float dirt_tile = 0.42;
 uniform float mud_tile = 0.33;
+uniform float mud_drift = 1.0;
 uniform float rock_tile = 0.25;
 uniform vec3 grass_tint : source_color = vec3(0.75, 0.91, 0.63);
 uniform float grass_saturation = 1.08;
@@ -444,7 +445,7 @@ void fragment() {
 	// Skip unpainted layers. Compute gradients before the branches so the
 	// mip choice is continuous across trail and pool edges.
 	vec2 du = p * dirt_tile + drift.yx;
-	vec2 mu = p * mud_tile + drift;
+	vec2 mu = p * mud_tile + drift * mud_drift;
 	vec2 dx = dFdx(du), dy = dFdy(du);
 	vec2 mx = dFdx(mu), my = dFdy(mu);
 	float dirt = max(smoothstep(0.6, 0.75, macro) * macro_dirt, COLOR.r);

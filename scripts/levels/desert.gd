@@ -5,11 +5,14 @@ extends "res://scripts/arena.gd"
 ## half-buried in a dune to the south-west and a dry riverbed along the north.
 ## The Thorn come in through eight canyon mouths.
 
+const Canyon = preload("res://scripts/environment/canyon.gd")
+var canyon: Canyon
+
 ## Ground layers: sand, trodden trails, the cracked riverbed, cliff rock.
 const DESERT_GROUND := {
 	"hd_layers": {"grass": "sandy_gravel_02", "dirt": "rocky_trail_02", "mud": "mud_cracked_dry_03", "rock": "cliff_side"},
 	"hd_params": {"grass_tint": Color(1.0, 0.97, 0.92), "grass_saturation": 1.0, "wet_amount": 0.0,
-		"grass_tile": 0.3, "dirt_tile": 0.36, "mud_tile": 0.2, "rock_tile": 0.09},
+		"grass_tile": 0.3, "dirt_tile": 0.36, "mud_tile": 0.39, "mud_drift": 0.18, "rock_tile": 0.11},
 	"proc_colors": {"grass": [Color(0.55, 0.42, 0.27), Color(0.76, 0.62, 0.42)],
 		"dirt": [Color(0.38, 0.29, 0.2), Color(0.54, 0.43, 0.3)],
 		"mud": [Color(0.5, 0.4, 0.28), Color(0.7, 0.58, 0.42)]},
@@ -61,6 +64,12 @@ func _terrain_material() -> Material:
 	return mat
 
 
+func _kit_flush() -> void:
+	canyon.build(self)
+	canyon = null
+	super()
+
+
 # ---------------------------------------------------------------- materials
 
 func _make_hd_materials() -> void:
@@ -87,6 +96,7 @@ func _make_procedural_materials() -> void:
 
 
 func _make_materials() -> void:
+	canyon = Canyon.new()
 	m_cone = CylinderMesh.new()
 	m_cone.top_radius = 0.0
 	m_cone.bottom_radius = 1.0
@@ -421,10 +431,10 @@ func _rocks() -> void:
 		body.add_child(cs)
 		body.position = Vector3(p.x, height_at(p.x, p.y) + s * 0.2, p.y)
 		nav_region.add_child(body)
-		if use_kit:
-			_kit_add("Rock_Medium_%d" % rng.randi_range(1, 3), Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * s * 0.75), body.position - Vector3.UP * s * 0.3), "rock")
-		else:
-			_deco_mesh(m_rock, mats.rock, Vector3.ZERO, Vector3(s * 1.2, s * 0.8, s), Vector3(rng.randf() * 0.3, rng.randf() * TAU, 0), body)
+		# The kit used a random model and yaw, the fallback a pitch and yaw.
+		# Keep those draws so the next site and all subsequent cover match.
+		var form := rng.randi_range(1, 3) - 1 if use_kit else mini(2, int(rng.randf() * 3))
+		canyon.boulder(self, body.position, s, rng.randf() * TAU, form)
 		_occupy(p, Vector2(s, s))
 	# scree along the foot of the cliffs
 	for i in int(160 * half / HALF):
@@ -467,9 +477,8 @@ func _hoodoos() -> void:
 		body.position = Vector3(p.x, gy, p.y)
 		nav_region.add_child(body)
 		var w := rng.randf_range(1.6, 2.1)
-		_deco_mesh(m_rock, mats.rock, Vector3(0, hgt * 0.35, 0), Vector3(w, hgt * 0.45, w * 0.9), Vector3(0, rng.randf() * TAU, 0), body)
-		_deco_mesh(m_rock, mats.rock, Vector3(0.2, hgt * 0.8, 0), Vector3(w * 0.75, hgt * 0.25, w * 0.7), Vector3(0.1, rng.randf() * TAU, 0), body)
-		_deco_mesh(m_rock, mats.rock, Vector3(0.0, hgt, 0.1), Vector3(w * 1.15, 0.5, w), Vector3(0, rng.randf() * TAU, 0.08), body)
+		var strike := Vector3(rng.randf(), rng.randf(), rng.randf()) * TAU
+		canyon.stack(self, body.position, hgt, w, strike)
 		_occupy(p, Vector2(2.2, 2.2))
 
 
