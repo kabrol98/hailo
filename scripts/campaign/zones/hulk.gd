@@ -337,12 +337,7 @@ func _zone_hull() -> void:
 			var foot: Vector3 = mouth + side * s * 7.0
 			_batch(m_box, mats.hull, _beam_xf(foot + Vector3.DOWN, foot + Vector3.UP * 14.0, out, 2.6, 2.4))
 		_batch(m_box, mats.hull, _beam_xf(mouth - side * 8.0 + Vector3.UP * 11.0, mouth + side * 8.0 + Vector3.UP * 11.5, out, 2.0, 2.6))
-		var ring := MeshInstance3D.new()
-		ring.mesh = m_aperture
-		ring.material_override = mats.brood
-		ring.transform = Transform3D(Basis(side, out, Vector3.UP).scaled_local(Vector3(1.0, 1.4, 1.15)), mouth + Vector3.UP * 3.4 - out * 0.6)
-		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		deco.add_child(ring)
+		_rupture(mouth, side, out)
 
 
 ## Point on a great rib across the zone at z, angle th (0 = west wall top,

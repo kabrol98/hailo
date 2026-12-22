@@ -560,6 +560,15 @@ func _rib_point(x: float, th: float, inset: float) -> Vector3:
 	return Vector3(x, WALL_TOP - 1.0 + (RIB_B - inset) * sin(th), (RIB_A - inset) * cos(th))
 
 
+func _rupture(mouth: Vector3, side: Vector3, out: Vector3) -> void:
+	var ring := MeshInstance3D.new()
+	ring.mesh = m_aperture
+	ring.material_override = mats.brood
+	ring.transform = Transform3D(Basis(side, out, Vector3.UP).scaled_local(Vector3(1.0, 1.4, 1.15)), mouth + Vector3.UP * 3.4 - out * 0.6)
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	deco.add_child(ring)
+
+
 ## Eight ruptured corridors where the Thorn come in: a torn hull frame, a
 ## glowing membrane ring and Thorn spikes pushing up through the deck.
 func _entries() -> void:
@@ -579,18 +588,13 @@ func _entries() -> void:
 			_batch(m_box, mats.corrode, _beam_xf(foot - side * s * 1.0 + Vector3.UP * 2.0, foot - side * s * 2.2 + Vector3.UP * 8.0, out, 0.8, 0.5))
 		_batch(m_box, mats.hull, _beam_xf(mouth - side * 8.0 + Vector3.UP * 10.0, mouth + side * 8.0 + Vector3.UP * 10.5, out, 2.0, 2.6))
 		_batch(m_box, mats.hull, Transform3D(fb.scaled_local(Vector3(15.0, 1.2, 16.0)), mouth + out * 8.0 + Vector3.UP * 11.0))
-		# torn plates hanging off the lintel
+		# Place the torn metal on the lintel, clear of the opening.
 		for k in 3:
-			var hp: Vector3 = mouth + side * rng.randf_range(-5.5, 5.5) + Vector3.UP * rng.randf_range(7.4, 8.6) - out * 0.4
+			var hp: Vector3 = mouth + side * rng.randf_range(-5.5, 5.5) + Vector3.UP * rng.randf_range(11.68, 12.32) - out * 0.4
 			var b := fb.rotated(out, rng.randf_range(-0.5, 0.5)).rotated(side, rng.randf_range(-0.3, 0.2))
 			_batch(m_box, mats.corrode, Transform3D(b.scaled_local(Vector3(rng.randf_range(1.2, 2.4), rng.randf_range(2.0, 4.0), 0.15)), hp))
 		# membrane ring: the wound the Thorn push through
-		var ring := MeshInstance3D.new()
-		ring.mesh = m_aperture
-		ring.material_override = mats.brood
-		ring.transform = Transform3D(Basis(side, out, Vector3.UP).scaled_local(Vector3(1.0, 1.4, 1.15)), mouth + Vector3.UP * 3.4 - out * 0.6)
-		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		deco.add_child(ring)
+		_rupture(mouth, side, out)
 		# Thorn spikes either side (as in the desert's canyon mouths)
 		for s in [-1.0, 1.0]:
 			var base: Vector3 = p + side * 4.0 * s + out * 1.5

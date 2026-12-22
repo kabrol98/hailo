@@ -322,7 +322,50 @@ func aperture() -> ArrayMesh:
 			row.append([p, Vector2(u*3.0, t*18.0), col])
 		rows.append(row)
 	_sweep(rows, true)
+	# Successive armoured folds overlap the remains of the lintel.
+	# Their peaks face the room. Keep the luminous inside uninterrupted.
+	for j in 21:
+		_collar(j)
 	return _finish()
+
+
+func _collar(index: int) -> void:
+	var pitch := (PI + 1.64) / 21.0
+	var center := -0.82 + (index + 0.5)*pitch + 0.025*sin(index*1.51)
+	var crest := 0.85 + 0.176*cos(index*2.24) + 0.147*sin(index*1.42)
+	var turn := 1.0 if index < 10 else -1.0
+	# The cross section broadens into two thin flanges. A narrow,
+	# bleached ridge extends to the hook at the end of each plate.
+	var profile := [Vector3(0,0.116,0.08), Vector3(0.118,0.789,0.46),
+		Vector3(0.22,1.019,0.689), Vector3(0.358,1.122,0.724),
+		Vector3(0.52,1.121,0.657), Vector3(0.63,1.213,0.597),
+		Vector3(0.753,0.804,0.51), Vector3(0.874,0.436,0.321),
+		Vector3(0.972,0.178,0.107), Vector3(1,0.025,0.023)]
+	var rows := []
+	for v: Vector3 in profile:
+		var t := v.x
+		var row := []
+		var r := 5.144 + t*(1.64+2.036*crest)
+		var deflect := 0.21*t*turn*(0.64+0.46*crest)
+		if index == 10:
+			deflect *= 0.134
+		for i in 17:
+			var u := i / 16.0
+			var a := TAU*u
+			var x := cos(a)
+			var y := sin(a)
+			var face := maxf(0,-y)
+			var lip := smoothstep(0.81, 0.99, absf(x))
+			var ridge := pow(face,10.0)
+			var angle := center+deflect + x*v.y*0.154
+			var axis := Vector3(cos(angle),0,sin(angle))
+			var depth := -0.34 - sin(2.421*t)*0.613 + v.z*(y-0.574*ridge+0.229*lip)
+			var p := axis*r + Vector3.UP*depth
+			var wear := (0.24*face + 0.556*ridge + 0.412*lip + 0.52*t*t) * smoothstep(0.1,0.82,t)
+			var col := Color(0.539+0.36*face+0.091*t, 0.494*lip, 0.174*lip+0.038*ridge, wear)
+			row.append([p, Vector2(u*2, t*1.83), col])
+		rows.append(row)
+	_sweep(rows)
 
 
 # Growths on the floor. Overlapping knuckles of old armour enclose a
@@ -336,9 +379,11 @@ func nodule(young: bool) -> ArrayMesh:
 		Vector3(0.92, 0.44, 0.217), Vector3(0.848, 0.057, 0.84), Vector3(0.8, 0.002, 1)
 	]
 	if not young:
+		profile[0] = Vector3(-1.19, 0.074, 0)
+		profile[1] = Vector3(-0.62, 0.88, 0.013)
 		profile[3] = Vector3(0.235, 1.011, 0.53)
-		profile.insert(4, Vector3(0.258, 0.863, 0))
-		profile.insert(5, Vector3(0.372, 0.936, 0.068))
+		profile.insert(4, Vector3(0.289, 0.827, 0))
+		profile.insert(5, Vector3(0.372, 0.883, 0.068))
 		profile.insert(8, Vector3(0.971, 0.319, 0.81))
 		profile.insert(9, Vector3(0.928, 0.216, 0.15))
 	var rows := []
@@ -351,10 +396,13 @@ func nodule(young: bool) -> ArrayMesh:
 			var rib := 0.5 + 0.5*cos(5*TAU*u)
 			var r := level.y*(0.908 + 0.117*rib + 0.044*sin(a*3.0))
 			var h := level.x + (0.071*sin(a*3.0)+rib*0.114)*level.y
+			if not young:
+				h += level.y*(0.118*sin(a*2.0+0.37)+0.092*cos(5*a))
+				r *= 0.938 + 0.118*rib + 0.055*sin(3*a)
 			var p := Vector3(cos(a)*r + 0.131*level.x, h, sin(a)*r)
 			var tender := smoothstep(0.59, 0.96, level.z)
-			var light := level.z*(0.161+rib*0.12) if not young else level.z*0.66
-			var col := Color(0.514+rib*0.231+level.z*0.263, 0.7 if young else tender, light, 0 if young else level.z)
+			var light := level.z*(0.082+rib*0.13) if not young else level.z*0.66
+			var col := Color(0.514+rib*0.231+level.z*0.263, 0.7 if young else tender, light, 0 if young else level.z*1.34)
 			row.append([p, Vector2(u*(1.0 if young else 3.0), j*0.167), col])
 		rows.append(row)
 	_sweep(rows)
