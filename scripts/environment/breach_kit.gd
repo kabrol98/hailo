@@ -106,7 +106,7 @@ func utilities(parent: Node) -> void:
 			_plate(Vector3(1.561,0,-0.004),Vector3(0.141,0.529,0.021),RUST)
 			_plate(Vector3(-1.551,0,-0.004),Vector3(0.131,0.529,0.021),PALE)
 		for side: float in [-1,1]:
-			frame = Transform3D(Basis(Vector3.UP,PI if side<0 else 0),pos+Vector3.BACK*side*2.0)
+			frame = Transform3D(Basis(Vector3.UP,PI if side < 0 else 0.0),pos+Vector3.BACK*side*2.0)
 			_plate(Vector3.ZERO,Vector3(1.748,1.748,0.061),STEEL,0.516)
 			_plate(Vector3(0,0,0.061),Vector3(1.601,1.601,0.063),SEAL,0.481)
 			_plate(Vector3(0,0,0.124),Vector3(1.442,1.442,0.044),PALE,0.448)

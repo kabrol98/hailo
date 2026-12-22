@@ -1069,6 +1069,7 @@ func _fallen_ribs(ribs: Array = FALLEN_RIBS) -> void:
 func _shard(pos: Vector3, size: Vector3, rot: Vector3, index: int) -> void:
 	var body := _box(size, pos, mats.brood, rot)
 	var plate: MeshInstance3D = body.get_child(1)
+	plate.scale = size / Splinter.SIZE
 	plate.mesh = m_splinters[index % m_splinters.size()]
 
 

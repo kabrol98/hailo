@@ -18,7 +18,7 @@ static func skin() -> ShaderMaterial:
 # along the two actual curves to keep light moving smoothly over a hooked tip.
 # Both index buffers share the same vertices. Retain the end sections and
 # seam at every distance, especially on open-ended tubes and small claws.
-var offset := 0
+var section_start := 0
 var faces := PackedInt32Array()
 var distant := PackedInt32Array()
 
@@ -42,7 +42,7 @@ func _sweep(rows: Array, closed := false, keep_profile := false) -> void:
 	# Keep the emissive groove on the aperture. Along its circumference
 	# we can halve the count, just as along the longer spines.
 	_indices(distant, n, last, 1 if closed or keep_profile else 2, 2 if last > 14 else 1)
-	offset += (n+1) * (last+1)
+	section_start += (n+1) * (last+1)
 
 
 func _indices(out: PackedInt32Array, n: int, last: int, across: int, along: int) -> void:
@@ -50,7 +50,7 @@ func _indices(out: PackedInt32Array, n: int, last: int, across: int, along: int)
 	for j in range(0, last, along):
 		var delta := mini(along, last - j) * stride
 		for i in range(0, n, across):
-			var a := offset + j * stride + i
+			var a := section_start + j * stride + i
 			var b := a + mini(across, n - i)
 			out.append(a)
 			out.append(b)
@@ -66,7 +66,7 @@ func _finish(kind: String) -> ArrayMesh:
 	var arrays := st.commit_to_arrays()
 	arrays[Mesh.ARRAY_INDEX] = faces
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {0.061: distant})
-	offset = 0
+	section_start = 0
 	faces = PackedInt32Array()
 	distant = PackedInt32Array()
 	return mesh
@@ -424,16 +424,16 @@ func nodule(young: bool) -> ArrayMesh:
 		for i in sides + 1:
 			var u := float(i) / sides
 			var a := TAU*u + level.x*0.313
-			var rib := 0.5 + 0.5*cos(5*TAU*u)
-			var r := level.y*(0.908 + 0.117*rib + 0.044*sin(a*3.0))
-			var h := level.x + (0.071*sin(a*3.0)+rib*0.114)*level.y
+			var flute := 0.5 + 0.5*cos(5*TAU*u)
+			var r := level.y*(0.908 + 0.117*flute + 0.044*sin(a*3.0))
+			var h := level.x + (0.071*sin(a*3.0)+flute*0.114)*level.y
 			if not young:
 				h += level.y*(0.118*sin(a*2.0+0.37)+0.092*cos(5*a))
-				r *= 0.938 + 0.118*rib + 0.055*sin(3*a)
+				r *= 0.938 + 0.118*flute + 0.055*sin(3*a)
 			var p := Vector3(cos(a)*r + 0.131*level.x, h, sin(a)*r)
 			var tender := smoothstep(0.59, 0.96, level.z)
-			var light := level.z*(0.082+rib*0.13) if not young else level.z*0.66
-			var col := Color(0.514+rib*0.231+level.z*0.263, 0.7 if young else tender, light, 0 if young else level.z*1.34)
+			var light := level.z*(0.082+flute*0.13) if not young else level.z*0.66
+			var col := Color(0.514+flute*0.231+level.z*0.263, 0.7 if young else tender, light, 0.0 if young else level.z*1.34)
 			row.append([p, Vector2(u*(1.0 if young else 3.0), j*0.167), col])
 		rows.append(row)
 	_sweep(rows)

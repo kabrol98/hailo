@@ -94,7 +94,7 @@ func arcade(parent: Node, center: Vector3, clearance: float, wrecks: Array) -> v
 			frame = Transform3D(rot * Basis(Vector3.RIGHT,-PI/2),rubble)
 	for s: float in [-1,1]:
 		var front := center + Vector3.BACK * s * 14.0
-		frame = Transform3D(Basis(Vector3.UP,0 if s > 0 else PI),front)
+		frame = Transform3D(Basis(Vector3.UP,0.0 if s > 0 else PI),front)
 		_marquee(parent,clearance)
 		frame = Transform3D(Basis(Vector3.UP,-PI/2*s),center + Vector3.RIGHT * s * 6.0)
 		_gallery()
