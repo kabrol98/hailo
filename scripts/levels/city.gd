@@ -7,6 +7,7 @@ extends "res://scripts/arena.gd"
 ## north-east of the precinct has collapsed into the street. The Thorn come in
 ## along the eight streets that run out of the district.
 
+const MotorPool = preload("res://scripts/environment/motor_pool.gd")
 const Streetworks = preload("res://scripts/environment/streetworks.gd")
 
 ## Ground layers: asphalt streets, rubble around craters and collapses, the
@@ -57,7 +58,10 @@ var m_quad: QuadMesh
 var thorn: ShaderMaterial
 var facade_mats: Array = []
 var fires_left := 3
-var paints: Array = []
+var fleet := {}
+var wheel: ArrayMesh
+var paints := [Color("a53624"), Color("dcd8c7"), Color("23436e"), Color("555e64"),
+	Color("dba20c"), Color("29262a"), Color("446451")]
 
 
 func _init() -> void:
@@ -166,20 +170,13 @@ func _make_materials() -> void:
 	super()
 	var c := cover_color
 	facade_mats = [mats.brick, mats.brick, mats.brick_dark, mats.plaster_a, mats.plaster_b, mats.plaster_c, mats.plaster_d, mats.concrete]
-	# car paint: procedural noise reads as dusty, faded paint
-	for pc in [[Color(0.42, 0.06, 0.05), Color(0.55, 0.1, 0.08)], [Color(0.7, 0.7, 0.68), Color(0.82, 0.82, 0.8)],
-			[Color(0.06, 0.1, 0.2), Color(0.1, 0.16, 0.3)], [Color(0.24, 0.25, 0.26), Color(0.36, 0.37, 0.38)],
-			[Color(0.75, 0.55, 0.06), Color(0.88, 0.68, 0.1)], [Color(0.05, 0.05, 0.05), Color(0.12, 0.12, 0.12)],
-			[Color(0.15, 0.25, 0.18), Color(0.22, 0.34, 0.25)]]:
-		paints.append(Shaders.structure_material(pc[0], pc[1], 0.35, 0.3, 0.45, 0.4, 0.05, 1.0, c))
-	mats["police"] = Shaders.structure_material(Color(0.78, 0.8, 0.82), Color(0.88, 0.9, 0.92), 0.3, 0.3, 0.45, 0.4, 0.05, 1.0, c)
-	mats["bus"] = Shaders.structure_material(Color(0.62, 0.42, 0.08), Color(0.78, 0.55, 0.12), 0.3, 0.3, 0.5, 0.3, 0.05, 1.0, c)
+	mats["auto"] = MotorPool.coating()
+	wheel = MotorPool.new().wheel()
 	mats["burnt"] = Shaders.structure_material(Color(0.05, 0.045, 0.04), Color(0.2, 0.13, 0.09), 0.2, 0.6, 0.95, 0.2, 0.15, 6.0, c)
 	mats["yellow"] = Shaders.structure_material(Color(0.7, 0.5, 0.05), Color(0.85, 0.65, 0.1), 0.2, 0.3, 0.55, 0.4, 0.06, 2.0, c)
 	_std("glass", Color(0.09, 0.15, 0.18), 0.12, 0.5)
 	mats["window"] = Shaders.windows()
 	_std("hole", Color(0.015, 0.015, 0.015), 1.0)
-	_std("tyre", Color(0.04, 0.04, 0.04), 0.9)
 	_std("pole", Color(0.13, 0.14, 0.14), 0.5, 0.6)
 	_std("leaf_city", Color(0.17, 0.25, 0.09), 0.95)
 	_std("netting", Color(0.16, 0.3, 0.22), 0.95).cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -238,7 +235,7 @@ func _flush_batches() -> void:
 	for key in batches:
 		var b: Dictionary = batches[key]
 		var first := deco.get_child_count()
-		var colored: bool = b.mat == mats.lit or (b.mat is StandardMaterial3D and (b.mat as StandardMaterial3D).vertex_color_use_as_albedo)
+		var colored: bool = b.mat == mats.lit or b.mat == mats.auto or (b.mat is StandardMaterial3D and (b.mat as StandardMaterial3D).vertex_color_use_as_albedo)
 		_multimesh(b.mesh, b.mat, b.xf, b.col if colored else [], b.shadows)
 		if b.group != "":
 			for i in range(first, deco.get_child_count()):
@@ -914,8 +911,8 @@ func _window_bars(p: Vector3, n: Vector3) -> void:
 
 ## The precinct yard: patrol cars, concrete barriers and crates.
 func _yard(z1: float) -> void:
-	_car(Vector3(-7.5, 0, z1 + 9.0), 1.3, mats.police, "police")
-	_car(Vector3(12.0, 0, 4.0), -0.15, mats.police, "police")
+	_car(Vector3(-7.5, 0, z1 + 9.0), 1.3, Color("eae9df"), "police")
+	_car(Vector3(12.0, 0, 4.0), -0.15, Color("eae9df"), "police")
 	_car(Vector3(-12.3, 0, -13.0), PI / 2, paints[3], "car")
 	_jersey(Vector3(-15, 0, 15.0), Vector3(-6, 0, 15.5))
 	_jersey(Vector3(5, 0, 15.5), Vector3(14, 0, 15.0))
@@ -946,51 +943,32 @@ func _jersey(a: Vector3, b: Vector3) -> void:
 
 ## An abandoned car. kind: "car", "police", "taxi"; "burnt" leaves a charred
 ## shell; `roll` turns it onto its side or roof.
-func _car(pos: Vector3, yaw: float, paint: Material, kind := "car", roll := 0.0) -> void:
+func _car(pos: Vector3, yaw: float, paint: Color, kind := "car", roll := 0.0) -> void:
 	pos.y = height_at(pos.x, pos.z)
 	var burnt := kind == "burnt"
-	var body_mat: Material = mats.burnt if burnt else paint
 	var lift := 0.7
 	if absf(roll) > 0.1:
 		lift = 0.95 if absf(roll) < 2.0 else 1.15
-	var body := _box(Vector3(1.85, 0.75, 4.4), pos + Vector3.UP * lift, body_mat, Vector3(0, yaw, roll))
-	var cab := _box(Vector3(1.6, 0.6, 2.2), Vector3(0, 0.67, -0.25), body_mat, Vector3.ZERO, true, body)
+	var body := _box(Vector3(1.85, 0.75, 4.4), pos + Vector3.UP * lift, mats.metal_dark, Vector3(0, yaw, roll))
+	var cab := _box(Vector3(1.6, 0.6, 2.2), Vector3(0, 0.67, -0.25), mats.metal_dark, Vector3.ZERO, true, body)
+	body.get_child(1).visible = false
 	cab.get_child(1).visible = false
 	var xf := body.transform
+	if absf(roll) >= 2.0:
+		# Keep the collider. The rolled roof has a camber and sits
+		# slightly below the top of the original axis-aligned boxes.
+		xf.origin.y -= lift - 1.033
 	roads.vehicle(xf, burnt)
-	var gm: Material = mats.hole if burnt else mats.glass
-	# Raked glass and roof pillars follow the rolled body, including wrecks.
-	_batch(m_box, gm, xf * _bxf(Vector3(1.62, 0.53, 1.65), Vector3(0, 0.64, -0.35)), Color.WHITE, false)
-	_batch(m_box, body_mat, xf * _bxf(Vector3(1.66, 0.09, 1.7), Vector3(0, 0.95, -0.35)))
-	for side in [-1.0, 1.0]:
-		var angle: float = side * -0.6
-		var rake := Basis(Vector3.RIGHT, angle)
-		var glass := Vector3(0, 0.64, -0.35+side*0.99)
-		_batch(m_box, gm, xf * Transform3D(rake.scaled_local(Vector3(1.61,0.68,0.045)), glass), Color.WHITE, false)
-		for edge in [-1, 1]:
-			_batch(m_box, body_mat, xf * Transform3D(rake.scaled_local(Vector3(0.072,0.68,0.08)),
-				glass + Vector3.RIGHT*edge*0.797))
-		_batch(m_box, mats.tyre, xf * _bxf(Vector3(1.88,0.16,0.15), Vector3(0,-0.22,side*2.18)))
-		_batch(m_box, body_mat, xf * _bxf(Vector3(0.065,0.55,0.095), Vector3(side*0.81,0.64,-0.34)))
-		_batch(m_box, mats.metal_dark, xf * _bxf(Vector3(0.18,0.1,0.12), Vector3(side*0.95,0.5,0.56)))
-		_batch(m_box, mats.metal_dark, xf * _bxf(Vector3(0.04,0.036,0.21), Vector3(side*0.94,0.23,-0.5)))
-	_batch(m_box, mats.tyre, xf * _bxf(Vector3(0.82,0.33,0.03),Vector3(0,0.06,2.21)))
-	for j in 4:
-		_batch(m_box, mats.metal_dark, xf * _bxf(Vector3(0.75,0.035,0.04),Vector3(0,-0.06+j*0.075,2.23)))
+	if not fleet.has(kind):
+		fleet[kind] = MotorPool.new().build(kind)
+	_batch(fleet[kind], mats.auto, xf, paint)
 	for wz in [1.35, -1.35]:
-		for s in [-1.0, 1.0]:
+		for s: float in [-1, 1]:
 			if burnt and rng.randf() < 0.4:
 				continue
-			_batch(m_cyl, mats.tyre, xf * Transform3D(Basis(Vector3.BACK, PI / 2) * Basis.from_scale(Vector3(0.36, 0.24, 0.36)), Vector3(s * 0.86, -0.3, wz)))
-			_batch(m_cyl, mats.metal, xf * Transform3D(Basis(Vector3.BACK, PI/2).scaled_local(Vector3(0.22,0.05,0.22)), Vector3(s*0.98,-0.3,wz)), Color.WHITE, false)
-	if not burnt:
-		for s in [-1.0, 1.0]:
-			_batch(m_box, mats.lamp, xf * _bxf(Vector3(0.35, 0.12, 0.04), Vector3(s * 0.62, 0.1, 2.2)), Color(1, 1, 1), false)
-			_batch(m_box, mats.red, xf * _bxf(Vector3(0.3, 0.12, 0.04), Vector3(s * 0.65, 0.12, -2.2)), Color(1, 1, 1), false)
+			var rim := Transform3D(Basis(Vector3.UP, PI if s < 0 else 0.0), Vector3(s * 0.834, -0.3, wz))
+			_batch(wheel, mats.auto, xf * rim)
 	if kind == "police":
-		_batch(m_box, mats.blue_band, xf * _bxf(Vector3(1.88, 0.22, 2.0), Vector3(0, 0.05, 0.1)), Color(1, 1, 1), false)
-		_batch(m_box, mats.red, xf * _bxf(Vector3(0.5, 0.12, 0.25), Vector3(-0.32, 1.06, -0.3)), Color(1, 1, 1), false)
-		_batch(m_box, mats.blue, xf * _bxf(Vector3(0.5, 0.12, 0.25), Vector3(0.32, 1.06, -0.3)), Color(1, 1, 1), false)
 		var l := OmniLight3D.new()
 		l.light_color = Color(0.4, 0.5, 1.0)
 		l.light_energy = 0.8
@@ -999,33 +977,32 @@ func _car(pos: Vector3, yaw: float, paint: Material, kind := "car", roll := 0.0)
 		l.add_to_group("lamp")
 		l.set_meta("base_energy", 0.8)
 		deco.add_child(l)
-	elif kind == "taxi":
-		_batch(m_box, mats.sign, xf * _bxf(Vector3(0.7, 0.22, 0.28), Vector3(0, 1.1, -0.3)), Color(0.9, 0.85, 0.6))
 	_occupy(Vector2(pos.x, pos.z), Vector2(2.6, 2.6))
 
 
 ## City bus slewed across a junction.
 func _bus(pos: Vector3, yaw: float) -> void:
 	pos.y = height_at(pos.x, pos.z)
-	var body := _box(Vector3(2.55, 2.7, 11.5), pos + Vector3.UP * 1.75, mats.bus, Vector3(0, yaw, 0))
+	var body := _box(Vector3(2.55, 2.7, 11.5), pos + Vector3.UP * 1.75, mats.metal_dark, Vector3(0, yaw, 0))
+	body.get_child(1).visible = false
 	var xf := body.transform
-	for s in [-1.0, 1.0]:
-		_batch(m_box, mats.glass, xf * _bxf(Vector3(0.04, 1.0, 9.6), Vector3(s * 1.285, 0.45, -0.4)), Color(1, 1, 1), false)
-		for k in 7:
-			_batch(m_box, mats.metal_dark, xf * _bxf(Vector3(0.06, 1.0, 0.12), Vector3(s * 1.3, 0.45, -5.0 + k * 1.55)), Color(1, 1, 1), false)
-		for wz in [3.8, -3.6]:
-			_batch(m_cyl, mats.tyre, xf * Transform3D(Basis(Vector3.BACK, PI / 2) * Basis.from_scale(Vector3(0.5, 0.3, 0.5)), Vector3(s * 1.15, -1.3, wz)))
-	_batch(m_box, mats.glass, xf * _bxf(Vector3(2.3, 1.3, 0.04), Vector3(0, 0.35, 5.77)), Color(1, 1, 1), false)
-	_batch(m_box, mats.hole, xf * _bxf(Vector3(1.6, 0.3, 0.04), Vector3(0, 1.1, 5.78)), Color(1, 1, 1), false)
-	var dest := Label3D.new()
-	dest.text = "42  MERIDIAN"
-	dest.font_size = 48
-	dest.pixel_size = 0.0037
-	dest.outline_size = 0
-	dest.modulate = Color(2.0, 1.2, 0.3)
-	dest.position = xf * Vector3(0, 1.1, 5.81)
-	dest.rotation.y = yaw
-	deco.add_child(dest)
+	for section: float in [-3.84,0.0,3.84]:
+		roads.vehicle(xf.translated_local(Vector3(0,0,section)),false)
+	_batch(MotorPool.new().bus(), mats.auto, xf, Color("d38f23"))
+	for s: float in [-1,1]:
+		for wz: float in [3.8,-3.6]:
+			var rim := Basis(Vector3.UP, PI if s < 0 else 0.0).scaled_local(Vector3(1.58,1.24,1.24))
+			_batch(wheel, mats.auto, xf * Transform3D(rim, Vector3(s*1.173,-1.258,wz)))
+	for end: float in [-1,1]:
+		var dest := Label3D.new()
+		dest.text = "42  MERIDIAN"
+		dest.font_size = 48
+		dest.pixel_size = 0.0037
+		dest.outline_size = 0
+		dest.modulate = Color(2.0, 1.2, 0.3)
+		dest.position = xf * Vector3(0, 1.1, end * 5.814)
+		dest.rotation.y = yaw + (PI if end < 0 else 0.0)
+		deco.add_child(dest)
 	_occupy(Vector2(pos.x, pos.z), Vector2(6, 6))
 
 

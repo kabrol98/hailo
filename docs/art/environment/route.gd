@@ -112,7 +112,7 @@ func _run() -> void:
 			await _walk(Vector2(0, 5.6), Vector2(-2.1, 3.3), 0.74)
 			await _look(Vector2(0, 2.6), 32, 2.34)
 		"arcade":
-			_start(Vector2(39.4, -62.3), Vector2(44, -74.1))
+			_start(Vector2(43.1, -63.96), Vector2(44, -74.1))
 			await _roll()
 			await _walk(Vector2(42, -67.7), Vector2(44, -73), 0.74)
 			await _look(Vector2(44, -74), 30, 3.77)

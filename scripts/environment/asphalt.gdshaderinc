@@ -42,7 +42,7 @@ void ground_finish(vec3 world, vec3 geom, vec2 paint, vec2 layers, inout vec3 ba
 	float soot = smoothstep(0.017,0.97,map.r * (1.035 + wear.y * 0.54));
 	base = mix(base,max(top,vec3(0.004)),paved);
 	base = mix(base,black,soot * (1.0-lawn) * 0.93);
-	float smoothness = max(wet,0.47 * wheelway);
+	float smoothness = max(wet,0.47 * wheelway) * (1.0 - soot * 0.81);
 	vec2 bumps = (stone.rg-0.5) * (0.48 + chip * 0.23) + (fissure.rg-0.5) * (0.428 - 0.25 * patch);
 	bumps += relief.xy * (0.42 - patch * 0.185);
 	relief.xy = mix(relief.xy,bumps * (1.0 - wet * 0.88),paved);
