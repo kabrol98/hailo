@@ -1,12 +1,15 @@
 extends SceneTree
-## Offline film driver. Only the initial pose and opponent spawn are staged.
-## Walk the real capsule. Fire the player's gun against the live AI.
+## Offline film driver. Walk the real capsule and fire the player's gun.
+## The seal study holds the guards still to isolate the gate. The membrane
+## take uses the same inputs with the guards active.
 const Factory = preload("res://scripts/enemy_factory.gd")
 const Drops = preload("res://scripts/weapon_pickup.gd")
 var main: Node
 var player: CharacterBody3D
 var take := "trail"
 var tick := 0
+var frames: Array[Transform3D] = []
+var fields := PackedFloat32Array()
 
 
 func _initialize() -> void:
@@ -141,6 +144,13 @@ func _run() -> void:
 			await _walk(Vector2(-125.72,113.27), Vector2(-130.76,115.47), 0.63)
 			await _look(Vector2(-123.5,120.6), 68, 4.86)
 			await _walk(Vector2(-125.6,118.13), Vector2(-126,125.7), 0.72)
+		"clutch":
+			_start(Vector2(-125.65,113.31), Vector2(-130.76,115.47))
+			await _roll()
+			await _look(Vector2(-123.5,120.6), 45, 4.86)
+			await _walk(Vector2(-125.6,118.13), Vector2(-126,125.7), 0.712)
+			await _walk(Vector2(-124.8,123.83), Vector2(-122.74,125.3), 0.77)
+			await _look(Vector2(-121.22,118.83), 48, 2.57)
 		"heart":
 			_start(Vector2(-10.73,-121.02),Vector2(-1.7,-142.08))
 			await _roll()
@@ -149,7 +159,10 @@ func _run() -> void:
 			await _look(Vector2(0.0,-150),75,8.39)
 			await _walk(Vector2(-0.2,-138.12),Vector2(4.2,-149),0.72)
 			await _look(Vector2(0.0,-150),49,5.82)
-		"membrane":
+		"membrane", "seal":
+			if take == "seal":
+				print("CONTROL guards paused during gate study")
+				_hold_guards()
 			_start(Vector2(-124.78,34.48), Vector2(-125.2,61.6))
 			await _roll()
 			await _breach()
@@ -162,6 +175,7 @@ func _run() -> void:
 			quit(1)
 			return
 	print("END TICK ", tick, " at ", player.global_position)
+	print("CAMERA ", tick, " ", var_to_bytes([frames, fields]).hex_encode().sha256_text())
 	print("ROUTE DONE ", take)
 	main.finish()
 
@@ -186,10 +200,20 @@ func _roll() -> void:
 
 
 func _advance() -> void:
+	if take == "seal":
+		_hold_guards()
 	tick += 1
 	await physics_frame
+	frames.append(player.camera.global_transform)
+	fields.append(player.camera.fov)
 	if tick % 30 == 0:
 		print("ROUTE ", tick, " ", player.global_position, " ", player.rotation.y, " ", player.head.rotation.x)
+
+
+func _hold_guards() -> void:
+	# Reinforcements can enter the zone after recording starts.
+	for enemy in get_nodes_in_group("enemy"):
+		enemy.process_mode = Node.PROCESS_MODE_DISABLED
 
 
 func _face(at: Vector3, response: float) -> void:
