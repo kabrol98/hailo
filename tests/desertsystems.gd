@@ -91,9 +91,12 @@ func _run() -> void:
 	camp.director.disable()
 	main.start_game()
 	player.godmode = true
-	for m in arena.nav_maps:
-		while NavigationServer3D.map_get_iteration_id(m.map) == 0:
-			await get_tree().physics_frame
+	# The first iteration can be an empty map while the mesa is syncing.
+	# Use the campaign's check for actual geometry on both maps.
+	if await _until(func(): return camp.events._routes_ready(), 10.0) < 0.0:
+		_check("both navigation maps have usable geometry", false)
+		main.test_finished(fails)
+		return
 	await _secs(1.0)
 	hz = camp.hazards
 	apex = camp.by_id.get("desert.apex.spire")
@@ -102,6 +105,7 @@ func _run() -> void:
 		main.test_finished(fails)
 		return
 	_garrison()
+	_pylon_routes()
 	await _sandstorm()
 	await _reveal()
 	await _sabotage_reset()
@@ -112,6 +116,20 @@ func _run() -> void:
 	_capstone()
 	print("DESERTSYSTEMS DONE: %d failure(s)" % fails)
 	main.test_finished(fails)
+
+
+## A trooper knocked onto a pylon base must be able to leave it. Testing
+## the approach alone misses the disconnected patch on top of the slab.
+func _pylon_routes() -> void:
+	var posts: Array = arena.pylons()
+	var approach: Vector3 = arena.pois().apex
+	for m in arena.nav_maps:
+		var goal := NavigationServer3D.map_get_closest_point(m.map, approach)
+		for i in posts.size():
+			var top: Vector3 = posts[i] + Vector3.UP * (arena.MESA_H + 0.75)
+			var path := NavigationServer3D.map_get_path(m.map, top, goal, true)
+			_check("r %.2f can leave pylon %d for the mesa" % [m.mesh.agent_radius, i],
+				not path.is_empty() and path[-1].distance_to(goal) < 0.5)
 
 
 ## Probe the actual guards without advancing a frame or touching a save.
@@ -148,6 +166,7 @@ func _sandstorm() -> void:
 	_check("the desert has sandstorms", not hz.storm_spec.is_empty())
 	_check("no storm at the start", not hz.storm and hz.storm_k == 0.0 and hz.storm_text() == "")
 	var base_fog: float = at.env.fog_density
+	var sky := Vector2(at.env.fog_sky_affect, at.env.volumetric_fog_sky_affect)
 	hz.start_storm()
 	_check("a storm lasts 3-5 minutes", hz.storm_left >= 180.0 and hz.storm_left <= 300.0, "%.0f s" % hz.storm_left)
 	_check("the HUD shows it", hz.storm_text().begins_with("SANDSTORM"), hz.storm_text())
@@ -156,6 +175,7 @@ func _sandstorm() -> void:
 	_check("it ramps in over 20 s", hz.storm_k >= 1.0)
 	_check("the fog thickens", at.env.fog_density > base_fog * 3.0, "%.4f -> %.4f" % [base_fog, at.env.fog_density])
 	_check("the sun dims", at.sun.light_energy < float(at._cur.sun_energy) * 0.7)
+	_check("dust covers the sky", at.env.fog_sky_affect > sky.x and at.env.volumetric_fog_sky_affect > sky.y)
 	# a lancer 40 m out, in the open by the landing pad
 	var pp: Vector3 = player.global_position
 	var e := _lancer(pp + Vector3(40.0, 0, 0))
@@ -191,6 +211,8 @@ func _sandstorm() -> void:
 		e.queue_free()
 	var want: float = float(at._cur.fog_density) * (0.45 if at.vol_fog_on else 1.0)
 	_check("the fog is put back", absf(at.env.fog_density - want) < 1e-5, "%.5f vs %.5f" % [at.env.fog_density, want])
+	_check("the dust clears from the sky", sky.is_equal_approx(Vector2(at.env.fog_sky_affect, at.env.volumetric_fog_sky_affect))
+		and at.env.volumetric_fog_emission.is_equal_approx(at._cur.vfog_emission))
 	# the timer: by day only, and only with time to finish before dusk
 	var n0: int = hz.storms
 	camp.clock.set_time(0.7)

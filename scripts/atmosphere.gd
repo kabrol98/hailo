@@ -104,10 +104,10 @@ func _ready() -> void:
 	sun.light_angular_distance = 0.5
 	add_child(sun)
 	pollen = _motes(Color(1.6, 1.5, 1.1, 0.5), 160, 0.03, 9.0, Vector3(0.15, 0.05, 0.1))
-	fireflies = _motes(Color(2.8, 3.2, 0.9, 1.0), 120, 0.045, 6.0, Vector3(0.0, 0.0, 0.0))
+	fireflies = _motes(Color(2.8, 3.2, 0.9, 1.0), 120, 0.045, 6.0, Vector3.ZERO, true)
 
 
-func _motes(col: Color, amount: int, size: float, life: float, drift: Vector3) -> CPUParticles3D:
+func _motes(col: Color, amount: int, size: float, life: float, drift: Vector3, luminous := false) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.amount = amount
 	p.lifetime = life
@@ -122,15 +122,11 @@ func _motes(col: Color, amount: int, size: float, life: float, drift: Vector3) -
 	p.gravity = drift
 	p.damping_min = 0.0
 	p.damping_max = 0.2
-	var m := SphereMesh.new()
-	m.radius = size
-	m.height = size * 2.0
-	m.radial_segments = 6
-	m.rings = 3
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.vertex_color_use_as_albedo = true
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var m := QuadMesh.new()
+	m.size = Vector2.ONE * size * (3.7 if luminous else 2.6)
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://scripts/environment/motes.gdshader")
+	mat.set_shader_parameter("luminous", luminous)
 	m.material = mat
 	p.mesh = m
 	p.color_ramp = _mote_ramp(col)

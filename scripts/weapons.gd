@@ -150,6 +150,11 @@ const RACK := ["breacher", "marksman", "arc_caster", "carbine", "sidearm"]
 const ENEMY_WEAPON := {"stalker": "spitter", "trooper": "repeater", "bulwark": "spore_launcher", "lancer": "lance"}
 
 
+## The pickup and the hardware behind it share the same centreline.
+static func rack_x(index: int) -> float:
+	return (index - (RACK.size() - 1) * 0.5) * 1.55
+
+
 ## A fresh state. `fill` (0..1) sets how loaded it is: magazine weapons get a
 ## full mag and that fraction of their starting reserve, battery weapons that
 ## much charge.

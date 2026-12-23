@@ -2,6 +2,16 @@ extends "res://scripts/arena.gd"
 ## Level: Jungle Outpost. The original Verdant Hold map: a bunker courtyard with
 ## two watchtowers, temple ruins, a crashed craft and a creek, ringed by jungle.
 
+const RainKit = preload("res://scripts/environment/rain_kit.gd")
+const Floodplain = preload("res://scripts/environment/floodplain.gd")
+const Sedge = preload("res://scripts/environment/sedge.gd")
+const Kestrel = preload("res://scripts/environment/kestrel.gd")
+var site: Floodplain
+# Isolation for matched visual QA. The game normally builds all three passes.
+var _control := OS.get_cmdline_user_args().has("--jungle-pass=control")
+var ground_pass := not _control and not OS.get_cmdline_user_args().has("--jungle-pass=plants")
+var plant_pass := not _control and not OS.get_cmdline_user_args().has("--jungle-pass=ground")
+var outpost_pass := ground_pass and plant_pass and not OS.get_cmdline_user_args().has("--jungle-pass=both")
 var creek_pts: Array = []
 var canopies: Array = []
 var leaf_mats: Array = []
@@ -28,16 +38,53 @@ func _layout() -> void:
 	_ferns()
 
 
+func _terrain_material() -> Material:
+	return site.terrain() if ground_pass else super()
+
+
+func _kit_add(model: String, xf: Transform3D, cat: String) -> void:
+	if plant_pass and site.collect(model, xf, cat):
+		return
+	super(model, xf, cat)
+
+
+func _trail_segments() -> Array:
+	var segments: Array = []
+	for sp: Vector3 in spawn_points:
+		segments.append([Vector2(sp.x, sp.z), Vector2(0, 6)])
+	return segments
+
+
+func _kit_flush() -> void:
+	var trails_xz := _trail_segments()
+	if ground_pass:
+		site.contacts(self, trails_xz)
+	if plant_pass:
+		batch_cell = maxf(chunk_size, 40.0)
+		site.plant(self, trails_xz)
+	super()
+	batch_cell = 0.0
+	site = null  # release the temporary placement arrays
+
+
 func _make_materials() -> void:
+	site = Floodplain.new()
 	for i in 3:
 		canopies.append(Shaders.canopy_mesh(100 + i, 14))
 	super()
+	if outpost_pass:
+		fuel_finish = RainKit.fuel_shell()
+	if plant_pass:
+		grass_clumping = 1.0
+		mats["sedge"] = Sedge.material()
 	var leaf_cols := [[Color(0.1, 0.27, 0.06), Color(0.3, 0.5, 0.12)], [Color(0.13, 0.3, 0.05), Color(0.38, 0.52, 0.12)],
 		[Color(0.06, 0.2, 0.07), Color(0.2, 0.4, 0.14)]]
 	var tints := [Color(1, 1, 1), Color(1.05, 1.0, 0.85), Color(0.85, 0.95, 0.9)]
 	for i in 3:
 		var tex := Shaders.leaf_cluster_texture(31 + i, leaf_cols[i][0], leaf_cols[i][1])
 		leaf_mats.append(Shaders.foliage_material(tex, tints[i], 1.0, 0.55))
+	# Both frond palettes draw their leaflet colours from the global RNG.
+	# Build them in the same order for every pass, before wave selection.
 	frond_mat = Shaders.foliage_material(Shaders.frond_texture(Color(0.12, 0.3, 0.07), Color(0.32, 0.5, 0.14)), Color(1, 1, 1), 1.6, 0.6)
 	fern_mat = Shaders.foliage_material(Shaders.frond_texture(Color(0.08, 0.24, 0.06), Color(0.24, 0.42, 0.1)), Color(1, 1, 1), 0.7, 0.5)
 
@@ -121,16 +168,24 @@ func _bunker() -> void:
 		"roof_overhang": 0.0, "parapet_t": 0.4, "parapet_off": 0.1, "parapet_margin": 0.3}
 	_occupy(Vector2(0, -7), Vector2(13, 13))
 	var top := _shell(b)
-	FieldKit.new().station(deco, b, "jungle")
+	var stores := Vector3(5.5, 0.0, cz - 4.8)
+	var table := Vector3(-3.0, 0.0, cz + 2.5)
+	_trim().station(deco, b.merged({"stores": stores, "table": table}), "jungle")
+	if outpost_pass:
+		RainKit.survey(self, table)
 	# floor slab
-	_box(Vector3(16.0, 0.12, 12.0), Vector3(0, 0.06, cz), Shaders.deck_material(), Vector3.ZERO, false)
+	var floor_mat := RainKit.duty_floor("jungle") if outpost_pass else Shaders.deck_material()
+	if outpost_pass:
+		floor_mat.set_shader_parameter("desk", Vector4(table.x, table.z - cz, 0.5, 1.25))
+		floor_mat.set_shader_parameter("stores", Vector4(stores.x, stores.z - cz, 1.25, 0.5))
+	_box(Vector3(16.0, 0.12, 12.0), Vector3(0, 0.06, cz), floor_mat, Vector3.ZERO, false)
 	_parapet(b, top, 2.7, 6.7)
 	_roof_ramp(b, 5.0, top, mats.metal)
 	_box(Vector3(1.3, 1.3, 1.3), Vector3(-6.2, 0.65, cz - 4.2), mats.crate)
 	_box(Vector3(1.3, 1.3, 1.3), Vector3(-6.2, 1.95, cz - 4.2), mats.crate, Vector3(0, 0.3, 0))
 	_box(Vector3(1.3, 1.3, 1.3), Vector3(-4.8, 0.65, cz - 4.4), mats.crate)
-	_box(Vector3(2.5, 1.1, 1.0), Vector3(5.5, 0.55, cz - 4.8), mats.metal_dark)
-	_box(Vector3(1.0, 1.1, 2.5), Vector3(-3.0, 0.55, cz + 2.5), mats.olive)
+	_box(Vector3(2.5, 1.1, 1.0), stores + Vector3.UP * 0.55, mats.metal_dark)
+	_box(Vector3(1.0, 1.1, 2.5), table + Vector3.UP * 0.55, mats.olive)
 	# human ammo cache by the east wall
 	_ammo_cache("human", Vector3(5.6, 0.12, cz + 1.2), PI / 2)
 	_armory(cz - 6.0 + 0.3)
@@ -144,9 +199,13 @@ func _bunker() -> void:
 	_box(Vector3(1.2, 0.8, 1.2), Vector3(-3.5, top + 0.4, cz + 2.0), mats.metal_dark)
 
 
+func _trim() -> FieldKit:
+	return RainKit.new() if outpost_pass else FieldKit.new()
+
+
 func _towers() -> void:
-	_tower(Vector3(-27, 0, 16), Vector3(0, 0, -1))
-	_tower(Vector3(27, 0, -16), Vector3(0, 0, 1))
+	_tower(Vector3(-27, 0, 16), Vector3(0, 0, -1), _trim())
+	_tower(Vector3(27, 0, -16), Vector3(0, 0, 1), _trim())
 
 
 func _courtyard_cover() -> void:
@@ -213,8 +272,38 @@ func _ruins(base := Vector3(-31, 0, -29)) -> void:
 func _crash_site(base := Vector3(29, 0, 27), yaw := 0.55) -> void:
 	_occupy(Vector2(base.x, base.z), Vector2(11, 9))
 	var b := Basis(Vector3.UP, yaw)
-	_deco_mesh(m_cyl, mats.scorch, base + Vector3(0, 0.02, 0), Vector3(10, 0.02, 8), Vector3.ZERO, null, false)
+	if ground_pass:
+		site.soil.set_shader_parameter("impact", Vector4(base.x, base.z, b.z.x, b.z.z))
+	else:
+		_deco_mesh(m_cyl, mats.scorch, base + Vector3(0, 0.02, 0), Vector3(10, 0.02, 8), Vector3.ZERO, null, false)
 	var fuselage := _box(Vector3(5.5, 4.0, 13.0), base + b * Vector3(0, 1.4, 0), mats.metal, Vector3(0, yaw, 0.12))
+	if not outpost_pass:
+		_old_freighter(fuselage)
+	var cabin := _box(Vector3(4.5, 3.0, 4.5), base + b * Vector3(0.4, 0.9, -8.5), mats.metal_dark, Vector3(0.25, yaw, 0.2))
+	var wing := _box(Vector3(9.0, 0.35, 3.2), base + b * Vector3(5.5, 1.6, 1.5), mats.metal_dark, Vector3(0, yaw, 0.35))
+	var engine := _cyl(1.1, 3.6, base + b * Vector3(-4.0, 1.0, 3.0), mats.olive, true, Vector3(PI / 2, yaw, 0))
+	var wreck := Kestrel.new()
+	if outpost_pass:
+		wreck.cargo(deco, fuselage, cabin, wing, engine)
+	for i in 8:
+		var dp := base + Vector3(rng.randf_range(-10, 10), 0, rng.randf_range(-8, 8))
+		var ds := Vector3(rng.randf_range(0.6, 2.0), rng.randf_range(0.3, 1.2), rng.randf_range(0.6, 2.4))
+		if absf(dp.x - base.x) < 4 and absf(dp.z - base.z) < 7:
+			continue
+		var chunk := _box(ds, dp + Vector3.UP * ds.y * 0.4, mats.metal_dark, Vector3(rng.randf() * 0.4, rng.randf() * TAU, rng.randf() * 0.4))
+		if outpost_pass:
+			wreck.shard(chunk, ds, i)
+	if outpost_pass:
+		wreck.mount(deco)
+	# the Thorn have grown an ammo pod out of the wreck
+	var pod_pos := base + b * Vector3(-5.5, 0, -3.0)
+	_ammo_cache("alien", Vector3(pod_pos.x, height_at(pod_pos.x, pod_pos.z), pod_pos.z))
+	var fire_pos := base + b * Vector3(0.4, 2.8, -8.0)
+	_wreck_fire(fire_pos)
+
+
+# Keep the original shell available to the ground and vegetation studies.
+func _old_freighter(fuselage: Node3D) -> void:
 	for s in [-1, 1]:
 		for k in 6:
 			var z := k*2.15 - 5.35
@@ -224,30 +313,19 @@ func _crash_site(base := Vector3(29, 0, 27), yaw := 0.55) -> void:
 	_box(Vector3(4.5,3.4,0.16),Vector3(0,0,6.52),mats.metal_dark,Vector3.ZERO,false,fuselage)
 	for k in 8:
 		_box(Vector3(3.9,0.24,0.085),Vector3(0,1.3-k*0.38,6.63),mats.olive,Vector3.ZERO,false,fuselage)
-	_box(Vector3(4.5, 3.0, 4.5), base + b * Vector3(0.4, 0.9, -8.5), mats.metal_dark, Vector3(0.25, yaw, 0.2))
-	_box(Vector3(9.0, 0.35, 3.2), base + b * Vector3(5.5, 1.6, 1.5), mats.metal_dark, Vector3(0, yaw, 0.35))
-	_cyl(1.1, 3.6, base + b * Vector3(-4.0, 1.0, 3.0), mats.olive, true, Vector3(PI / 2, yaw, 0))
-	for i in 8:
-		var dp := base + Vector3(rng.randf_range(-10, 10), 0, rng.randf_range(-8, 8))
-		var ds := Vector3(rng.randf_range(0.6, 2.0), rng.randf_range(0.3, 1.2), rng.randf_range(0.6, 2.4))
-		if absf(dp.x - base.x) < 4 and absf(dp.z - base.z) < 7:
-			continue
-		_box(ds, dp + Vector3.UP * ds.y * 0.4, mats.metal_dark, Vector3(rng.randf() * 0.4, rng.randf() * TAU, rng.randf() * 0.4))
-	# the Thorn have grown an ammo pod out of the wreck
-	var pod_pos := base + b * Vector3(-5.5, 0, -3.0)
-	_ammo_cache("alien", Vector3(pod_pos.x, height_at(pod_pos.x, pod_pos.z), pod_pos.z))
-	var fire_pos := base + b * Vector3(0.4, 2.8, -8.0)
-	_wreck_fire(fire_pos)
 
 
 func _creek() -> void:
+	if ground_pass:
+		site.creek(self, creek_pts)
 	for i in creek_pts.size() - 1:
 		var a: Vector2 = creek_pts[i]
 		var bpt: Vector2 = creek_pts[i + 1]
-		var mid := (a + bpt) * 0.5
-		var len := a.distance_to(bpt)
-		var ang := atan2(bpt.y - a.y, bpt.x - a.x)
-		_deco_mesh(m_box, mats.water, Vector3(mid.x, -0.35, mid.y), Vector3(len + 3.0, 0.02, 8.0), Vector3(0, -ang, 0), null, false)
+		if not ground_pass:
+			var mid := (a + bpt) * 0.5
+			var reach := a.distance_to(bpt)
+			var ang := atan2(bpt.y - a.y, bpt.x - a.x)
+			_deco_mesh(m_box, mats.water, Vector3(mid.x, -0.35, mid.y), Vector3(reach + 3.0, 0.02, 8.0), Vector3(0, -ang, 0), null, false)
 		for k in 6:
 			var t := rng.randf()
 			var sp := a.lerp(bpt, t) + Vector2(rng.randf_range(-1, 1), rng.randf_range(-2.5, 2.5))
@@ -255,7 +333,10 @@ func _creek() -> void:
 	# reeds along the banks
 	var reeds: Array = []
 	var cols: Array = []
-	for i in 150 * (creek_pts.size() - 1):
+	var flowering := []
+	var copper := []
+	var stands := 150 * (creek_pts.size() - 1)
+	for i in stands:
 		var seg := rng.randi() % (creek_pts.size() - 1)
 		var a: Vector2 = creek_pts[seg]
 		var b: Vector2 = creek_pts[seg + 1]
@@ -263,10 +344,22 @@ func _creek() -> void:
 		var dirv := (b - a).normalized()
 		var p := a.lerp(b, rng.randf()) + Vector2(-dirv.y, dirv.x) * side * rng.randf_range(2.8, 4.5)
 		var s := rng.randf_range(1.4, 2.6)
-		reeds.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s * 0.6, s, s * 0.6)), Vector3(p.x, height_at(p.x, p.y) + 0.27 * s, p.y)))
-		cols.append(Color(0.25, 0.35, 0.12).lerp(Color(0.45, 0.45, 0.2), rng.randf()))
-	var blade := Shaders.grass_clump(0.55)
-	_multimesh(blade, mats.grass, reeds, cols, false, 2)
+		var scale_v := Vector3(s * 0.6, s, s * 0.6)
+		var pos := Vector3(p.x, height_at(p.x, p.y) + 0.27 * s, p.y)
+		var xf := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(scale_v), pos)
+		var tint := Color(0.25, 0.35, 0.12).lerp(Color(0.45, 0.45, 0.2), rng.randf())
+		if plant_pass and i % 7 == (stands - 1) % 7:
+			flowering.append(xf)
+			copper.append(tint)
+		else:
+			reeds.append(xf)
+			cols.append(tint)
+	if not plant_pass:
+		_multimesh(Shaders.grass_clump(0.55), mats.grass, reeds, cols, false, 2)
+		return
+	var rushes := Sedge.new()
+	_multimesh(rushes.tuft(true), mats.sedge, reeds, cols, false, 2)
+	_multimesh(rushes.tuft(true, true), mats.sedge, flowering, copper, false, 2)
 
 
 func _rocks() -> void:
@@ -283,6 +376,7 @@ func _rocks() -> void:
 		body.add_child(cs)
 		body.position = Vector3(p.x, height_at(p.x, p.y) + s * 0.2, p.y)
 		nav_region.add_child(body)
+		site.stones.append(Vector3(p.x, p.y, s))
 		if use_kit:
 			_kit_add("Rock_Medium_%d" % rng.randi_range(1, 3), Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * s * 0.75), body.position - Vector3.UP * s * 0.3), "rock")
 		else:
@@ -294,7 +388,10 @@ func _rocks() -> void:
 
 func _canopy(parent: Node3D, pos: Vector3, cr: float) -> void:
 	var v := rng.randi() % 3
-	_deco_mesh(canopies[v], leaf_mats[v], pos, Vector3(cr, cr * 0.7, cr), Vector3(0, rng.randf() * TAU, 0), parent)
+	var yaw := rng.randf() * TAU
+	if plant_pass:
+		return  # The fig carries its own crown. Keep the level RNG in step.
+	_deco_mesh(canopies[v], leaf_mats[v], pos, Vector3(cr, cr * 0.7, cr), Vector3(0, yaw, 0), parent)
 	_deco_mesh(m_sph, mats.leaf_dark, pos + Vector3.DOWN * cr * 0.05, Vector3(cr * 0.62, cr * 0.38, cr * 0.62), Vector3.ZERO, parent, false)
 
 
@@ -320,19 +417,31 @@ func _tree(pos: Vector3, scale_f: float) -> void:
 	nav_region.add_child(body)
 	var bark: Material = mats.bark2 if palm else mats.bark
 	var lean := Vector3(rng.randf_range(-0.05, 0.05), 0, rng.randf_range(-0.05, 0.05))
-	_deco_mesh(m_trunk, bark, Vector3(0, h * 0.5 - 0.5, 0), Vector3(r, h + 1.0, r), lean, body)
+	if palm:
+		site.palm(pos, lean, h, r)
+	else:
+		site.fig(pos, r, h / 13.0, atan2(lean.x, lean.z))
+	if not plant_pass:
+		_deco_mesh(m_trunk, bark, Vector3(0, h * 0.5 - 0.5, 0), Vector3(r, h + 1.0, r), lean, body)
 	if palm:
 		var crown := Vector3(-lean.z * h, h, lean.x * h)
-		var fm := Shaders.frond_mesh(0.55)
+		var fm := Shaders.frond_mesh(0.55) if not plant_pass else null
 		for i in 10:
 			var a := TAU * i / 10.0 + rng.randf() * 0.3
 			var pitch := rng.randf_range(-0.15, 0.35)
-			_deco_mesh(fm, frond_mat, crown, Vector3(1.3, 4.0, 4.6) * rng.randf_range(0.85, 1.1), Vector3(pitch, a, 0), body)
-		_deco_mesh(m_sph, mats.bark2, crown, Vector3.ONE * 0.45, Vector3.ZERO, body)
+			var sc := rng.randf_range(0.85, 1.1)
+			if plant_pass:
+				var turn := Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, pitch)
+				site.fronds.append(Transform3D(turn.scaled(Vector3.ONE * sc), pos + crown))
+			else:
+				_deco_mesh(fm, frond_mat, crown, Vector3(1.3, 4.0, 4.6) * sc, Vector3(pitch, a, 0), body)
+		if not plant_pass:
+			_deco_mesh(m_sph, mats.bark2, crown, Vector3.ONE * 0.45, Vector3.ZERO, body)
 	else:
 		for i in 4:
 			var a := TAU * i / 4.0 + rng.randf() * 0.5
-			_deco_mesh(m_box, bark, Vector3(sin(a) * r * 1.2, 0.6 * scale_f, cos(a) * r * 1.2), Vector3(0.18 * scale_f, 1.5 * scale_f, 1.6 * scale_f), Vector3(0, a, 0), body)
+			if not plant_pass:
+				_deco_mesh(m_box, bark, Vector3(sin(a) * r * 1.2, 0.6 * scale_f, cos(a) * r * 1.2), Vector3(0.18 * scale_f, 1.5 * scale_f, 1.6 * scale_f), Vector3(0, a, 0), body)
 		var n := rng.randi_range(3, 5)
 		for i in n:
 			var cr := rng.randf_range(2.6, 4.4) * scale_f
@@ -341,7 +450,8 @@ func _tree(pos: Vector3, scale_f: float) -> void:
 		for i in rng.randi_range(2, 5):
 			var vl := rng.randf_range(3.0, 7.0)
 			var vp := Vector3(rng.randf_range(-2.5, 2.5), h - 1.5 - vl * 0.5, rng.randf_range(-2.5, 2.5))
-			_deco_mesh(m_cyl, mats.vine, vp, Vector3(0.04, vl, 0.04), Vector3.ZERO, body, false)
+			if not plant_pass:
+				_deco_mesh(m_cyl, mats.vine, vp, Vector3(0.04, vl, 0.04), Vector3.ZERO, body, false)
 	tree_spots.append(Vector2(pos.x, pos.z))
 
 
@@ -384,13 +494,19 @@ func _border_jungle() -> void:
 		var gy := height_at(p.x, p.y)
 		var h := rng.randf_range(12, 24)
 		var r := rng.randf_range(0.5, 1.0)
-		trunks.append(Transform3D(Basis().scaled(Vector3(r, h, r)), Vector3(p.x, gy + h * 0.5, p.y)))
+		if plant_pass:
+			site.border_fig(Vector3(p.x, gy, p.y), h, r)
+		else:
+			trunks.append(Transform3D(Basis().scaled(Vector3(r, h, r)), Vector3(p.x, gy + h * 0.5, p.y)))
 		for k in rng.randi_range(2, 4):
 			var cr := rng.randf_range(3.5, 6.0)
 			var off := Vector3(rng.randf_range(-3, 3), rng.randf_range(-2, 2), rng.randf_range(-3, 3))
 			var pos := Vector3(p.x, gy + h, p.y) + off
-			cans[rng.randi() % 3].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(cr, cr * 0.7, cr)), pos))
-			cores.append(Transform3D(Basis().scaled(Vector3(cr * 0.6, cr * 0.36, cr * 0.6)), pos))
+			var variety := rng.randi() % 3
+			var angle := rng.randf() * TAU
+			if not plant_pass:
+				cans[variety].append(Transform3D(Basis(Vector3.UP, angle).scaled(Vector3(cr, cr * 0.7, cr)), pos))
+				cores.append(Transform3D(Basis().scaled(Vector3(cr * 0.6, cr * 0.36, cr * 0.6)), pos))
 	var steps := int(170 * half / HALF)
 	for side in 4:
 		for i in steps:
@@ -406,16 +522,27 @@ func _border_jungle() -> void:
 				if Vector2(sp.x, sp.z).distance_to(p) < 6.0:
 					near_spawn = true
 			var br := rng.randf_range(1.8, 3.4) * (0.5 if near_spawn else 1.0)
-			bushes[rng.randi() % 3].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(br, br * rng.randf_range(0.6, 1.0), br)), Vector3(p.x, height_at(p.x, p.y) + br * 0.35, p.y)))
-	_multimesh(m_trunk, mats.bark, trunks)
-	_multimesh(m_sph, mats.leaf_dark, cores, [], false)
-	for k in 3:
-		_multimesh(canopies[k], leaf_mats[k], cans[k])
-		_multimesh(canopies[(k + 1) % 3], leaf_mats[k], bushes[k], [], true)
+			var form := rng.randi() % 3
+			var shrub_basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(br, br * rng.randf_range(0.6, 1.0), br))
+			var xf := Transform3D(shrub_basis, Vector3(p.x, height_at(p.x, p.y), p.y))
+			if plant_pass:
+				if form == 0:
+					site.collect("Plant_1_Big", xf.scaled_local(Vector3.ONE * 0.72), "plant")
+				else:
+					site.collect("Bush_Common", xf, "bush")
+			else:
+				xf.origin.y += br * 0.35
+				bushes[form].append(xf)
+	if not plant_pass:
+		_multimesh(m_trunk, mats.bark, trunks)
+		_multimesh(m_sph, mats.leaf_dark, cores, [], false)
+		for k in 3:
+			_multimesh(canopies[k], leaf_mats[k], cans[k])
+			_multimesh(canopies[(k + 1) % 3], leaf_mats[k], bushes[k], [], true)
 
 
 func _grass() -> void:
-	var blade := Shaders.grass_clump(0.55)
+	var blade := Sedge.new().tuft(false) if plant_pass else Shaders.grass_clump(0.55)
 	var tufts: Array = []
 	var cols: Array = []
 	var target := int(_count(GRASS_BASE_COUNT) * GRASS_MAX_DENSITY * grass_scale)
@@ -431,11 +558,11 @@ func _grass() -> void:
 		if _mask_at(wet_mask, p.x, p.y) > 0.75:
 			continue
 		var s := rng.randf_range(0.6, 1.6) * (1.0 - path * 0.4)
-		var basis := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.25, 0.25))
-		tufts.append(Transform3D(basis.scaled(Vector3(s, s, s)), Vector3(p.x, height_at(p.x, p.y) + 0.25 * s, p.y)))
+		var tuft_basis := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.25, 0.25))
+		tufts.append(Transform3D(tuft_basis.scaled(Vector3(s, s, s)), Vector3(p.x, height_at(p.x, p.y) + 0.25 * s, p.y)))
 		cols.append(Color(0.14, 0.3, 0.07).lerp(Color(0.4, 0.43, 0.14), rng.randf()))
 	grass_total = tufts.size()
-	grass_mm = _multimesh(blade, mats.grass, tufts, cols, false, 2)
+	grass_mm = _multimesh(blade, mats.sedge if plant_pass else mats.grass, tufts, cols, false, 2)
 	if chunk_size > 0.0:
 		grass_mms = last_mms
 
@@ -456,7 +583,11 @@ func _ferns() -> void:
 			var s := rng.randf_range(0.7, 1.5)
 			ferns.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s, s)), Vector3(p.x, height_at(p.x, p.y) + 0.05, p.y)))
 			_mark_cover(p)
-	_multimesh(Shaders.fern_mesh(), fern_mat, ferns, [], true, 2)
+	if plant_pass:
+		for xf: Transform3D in ferns:
+			site.collect("Fern_1", xf, "plant")
+	else:
+		_multimesh(Shaders.fern_mesh(), fern_mat, ferns, [], true, 2)
 
 
 # ---------------------------------------------------------------- stylized asset pack
@@ -486,7 +617,10 @@ func _kit_tree(pos: Vector3, scale_f: float) -> void:
 	body.add_child(cs)
 	body.position = pos
 	nav_region.add_child(body)
-	_kit_add(model, _ground_xf(Vector2(pos.x, pos.z), sc, 0.15), cat)
+	var xf := _ground_xf(Vector2(pos.x, pos.z), sc, 0.15)
+	site.fig(pos, r, scale_f, xf.basis.get_euler().y)
+	if not plant_pass:
+		_kit_add(model, xf, cat)
 	tree_spots.append(Vector2(pos.x, pos.z))
 
 

@@ -564,19 +564,28 @@ func _build_beam() -> void:
 	beam_root.visible = false
 
 
+## The loading viewport draws this same surface before the first shielded
+## enemy arrives. Each live enemy animates the alpha of its own material.
+static func _shield_visual() -> MeshInstance3D:
+	_ensure_meshes()
+	var field := MeshInstance3D.new()
+	field.mesh = M_SPH
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.albedo_color = Color(0.6, 0.4, 1.0, 0.0)
+	field.material_override = mat
+	field.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return field
+
+
 func _build_shield() -> void:
 	if max_shield > 0.0:
-		shell = MeshInstance3D.new()
-		shell.mesh = M_SPH
+		shell = _shield_visual()
+		shell_mat = shell.material_override as StandardMaterial3D
 		shell.scale = Vector3(radius * 2.8, height * 1.15, radius * 2.8)
 		shell.position.y = height * 0.5
-		shell_mat = StandardMaterial3D.new()
-		shell_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		shell_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		shell_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		shell_mat.albedo_color = Color(0.6, 0.4, 1.0, 0.0)
-		shell.material_override = shell_mat
-		shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(shell)
 
 

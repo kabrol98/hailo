@@ -57,8 +57,8 @@ func _finish() -> ArrayMesh:
 	return mesh
 
 
-# Extrude a clipped rectangle. The back meets a wall or the underlying prop.
-func _plate(p: Vector3, size: Vector3, col: Color, clip := 0.0, tilt := 0.0) -> void:
+# Extrude a clipped rectangle. Close the back only on free-standing parts.
+func _plate(p: Vector3, size: Vector3, col: Color, clip := 0.0, tilt := 0.0, closed := false) -> void:
 	var x := size.x * 0.5
 	var y := size.y * 0.5
 	var c := minf(clip, minf(x, y) * 0.92)
@@ -77,6 +77,12 @@ func _plate(p: Vector3, size: Vector3, col: Color, clip := 0.0, tilt := 0.0) -> 
 		st.add_vertex(front[i])
 		st.add_vertex(front[i + 1])
 	var dz := xf.basis.z * size.z
+	if closed:
+		st.set_normal(-xf.basis.z)
+		for i in range(1,rim.size()-1):
+			st.add_vertex(front[0]-dz)
+			st.add_vertex(front[i+1]-dz)
+			st.add_vertex(front[i]-dz)
 	for i in rim.size():
 		var a := front[i - 1]
 		var b := front[i]
@@ -86,6 +92,8 @@ func _plate(p: Vector3, size: Vector3, col: Color, clip := 0.0, tilt := 0.0) -> 
 
 
 func _stencil(parent: Node, p: Vector3, text: String, scale_m: float) -> void:
+	if text.is_empty():
+		return
 	var label := Label3D.new()
 	label.text = text
 	label.font_size = 96
@@ -344,19 +352,25 @@ func terminal(parent: Node, width: float, height: float) -> void:
 	parent.add_child(trim)
 
 
+## Shared road wheels and tread guards on both kinds of snowcat.
+func _running_gear(side: int) -> void:
+	frame = Transform3D(Basis(Vector3.UP, side * PI / 2), Vector3.RIGHT * side * 1.52)
+	for i in 6:
+		var x := (i - 2.5) * 0.9
+		_plate(Vector3(x, 0.46, 0), Vector3(0.75, 0.75, 0.045), STEEL, 0.23)
+		_plate(Vector3(x, 0.46, 0.045), Vector3(0.46, 0.46, 0.036), SEAL, 0.14)
+		_plate(Vector3(x, 0.46, 0.081), Vector3(0.22, 0.22, 0.025), EDGE, 0.065)
+	for i in 19:
+		_plate(Vector3((i - 9) * 0.29, 0.84, 0), Vector3(0.18, 0.1, 0.044), SEAL, 0.02)
+
+	frame.origin.x = side * 1.19
+	_plate(Vector3(0, 1.01, 0), Vector3(5.3, 0.17, 0.35), STEEL, 0.07)
+
+
 ## A single moving mesh for both track carriages, cab trim and cargo frame.
 func convoy(parent: Node3D) -> void:
 	for side in [-1, 1]:
-		frame = Transform3D(Basis(Vector3.UP, side * PI / 2), Vector3.RIGHT * side * 1.52)
-		for i in 6:
-			var x := (i - 2.5) * 0.9
-			_plate(Vector3(x, 0.46, 0), Vector3(0.75, 0.75, 0.045), STEEL, 0.23)
-			_plate(Vector3(x, 0.46, 0.045), Vector3(0.46, 0.46, 0.036), SEAL, 0.14)
-			_plate(Vector3(x, 0.46, 0.081), Vector3(0.22, 0.22, 0.025), EDGE, 0.065)
-		for i in 19:
-			_plate(Vector3((i - 9) * 0.29, 0.84, 0), Vector3(0.18, 0.1, 0.044), SEAL, 0.02)
-		frame.origin.x = side * 1.19
-		_plate(Vector3(0, 1.01, 0), Vector3(5.3, 0.17, 0.35), STEEL, 0.07)
+		_running_gear(side)
 		_plate(Vector3(1.2 * side, 1.91, -0.05), Vector3(1.86, 0.45, 0.025), WHITE, 0.08)
 		_plate(Vector3(1.2 * side, 2.43, -0.05), Vector3(0.08, 0.73, 0.064), STEEL)
 		for z in [0.17, 1.3, 2.43]:

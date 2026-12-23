@@ -108,6 +108,7 @@ func _init() -> void:
 func _layout() -> void:
 	_define_zones()
 	_terrain()
+	deck_skin.set_shader_parameter("core_xz", Vector2(HEART.x, HEART.z))
 	_bounds()
 	_zone_hull()
 	_great_ribs()
@@ -295,7 +296,6 @@ func _flush_batches() -> void:
 ## Frames up the hull walls every 16 m, the corridor entrances in them, and
 ## torn plates along the top.
 func _zone_hull() -> void:
-	var hull: Material = mats.hull
 	var n := int(half * 2.0 / 16.0)
 	for i in n + 1:
 		var t := -half + i * 16.0
@@ -317,7 +317,7 @@ func _zone_hull() -> void:
 				e += 2.0
 			var side_v := Vector3(along.x, 0, along.y)
 			for k in pts.size() - 1:
-				_batch(m_box, hull, _beam_xf(pts[k], pts[k + 1], side_v, 2.2, 1.6))
+				_batch(m_rib, mats.brood, _beam_xf(pts[k], pts[k + 1], side_v, 2.2, 1.6))
 			if i % 2 == 0 and pts.size() > 2:
 				# a stringer across to the next frame
 				var top: Vector3 = pts[pts.size() - 2]
@@ -337,12 +337,7 @@ func _zone_hull() -> void:
 			var foot: Vector3 = mouth + side * s * 7.0
 			_batch(m_box, mats.hull, _beam_xf(foot + Vector3.DOWN, foot + Vector3.UP * 14.0, out, 2.6, 2.4))
 		_batch(m_box, mats.hull, _beam_xf(mouth - side * 8.0 + Vector3.UP * 11.0, mouth + side * 8.0 + Vector3.UP * 11.5, out, 2.0, 2.6))
-		var ring := MeshInstance3D.new()
-		ring.mesh = m_torus
-		ring.material_override = mats.membrane
-		ring.transform = Transform3D(Basis(side, out, Vector3.UP).scaled_local(Vector3(1.0, 1.4, 1.15)), mouth + Vector3.UP * 3.4 - out * 0.6)
-		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		deco.add_child(ring)
+		_rupture(mouth, side, out)
 
 
 ## Point on a great rib across the zone at z, angle th (0 = west wall top,
@@ -371,8 +366,8 @@ func _great_ribs() -> void:
 				var pt := _zrib_point(z, th, 0.0)
 				var pin := _zrib_point(z, th, 4.5)
 				if k > 0:
-					_batch(m_box, hull, _beam_xf(prev, pt, Vector3.BACK, 5.0, 4.0))
-					_batch(m_box, hull, _beam_xf(prev_in, pin, Vector3.BACK, 2.0, 1.4))
+					_batch(m_rib, mats.brood, _beam_xf(prev, pt, Vector3.BACK, 5.0, 4.0))
+					_batch(m_rib, mats.brood, _beam_xf(prev_in, pin, Vector3.BACK, 2.0, 1.4))
 					if k % 2 == 0:
 						_batch(m_box, hull, _beam_xf(pt, pin, Vector3.BACK, 1.0, 0.9, 0.0))
 				prev = pt
@@ -458,7 +453,7 @@ func _corridor() -> void:
 		pts[0].y = height_at(pts[0].x, z) + 0.5
 		pts[8].y = height_at(pts[8].x, z) + 0.5
 		for i in 8:
-			_batch(m_box, mats.hull, _beam_xf(pts[i], pts[i + 1], Vector3.BACK, 1.4, 1.2))
+			_batch(m_rib, mats.brood, _beam_xf(pts[i], pts[i + 1], Vector3.BACK, 1.4, 1.2))
 		if k % 2 == 0:
 			_hanging_cable(pts[2], pts[6], 1.4, 0.24, mats.conduit)
 		if k % 3 == 1:
@@ -476,43 +471,15 @@ func _chamber() -> void:
 	_occupy(Vector2(c.x, c.z), Vector2(11, 11))
 	var floor_y := height_at(c.x, c.z)
 	var core_y := floor_y + 6.3 * s
-	var core := MeshInstance3D.new()
-	core.mesh = m_sph
-	core.material_override = mats.core
-	core.position = Vector3(c.x, core_y, c.z)
-	core.scale = Vector3.ONE * 2.5 * s
-	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	deco.add_child(core)
+	var core := _heart(Vector3(c.x,core_y,c.z),s)
 	core.add_to_group("reactor_core")
-	var rmesh := TorusMesh.new()
-	rmesh.inner_radius = 3.1 * s
-	rmesh.outer_radius = 3.5 * s
-	rmesh.rings = 40
-	rmesh.ring_segments = 8
-	for k in 2:
-		var ring := MeshInstance3D.new()
-		ring.mesh = rmesh
-		ring.material_override = mats.hull
-		ring.position = core.position
-		ring.rotation = Vector3(0.5 + k * 0.9, k * 1.3, 0.3 - k * 0.5)
-		deco.add_child(ring)
 	_glow_light(core.position, THORN, 2.0, 30.0)
+	var claw := Brood.new().spine(true)
 	for k in 6:
 		var a := deg_to_rad(15.0 + k * 60.0)
 		var dir := Vector3(cos(a), 0, sin(a))
 		var side := Vector3(-dir.z, 0, dir.x)
-		var pts: Array = []
-		for st in 7:
-			var f := st / 6.0
-			pts.append(c + dir * (6.2 - 3.4 * f * f) * s + Vector3.UP * (floor_y - 0.6 + f * 8.6 * s))
-		for st in 6:
-			var w := lerpf(1.1, 0.45, st / 6.0) * s
-			if st < 2:
-				_solid_beam(pts[st], pts[st + 1], side, w, w * 1.2, mats.chitin)
-			else:
-				_batch(m_box, mats.chitin, _beam_xf(pts[st], pts[st + 1], side, w, w * 1.2))
-		var tip: Vector3 = pts[6]
-		_batch(m_cone, mats.spike, Transform3D(Basis(side, (tip - (pts[5] as Vector3)).normalized(), dir).scaled_local(Vector3(0.35, 1.6, 0.35) * s), tip + Vector3.UP * 0.6 * s), false)
+		_claw(claw, c, floor_y, dir, side, s)
 		# a conduit out across the floor to the wall, half buried
 		var far := c + dir * 44.0 + side * rng.randf_range(-6.0, 6.0)
 		var cpts: Array = []
@@ -537,7 +504,7 @@ func _chamber() -> void:
 		var p := c + Vector3(cos(a), 0, sin(a)) * rng.randf_range(12.0, 15.0)
 		p.y = height_at(p.x, p.z)
 		var hgt := rng.randf_range(1.0, 2.6)
-		_batch(m_cone, mats.spike, Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.3, 0.3), 0, rng.randf_range(-0.3, 0.3))).scaled_local(Vector3(0.25, hgt, 0.25)), p + Vector3.UP * hgt * 0.4), false)
+		_batch(m_quill, mats.brood, Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.3, 0.3), 0, rng.randf_range(-0.3, 0.3))).scaled_local(Vector3(0.25, hgt, 0.25)), p + Vector3.UP * hgt * 0.4), false)
 	# keep scatter off the floor the Colossus walks and the holdout ring
 	_occupy(Vector2(c.x, c.z), Vector2(44, 44))
 
@@ -574,9 +541,8 @@ func membrane_gates() -> Array:
 ## Gate bodies (they block movement and the navmesh until membranes.gd opens
 ## them) and their chitin frames.
 func _gates() -> void:
-	if not mats.has("gate"):
-		var m := Shaders.enemy_skin(Color(0.3, 0.05, 0.16), THORN, 1.4)
-		mats["gate"] = m
+	# As with the original shared skin, all gates beat at one rate.
+	var gate_pulse := randf_range(1.73, 2.09)
 	for spec in membrane_gates():
 		var at: Vector3 = spec.at
 		var hw: float = spec.half_w
@@ -599,24 +565,44 @@ func _gates() -> void:
 		var mi := MeshInstance3D.new()
 		var bm := BoxMesh.new()
 		bm.size = Vector3(hw * 2.0, top - bottom, 0.5)
+		bm.subdivide_width = ceili(hw * 5.0)
+		bm.subdivide_height = 48
+		var skin := ShaderMaterial.new()
+		skin.shader = preload("res://scripts/environment/membrane.gdshader")
+		skin.set_shader_parameter("pulse_speed", gate_pulse)
+		skin.set_shader_parameter("socket", gy + 7.0 - (top + bottom)*0.5)
+		skin.set_shader_parameter("cuticle", load("res://assets/environment/cuticle.png"))
 		mi.mesh = bm
-		mi.material_override = mats.gate
+		mi.material_override = skin
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		body.add_child(mi)
 		body.position = Vector3(at.x, (top + bottom) * 0.5, at.z)
 		body.basis = b
 		nav_region.add_child(body)
-		# frame: posts at the ends (up the walls) and a lintel
-		for s in [-1.0, 1.0]:
-			var foot: Vector3 = at + b * Vector3(s * (hw + 0.4), 0, 0)
-			foot.y = height_at(foot.x, foot.z) - 1.0
-			_batch(m_box, mats.hull, _beam_xf(foot, Vector3(foot.x, top + 1.5, foot.z), b.x, 1.6, 1.8))
-		_batch(m_box, mats.hull, _beam_xf(at + b * Vector3(-hw - 1.0, 0, 0) + Vector3.UP * (top + 0.6 - at.y),
-			at + b * Vector3(hw + 1.0, 0, 0) + Vector3.UP * (top + 0.6 - at.y), Vector3.UP, 1.4, 2.0))
+		_gate_frame(Vector3(at.x,top,at.z),b,hw)
 		_occupy(Vector2(at.x, at.z), Vector2(hw + 1.0, hw + 1.0) if absf(yaw) > 0.7 else Vector2(hw + 1.0, 3.0))
 		for p in spec.pylons:
 			_occupy(Vector2(p.x, p.z), Vector2(2.5, 2.5))
 		gates[str(spec.id)] = {"body": body, "mesh": mi, "spec": spec}
+
+
+# Arc the two branches in from the banks. Small teeth bridge the seam
+# at the top of the membrane. They stay on the header when it tears away.
+func _gate_frame(c: Vector3, b: Basis, hw: float) -> void:
+	var count := ceili(hw/3.6)
+	for s: float in [-1,1]:
+		var side := b.x*s
+		var tip := c + side*(hw+0.568) + Vector3.UP*0.369
+		var foot := tip
+		foot.y = minf(height_at(tip.x,tip.z)-1.0,tip.y-0.5)
+		_batch(m_rib,mats.brood,_beam_xf(foot,tip+Vector3.UP*0.437,b.x,2.11,2.18))
+		for j in count:
+			var f := (j+1.0)/count
+			var p := c + side*(hw+0.568)*(1.0-f) + Vector3.UP*(0.146+0.264*sin(f*PI))
+			_batch(m_rib,mats.brood,_beam_xf(tip,p,Vector3.UP,1.91+0.38*f,2.368))
+			var fang := p + side*1.18
+			_batch(m_quill,mats.brood,_beam_xf(fang,fang-Vector3.UP*(1.302+f*0.476)-side*0.56,b.x,0.543,0.813,0.0))
+			tip = p
 
 
 # ---------------------------------------------------------------- objective props
@@ -666,9 +652,7 @@ func _zone_shards() -> void:
 		var yaw := rng.randf() * TAU
 		var tilt := rng.randf_range(-0.25, 0.25)
 		var y := height_at(p.x, p.y)
-		_box(Vector3(w, hgt, 0.5), Vector3(p.x, y + hgt * 0.42, p.y), mats.hull if placed % 3 else mats.corrode, Vector3(0, yaw, tilt))
-		var bs := Basis.from_euler(Vector3(0, yaw, tilt))
-		_batch(m_box, mats.hull, Transform3D(bs.scaled_local(Vector3(0.5, hgt * 1.05, 1.1)), Vector3(p.x, y + hgt * 0.42, p.y) + bs * Vector3(w * 0.5, 0, 0)))
+		_shard(Vector3(p.x, y + hgt * 0.42, p.y), Vector3(w, hgt, 0.5), Vector3(0, yaw, tilt), placed)
 		_occupy(p, Vector2(w * 0.6, w * 0.6))
 
 
@@ -708,12 +692,12 @@ func _zone_growths() -> void:
 		add_child(guard)
 		for k in 3:
 			var o := Vector3(rng.randf_range(-0.5, 0.5), rng.randf_range(0.0, 0.4), rng.randf_range(-0.5, 0.5)) * s
-			_batch(m_rock, mats.chitin, Transform3D(Basis.from_euler(Vector3(rng.randf() * 0.4, rng.randf() * TAU, 0)).scaled_local(Vector3(s * 1.0, s * 0.75, s * 0.9) * (1.0 - k * 0.2)), body.position + o))
+			_batch(m_knuckle, mats.brood, Transform3D(Basis.from_euler(Vector3(rng.randf() * 0.4, rng.randf() * TAU, 0)).scaled_local(Vector3(s * 1.0, s * 0.75, s * 0.9) * (1.0 - k * 0.2)), body.position + o))
 		if rng.randf() < 0.5:
 			for k in rng.randi_range(1, 3):
 				var hgt := rng.randf_range(1.0, 2.2) * s
 				var o := Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4)) * s
-				_batch(m_cone, mats.spike, Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.35, 0.35), 0, rng.randf_range(-0.35, 0.35))).scaled_local(Vector3(0.18, hgt, 0.18) * s), body.position + o + Vector3.UP * (s * 0.4 + hgt * 0.4)), false)
+				_batch(m_quill, mats.brood, Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.35, 0.35), 0, rng.randf_range(-0.35, 0.35))).scaled_local(Vector3(0.18, hgt, 0.18) * s), body.position + o + Vector3.UP * (s * 0.4 + hgt * 0.4)), false)
 		_occupy(p, Vector2(s, s))
 
 
@@ -734,7 +718,7 @@ func _zone_scatter() -> void:
 		for k in rng.randi_range(3, 7):
 			var p := cpos + Vector2(rng.randf_range(-1.5, 1.5), rng.randf_range(-1.5, 1.5))
 			var s := rng.randf_range(0.12, 0.3)
-			_sbatch(m_sph, mats.membrane, Transform3D(Basis().scaled(Vector3(s, s * 0.6, s)), Vector3(p.x, height_at(p.x, p.y) + s * 0.1, p.y)))
+			_sbatch(m_blister, mats.brood, Transform3D(Basis().scaled(Vector3(s, s * 0.6, s)), Vector3(p.x, height_at(p.x, p.y) + s * 0.1, p.y)))
 	var spore_mesh := SphereMesh.new()
 	spore_mesh.radius = 1.0
 	spore_mesh.height = 2.0

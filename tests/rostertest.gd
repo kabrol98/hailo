@@ -38,6 +38,12 @@ func _run() -> void:
 	var animated: bool = main.settings.get_v("models") == "kit"
 	_check("exactly five new scenes, enabled together", Thorn.assets.size() == (5 if animated else 0))
 	_check("three detachable weapons", Weapons.thorn_meshes.size() == (3 if animated else 0))
+	# Headless runs skip the loading viewport. Build its shell before any
+	# live enemy so both the initial mesh and the independent flash are tested.
+	var sample := Enemy._shield_visual()
+	var surface := sample.material_override as StandardMaterial3D
+	_check("loading shield uses additive transparency", surface.blend_mode == BaseMaterial3D.BLEND_MODE_ADD
+			and surface.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA)
 	for kind: String in SPEC:
 		var stage := Node3D.new()
 		main.world.add_child(stage)
@@ -50,6 +56,12 @@ func _run() -> void:
 		_check(kind + " capsule, weapon and score", is_equal_approx(a.radius, spec[3])
 				and is_equal_approx(a.height, spec[4]) and a.score_value == spec[5] and a.weapon_id == spec[2])
 		_check(kind + " follows the setting", (a is Thorn) == animated)
+		if a.max_shield > 0.0:
+			_check(kind + " shares shield geometry with an independent flash", a.shell != null
+					and a.shell.mesh == sample.mesh and a.shell.material_override == a.shell_mat
+					and a.shell_mat != surface and a.shell_mat.albedo_color.a == 0.0)
+		else:
+			_check(kind + " has no shield surface", a.shell == null)
 		if animated and a is Thorn:
 			var b := Factory.create(kind, 9) as Thorn
 			b.player = main.player
@@ -63,6 +75,7 @@ func _run() -> void:
 		else:
 			_check(kind + " original fallback", a.model.is_empty() and a.get_script() == Enemy)
 		stage.free()
+	sample.free()
 	if animated:
 		await _starts()
 	print("ROSTERTEST DONE: %d failure(s)" % failures)

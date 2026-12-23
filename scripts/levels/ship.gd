@@ -8,16 +8,22 @@ extends "res://scripts/arena.gd"
 ## dropship that flew the base in. The Thorn pour out of eight ruptured
 ## corridors in the hull walls.
 
+const BreachKit = preload("res://scripts/environment/breach_kit.gd")
+const Salvage = preload("res://scripts/environment/salvage.gd")
+const Splinter = preload("res://scripts/environment/splinter.gd")
+const Brood = preload("res://scripts/environment/brood.gd")
+const Reactor = preload("res://scripts/environment/reactor.gd")
+
 ## Deck layers: chitin plates, trodden rubble, glowing slime, hull plating on
 ## the walls.
 const SHIP_GROUND := {
 	"hd_layers": {"grass": "slate_floor_02", "dirt": "rocks_ground_08", "mud": "muddy_tracks", "rock": "metal_plate_02"},
 	"hd_params": {"grass_tint": Color(0.55, 0.47, 0.6), "grass_saturation": 0.35, "wet_amount": 1.0,
-		"grass_tile": 0.11, "dirt_tile": 0.3, "mud_tile": 0.22, "rock_tile": 0.05},
+		"grass_tile": 0.151, "dirt_tile": 0.367, "mud_tile": 0.22, "rock_tile": 0.05, "macro_dirt": 0.15},
 	"proc_colors": {"grass": [Color(0.07, 0.05, 0.075), Color(0.2, 0.15, 0.2)],
 		"dirt": [Color(0.15, 0.12, 0.1), Color(0.29, 0.24, 0.2)],
 		"mud": [Color(0.05, 0.025, 0.05), Color(0.13, 0.06, 0.12)]},
-	"proc_params": {"wet_amount": 1.0},
+	"proc_params": {"wet_amount": 1.0,"macro_dirt": 0.15},
 }
 
 ## The Thorn's vein glow (enemy.gd's default, the alien cache, the spawn spikes).
@@ -49,6 +55,7 @@ uniform float pool_energy = 0.9;
 uniform vec2 core_xz = vec2(34.0, -32.0);
 uniform vec2 base_xz = vec2(0.0, -4.0);
 uniform float base_clear = 22.0;
+uniform vec4 impact;
 """
 const TERRAIN_GLOW := """
 	{
@@ -59,6 +66,9 @@ const TERRAIN_GLOW := """
 		float vb = texture(mask_tex, xz * 0.12 + vec2(0.73, 0.41)).r;
 		float vbw = fwidth(vb);
 		ridge = max(ridge, (1.0 - smoothstep(vbw * 0.5, vbw * 1.5 + 0.005, abs(vb - 0.5))) * 0.4);
+		vec4 shell = texture(armor,plate_uv(plate_axis(xz)));
+		float seams = smoothstep(0.261,0.731,shell.a);
+		ridge = max(ridge * (0.21 + shell.a*0.56),seams * smoothstep(0.262,0.681,vb));
 		float dcore = distance(xz, core_xz);
 		float patchy = smoothstep(0.53, 0.66, texture(mask_tex, xz * 0.016 + vec2(0.6)).r);
 		patchy = max(patchy, (1.0 - smoothstep(8.0, 18.0, dcore)) * 0.7);
@@ -67,8 +77,25 @@ const TERRAIN_GLOW := """
 		float vfade = 1.0 - smoothstep(35.0, 75.0, length(VERTEX));
 		float v = ridge * patchy * (0.3 + 0.7 * flow) * (1.0 - GLOW_TRAIL * 0.9) * GLOW_CRACK * vfade;
 		float shimmer = 0.7 + 0.3 * sin(TIME * 0.9 + xz.x * 0.4 + xz.y * 0.3);
-		EMISSION = vein_color * v * vein_energy + pool_color * GLOW_POOL * pool_energy * shimmer;
+		EMISSION = vein_color * v * vein_energy;
+		EMISSION += pool_light(xz,GLOW_POOL,shimmer,pool_color*pool_energy,ROUGHNESS,NORMAL,mat3(VIEW_MATRIX));
+		// Very dim blue light in the cuticle separates the walkable
+		// plates from the wet seams at night. Keep pools magenta.
+		EMISSION += vec3(0.007,0.009,0.017) * shell.b * (1.0 - GLOW_POOL) * (1.0 - GLOW_TRAIL * 0.8);
 		ALBEDO *= 1.0 - GLOW_POOL * 0.6;
+		// The tow marks trail from the two hot nacelles. Let the
+		// ridges catch more soot and the recessed seams stay wet.
+		vec2 rel = xz - impact.xy;
+		vec2 drag = vec2(dot(rel,vec2(impact.w,-impact.z)),dot(rel,impact.zw));
+		vec2 radius = (drag + vec2(0.0,1.2)) / vec2(6.4,11.7);
+		float dust = smoothstep(0.37,0.67,0.3*va + 0.31*vb + 0.39*shell.b);
+		float ash = 1.0-smoothstep(0.25,1.32,dot(radius,radius)+(0.54-dust)*0.71);
+		float d = abs(abs(drag.x)-1.91 + (vb-0.5)*0.42);
+		float skid = (1.0-smoothstep(0.213,0.91,d)) * (1.0-smoothstep(2.0,9.0,abs(drag.y+6.79)));
+		float heat = max(ash*(0.56+dust*0.26),skid*0.93) * (1.0-seams*0.47);
+		ALBEDO = mix(ALBEDO,vec3(0.023,0.017,0.021)*(0.61+0.75*vb),heat);
+		ROUGHNESS = mix(ROUGHNESS,0.768,heat);
+		EMISSION *= 1.0 - 0.87*heat;
 	}
 """
 
@@ -96,27 +123,6 @@ const ALIEN_GLOW := """
 	}
 """
 
-## The reactor heart: a dark sphere boiling with Thorn light.
-const CORE_SHADER := """
-shader_type spatial;
-uniform vec3 glow : source_color = vec3(1.0, 0.2, 0.8);
-uniform float energy = 3.0;
-varying vec3 lp;
-void vertex() {
-	lp = VERTEX;
-}
-void fragment() {
-	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.5);
-	vec3 p = lp * 2.2;
-	float swirl = sin(p.x * 3.0 + TIME * 1.1 + sin(p.y * 2.0 + TIME * 0.7)) * sin(p.z * 2.6 - TIME * 0.9 + sin(p.x * 1.7));
-	float beat = pow(0.5 + 0.5 * sin(TIME * 2.2), 3.0);
-	ALBEDO = vec3(0.04, 0.01, 0.03);
-	ROUGHNESS = 0.15;
-	METALLIC = 0.3;
-	EMISSION = glow * energy * (0.45 + 0.3 * swirl + 0.55 * beat) * (1.0 - 0.6 * fres) + glow * fres * 0.6;
-}
-"""
-
 ## Spores hanging in the air, drifting and flickering.
 const SPORE_SHADER := """
 shader_type spatial;
@@ -142,7 +148,13 @@ var pools: Array = []
 var floor_noise := FastNoiseLite.new()
 var hull_noise := FastNoiseLite.new()
 var m_cone: CylinderMesh
-var m_torus: TorusMesh
+var m_aperture: ArrayMesh
+var m_knuckle: ArrayMesh
+var m_blister: ArrayMesh
+var m_quill: ArrayMesh
+var m_splinters: Array[ArrayMesh] = []
+var m_rib: ArrayMesh
+var deck_skin: ShaderMaterial
 ## Batched decoration: "mesh|material|shadows" -> {mesh, mat, shadows, xf}
 var batches := {}
 
@@ -202,19 +214,22 @@ func _alien(src: ShaderMaterial, cover: float, energy: float, irid: float, scale
 
 
 func _terrain_material() -> Material:
-	var src := Shaders.terrain_material(SHIP_GROUND)
+	var src := Shaders.terrain_material(SHIP_GROUND, preload("res://scripts/environment/carapace.gdshaderinc"))
 	var glow := TERRAIN_GLOW
 	if Shaders.use_hd:
 		glow = glow.replace("GLOW_TRAIL", "max(tdirt, slope)").replace("GLOW_POOL", "tmud") \
 			.replace("GLOW_CRACK", "mix(0.45, 1.0, 1.0 - smoothstep(0.3, 0.75, go.r))")
 	else:
-		# no rock layer without the texture pack: darken the walls to hull metal
-		glow = "\tfloat slope = smoothstep(0.12, 0.32, 1.0 - wnorm.y);\n\tALBEDO = mix(ALBEDO, vec3(0.08, 0.075, 0.09), slope);\n" + glow
+		# The shared finish now supplies the vertical shell in both paths.
 		glow = glow.replace("GLOW_TRAIL", "clamp(dirt, 0.0, 1.0)").replace("GLOW_POOL", "mud").replace("GLOW_CRACK", "0.7")
 	var m := _reshade(src, "ship_terrain_" + ("hd" if Shaders.use_hd else "proc"), TERRAIN_GLOW_UNIFORMS, glow)
 	m.set_shader_parameter("vein_color", THORN)
+	m.set_shader_parameter("armor", load("res://assets/environment/scutes.png"))
+	m.set_shader_parameter("cuticle", load("res://assets/environment/cuticle.png"))
+	m.set_shader_parameter("froth", load("res://assets/environment/froth.png"))
 	m.set_shader_parameter("core_xz", Vector2(CORE.x, CORE.z))
 	m.set_shader_parameter("base_xz", Vector2(BASE.x, BASE.z))
+	deck_skin = m
 	return m
 
 
@@ -242,27 +257,35 @@ func _make_materials() -> void:
 	m_cone.bottom_radius = 1.0
 	m_cone.height = 1.0
 	m_cone.radial_segments = 8
-	m_torus = TorusMesh.new()
-	m_torus.inner_radius = 4.5
-	m_torus.outer_radius = 5.1
-	m_torus.rings = 40
-	m_torus.ring_segments = 10
 	super()
 	# watchtowers become steel scaffolds
-	mats["wood"] = mats.grate
+	mats["wood"] = mats.metal
+	mats["gabion"] = BreachKit.revetment()
+	fuel_finish = BreachKit.fuel_shell()
 	mats["hull"] = _alien(mats.hull_base, 0.3, 1.0, 0.55, 0.35)
 	mats["corrode"] = _alien(mats.corrode_base, 0.2, 0.9, 0.25, 0.5)
 	mats["chitin"] = _alien(mats.chitin_base, 0.55, 1.2, 0.3, 0.9)
 	mats["rock"] = mats.chitin
-	mats["spike"] = Shaders.enemy_skin(Color(0.25, 0.08, 0.12), Color(1.0, 0.25, 0.5), 2.0)
-	mats["egg"] = Shaders.enemy_skin(Color(0.22, 0.1, 0.16), THORN, 0.8)
-	mats["conduit"] = Shaders.enemy_skin(Color(0.09, 0.06, 0.09), THORN, 0.7)
-	mats["membrane"] = Shaders.enemy_skin(Color(0.2, 0.05, 0.12), THORN, 2.2)
-	var core := ShaderMaterial.new()
-	core.shader = Shaders._shader("ship_core", CORE_SHADER)
-	core.set_shader_parameter("glow", THORN)
-	core.set_shader_parameter("energy", 4.5)
-	mats["core"] = core
+	# The four former skin materials each drew a pulse from the global RNG.
+	# Keep those draws here so seeded wave and squad choices stay in sync.
+	mats["brood"] = Brood.skin()
+	var rate := randf_range(1.55, 1.89)
+	var offset := randf_range(-0.65, 0.65)
+	mats.brood.set_shader_parameter("pulse", Vector2(rate, offset))
+	var brood_parts := Brood.new()
+	m_rib = brood_parts.rib()
+	var splinter := Splinter.new()
+	m_splinters = [splinter.shard(0), splinter.shard(1), splinter.shard(2)]
+	m_aperture = brood_parts.aperture()
+	m_knuckle = brood_parts.nodule(false)
+	m_blister = brood_parts.nodule(true)
+	m_quill = brood_parts.quill()
+	var line := ShaderMaterial.new()
+	line.shader = preload("res://scripts/environment/conduit.gdshader")
+	line.set_shader_parameter("skin", load("res://assets/environment/cuticle.png"))
+	line.set_shader_parameter("pulse_speed", randf_range(1.82, 2.18))
+	mats["conduit"] = line
+	mats["core"] = Reactor.light(THORN, 4.5)
 	var spore := ShaderMaterial.new()
 	spore.shader = Shaders._shader("ship_spore", SPORE_SHADER)
 	spore.set_shader_parameter("color", Color(1.0, 0.45, 0.85))
@@ -275,10 +298,6 @@ func _make_materials() -> void:
 	beacon.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	beacon.albedo_color = Color(4.0, 0.4, 0.2)
 	mats["beacon"] = beacon
-	var screen := StandardMaterial3D.new()
-	screen.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	screen.albedo_color = Color(0.35, 1.1, 0.9)
-	mats["screen"] = screen
 
 
 # ---------------------------------------------------------------- batching
@@ -445,7 +464,7 @@ func _hull() -> void:
 				pts.append(Vector3(x, height_at(x, s * e) + 0.5, s * e))
 				e += 1.5
 			for k in pts.size() - 1:
-				_batch(m_box, hull, _beam_xf(pts[k], pts[k + 1], Vector3.RIGHT, 1.8, 1.4))
+				_batch(m_rib, mats.brood, _beam_xf(pts[k], pts[k + 1], Vector3.RIGHT, 1.8, 1.4))
 	# frames up the end walls (bow and stern)
 	for i in 9:
 		var z := -48.0 + i * 12.0
@@ -458,7 +477,7 @@ func _hull() -> void:
 				pts.append(Vector3(s * e, height_at(s * e, z) + 0.5, z))
 				e += 1.5
 			for k in pts.size() - 1:
-				_batch(m_box, hull, _beam_xf(pts[k], pts[k + 1], Vector3.BACK, 1.8, 1.4))
+				_batch(m_rib, mats.brood, _beam_xf(pts[k], pts[k + 1], Vector3.BACK, 1.8, 1.4))
 	# the ribs: ellipses from wall top to wall top
 	for x in RIBS:
 		var spans: Array = [[0.0, PI]] if RIBS[x] == "full" else ([[0.0, 1.05], [PI - 0.75, PI]] if x < 0 else [[0.0, 0.7], [PI - 1.2, PI]])
@@ -471,8 +490,8 @@ func _hull() -> void:
 				var pt := _rib_point(x, th, 0.0)
 				var pin := _rib_point(x, th, 2.6)
 				if k > 0:
-					_batch(m_box, hull, _beam_xf(prev, pt, Vector3.RIGHT, 2.4, 2.0))
-					_batch(m_box, hull, _beam_xf(prev_in, pin, Vector3.RIGHT, 1.0, 0.7))
+					_batch(m_rib, mats.brood, _beam_xf(prev, pt, Vector3.RIGHT, 2.4, 2.0))
+					_batch(m_rib, mats.brood, _beam_xf(prev_in, pin, Vector3.RIGHT, 1.0, 0.7))
 					if k % 2 == 0:
 						_batch(m_box, hull, _beam_xf(pt, pin, Vector3.RIGHT, 0.6, 0.5, 0.0))
 				prev = pt
@@ -547,6 +566,15 @@ func _rib_point(x: float, th: float, inset: float) -> Vector3:
 	return Vector3(x, WALL_TOP - 1.0 + (RIB_B - inset) * sin(th), (RIB_A - inset) * cos(th))
 
 
+func _rupture(mouth: Vector3, side: Vector3, out: Vector3) -> void:
+	var ring := MeshInstance3D.new()
+	ring.mesh = m_aperture
+	ring.material_override = mats.brood
+	ring.transform = Transform3D(Basis(side, out, Vector3.UP).scaled_local(Vector3(1.0, 1.4, 1.15)), mouth + Vector3.UP * 3.4 - out * 0.6)
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	deco.add_child(ring)
+
+
 ## Eight ruptured corridors where the Thorn come in: a torn hull frame, a
 ## glowing membrane ring and Thorn spikes pushing up through the deck.
 func _entries() -> void:
@@ -566,18 +594,13 @@ func _entries() -> void:
 			_batch(m_box, mats.corrode, _beam_xf(foot - side * s * 1.0 + Vector3.UP * 2.0, foot - side * s * 2.2 + Vector3.UP * 8.0, out, 0.8, 0.5))
 		_batch(m_box, mats.hull, _beam_xf(mouth - side * 8.0 + Vector3.UP * 10.0, mouth + side * 8.0 + Vector3.UP * 10.5, out, 2.0, 2.6))
 		_batch(m_box, mats.hull, Transform3D(fb.scaled_local(Vector3(15.0, 1.2, 16.0)), mouth + out * 8.0 + Vector3.UP * 11.0))
-		# torn plates hanging off the lintel
+		# Place the torn metal on the lintel, clear of the opening.
 		for k in 3:
-			var hp: Vector3 = mouth + side * rng.randf_range(-5.5, 5.5) + Vector3.UP * rng.randf_range(7.4, 8.6) - out * 0.4
+			var hp: Vector3 = mouth + side * rng.randf_range(-5.5, 5.5) + Vector3.UP * rng.randf_range(11.68, 12.32) - out * 0.4
 			var b := fb.rotated(out, rng.randf_range(-0.5, 0.5)).rotated(side, rng.randf_range(-0.3, 0.2))
 			_batch(m_box, mats.corrode, Transform3D(b.scaled_local(Vector3(rng.randf_range(1.2, 2.4), rng.randf_range(2.0, 4.0), 0.15)), hp))
 		# membrane ring: the wound the Thorn push through
-		var ring := MeshInstance3D.new()
-		ring.mesh = m_torus
-		ring.material_override = mats.membrane
-		ring.transform = Transform3D(Basis(side, out, Vector3.UP).scaled_local(Vector3(1.0, 1.4, 1.15)), mouth + Vector3.UP * 3.4 - out * 0.6)
-		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		deco.add_child(ring)
+		_rupture(mouth, side, out)
 		# Thorn spikes either side (as in the desert's canyon mouths)
 		for s in [-1.0, 1.0]:
 			var base: Vector3 = p + side * 4.0 * s + out * 1.5
@@ -586,7 +609,7 @@ func _entries() -> void:
 				var off: Vector3 = side * s * (k * 0.5) - out * (k * 0.35)
 				var hgt := 2.8 - k * 0.7
 				var rot := Basis.from_euler(Vector3(rng.randf_range(-0.25, 0.25), 0, s * rng.randf_range(0.1, 0.3)))
-				_batch(m_cone, mats.spike, Transform3D(rot.scaled_local(Vector3(0.3, hgt, 0.3)), base + off + Vector3.UP * hgt * 0.45), false)
+				_batch(m_quill, mats.brood, Transform3D(rot.scaled_local(Vector3(0.3, hgt, 0.3)), base + off + Vector3.UP * hgt * 0.45), false)
 
 
 # ---------------------------------------------------------------- the forward base
@@ -594,8 +617,8 @@ func _entries() -> void:
 func _base() -> void:
 	_hesco_ring()
 	_hq()
-	_tower(Vector3(-14, 0, -15), Vector3(-1, 0, 0))
-	_tower(Vector3(14, 0, 8), Vector3(1, 0, 0))
+	_tower(Vector3(-14, 0, -15), Vector3(-1, 0, 0), BreachKit.new())
+	_tower(Vector3(14, 0, 8), Vector3(1, 0, 0), BreachKit.new())
 	_module(Vector3(-11, 0, 10.5), 0.0, mats.olive)
 	_module(Vector3(13, 0, -17), 0.0, mats.metal)
 	# sandbag nests in front of each gate
@@ -611,6 +634,7 @@ func _base() -> void:
 	_box(Vector3(2.0, 1.5, 1.3), Vector3(8, 0.75, 14), mats.metal_dark)
 	_box(Vector3(1.6, 0.3, 1.0), Vector3(8, 1.65, 14), mats.grate)
 	_light(Vector3(8, 1.95, 14), Color(0.6, 1.0, 0.6), 0.6, 4.0)
+	BreachKit.new().utilities(deco)
 	# cable run from the generator to the command post
 	_cable([Vector3(8, 0.05, 13.3), Vector3(5, 0.05, 6), Vector3(2.5, 0.05, -1.5)], 0.06, mats.tyre, false)
 	# floodlight masts at the other two corners
@@ -650,7 +674,7 @@ func _barrier(a2: Vector2, b2: Vector2) -> void:
 	for i in n + 1:
 		var p := a.lerp(b, float(i) / maxf(n, 1))
 		p.y = height_at(p.x, p.z)
-		_box(Vector3(1.05, 1.4, 1.05), p + Vector3.UP * 0.7, mats.sandbag, Vector3(0, yaw, 0))
+		_box(Vector3(1.05, 1.4, 1.05), p + Vector3.UP * 0.7, mats.gabion, Vector3(0, yaw, 0))
 		var basis := Basis(Vector3.UP, yaw)
 		for sx in [-1.0, 1.0]:
 			_batch(m_box, mats.metal_dark, Transform3D(basis.scaled_local(Vector3(0.035, 1.42, 0.035)), p + basis * Vector3(sx * 0.53, 0.71, 0.53)), false)
@@ -678,9 +702,10 @@ func _hq() -> void:
 	var b := {"z": HQ_Z, "hx": hx, "hz": hz, "h": h, "t": t, "mat": c, "door": door, "side_door": 2.4}
 	_occupy(Vector2(0, HQ_Z), Vector2(hx + 2, hz + 2))
 	var top := _shell(b)
-	FieldKit.new().station(deco, b, "ship")
+	var radio := Vector3(-4.2, 0, HQ_Z + 3.0)
+	BreachKit.new().station(deco, b.merged({"radio": radio}), "ship")
 	# tread-plate floor
-	_box(Vector3(hx * 2, 0.1, hz * 2), Vector3(0, 0.05, HQ_Z), Shaders.deck_material(), Vector3.ZERO, false)
+	_box(Vector3(hx * 2, 0.1, hz * 2), Vector3(0, 0.05, HQ_Z), BreachKit.duty_floor("ship"), Vector3.ZERO, false)
 	# prefab panel joints on the outside
 	for i in 7:
 		var x := -hx + 0.2 + i * (hx * 2 - 0.4) / 6.0
@@ -695,7 +720,7 @@ func _hq() -> void:
 	# inside: weapons rack, ammo cache, comms desks
 	_armory(z0 + t / 2)
 	_ammo_cache("human", Vector3(5.0, 0.1, HQ_Z + 2.4), PI / 2)
-	_comms_desk(-4.2, HQ_Z + 3.0, mats.screen)
+	_comms_desk(radio.x, radio.z, BreachKit.signal_face(Color("6ee4cd")))
 	_light(Vector3(0, h - 0.3, HQ_Z), Color(1.0, 0.9, 0.75), 1.6, 10.0, true)
 	# awning and lamp over the front door
 	_awning(b, mats.canvas, Color(1.0, 0.8, 0.55), 1.0)
@@ -770,6 +795,7 @@ func _module(pos: Vector3, yaw: float, mat: Material) -> void:
 	# skids it was dropped in on
 	for s in [-1.0, 1.0]:
 		_box(Vector3(size.x + 0.3, 0.15, 0.2), Vector3(0, -size.y * 0.5 - 0.08, s * 1.0), mats.metal_dark, Vector3.ZERO, false, body)
+	BreachKit.new().module(body, "COMMS" if pos.x>0.0 else "SUPPLY")
 	_occupy(Vector2(pos.x, pos.z), Vector2(3.4, 3.4))
 
 
@@ -779,6 +805,16 @@ func _barrels() -> void:
 
 
 # ---------------------------------------------------------------- landmarks
+
+# The campaign powers down this one mesh. The cage is independent.
+func _heart(center: Vector3, scale_v: float) -> MeshInstance3D:
+	var reactor_parts := Reactor.new()
+	var core := _deco_mesh(reactor_parts.heart(), mats.core, center, Vector3.ONE*2.5*scale_v, Vector3.ZERO, null, false)
+	var cage := reactor_parts.ring()
+	for k in 2:
+		_deco_mesh(cage, mats.brood, center, Vector3.ONE*scale_v, Vector3(0.5+k*0.9,k*1.3,0.3-k*0.5))
+	return core
+
 
 ## The reactor heart: a sphere of Thorn light held up by six claws in a bowl
 ## of glowing fluid, with conduits running off to the hull. The alien cache
@@ -790,45 +826,15 @@ func _reactor() -> void:
 	# high enough that the near-vertical containment ring clears the bulwark
 	# (2.7 m) where it dips over the bowl: rings have no collider
 	var core_y := floor_y + 6.3
-	var core := MeshInstance3D.new()
-	core.mesh = m_sph
-	core.material_override = mats.core
-	core.position = Vector3(c.x, core_y, c.z)
-	core.scale = Vector3.ONE * 2.5
-	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	deco.add_child(core)
-	# containment rings round the core
-	var rmesh := TorusMesh.new()
-	rmesh.inner_radius = 3.1
-	rmesh.outer_radius = 3.5
-	rmesh.rings = 36
-	rmesh.ring_segments = 8
-	for k in 2:
-		var ring := MeshInstance3D.new()
-		ring.mesh = rmesh
-		ring.material_override = mats.hull
-		ring.position = core.position
-		ring.rotation = Vector3(0.5 + k * 0.9, k * 1.3, 0.3 - k * 0.5)
-		deco.add_child(ring)
+	var core := _heart(Vector3(c.x,core_y,c.z),1.0)
 	_glow_light(core.position, THORN, 1.2, 18.0)
+	var claw := Brood.new().spine(true)
 	# claws: curve up and in round the core; their lower halves are cover
 	for k in 6:
 		var a := deg_to_rad(15.0 + k * 60.0)
 		var dir := Vector3(cos(a), 0, sin(a))
 		var side := Vector3(-dir.z, 0, dir.x)
-		var pts: Array = []
-		for s in 7:
-			var f := s / 6.0
-			pts.append(c + dir * (6.2 - 3.4 * f * f) + Vector3.UP * (floor_y - 0.6 + f * 8.6))
-		for s in 6:
-			var w := lerpf(1.1, 0.45, s / 6.0)
-			if s < 2:
-				_solid_beam(pts[s], pts[s + 1], side, w, w * 1.2, mats.chitin)
-			else:
-				_batch(m_box, mats.chitin, _beam_xf(pts[s], pts[s + 1], side, w, w * 1.2))
-		# a spike at the claw tip
-		var tip: Vector3 = pts[6]
-		_batch(m_cone, mats.spike, Transform3D(Basis(side, (tip - (pts[5] as Vector3)).normalized(), dir).scaled_local(Vector3(0.35, 1.6, 0.35)), tip + Vector3.UP * 0.6), false)
+		_claw(claw, c, floor_y, dir, side, 1.0)
 		# conduit off across the deck (half buried)
 		var far := c + dir * rng.randf_range(20.0, 30.0) + side * rng.randf_range(-6.0, 6.0)
 		var cpts: Array = []
@@ -848,7 +854,7 @@ func _reactor() -> void:
 		var p := c + Vector3(cos(a), 0, sin(a)) * rng.randf_range(9.0, 12.0)
 		p.y = height_at(p.x, p.z)
 		var hgt := rng.randf_range(1.0, 2.6)
-		_batch(m_cone, mats.spike, Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.3, 0.3), 0, rng.randf_range(-0.3, 0.3))).scaled_local(Vector3(0.25, hgt, 0.25)), p + Vector3.UP * hgt * 0.4), false)
+		_batch(m_quill, mats.brood, Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.3, 0.3), 0, rng.randf_range(-0.3, 0.3))).scaled_local(Vector3(0.25, hgt, 0.25)), p + Vector3.UP * hgt * 0.4), false)
 	var ca := deg_to_rad(165.0)
 	var cache_pos := c + Vector3(cos(ca), 0, sin(ca)) * 7.6
 	_ammo_cache("alien", Vector3(cache_pos.x, height_at(cache_pos.x, cache_pos.z), cache_pos.z))
@@ -909,10 +915,30 @@ func _bulkhead(d := DECK) -> void:
 	_glow_light(Vector3(d.x, 2.0, wz - 2.5), THORN, 1.4, 12.0)
 
 
+## Keep the original two solid segments under each claw. Place the whole
+## shell in the same frame, so the luminous grooves run across both joints.
+func _claw(mesh: Mesh, c: Vector3, floor_y: float, dir: Vector3, side: Vector3, scale_v: float) -> void:
+	var pts: Array = []
+	for j in 3:
+		var f := j / 6.0
+		pts.append(c + dir * (6.2 - 3.4 * f * f) * scale_v + Vector3.UP * (floor_y - 0.6 + f * 8.6 * scale_v))
+	for j in 2:
+		var w := lerpf(1.1, 0.45, j / 6.0) * scale_v
+		var root := _solid_beam(pts[j], pts[j+1], side, w, w * 1.2, mats.chitin)
+		root.get_child(1).visible = false
+	var frame := Basis(dir, Vector3.UP, side).scaled_local(Vector3.ONE * scale_v)
+	_batch(mesh, mats.brood, Transform3D(frame, c + Vector3.UP * (floor_y - 0.6)))
+
+
 ## The hatchery: egg pods clustered round pools of glowing fluid, spines
 ## arching over the main pool, spores drifting up.
 func _hatchery(c := HATCH) -> void:
 	_occupy(Vector2(c.x, c.z), Vector2(9, 9))
+	var pod_parts := Brood.new()
+	var pod := pod_parts.pod()
+	var mature := pod_parts.pod(false, true)
+	var young := pod_parts.pod(true)
+	var spine := pod_parts.spine(false)
 	# big pods are cover
 	var placed := 0
 	var tries := 0
@@ -940,28 +966,27 @@ func _hatchery(c := HATCH) -> void:
 		body.position = Vector3(p2.x, height_at(p2.x, p2.y) + 0.9 * s, p2.y)
 		body.rotation = Vector3(rng.randf_range(-0.2, 0.2), rng.randf() * TAU, rng.randf_range(-0.2, 0.2))
 		nav_region.add_child(body)
-		_deco_mesh(m_sph, mats.egg, Vector3.ZERO, Vector3(0.95, 1.45, 0.95) * s, Vector3.ZERO, body)
+		_deco_mesh(mature if s > 1.046 else pod, mats.brood, Vector3.ZERO, Vector3.ONE * s, Vector3.ZERO, body)
 		# smaller pods round its foot
 		for k in rng.randi_range(2, 4):
 			var b := rng.randf() * TAU
 			var q := p2 + Vector2(cos(b), sin(b)) * rng.randf_range(1.0, 1.8) * s
 			var qs := rng.randf_range(0.3, 0.6)
-			_batch(m_sph, mats.egg, Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.4, 0.4), rng.randf() * TAU, 0)).scaled_local(Vector3(qs, qs * 1.4, qs)), Vector3(q.x, height_at(q.x, q.y) + qs * 0.5, q.y)))
+			var rot := Basis.from_euler(Vector3(rng.randf_range(-0.4, 0.4), rng.randf() * TAU, 0))
+			var pos := Vector3(q.x, height_at(q.x, q.y) + qs * 0.5, q.y)
+			_batch(young, mats.brood, Transform3D(rot.scaled_local(Vector3.ONE * qs), pos))
 	# spines arching over the main pool
 	for k in 4:
 		var a := k * TAU / 4.0 + 0.4
 		var dir := Vector3(cos(a), 0, sin(a))
 		var side := Vector3(-dir.z, 0, dir.x)
 		var pts: Array = []
-		for s in 8:
+		for s in 2:
 			var f := s / 7.0
 			pts.append(c + dir * (7.5 - 6.0 * f) + Vector3.UP * (sin(f * PI * 0.62) * 7.5 - 0.4))
-		for s in 7:
-			var w := lerpf(0.8, 0.25, s / 7.0)
-			if s == 0:
-				_solid_beam(pts[s], pts[s + 1], side, w, w, mats.chitin)
-			else:
-				_batch(m_box, mats.chitin, _beam_xf(pts[s], pts[s + 1], side, w, w))
+		var root := _solid_beam(pts[0], pts[1], side, 0.8, 0.8, mats.chitin)
+		root.get_child(1).visible = false
+		_batch(spine, mats.brood, Transform3D(Basis(dir, Vector3.UP, side), c + Vector3.DOWN * 0.4))
 	# spores rising off the pools
 	var sp := CPUParticles3D.new()
 	sp.amount = 48
@@ -998,14 +1023,16 @@ func _dropship(base := DROP) -> void:
 	_occupy(Vector2(base.x, base.z), Vector2(10, 9))
 	var yaw := 0.9
 	var b := Basis(Vector3.UP, yaw)
-	_deco_mesh(m_cyl, mats.scorch, base + Vector3(0, 0.03, 0), Vector3(9, 0.02, 7), Vector3.ZERO, null, false)
-	_box(Vector3(5.0, 3.4, 12.0), base + b * Vector3(0, 1.1, 0), mats.olive, Vector3(0.16, yaw, -0.08))
-	_box(Vector3(4.0, 2.6, 3.5), base + b * Vector3(0.3, 0.4, 7.0), mats.metal_dark, Vector3(0.42, yaw, -0.12))
-	_box(Vector3(3.0, 0.9, 0.08), base + b * Vector3(0.3, 1.45, 8.8), mats.glass, Vector3(0.42, yaw, -0.12), false)
-	_box(Vector3(11.0, 0.35, 3.0), base + b * Vector3(-4.5, 1.9, -1.0), mats.olive, Vector3(0, yaw, -0.28))
-	_box(Vector3(3.0, 0.3, 2.4), base + b * Vector3(5.5, 0.6, -0.5), mats.metal_dark, Vector3(0.2, yaw + 0.5, 0.5))
+	deck_skin.set_shader_parameter("impact", Vector4(base.x, base.z, b.z.x, b.z.z))
+	var fuselage := _box(Vector3(5.0, 3.4, 12.0), base + b * Vector3(0, 1.1, 0), mats.olive, Vector3(0.16, yaw, -0.08))
+	var cockpit := _box(Vector3(4.0, 2.6, 3.5), base + b * Vector3(0.3, 0.4, 7.0), mats.metal_dark, Vector3(0.42, yaw, -0.12))
+	var wing := _box(Vector3(11.0, 0.35, 3.0), base + b * Vector3(-4.5, 1.9, -1.0), mats.olive, Vector3(0, yaw, -0.28))
+	var stump := _box(Vector3(3.0, 0.3, 2.4), base + b * Vector3(5.5, 0.6, -0.5), mats.metal_dark, Vector3(0.2, yaw + 0.5, 0.5))
+	var engines: Array[Transform3D] = []
 	for s in [-1.0, 1.0]:
-		_cyl(0.9, 2.8, base + b * Vector3(s * 1.9, 2.2, -6.5), mats.metal, true, Vector3(PI / 2 + 0.16, yaw, 0))
+		var engine := _cyl(0.9, 2.8, base + b * Vector3(s * 1.9, 2.2, -6.5), mats.metal, true, Vector3(PI / 2 + 0.16, yaw, 0))
+		engines.append(engine.transform)
+	Salvage.new().wreck(deco, fuselage, cockpit, wing, stump, engines, true)
 	# rear ramp down, crates spilled out of it
 	_deco_mesh(m_box, mats.grate, base + b * Vector3(0, 0.35, -7.6), Vector3(3.6, 0.15, 3.2), Vector3(0.35, yaw, 0))
 	for k in 4:
@@ -1040,6 +1067,15 @@ func _fallen_ribs(ribs: Array = FALLEN_RIBS) -> void:
 
 # ---------------------------------------------------------------- cover & detail
 
+## Render both faces on the body. Its original box still owns bullets,
+## navigation and cover. The reinforced edge is part of the mesh.
+func _shard(pos: Vector3, size: Vector3, rot: Vector3, index: int) -> void:
+	var body := _box(size, pos, mats.brood, rot)
+	var plate: MeshInstance3D = body.get_child(1)
+	plate.scale = size / Splinter.SIZE
+	plate.mesh = m_splinters[index % m_splinters.size()]
+
+
 ## Broken hull plates standing up out of the deck: tall cover in the open.
 func _shards() -> void:
 	var placed := 0
@@ -1055,10 +1091,7 @@ func _shards() -> void:
 		var yaw := rng.randf() * TAU
 		var tilt := rng.randf_range(-0.25, 0.25)
 		var y := height_at(p.x, p.y)
-		_box(Vector3(w, hgt, 0.5), Vector3(p.x, y + hgt * 0.42, p.y), mats.hull if placed % 3 else mats.corrode, Vector3(0, yaw, tilt))
-		# a rib flange along one edge
-		var bs := Basis.from_euler(Vector3(0, yaw, tilt))
-		_batch(m_box, mats.hull, Transform3D(bs.scaled_local(Vector3(0.5, hgt * 1.05, 1.1)), Vector3(p.x, y + hgt * 0.42, p.y) + bs * Vector3(w * 0.5, 0, 0)))
+		_shard(Vector3(p.x, y + hgt * 0.42, p.y), Vector3(w, hgt, 0.5), Vector3(0, yaw, tilt), placed)
 		_occupy(p, Vector2(w * 0.6, w * 0.6))
 
 
@@ -1083,12 +1116,12 @@ func _growths() -> void:
 		nav_region.add_child(body)
 		for k in 3:
 			var o := Vector3(rng.randf_range(-0.5, 0.5), rng.randf_range(0.0, 0.4), rng.randf_range(-0.5, 0.5)) * s
-			_batch(m_rock, mats.chitin, Transform3D(Basis.from_euler(Vector3(rng.randf() * 0.4, rng.randf() * TAU, 0)).scaled_local(Vector3(s * 1.0, s * 0.75, s * 0.9) * (1.0 - k * 0.2)), body.position + o))
+			_batch(m_knuckle, mats.brood, Transform3D(Basis.from_euler(Vector3(rng.randf() * 0.4, rng.randf() * TAU, 0)).scaled_local(Vector3(s * 1.0, s * 0.75, s * 0.9) * (1.0 - k * 0.2)), body.position + o))
 		if rng.randf() < 0.5:
 			for k in rng.randi_range(1, 3):
 				var hgt := rng.randf_range(1.0, 2.2) * s
 				var o := Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4)) * s
-				_batch(m_cone, mats.spike, Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.35, 0.35), 0, rng.randf_range(-0.35, 0.35))).scaled_local(Vector3(0.18, hgt, 0.18) * s), body.position + o + Vector3.UP * (s * 0.4 + hgt * 0.4)), false)
+				_batch(m_quill, mats.brood, Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.35, 0.35), 0, rng.randf_range(-0.35, 0.35))).scaled_local(Vector3(0.18, hgt, 0.18) * s), body.position + o + Vector3.UP * (s * 0.4 + hgt * 0.4)), false)
 		_occupy(p, Vector2(s, s))
 
 
@@ -1123,7 +1156,7 @@ func _scatter() -> void:
 		for k in rng.randi_range(3, 7):
 			var p := cpos + Vector2(rng.randf_range(-1.5, 1.5), rng.randf_range(-1.5, 1.5))
 			var s := rng.randf_range(0.12, 0.3)
-			_batch(m_sph, mats.membrane, Transform3D(Basis().scaled(Vector3(s, s * 0.6, s)), Vector3(p.x, height_at(p.x, p.y) + s * 0.1, p.y)), false)
+			_batch(m_blister, mats.brood, Transform3D(Basis().scaled(Vector3(s, s * 0.6, s)), Vector3(p.x, height_at(p.x, p.y) + s * 0.1, p.y)), false)
 	# spores hanging in the air round the hatchery and the reactor
 	var spore_mesh := SphereMesh.new()
 	spore_mesh.radius = 1.0

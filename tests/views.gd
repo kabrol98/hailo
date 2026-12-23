@@ -19,7 +19,7 @@ extends Node
 ##
 ## --zone-clock (in a zone): set each time of day through the campaign clock
 ## (atmosphere.apply_clock, as the campaign shows it) instead of the level's
-## presets; adds "dawn". A running sandstorm (--sandstorm) is re-applied.
+## presets. Adds "dawn" and restores sandstorm or blizzard fog after each jump.
 ## In a campaign zone a time of day can also be a clock time, as the
 ## campaign's clock lights it: --tod=clock0.92,clock0.2 (dawn, day; 0.5 is
 ## dusk, 0.6 night).
@@ -132,9 +132,20 @@ func _run() -> void:
 	main.autotest_limit = 1e9
 	if not main.game_started:
 		main.start_game()   # without --autotest the menu camera would keep orbiting
+	# World-space flakes would freeze around the spawn when we pause. Take
+	# the same settled volume to each camera without advancing the game.
+	var snow := main.arena.get("snow") as CPUParticles3D
+	if snow != null:
+		snow.local_coords = true
+		snow.use_fixed_seed = true
+		snow.seed = 6151
+		snow.restart()
 	for i in 30:
 		await get_tree().process_frame
 	get_tree().paused = true
+	var wind_offset := Vector3.ZERO
+	if snow != null:
+		wind_offset = snow.global_position - get_viewport().get_camera_3d().global_position
 	var cam: Camera3D = main.menu_cam
 	for tod in tods:
 		_set_tod(tod)
@@ -151,6 +162,8 @@ func _run() -> void:
 				cam.fov = v[3]
 				cam.global_position = v[1]
 				cam.look_at(v[2], Vector3.UP)
+			if snow != null:
+				snow.global_position = get_viewport().get_camera_3d().global_position + wind_offset
 			await _settle(n)
 			var file := "view_%s.png" % v[0] if tods.size() == 1 else "view_%s_%s.png" % [tod, v[0]]
 			_save(dir.path_join(file), v[0], tod)
@@ -227,23 +240,27 @@ func _load_views_file(path: String) -> Array:
 
 
 func _set_tod(tod: String) -> void:
+	var camp = main.get("campaign")
+	var dark := tod == "night"
 	if tod.begins_with("clock"):
 		var t := float(tod.trim_prefix("clock"))
 		main.atmosphere.apply_clock(t)
-		if main.settings.get_v("flashlight_auto"):
-			main.player.set_flashlight(t > 0.55 and t < 0.88)
-		return
-	var camp = main.get("campaign")
-	if zone_clock and camp != null:
+		dark = t > 0.55 and t < 0.88
+	elif zone_clock and camp != null:
 		camp.clock.set_time(float(ZONE_CLOCK[tod]))
-		var hz = camp.get("hazards")
-		if hz != null and hz.get("storm") == true:
-			hz._apply_storm()
 	else:
 		main.settings.values["time_of_day"] = tod   # not saved
 		main.atmosphere.apply_time_of_day(tod)
+	# Changing time rewrites the fog. The weather processes which normally
+	# layer their changes on top are paused along with the rest of the game.
+	var hz = camp.get("hazards") if camp != null else null
+	if hz != null:
+		if hz.storm:
+			hz._apply_storm()
+		if hz.cold != null and hz.cold.blizzard > 0.0:
+			hz.cold._apply_weather()
 	if main.settings.get_v("flashlight_auto"):
-		main.player.set_flashlight(tod == "night")
+		main.player.set_flashlight(dark)
 
 
 func _settle(n: int) -> void:

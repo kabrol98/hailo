@@ -3,6 +3,7 @@ extends StaticBody3D
 
 const Effects = preload("res://scripts/effects.gd")
 
+var shell: Material
 var health := 25.0
 var exploded := false
 var last_attacker: Node = null
@@ -25,11 +26,13 @@ func _ready() -> void:
 	cm.height = 1.25
 	mi.mesh = cm
 	mi.position.y = 0.625
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.62, 0.12, 0.08)
-	mat.roughness = 0.5
-	mat.metallic = 0.4
-	mi.material_override = mat
+	if shell == null:
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.62, 0.12, 0.08)
+		mat.roughness = 0.5
+		mat.metallic = 0.4
+		shell = mat
+	mi.material_override = shell
 	add_child(mi)
 	for y in [0.3, 0.95]:
 		var band := MeshInstance3D.new()

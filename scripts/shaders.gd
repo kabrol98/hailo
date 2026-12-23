@@ -6,6 +6,11 @@ static var _wind_mats: Array[WeakRef] = []
 static var wind_strength := 1.0
 
 
+static func register_wind(material: ShaderMaterial) -> void:
+	material.set_shader_parameter("wind_strength", wind_strength)
+	_wind_mats.append(weakref(material))
+
+
 static func set_wind(v: float) -> void:
 	wind_strength = v
 	# Campaign travel unloads the previous biome and its foliage textures.
@@ -254,6 +259,7 @@ uniform float wet_amount = 1.0;   // 0: the mud layer is dry, cracked ground
 uniform float macro_dirt = 0.8;   // how much trail dirt shows in big random patches
 varying vec3 wpos;
 varying vec3 wnorm;
+/* ground_finish */
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wnorm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -277,8 +283,16 @@ void fragment() {
 	ALBEDO = col;
 	ROUGHNESS = mix(0.95, 0.3, mud * wet_amount);
 	SPECULAR = mix(0.3, 0.6, mud * wet_amount);
+#ifdef GROUND_FINISH
+	vec3 tn = texture(normal_tex, uv * 1.7).xyz * 2.0 - 1.0;
+	tn.xy = tn.xy * 0.62 + detail.xy;
+	ground_finish(wpos, wnorm, COLOR.rg, vec2(dirt, mud), ALBEDO, tn, ROUGHNESS);
+	vec3 nw = normalize(wnorm + vec3(tn.x, 0.0, tn.y));
+	NORMAL = mat3(VIEW_MATRIX) * nw;
+#else
 	NORMAL_MAP = texture(normal_tex, uv * 1.7).rgb + vec3(detail.xy * 0.5, 0.0);
 	NORMAL_MAP_DEPTH = mix(1.2, 0.4, mud * wet_amount);
+#endif
 }
 """
 
@@ -387,6 +401,8 @@ uniform sampler2D mask_tex : filter_linear, repeat_enable;
 uniform float grass_tile = 0.36;
 uniform float dirt_tile = 0.42;
 uniform float mud_tile = 0.33;
+uniform float mud_drift = 1.0;
+uniform float uv_drift = 1.0;
 uniform float rock_tile = 0.25;
 uniform vec3 grass_tint : source_color = vec3(0.75, 0.91, 0.63);
 uniform float grass_saturation = 1.08;
@@ -394,6 +410,7 @@ uniform float wet_amount = 1.0;   // 0: the mud layer is dry, cracked ground
 uniform float macro_dirt = 0.45;   // how much trail dirt shows in big random patches
 varying vec3 wpos;
 varying vec3 wnorm;
+/* ground_finish */
 
 // Imported normal maps can store only RG. Reconstruct the missing axis.
 vec3 unpack_n(vec3 t) {
@@ -416,7 +433,7 @@ void fragment() {
 	float macro2 = texture(mask_tex, wpos.xz * 0.043 + 0.37).r;
 	// grass: two scales to hide repetition
 	// Break up the grid on broad expanses without swimming as the camera moves.
-	vec2 drift = vec2(macro,macro2) * 0.41;
+	vec2 drift = vec2(macro,macro2) * 0.41 * uv_drift;
 	vec2 gu = p * grass_tile + drift;
 	vec3 ga = texture(grass_alb, gu).rgb;
 	vec3 ga2 = texture(grass_alb, gu * 0.23 + 0.5).rgb;
@@ -429,7 +446,7 @@ void fragment() {
 	// Skip unpainted layers. Compute gradients before the branches so the
 	// mip choice is continuous across trail and pool edges.
 	vec2 du = p * dirt_tile + drift.yx;
-	vec2 mu = p * mud_tile + drift;
+	vec2 mu = p * mud_tile + drift * mud_drift;
 	vec2 dx = dFdx(du), dy = dFdy(du);
 	vec2 mx = dFdx(mu), my = dFdy(mu);
 	float dirt = max(smoothstep(0.6, 0.75, macro) * macro_dirt, COLOR.r);
@@ -476,6 +493,9 @@ void fragment() {
 	SPECULAR = mix(0.4, 0.6, wet);
 	AO = orm.r;
 	AO_LIGHT_AFFECT = 0.25;
+#ifdef GROUND_FINISH
+	ground_finish(wpos, n, COLOR.rg, vec2(tdirt, tmud), ALBEDO, tn, ROUGHNESS);
+#endif
 	// tangent-space (top-down) normal to world, then view space
 	vec3 nw = normalize(vec3(tn.x + n.x, max(0.35, abs(tn.z)) * n.y, tn.y + n.z));
 	NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
@@ -671,8 +691,8 @@ static func understory(arena: Node, park: bool) -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://scripts/understory.gdshader")
 	mat.set_shader_parameter("ground", ImageTexture.create_from_image(image))
-	mat.set_shader_parameter("wind_strength", wind_strength)
-	_wind_mats.append(weakref(mat))
+	mat.set_shader_parameter("clumping", arena.grass_clumping)
+	register_wind(mat)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in 6:
@@ -701,8 +721,7 @@ static func understory(arena: Node, park: bool) -> void:
 static func grass_material() -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = _shader("grass", GRASS)
-	m.set_shader_parameter("wind_strength", wind_strength)
-	_wind_mats.append(weakref(m))
+	register_wind(m)
 	return m
 
 
@@ -714,8 +733,7 @@ static func foliage_material(tex: Texture2D, tint: Color, sway := 1.0, transluce
 	m.set_shader_parameter("tint", tint)
 	m.set_shader_parameter("sway", sway)
 	m.set_shader_parameter("translucency", translucency)
-	m.set_shader_parameter("wind_strength", wind_strength)
-	_wind_mats.append(weakref(m))
+	register_wind(m)
 	return m
 
 
@@ -753,11 +771,16 @@ const JUNGLE_TERRAIN := {
 }
 
 
-static func terrain_material(cfg: Dictionary = {}) -> ShaderMaterial:
+static func terrain_material(cfg: Dictionary = {}, finish: ShaderInclude = null) -> ShaderMaterial:
 	var c := JUNGLE_TERRAIN.duplicate()
 	c.merge(cfg, true)
 	var m := ShaderMaterial.new()
-	m.shader = _shader("terrain_pbr", TERRAIN_PBR) if use_hd else _shader("terrain", TERRAIN)
+	var key := "terrain_pbr" if use_hd else "terrain"
+	var code := TERRAIN_PBR if use_hd else TERRAIN
+	if finish:
+		key += "|" + finish.resource_path
+		code = code.replace("/* ground_finish */", "#define GROUND_FINISH\n" + finish.code)
+	m.shader = _shader(key, code)
 	var lawn := Vector2(float(c.hd_layers.grass == "leafy_grass"), float(c.hd_layers.mud == "leafy_grass"))
 	if lawn != Vector2.ZERO:
 		m.set_shader_parameter("thatch", load("res://assets/surfaces/thatch.png"))

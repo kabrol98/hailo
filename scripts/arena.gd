@@ -49,6 +49,10 @@ var nav_y := Vector2(-2.0, 12.0)
 ## the camera culls what it can't see. 0 (wave levels) keeps one terrain mesh
 ## and one MultiMesh per call.
 var chunk_size := 0.0
+## Optional cell size in metres while flushing a group of MultiMeshes.
+## Keep shadow bounds local without changing the campaign's terrain cells,
+## light ranges, visibility dependencies or navigation.
+var batch_cell := 0.0
 ## [[MultiMesh, instance count], ...] made by the last _multimesh() call (one
 ## per cell when chunked).
 var last_mms: Array = []
@@ -57,6 +61,7 @@ var last_mms: Array = []
 var grass_mms: Array = []
 ## Multiplies the grass count (zones thin it out).
 var grass_scale := 1.0
+var grass_clumping := 0.0
 const OCC_CELL := 8.0
 var _occ_cells := {}
 ## Zones only: COVER_CELL m cells holding a fern, big plant or bush, where the
@@ -91,6 +96,7 @@ var density_mms: Array = []
 ## Asset-pack category -> material used instead of the model's own (e.g. the
 ## desert puts its photoscanned rock on the pack's boulders).
 var kit_mat_override := {}
+var fuel_finish: Material
 ## What creeps up structures from the ground: moss here, sand in the desert.
 var cover_color := Shaders.MOSS
 
@@ -579,13 +585,12 @@ func _armory(wall_z: float) -> void:
 	_box(Vector3(8.0, 0.06, 0.25), Vector3(0, 0.72, wall_z + 0.14), mats.metal, Vector3.ZERO, false)
 	_light(Vector3(0, 2.6, wall_z + 0.8), Color(1.0, 0.9, 0.75), 0.9, 5.0)
 	FieldKit.new()._stencil(nav_region, Vector3(0, 2.08, wall_z + 0.096), "ARMORY", 0.14)
-	var n := Weapons.RACK.size()
-	for i in n:
+	for i in Weapons.RACK.size():
 		var p := WeaponPickup.new()
 		p.state = Weapons.new_state(Weapons.RACK[i])
 		p.rack = true
 		nav_region.add_child(p)
-		p.position = Vector3((i - (n - 1) * 0.5) * 1.55, 1.45, wall_z + 0.22)
+		p.position = Vector3(Weapons.rack_x(i), 1.45, wall_z + 0.22)
 
 
 ## A limited ammo cache: "human" (magazines, Arc Caster, frags) or "alien"
@@ -701,7 +706,7 @@ func _dish(base: Vector3, sc := 1.0, segments := 24) -> void:
 	_rod(base + Vector3.UP * 1.9 * sc, base + Vector3.UP * 1.9 * sc + Basis.from_euler(rot) * Vector3.UP * 1.4 * sc, 0.03 * sc, mats.metal_dark)
 
 
-func _tower(base: Vector3, ramp_dir: Vector3) -> void:
+func _tower(base: Vector3, ramp_dir: Vector3, trim: FieldKit = null) -> void:
 	var ph := 5.0
 	var s := 2.6
 	_occupy(Vector2(base.x, base.z), Vector2(4, 4))
@@ -711,7 +716,9 @@ func _tower(base: Vector3, ramp_dir: Vector3) -> void:
 	_box(Vector3(s * 2, 0.35, s * 2), base + Vector3(0, ph, 0), mats.wood)
 	var top := ph + 0.175
 	var ramp_side := Vector3(signf(ramp_dir.x) if absf(ramp_dir.x) > 0.5 else 0.0, 0, signf(ramp_dir.z) if absf(ramp_dir.z) > 0.5 else 0.0)
-	FieldKit.new().tower(deco, base, -ramp_side, biome)
+	if trim == null:
+		trim = FieldKit.new()
+	trim.tower(deco, base, -ramp_side, biome)
 	for d in [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)]:
 		if d == -ramp_side:
 			continue
@@ -754,6 +761,7 @@ func _sandbag_arc(center: Vector3, radius: float, a0: float, a1: float, count: i
 func _barrels_at(points: Array) -> void:
 	for p in points:
 		var b := BarrelScript.new()
+		b.shell = fuel_finish
 		nav_region.add_child(b)
 		b.position = Vector3(p.x, height_at(p.x, p.z), p.z)
 
@@ -953,13 +961,14 @@ func _comms_desk(x: float, z: float, screen: Material) -> void:
 
 func _multimesh(mesh: Mesh, mat: Material, transforms: Array, colors: Array = [], shadows := true, layer := 1, proxy: Mesh = null) -> MultiMesh:
 	last_mms = []
-	if chunk_size <= 0.0:
+	var cell_size := batch_cell if batch_cell > 0.0 else chunk_size
+	if cell_size <= 0.0:
 		return _multimesh_one(mesh, mat, transforms, colors, shadows, layer, proxy)
 	# one MultiMesh per cell, so the camera culls the cells it can't see
 	var cells := {}
 	for i in transforms.size():
 		var o: Vector3 = (transforms[i] as Transform3D).origin
-		var key := Vector2i(floori(o.x / chunk_size), floori(o.z / chunk_size))
+		var key := Vector2i(floori(o.x / cell_size), floori(o.z / cell_size))
 		if not cells.has(key):
 			cells[key] = [[], []]
 		cells[key][0].append(transforms[i])

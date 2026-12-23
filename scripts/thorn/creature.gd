@@ -20,7 +20,7 @@ const GAITS := ["Walk", "Run", "Backstep", "StrafeLeft", "StrafeRight"]
 static var assets := {}
 static var _layers := {}
 static var _sky: Node
-static var _warmed := false
+static var _warmed_skins := -1  # Zero means only the shared shield has drawn.
 
 var rig: Skeleton3D
 var posture := Pose.new()
@@ -50,12 +50,12 @@ static func configure(animated: bool, sky: Node) -> void:
 				Weapons.thorn_meshes[Weapons.ENEMY_WEAPON[kind]] = scene.get_meta("weapon")
 
 
-## Small, separate world to upload the skins on the loading frame, including
-## the compact range buffers. Its nodes never join the gameplay groups.
+## Draw the additive shield even with procedural enemies. If animated models
+## are enabled later, the same loading pass also uploads their range buffers.
 static func warm_up(parent: Node) -> void:
-	if _warmed or assets.is_empty() or DisplayServer.get_name() == "headless":
+	if _warmed_skins >= assets.size() or DisplayServer.get_name() == "headless":
 		return
-	_warmed = true
+	_warmed_skins = assets.size()
 	var view := SubViewport.new()
 	view.size = Vector2i(48, 24)
 	view.own_world_3d = true
@@ -65,6 +65,9 @@ static func warm_up(parent: Node) -> void:
 	var camera := Camera3D.new()
 	camera.position = Vector3(0, 1.25, 5.6)
 	view.add_child(camera)
+	var field := _shield_visual()
+	field.position = Vector3(0, 1.25, 3.0)
+	view.add_child(field)
 	var x := -4.0
 	for kind in assets:
 		var creature: Node3D = assets[kind].instantiate()

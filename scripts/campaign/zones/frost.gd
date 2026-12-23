@@ -194,6 +194,10 @@ func _lake_zone_e(p: Vector2) -> float:
 	return ((p - LAKE_C) / LAKE_RAD).length()
 
 
+func _track_segments() -> Array:
+	return roads
+
+
 func _road_dist(p: Vector2) -> float:
 	var d := 1e9
 	for s in roads:
@@ -320,7 +324,6 @@ func _heaters() -> void:
 		_snowcat(p, float(w[1]), true)
 		var y := height_at(p.x, p.z)
 		_wreck_fire(Vector3(p.x, y + 2.2, p.z))
-		_deco_mesh(m_cyl, mats.scorch, Vector3(p.x, y + 0.03, p.z), Vector3(3.2, 0.02, 2.6), Vector3(0, float(w[1]), 0), null, false)
 		heat.append([p, 9.0])
 
 
@@ -460,6 +463,7 @@ func _apex_arena() -> void:
 		col.position = Vector3(p.x, py + s.y * 0.45, p.z)
 		col.rotation = Vector3(ar.randf_range(-0.12, 0.12), -a, ar.randf_range(-0.12, 0.12))
 		nav_region.add_child(col)
+		Drift.stamp(scour_mask, Vector2(p.x, p.z), (s.x + s.z) * 0.69)
 		_deco_mesh(shards[i % 3], mats.glacier, Vector3.ZERO, s * 0.6, Vector3.ZERO, col)
 	# floodlights on poles at the shore, pointing in (they come on at dusk)
 	for a in [0.9, 2.3, 4.0, 5.4]:
@@ -527,6 +531,7 @@ func _zone_rocks() -> void:
 		if not _is_free(p, 2.5) or _mask_at(path_mask, p.x, p.y) > 0.4 or _lake_zone_e(p) < 1.2 or _ridge_height(p) > 1.0:
 			continue
 		var s := rng.randf_range(0.8, 2.4)
+		Drift.stamp(scour_mask, p, 1.68 * s)
 		var body := StaticBody3D.new()
 		var cs := CollisionShape3D.new()
 		var sh := SphereShape3D.new()
@@ -566,9 +571,7 @@ func _zone_pines() -> void:
 				break
 		if ok:
 			spots.append(p)
-	var trunks: Array = []
-	var tiers: Array = []
-	var caps: Array = []
+	var trees := Conifer.new()
 	for p in spots:
 		var sc := rng.randf_range(0.8, 1.3)
 		var body := StaticBody3D.new()
@@ -584,23 +587,8 @@ func _zone_pines() -> void:
 		_occupy(p, Vector2(1.2, 1.2))
 		_mark_cover(p)
 		tree_spots.append(p)
-		if use_kit:
-			_kit_add("Pine_%d" % rng.randi_range(1, 5), _ground_xf(p, sc, 0.2), "tree")
-			continue
-		var base := body.position
-		var hgt := 7.5 * sc
-		trunks.append(Transform3D(Basis().scaled(Vector3(0.22 * sc, hgt * 0.5, 0.22 * sc)), base + Vector3.UP * hgt * 0.25))
-		for k in 4:
-			var f := float(k) / 4.0
-			var w := (2.4 - f * 1.7) * sc
-			var y := hgt * (0.22 + f * 0.2)
-			var tb := Basis(Vector3.UP, rng.randf() * TAU)
-			tiers.append(Transform3D(tb.scaled(Vector3(w, hgt * 0.32, w)), base + Vector3.UP * (y + hgt * 0.16)))
-			caps.append(Transform3D(tb.scaled(Vector3(w * 0.82, hgt * 0.14, w * 0.82)), base + Vector3.UP * (y + hgt * 0.2)))
-	if not trunks.is_empty():
-		_multimesh(m_cyl, mats.bark, trunks)
-		_multimesh(m_cone, mats.pine, tiers)
-		_multimesh(m_cone, mats.snowcap, caps)
+		_place_conifer(trees, p, sc)
+	trees.plant(self)
 
 
 ## Bamboo route flags along both escort roads and the trails to the passes.
@@ -623,9 +611,8 @@ func _zone_flags() -> void:
 			var lean := Basis(Vector3(side.x, 0, side.y), rng.randf_range(-0.08, 0.08))
 			poles.append(Transform3D(lean * Basis.from_scale(Vector3(0.025, 1.7, 0.025)), Vector3(p.x, y + 0.7, p.y)))
 			var fb := lean * Basis(Vector3.UP, rng.randf_range(-0.4, 0.4) + atan2(dir.x, dir.y))
-			flags.append(Transform3D(fb * Basis.from_scale(Vector3(0.4, 0.26, 0.01)), Vector3(p.x, y + 1.38, p.y) + fb * Vector3(0.2, 0, 0)))
-	_multimesh(m_cyl, mats.wood, poles, [], false, 2)
-	_multimesh(m_box, mats.flag, flags, [], false, 2)
+			flags.append(Transform3D(fb, Vector3(p.x, y + 0.7, p.y) + lean.y * 0.68))
+	_markers(poles, flags)
 
 
 ## Dead grass and snowy bushes by the pines (the wave map's, at zone scale).
