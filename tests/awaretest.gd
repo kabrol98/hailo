@@ -1,8 +1,9 @@
 extends Node
 ## Campaign awareness test: enemy awareness states, perception, noise, squad
-## alerts, leash / search / return, a holdout and a hive, run in a zone with
-## the game's own code. Run headless at a fixed frame rate (game time then
-## runs much faster than real time):
+## alerts, idle scans (whose phase must come from who the guard is, not from
+## what else was allocated), leash / search / return, a holdout and a hive, run
+## in a zone with the game's own code. Run headless at a fixed frame rate (game
+## time then runs much faster than real time):
 ##   godot --headless --fixed-fps 60 -- --test=awaretest --zone=jungle --at=landing
 ## Prints PASS / FAIL per check, then "AWARETEST DONE: N failure(s)", and exits
 ## with the number of failures.
@@ -137,6 +138,10 @@ func _run() -> void:
 	await _noise()
 	await _damage()
 	await _squad()
+	await _scan_identity()
+	await _scan_replay()
+	await _scan_loners()
+	await _sentry_head()
 	await _stalker()
 	await _patrol_alerts()
 	await _leash()
@@ -299,6 +304,230 @@ func _squad() -> void:
 	sq.despawn()
 	spawned.clear()
 	await _secs(0.1)
+
+
+## A calm guard's scan turns its view cone, so where in the sweep it starts
+## must come from who it is: the squad's id and the index in its spec.
+func _scan_identity() -> void:
+	var spec := _scan_spec(player.global_position + Vector3(0, 0, -40), 0.0)
+	var sq = SquadScript.new(spec)
+	sq.spawn(main.world, player, arena)   # no tick has run yet: it is set before the first scan
+	var first := _phases(sq)
+	var close := _closest(first.values())
+	_check("each squad member starts its scan from the squad's id and its own index",
+		first.size() == 5 and first.keys().all(func(i): return first[i] >= 0.0 and first[i] == sq.scan_phase(i)), str(first))
+	_check("no two of five guards scan together", close > deg_to_rad(45.0), "closest pair %.0f deg apart" % rad_to_deg(close))
+	await _secs(2.0)
+	var off := 0.0
+	for e in sq.members:
+		off = maxf(off, absf(angle_difference(e.rotation.y, e.post_yaw + sin(e.aware_t * 0.45 + first[int(e.get_meta(&"spec").i)]) * 0.8)))
+	_check("and faces where that phase says", off < 0.12, "%.3f rad off at most" % off)
+	var held := _clutter(3)
+	sq.despawn()
+	sq.spawn(main.world, player, arena)
+	_check("the same phases after a despawn", _phases(sq) == first)
+	sq.members[1].take_damage(1e6, "ballistic", sq.members[1].global_position, null)
+	sq.despawn()
+	held.append_array(_clutter(11))
+	sq.spawn(main.world, player, arena)
+	var left := first.duplicate()
+	left.erase(1)
+	_check("a casualty doesn't move the survivors' phases", _phases(sq) == left, str(_phases(sq)))
+	var saved: Array = str_to_var(var_to_str(sq.save_state()))
+	sq.despawn()
+	var loaded = SquadScript.new(_scan_spec(player.global_position + Vector3(0, 0, -40), 0.0))
+	loaded.load_state(saved)
+	loaded.spawn(main.world, player, arena)
+	_check("nor does saving and loading", _phases(loaded) == left, str(_phases(loaded)))
+	loaded.despawn()
+	loaded.tier = 5
+	loaded.restore()
+	loaded.spawn(main.world, player, arena)
+	_check("nor coming back at a higher threat", _phases(loaded) == first)
+	loaded.despawn()
+	# the zone's own squads: one id each (a shared id would scan in step),
+	# apart within each, and not all starting alike
+	var ids := {}
+	for z in main.director.squads:
+		ids[z.id] = true
+	_check("every squad in the zone has an id of its own", ids.size() == main.director.squads.size() and not ids.has(""), "%d squads" % ids.size())
+	var worst := TAU
+	var starts := {}
+	for s in arena.squads():
+		var p: Array = range(s.members.size()).map(func(i): return EnemyScript.scan_phase_for(s.id, i))
+		worst = minf(worst, _closest(p))
+		starts[int(p[0] / TAU * 8.0)] = true
+	_check("the zone's squads keep their guards apart and start all round the cycle", worst > deg_to_rad(30.0) and starts.size() >= 5,
+		"closest pair %.0f deg, first guards in %d of 8 octants" % [rad_to_deg(worst), starts.size()])
+	_release(held)
+	await _secs(0.1)
+
+
+## Scenery changes what is allocated before a guard, not what it can see: the
+## same approach gets the same scan, the same meter and the same first alert.
+## A wall, unlike clutter, does change it.
+func _scan_replay() -> void:
+	var pp: Vector3 = player.global_position
+	var p := _clear_spot(18.0)
+	if p == Vector3.INF:
+		_check("found a clear spot for the scan replay", false)
+		return
+	# facing 75 deg off the player: outside the 55 deg cone until the sweep
+	# comes round, so the phase decides when they are seen
+	var spec := _scan_spec(p, _yaw_to(p, pp) + deg_to_rad(75.0))
+	var plain := await _watch(spec)
+	_check("the scan brings the player into view and the squad reacts", plain[-1][1].has("combat"), "tick %d %s" % [plain.size(), plain[-1][1]])
+	var same: Array = []
+	for n in [1, 6, 40, 333]:
+		var held := _clutter(n)
+		same.append((await _watch(spec)) == plain)
+		_release(held)
+	_check("the same scan, detection and first alert whatever else is allocated", same.all(func(ok): return ok), str(same))
+	# real cover on the same approach
+	var wall := _wall(pp, p)
+	var blocked := await _watch(spec)
+	_check("a wall in the way still hides the player from every guard", not blocked.any(func(r): return r[1].any(func(a): return a != "guard") or r[2].any(func(d): return d > 0.0)),
+		str(blocked[-1].slice(1, 3)))
+	_check("and the guards behind it scan just the same", blocked.slice(0, 20).map(func(r): return r[0]) == plain.slice(0, 20).map(func(r): return r[0]))
+	wall.queue_free()
+	await _secs(0.1)
+	var again := await _watch(spec)
+	_check("with the wall gone they see the player as before", again == plain)
+	# breaking the line half-way
+	var sq = SquadScript.new(spec)
+	sq.spawn(main.world, player, arena)
+	var seen := func(): return sq.members.map(func(e): return e.detect).max()
+	var t := await _until(func(): return seen.call() > 0.2, 12.0)
+	wall = _wall(pp, p)
+	await _secs(3.0)
+	_check("stepping behind cover before they are sure loses them", t >= 0.0 and seen.call() == 0.0 and not sq.in_combat(), "detect %.2f after %.1f s" % [seen.call(), t])
+	wall.queue_free()
+	sq.despawn()
+	await _secs(0.1)
+
+
+## Enemies with no squad (hive pods, uplink waves, boss adds) go on guard too
+## once they lose the player.
+func _scan_loners() -> void:
+	var at: Vector3 = player.global_position + Vector3(0, 0, -30)
+	var a := _spawn("trooper", at, 0.0)
+	var b := _spawn("trooper", at + Vector3(2.5, 0, 0), 0.0)
+	var phase: float = a._scan()
+	var other: float = b._scan()
+	await _clear()
+	var held := _clutter(5)
+	var c := _spawn("trooper", at, 0.0)
+	_check("an enemy with no squad scans by its type and post", c._scan() == phase and phase >= 0.0 and phase < TAU and other != phase,
+		"%.2f, %.2f next to it" % [phase, other])
+	c.scan_phase = -1.0
+	seed(7)
+	var want := randi()
+	seed(7)
+	c._scan()
+	EnemyScript.scan_phase_for("t", 3)
+	_check("picking a phase leaves the shared random stream alone", randi() == want)
+	randomize()
+	_release(held)
+	await _clear()
+
+
+## A sentry's head turns for show: it watches and fires by its post's facing.
+func _sentry_head() -> void:
+	var pp: Vector3 = player.global_position
+	var p := _clear_spot(24.0)
+	if p == Vector3.INF:
+		_check("found a clear spot for the sentry", false)
+		return
+	var runs: Array = []
+	for phase in [0.0, PI * 0.5]:
+		var e := _spawn("sentry", p, _yaw_to(p, pp) + deg_to_rad(60.0))
+		e.scan_phase = phase
+		var meter: Array = []
+		var head := 0.0
+		for i in 45:
+			await get_tree().physics_frame
+			meter.append([e.detect, e.awareness, e.rotation.y, e.in_arc(pp)])
+			if e.awareness == "guard":
+				head = e.turret.rotation.y
+		runs.append([meter, head])
+		await _clear()
+	_check("a sentry's idle head turn doesn't change what it sees or can hit", runs[0][0] == runs[1][0] and absf(runs[0][1] - runs[1][1]) > 0.3
+		and runs[0][0][-1][0] > 0.0 and runs[0][0][-1][3], "head %.2f / %.2f, meter %.2f" % [runs[0][1], runs[1][1], runs[0][0][-1][0]])
+
+
+func _scan_spec(at: Vector3, yaw: float) -> Dictionary:
+	var members: Array = []
+	for m in [["trooper", 0.0, 0.0], ["trooper", 2.5, 0.0], ["stalker", -2.5, 0.0], ["stalker", 0.0, 2.5], ["howler", 0.0, -2.5]]:
+		members.append({"type": m[0], "post": at + Vector3(m[1], 0, m[2]), "yaw": yaw, "elite": ""})
+	return {"id": "scan_test", "home": at, "leash": 40.0, "members": members}
+
+
+## Member index -> scan phase of the live members.
+func _phases(sq) -> Dictionary:
+	var out := {}
+	for e in sq.members:
+		if e.alive:
+			out[int(e.get_meta(&"spec").i)] = e.scan_phase
+	return out
+
+
+## The smallest gap (radians, round the cycle) between any two phases.
+func _closest(phases: Array) -> float:
+	var best := TAU
+	for i in phases.size():
+		for j in i:
+			best = minf(best, absf(angle_difference(phases[i], phases[j])))
+	return best
+
+
+## Spawns the squad and records [yaws, awareness, meters] a tick, up to and
+## including the first tick anyone is in combat (6 s at most).
+func _watch(spec: Dictionary) -> Array:
+	var sq = SquadScript.new(spec)
+	sq.spawn(main.world, player, arena)
+	var out: Array = []
+	for i in 360:
+		await get_tree().physics_frame
+		out.append([sq.members.map(func(e): return e.rotation.y), sq.members.map(func(e): return e.awareness), sq.members.map(func(e): return e.detect)])
+		if sq.in_combat():
+			break
+	sq.despawn()
+	await _secs(0.1)
+	return out
+
+
+## `n` inert objects and nodes, which shift every object id after them.
+func _clutter(n: int) -> Array:
+	var out: Array = []
+	for i in n:
+		out.append(RefCounted.new())
+		if i % 3 == 0:
+			var node := Node3D.new()
+			main.world.add_child(node)
+			out.append(node)
+	return out
+
+
+func _release(held: Array) -> void:
+	for o in held:
+		if o is Node:
+			o.queue_free()
+	held.clear()
+
+
+## A 12 m wide wall 1.5 m from `at`, facing `from`.
+func _wall(at: Vector3, from: Vector3) -> StaticBody3D:
+	var dir := (from - at).slide(Vector3.UP).normalized()
+	var body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(12.0, 8.0, 0.4)
+	shape.shape = box
+	body.add_child(shape)
+	main.world.add_child(body)
+	body.global_position = at + dir * 1.5
+	body.rotation.y = atan2(-dir.x, -dir.z)
+	return body
 
 
 func _stalker() -> void:

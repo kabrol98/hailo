@@ -21,6 +21,10 @@ extends RefCounted
 ## modifier or ""), rolled once per member from the squad's threat tier
 ## (ELITE_CHANCE) unless the spec forces one. It lives on the roster entry, so
 ## it survives despawn / respawn and the save.
+##
+## Idle scans: how far through its look-around cycle each member starts comes
+## from the squad's id and its index in the spec (scan_phase()), so it is the
+## same after a respawn or a reload, and whatever else was built first.
 
 signal member_entered_combat(e: Node)
 signal member_killed(e: Node)
@@ -100,6 +104,12 @@ static func roll_elite(key: String, type: String, threat: int) -> String:
 	return mods[rng.randi() % mods.size()]
 
 
+## Member `i`'s (its index in the spec) idle-scan phase. Nothing to save: it
+## only depends on ids the save already keeps.
+func scan_phase(i: int) -> float:
+	return EnemyScript.scan_phase_for(id, i)
+
+
 ## Make member `i` (its index in the spec) an elite for good (a hive making
 ## sure it has one).
 func force_elite(i: int, mod: String) -> void:
@@ -173,6 +183,7 @@ func spawn(parent: Node, player: Node3D, arena: Node) -> void:
 		e.player = player
 		e.aware = true
 		e.squad = self
+		e.scan_phase = scan_phase(int(m.i))
 		e.leash = leash
 		e.leash_home = home
 		if owner_obj != null and owner_obj.has_method("tune_guard"):

@@ -209,8 +209,6 @@ var awareness := "combat"
 ## Where it stands guard (and returns to), and which way it faces there.
 var post := Vector3.ZERO
 var post_yaw := 0.0
-## where in its side-to-side gaze an enemy starts, so a row of guards doesn't turn as one
-var sweep_phase := randf() * TAU
 ## Patrol posts, walked in a loop; empty means guard `post`.
 var route: Array = []
 var route_i := 0
@@ -225,6 +223,12 @@ var known_pos := Vector3.ZERO
 var unseen_t := 0.0
 ## Time spent in the current awareness state.
 var aware_t := 0.0
+## Where in its look-around cycle this enemy starts, in radians (0..TAU). A
+## guard's idle scan turns its real view cone, so this decides when it sees
+## the player: it comes from who the guard is, never from an object id or the
+## shared random stream. squad.gd sets it before the enemy enters the world;
+## anyone else gets one from its type and post (_scan()). < 0 = not set yet.
+var scan_phase := -1.0
 ## A squad alert arriving after a short delay (< 0 = none).
 var alert_in := -1.0
 var alert_pos := Vector3.ZERO
@@ -1413,6 +1417,25 @@ func hear(pos: Vector3, radius: float) -> void:
 		investigate(pos)
 
 
+## The scan phase of member `i` of the group called `key`. The key sets where
+## the group starts; each member is then a golden-ratio turn (222.5 deg) on
+## from the one before, over the whole cycle. That keeps them apart whatever
+## the group's size (52 deg or more for five, 20 for a dozen) and never moves
+## one when another is added or lost.
+static func scan_phase_for(key: String, i := 0) -> float:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(key)
+	return fposmod(rng.randf() + i * 0.618034, 1.0) * TAU
+
+
+## Its scan phase; one with no squad takes it from its type and post (to
+## 10 cm), so the same reinforcement at the same spot looks round the same way.
+func _scan() -> float:
+	if scan_phase < 0.0:
+		scan_phase = scan_phase_for("%s@%d,%d" % [type, roundi(post.x * 10.0), roundi(post.z * 10.0)])
+	return scan_phase
+
+
 ## Where to face when not fighting: along its walk, else around its guard
 ## arc, else sweeping toward whatever it is looking into.
 func _calm_yaw() -> float:
@@ -1424,7 +1447,7 @@ func _calm_yaw() -> float:
 			var d := known_pos - global_position
 			return atan2(-d.x, -d.z) + sin(aware_t * 0.9) * 1.1
 		"guard", "dormant":
-			return post_yaw + sin(aware_t * 0.45 + sweep_phase) * 0.8
+			return post_yaw + sin(aware_t * 0.45 + _scan()) * 0.8
 	return rotation.y
 
 
@@ -2090,7 +2113,9 @@ func _sentry(delta: float, dist: float, to_p: Vector3, player_alive: bool) -> vo
 		var d := known_pos - global_position
 		want = clampf(angle_difference(rotation.y, atan2(-d.x, -d.z)), -SENTRY_ARC, SENTRY_ARC)
 	else:
-		want = sin(aware_t * 0.5 + sweep_phase) * 0.9
+		# only for show: it sees and fires by its post's facing (_could_see,
+		# in_arc), not by where the head points
+		want = sin(aware_t * 0.5 + _scan()) * 0.9
 	turret.rotation.y = lerp_angle(turret.rotation.y, want, minf(5.0 * delta, 1.0))
 	if player_alive and awareness == "combat":
 		_sentry_fire(delta, dist, arc)
