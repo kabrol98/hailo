@@ -12,9 +12,26 @@ const ALL := ["rifle", "plasma", "enemy_bolt", "mortar", "lancer_charge", "lance
 	"die_sentry", "brood_mother", "lancer_spire", "rime", "spine", "colossus"]
 
 
+## Boots and bullets by surface (assets/audio/contact, scripts/contact/), and
+## how many takes each has.
+const CONTACT := {"earth": 6, "deck": 5, "metal": 4, "stone": 4, "wood": 4, "snow": 6, "ice": 5,
+	"splash": 5, "wade": 5, "hit_dirt": 5, "hit_metal": 5, "hit_stone": 4, "hit_wood": 4, "hit_snow": 4, "hit_ice": 4,
+	"hit_water": 5}
+
+
 static func preload_all() -> void:
 	for n in ALL:
 		get_stream(n)
+	for family: String in CONTACT:
+		for i: int in CONTACT[family]:
+			contact_clip(family, i)
+
+
+static func contact_clip(family: String, take: int) -> AudioStreamWAV:
+	var key := "%s_%d" % [family, take]
+	if not _cache.has(key):
+		_cache[key] = load("res://assets/audio/contact/%s.wav" % key)
+	return _cache[key]
 
 
 static func get_stream(sname: String) -> AudioStreamWAV:

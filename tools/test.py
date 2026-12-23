@@ -123,6 +123,7 @@ def suite_jobs(tree):
         if l in ("city", "ship", "desert"):
             test("stucktest", "--level=" + l, job="stucktest-" + l, **kw)
         test("navtest", "--level=" + l, job="navtest-" + l, **kw)
+        test("contacttest", "--level=" + l, job="contacttest-" + l, **kw)   # what boots and bullets land on
         test("leveltest", "--level=" + l, job="leveltest-" + l, **kw)
         # from wave 3: bulwarks (wave 3+) and lancers (wave 4+), the enemies
         # most likely to wedge or misbehave
@@ -153,6 +154,8 @@ def suite_jobs(tree):
     for z in zones:
         kw = {"zone": z}
         test("zonetest", "--zone=" + z, job="zonetest-" + z, **kw)
+        if z in ("jungle", "frost"):   # the zones with surfaces of their own
+            test("contacttest", "--zone=" + z, job="contacttest-zone-" + z, **kw)
         for t in own.get(z, []):
             t, extra = t if isinstance(t, tuple) else (t, "")
             at = "" if t in ("savetest", "flytest") else "--at=landing"

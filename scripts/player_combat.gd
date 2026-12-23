@@ -20,6 +20,7 @@ const Gamepad = preload("res://scripts/gamepad.gd")
 const Weapons = preload("res://scripts/weapons.gd")
 const WeaponPickup = preload("res://scripts/weapon_pickup.gd")
 const Fire = preload("res://scripts/campaign/fire.gd")
+const Contact = preload("res://scripts/contact/contact.gd")
 
 var player: CharacterBody3D
 var fire_cd := 0.0
@@ -261,6 +262,7 @@ func _fire(w: Dictionary, charged := false) -> void:
 	var mz: Vector3 = player.viewmodel.muzzle(player.current).global_position
 	if w.family == "alien":
 		player.viewmodel.fire_thorn(w.id)
+	var contact := player.get_tree().get_first_node_in_group("contact") as Contact
 	match w.mode:
 		"hitscan":
 			var pellets := int(w.get("pellets", 1))
@@ -275,13 +277,24 @@ func _fire(w: Dictionary, charged := false) -> void:
 					var c: Object = hit.collider
 					if c != null and c.has_method("take_damage"):
 						player.register_hit(_hurt(c, dmg, "ballistic", end, w))
+					var struck: Dictionary = contact.strike(hit.from, hit) if contact != null else {}
 					# no bullet holes on enemies or a (moving) campaign boss
 					if not (c is Node and ((c as Node).is_in_group("enemy") or (c as Node).is_in_group("boss"))):
-						Decals.bullet_hole(player, end, hit.normal)
+						_bullet_hole(struck, end, hit.normal)
+					if not struck.is_empty():
+						end = struck.at
 					if i < 4:
-						Effects.impact(player, end, hit.normal, Color(1.0, 0.7, 0.3))
+						if struck.is_empty():
+							Effects.impact(player, end, hit.normal, Color(1.0, 0.7, 0.3))
+						else:
+							# Effects.impact makes a CPUParticles3D, which seeds itself
+							# from the global stream. Spend the same draw.
+							randi()
+							contact.land(struck, 1.0 if pellets == 1 else 0.5)
 				if randf() < float(w.get("tracer", 0.5)):
 					Effects.tracer(player, mz, end)
+			if contact != null:
+				contact.settle()
 			player.viewmodel.flash()
 			Gamepad.rumble(0.18 + 0.1 * pellets / 9.0, 0.25 if pellets > 1 else 0.0, 0.06)
 		"bolt", "charge_bolt":
@@ -367,6 +380,17 @@ func _fire(w: Dictionary, charged := false) -> void:
 		float(w.get("sfx_pitch", 1.0)) * (0.7 if charged else 1.0))
 	if Weapons.uses_mag(w) and w.ammo == 0 and w.reserve > 0:
 		_start_reload()
+
+
+## A hole on whatever the shot met first. Under the ford it still takes its
+## place in the pool and its two random draws, sunk where nothing shows it.
+func _bullet_hole(struck: Dictionary, end: Vector3, normal: Vector3) -> void:
+	if struck.is_empty():
+		Decals.bullet_hole(player, end, normal)
+	elif struck.id == &"water":
+		Decals.bullet_hole(player, end + Vector3.DOWN * 0.6, normal)
+	else:
+		Decals.bullet_hole(player, struck.at, struck.normal)
 
 
 ## Damages `c` with a shot from `w`. Plasma Rounds (shield_mult /
@@ -507,7 +531,13 @@ func _rail(w: Dictionary, mz: Vector3, from := Vector3.INF, dir := Vector3.ZERO)
 				exclude.append((c as CollisionObject3D).get_rid())
 				continue
 		elif not (c is Node and (c as Node).is_in_group("boss")):
-			Decals.bullet_hole(player, end, hit.normal)
+			var contact := player.get_tree().get_first_node_in_group("contact") as Contact
+			var struck: Dictionary = contact.strike(from, hit) if contact != null else {}
+			_bullet_hole(struck, end, hit.normal)
+			if not struck.is_empty():
+				end = struck.at
+				contact.land(struck)
+				contact.settle()
 		break
 	Effects.tracer(player, mz, end, w.color, 0.045)
 	Effects.tracer(player, mz, end, Color(1, 1, 1), 0.015)

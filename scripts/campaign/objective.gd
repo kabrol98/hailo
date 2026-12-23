@@ -174,6 +174,7 @@ func _post(at: Vector3, col: Color, h := 2.0, w := 0.8) -> StaticBody3D:
 	glow.emission = col
 	glow.emission_energy_multiplier = 3.0
 	var body := StaticBody3D.new()
+	body.set_meta(&"surface", &"metal")
 	var cs := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = Vector3(w, h, w)

@@ -6,6 +6,7 @@ const RainKit = preload("res://scripts/environment/rain_kit.gd")
 const Floodplain = preload("res://scripts/environment/floodplain.gd")
 const Sedge = preload("res://scripts/environment/sedge.gd")
 const Kestrel = preload("res://scripts/environment/kestrel.gd")
+const Surfaces = preload("res://scripts/contact/surfaces.gd")
 var site: Floodplain
 # Isolation for matched visual QA. The game normally builds all three passes.
 var _control := OS.get_cmdline_user_args().has("--jungle-pass=control")
@@ -17,6 +18,8 @@ var canopies: Array = []
 var leaf_mats: Array = []
 var frond_mat: ShaderMaterial
 var fern_mat: ShaderMaterial
+## What boots and bullets meet here and in the campaign zone (scripts/contact/).
+var surfaces := Surfaces.new()
 
 
 func _layout() -> void:
@@ -40,6 +43,19 @@ func _layout() -> void:
 
 func _terrain_material() -> Material:
 	return site.terrain() if ground_pass else super()
+
+
+func _terrain() -> void:
+	super()
+	nav_region.get_child(-1).set_meta(&"surface", &"earth")
+
+
+# A wide sheet without a collider is a floor laid over the terrain: the
+# bunker's duty plates, and the campaign's landing pad.
+func _box(size: Vector3, pos: Vector3, mat: Material, rot := Vector3.ZERO, collide := true, parent: Node = null) -> Node3D:
+	if not collide and parent == null and size.y < 0.3 and minf(size.x, size.z) > 6.0:
+		surfaces.plate(pos, size, &"deck")
+	return super(size, pos, mat, rot, collide, parent)
 
 
 func _kit_add(model: String, xf: Transform3D, cat: String) -> void:
@@ -72,6 +88,7 @@ func _make_materials() -> void:
 	for i in 3:
 		canopies.append(Shaders.canopy_mesh(100 + i, 14))
 	super()
+	surfaces.paint(mats)
 	if outpost_pass:
 		fuel_finish = RainKit.fuel_shell()
 	if plant_pass:
@@ -179,6 +196,16 @@ func _bunker() -> void:
 		floor_mat.set_shader_parameter("desk", Vector4(table.x, table.z - cz, 0.5, 1.25))
 		floor_mat.set_shader_parameter("stores", Vector4(stores.x, stores.z - cz, 1.25, 0.5))
 	_box(Vector3(16.0, 0.12, 12.0), Vector3(0, 0.06, cz), floor_mat, Vector3.ZERO, false)
+	if outpost_pass:
+		# The kit's three pairs of tread plates over the mud at the front door.
+		surfaces.plate(Vector3(0, 0.04, cz + 7.63), Vector3(3.2, 0.08, 3.18), &"deck")
+		# Its painted steel panels hang on the concrete either side of each
+		# door, and right across the back.
+		for s in [-1.0, 1.0]:
+			surfaces.face(AABB(Vector3(4.69 * s - 2.45, 0.87, cz + 6.2), Vector3(4.9, 2.14, 0.2)), &"metal", 0.13)
+			for side in [-8.3, 8.3]:
+				surfaces.face(AABB(Vector3(side - 0.1, 0.87, cz + 3.69 * s - 1.45), Vector3(0.2, 2.14, 2.9)), &"metal", 0.13)
+		surfaces.face(AABB(Vector3(-7.08, 0.82, cz - 6.4), Vector3(8.16, 2.31, 0.2)), &"metal", 0.12)
 	_parapet(b, top, 2.7, 6.7)
 	_roof_ramp(b, 5.0, top, mats.metal)
 	_box(Vector3(1.3, 1.3, 1.3), Vector3(-6.2, 0.65, cz - 4.2), mats.crate)
@@ -316,8 +343,19 @@ func _old_freighter(fuselage: Node3D) -> void:
 
 
 func _creek() -> void:
+	# The sheet floods the band round the creek wherever the ground is lower.
+	var band := Rect2(creek_pts[0], Vector2.ZERO)
+	for p: Vector2 in creek_pts:
+		band = band.expand(p)
+	band = band.grow(6.0)
+	surfaces.water(Rect2(-grid_half, floorf(band.position.y), grid_half * 2.0, ceilf(band.end.y) - floorf(band.position.y)), Floodplain.WATER_Y)
 	if ground_pass:
 		site.creek(self, creek_pts)
+		# Draw the sheet before everything else that is see-through. Whatever
+		# floats, burns or splashes over it is in front of it.
+		(deco.get_child(-1) as MeshInstance3D).material_override.render_priority = -2
+	else:
+		mats.water.render_priority = -2
 	for i in creek_pts.size() - 1:
 		var a: Vector2 = creek_pts[i]
 		var bpt: Vector2 = creek_pts[i + 1]
@@ -375,6 +413,7 @@ func _rocks() -> void:
 		cs.shape = sh
 		body.add_child(cs)
 		body.position = Vector3(p.x, height_at(p.x, p.y) + s * 0.2, p.y)
+		body.set_meta(&"surface", &"stone")
 		nav_region.add_child(body)
 		site.stones.append(Vector3(p.x, p.y, s))
 		if use_kit:
@@ -414,6 +453,7 @@ func _tree(pos: Vector3, scale_f: float) -> void:
 	cs.position.y = h * 0.5 - 1.0
 	body.add_child(cs)
 	body.position = pos
+	body.set_meta(&"surface", &"wood")
 	nav_region.add_child(body)
 	var bark: Material = mats.bark2 if palm else mats.bark
 	var lean := Vector3(rng.randf_range(-0.05, 0.05), 0, rng.randf_range(-0.05, 0.05))
@@ -616,6 +656,7 @@ func _kit_tree(pos: Vector3, scale_f: float) -> void:
 	cs.position.y = 5.0
 	body.add_child(cs)
 	body.position = pos
+	body.set_meta(&"surface", &"wood")
 	nav_region.add_child(body)
 	var xf := _ground_xf(Vector2(pos.x, pos.z), sc, 0.15)
 	site.fig(pos, r, scale_f, xf.basis.get_euler().y)

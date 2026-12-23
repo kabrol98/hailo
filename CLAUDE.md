@@ -133,9 +133,18 @@ hold (say so in its description, with the run links):
   `NavigationServer3D.map_get_iteration_id(map) > 0` before querying, or the
   engine logs an ERROR (which fails the run). With `--fixed-fps` on the engine's
   own threads (soak) frames outrun that thread: a wait counted in frames needs
-  an `OS.delay_msec(5)` in it.
+  an `OS.delay_msec(5)` in it. A scripted take that must replay exactly
+  and isn't run through `tools/godot.py` also needs a real pause after that
+  (20 ticks of `OS.delay_msec(25)`): without it about 1 in 15 loaded runs of
+  the jungle patrol took another route.
 - Known harmless log lines: `Parameter "m" is null` (allow-listed),
   `WARNING: N ObjectDB instances were leaked at exit`.
+- **Creating or restarting a `CPUParticles3D` / `GPUParticles3D` takes one
+  `randi()` from the global random stream.** `Sfx.play_at` and `play_ui`
+  take one `randf_range()`, which moves the stream as far as three
+  `randi()`. An effect added that way shifts every spawn after it. Use a
+  pooled MultiMesh (`scripts/contact/spray.gd`) or a private
+  `RandomNumberGenerator`. If you replace one, make the same call it made.
 - Don't assert wall-clock budgets in tests. CI runners are ~2-3x slower than
   this Mac and run four Godot jobs at once (a 1.5 s build budget flaked at
   1.57 s, its 5 s successor at 5.18 s). Assert counts (draws, nodes, hashes).
