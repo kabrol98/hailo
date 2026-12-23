@@ -6,6 +6,7 @@ extends Node3D
 
 const Weapons = preload("res://scripts/weapons.gd")
 const Discharge = preload("res://scripts/shearjaw/discharge.gd")
+const Vk9 = preload("res://scripts/firstperson/vk9.gd")
 
 const HIP_POS := Vector3(0.21, -0.2, -0.36)
 const AIM_POS := Vector3(0.0, -0.105, -0.28)
@@ -26,6 +27,9 @@ var kick := 0.0
 var sway := Vector2.ZERO
 var bob_t := 0.0
 var _vm_nodes := {}            # weapon id -> {"node", "muzzle"} viewmodels, built on demand
+## The VK-9 with its gloves (firstperson/vk9.gd), or null when the carbine is
+## the kit or procedural gun.
+var vk9: Vk9
 
 
 func _init() -> void:
@@ -34,6 +38,11 @@ func _init() -> void:
 	heat_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	heat_mat.albedo_color = Color(0.3, 2.0, 3.0)
 	_build_muzzle_flash()
+
+
+func _ready() -> void:
+	# after main.gd has applied the settings: the antialiasing picks the shaders
+	Vk9.warm_up.call_deferred(self)
 
 
 func _vm(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, rot := Vector3.ZERO) -> MeshInstance3D:
@@ -56,12 +65,17 @@ func _bm(s: Vector3) -> BoxMesh:
 func _viewmodel_for(id: String) -> Dictionary:
 	if _vm_nodes.has(id):
 		return _vm_nodes[id]
-	var n := Weapons.model(id)
+	var held := id == "carbine" and Vk9.wanted() and Vk9.available()
+	var n: Node3D = Vk9.build() if held else Weapons.model(id)
 	for mi in n.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var mz := Node3D.new()
 	mz.position = n.get_meta("muzzle")
-	n.add_child(mz)
+	if held:
+		vk9 = n
+		vk9.gun.add_child(mz)
+	else:
+		n.add_child(mz)
 	if id == "arc_caster":
 		# heat cells along the barrel: blue when cool, orange near overheat
 		for s in [-1.0, 1.0]:
@@ -143,6 +157,8 @@ func _build_muzzle_flash() -> void:
 
 ## A hitscan muzzle flash, at a random roll.
 func flash() -> void:
+	if vk9 and vk9.visible:
+		vk9.shot()
 	flash_t = 0.04
 	flash_mesh.visible = true
 	flash_mesh.rotation.z = randf() * TAU
@@ -187,6 +203,8 @@ func animate(p: CharacterBody3D, delta: float) -> void:
 		_thorn(p.weapons[p.current], delta)
 	else:
 		_shot_age = 1.0
+	# The VK-9 operates its own reload. Every other weapon dips.
+	var operated: bool = vk9 != null and p.weapons[p.current].id == "carbine"
 	var target := AIM_POS if p.aiming else HIP_POS
 	var rot := Vector3.ZERO
 	var hv := Vector2(p.velocity.x, p.velocity.z).length()
@@ -197,7 +215,7 @@ func animate(p: CharacterBody3D, delta: float) -> void:
 	if p.sprinting:
 		target += Vector3(-0.04, -0.06, 0.02)
 		rot += Vector3(-0.15, 0.55, 0.25)
-	if p.reloading > 0.0:
+	if p.reloading > 0.0 and not operated:
 		var w: Dictionary = p.weapons[p.current]
 		var prog: float = 1.0 - p.reloading / float(w.reload)
 		var dip := sin(prog * PI)
@@ -214,3 +232,5 @@ func animate(p: CharacterBody3D, delta: float) -> void:
 	rot += Vector3(-sway.y, -sway.x, 0) * (0.3 if p.aiming else 1.0)
 	position = position.lerp(target, 16.0 * delta)
 	rotation = rotation.lerp(rot, 12.0 * delta)
+	if operated:
+		vk9.animate(p, p.weapons[p.current], delta)
