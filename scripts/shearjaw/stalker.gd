@@ -239,6 +239,8 @@ func _anim_action(key: String, hold := 0.35, rate := 1.0) -> void:
 
 
 func _animate_kit(delta: float) -> void:
+	if _skip_pose():
+		return
 	# The exported leap is already pitched. Its translation comes entirely
 	# from CharacterBody3D. Short and long jumps settle on the floor signal.
 	# Read the existing cooldowns. Only the Spitter glows before a shot.

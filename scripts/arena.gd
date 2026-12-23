@@ -20,6 +20,7 @@ const Shaders = preload("res://scripts/shaders.gd")
 const Horizon = preload("res://scripts/horizon.gd")
 const FieldKit = preload("res://scripts/field_kit.gd")
 const NatureKit = preload("res://scripts/nature_kit.gd")
+const BuildCache = preload("res://scripts/build_cache.gd")
 
 ## [sway, sway_height, leaf tint, casts shadows, visual layer, follows grass density]
 const KIT_CFG := {
@@ -473,13 +474,22 @@ func _terrain() -> void:
 	path_mask.resize(n * n)
 	wet_mask.resize(n * n)
 	var t0 := Time.get_ticks_usec()
-	for iz in n:
-		for ix in n:
-			var r := _raw_height(ix - grid_half, iz - grid_half)
-			var i := iz * n + ix
-			heights[i] = r[0]
-			path_mask[i] = r[1]
-			wet_mask[i] = r[2]
+	var key := BuildCache.terrain_key(get_script(), [biome, level_seed, grid_half]) if BuildCache.enabled() else ""
+	var known = BuildCache.read(key) if key != "" else null
+	if known is Array and _terrain_matches(known, n):
+		heights = known[0]
+		path_mask = known[1]
+		wet_mask = known[2]
+	else:
+		for iz in n:
+			for ix in n:
+				var r := _raw_height(ix - grid_half, iz - grid_half)
+				var i := iz * n + ix
+				heights[i] = r[0]
+				path_mask[i] = r[1]
+				wet_mask[i] = r[2]
+		if key != "":
+			BuildCache.write(key, [heights, path_mask, wet_mask])
 	var mat := _terrain_material()
 	# one mesh for a wave level; one per cell for a zone, so cells off-screen
 	# are culled
@@ -505,6 +515,20 @@ func _terrain() -> void:
 	cs.shape = hm
 	body.add_child(cs)
 	nav_region.add_child(body)
+
+
+## Whether a cached terrain is still what _raw_height() gives, on ~1000 cells
+## spread over the whole grid. A mismatch is a bug in the cache's key: say so.
+func _terrain_matches(known: Array, n: int) -> bool:
+	for i in range(0, n * n, maxi(n * n / 1000, 1)):
+		@warning_ignore("integer_division")
+		var r := _raw_height(i % n - grid_half, i / n - grid_half)
+		for k in 3:
+			var was: float = known[k][i]
+			if was != PackedFloat32Array([r[k]])[0]:
+				push_error("build cache: the terrain at cell %d changed but its key didn't (scripts/build_cache.gd)" % i)
+				return false
+	return true
 
 
 ## The terrain between grid points (ix0, iz0) and (ix1, iz1), inclusive.
@@ -1091,7 +1115,7 @@ func _bake_nav() -> void:
 			if chunk_size > 0.0:
 				nav_source = src
 				_extend_nav_source(src)
-		NavigationServer3D.bake_from_source_geometry_data(nm, src)
+		BuildCache.bake(nm, src)
 		var region := nav_region
 		var map := world_map
 		if i > 0:

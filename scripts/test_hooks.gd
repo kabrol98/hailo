@@ -30,6 +30,45 @@ static var _test_fails := 0
 static var _tests_started := false
 
 
+## The seed of this process's game RNG (--seed=N, else a random one), or -1
+## outside a test or bot run.
+static var run_seed := -1
+
+
+## Seed the global RNG once per process, before anything draws from it, and
+## say which seed it was. With one worker thread and synchronous navigation
+## maps (tools/godot.py sets both), a --fixed-fps run is then a pure function
+## of the code and the seed: the same seed replays a failure tick for tick.
+static func seed_run(args: PackedStringArray) -> void:
+	if run_seed >= 0:
+		return   # a test reloading the scene carries on with the same sequence
+	var wanted := ""
+	var testing := false
+	for a in args:
+		if a.begins_with("--seed="):
+			wanted = a.get_slice("=", 1)
+		elif a in ["--autotest", "--thorn-practice", "--padtest", "--weapontest", "--navtest"] or a.begins_with("--test="):
+			testing = true
+	if wanted == "" and not testing:
+		return
+	run_seed = int(wanted) if wanted != "" else randi() % 1000000
+	seed(run_seed)
+	print("SEED %d" % run_seed)
+
+
+## Folds the fighters' state into one number each AUTOTEST line, so two runs
+## can be compared: equal sim= up to t means the same game up to t.
+var _sim := 0
+
+
+func _fingerprint() -> int:
+	var p: Node3D = main.player
+	_sim = hash([_sim, p.global_position, p.health, p.shield, p.kills, p.score])
+	for e in main.get_tree().get_nodes_in_group("enemy"):
+		_sim = hash([_sim, e.global_position, e.health])
+	return _sim
+
+
 func _init(m: Node) -> void:
 	main = m
 	for a in OS.get_cmdline_user_args():
@@ -76,7 +115,8 @@ func test_finished(fails: int) -> void:
 
 func _next_test() -> void:
 	var n: String = _tests.pop_front()
-	var path := "res://tests/%s.gd" % n
+	# a path of its own is a probe (tools/probe.py)
+	var path := n if n.is_absolute_path() else "res://tests/%s.gd" % n
 	if not ResourceLoader.exists(path):
 		push_error("unknown test '%s': no %s" % [n, path])
 		test_finished(1)
@@ -104,9 +144,9 @@ func process_autotest(delta: float) -> void:
 	_run_showcase(delta)
 	_run_gallery()
 	if Engine.get_process_frames() % 300 == 0:
-		print("AUTOTEST t=%.1f wave=%d alive_enemies=%d remaining=%d kills=%d hp=%.0f sh=%.0f fps=%d" % [
+		print("AUTOTEST t=%.1f wave=%d alive_enemies=%d remaining=%d kills=%d hp=%.0f sh=%.0f fps=%d sim=%08x" % [
 			main.autotest_time, waves.wave, main.get_tree().get_nodes_in_group("enemy").size(), waves.remaining(),
-			player.kills, player.health, player.shield, Engine.get_frames_per_second()])
+			player.kills, player.health, player.shield, Engine.get_frames_per_second(), _fingerprint()])
 		if OS.get_cmdline_user_args().has("--debug") and waves.remaining() <= 2:
 			for e in main.get_tree().get_nodes_in_group("enemy"):
 				print("   %s pos=%s vel=%s state=%s los=%s navfin=%s goal=%s next=%s floor=%s" % [e.type, e.global_position.snapped(Vector3.ONE * 0.1), e.velocity.snapped(Vector3.ONE * 0.1), e.state, e.los, e.agent.is_navigation_finished(), e.goal.snapped(Vector3.ONE * 0.1), e.agent.get_next_path_position().snapped(Vector3.ONE * 0.1), e.is_on_floor()])
