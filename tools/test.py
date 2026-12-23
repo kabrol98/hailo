@@ -97,6 +97,7 @@ def suite_jobs(tree):
         ["--headless", "--script", "res://tools/ci/check_scripts.gd", "--"] + scripts)
 
     test("weapontest")
+    test("weapontest", "--models=procedural", job="weapontest-procedural")
     test("padtest")
     # in real time: the mixer runs on its own thread, at the clock on the wall
     add("audiotest", "AUDIOTEST DONE: 0 failure", ["--headless", "--audio-driver", "Dummy", "--", "--test=audiotest",

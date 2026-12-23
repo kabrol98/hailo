@@ -11,6 +11,8 @@ const Weapons = preload("res://scripts/weapons.gd")
 const WeaponPickup = preload("res://scripts/weapon_pickup.gd")
 const Difficulty = preload("res://scripts/difficulty.gd")
 const WavesScript = preload("res://scripts/waves.gd")
+const ModelKit = preload("res://scripts/model_kit.gd")
+const Vk9 = preload("res://scripts/firstperson/vk9.gd")
 
 var main: Node
 var p: Node
@@ -102,6 +104,8 @@ func _run() -> void:
 	await _secs(0.5)
 	# ---- loadout and rack
 	_check("starts with carbine + sidearm", _ids() == ["carbine", "sidearm"], str(_ids()))
+	_reload_sound()
+	await _vk9()
 	var racks := get_tree().get_nodes_in_group("weapon_rack")
 	_check("armory rack has 5 weapons", racks.size() == 5 and racks.all(func(r): return r.is_in_group("weapon_pickup")), str(racks.size()))
 	# ---- take the shotgun from the rack (E), carbine drops
@@ -281,6 +285,321 @@ func _run() -> void:
 	wv.free()
 	Difficulty.level = "normal"
 	_finish()
+
+
+# ---- the VK-9 in hand (scripts/firstperson/vk9.gd): its poses follow the
+# rules and never bend them
+
+func _press(action: String) -> void:
+	Input.action_press(action)
+	await _frames(2)
+	Input.action_release(action)
+
+
+## Fires the carbine until it has spent `n` rounds.
+func _shoot(n: int) -> void:
+	var w: Dictionary = p.weapons[p.current]
+	var left: int = w.ammo - n
+	Input.action_press("fire")
+	for i in 200:
+		if w.ammo <= left:
+			break
+		await _frames(1)
+	Input.action_release("fire")
+	await _frames(1)
+
+
+func _in_camera(n: Node3D, at := Vector3.ZERO) -> Vector3:
+	return p.camera.global_transform.affine_inverse() * (n.global_transform * at)
+
+
+## The support hand relative to what it should be holding.
+func _hand_on(n: Node3D) -> Transform3D:
+	var arms: Skeleton3D = p.viewmodel.vk9.arms
+	return n.global_transform.affine_inverse() * arms.global_transform * arms.get_bone_global_pose(arms.find_bone("hand_l"))
+
+
+func _apart(a: Transform3D, b: Transform3D) -> float:
+	return maxf(a.origin.distance_to(b.origin), 0.08 * a.basis.get_rotation_quaternion().angle_to(b.basis.get_rotation_quaternion()))
+
+
+## The outline of the VK-9 and its hands as the camera sees it: muzzle, both
+## sights, stock, and every knuckle and fingertip. x and y over depth, y down.
+func _outline() -> PackedVector2Array:
+	var v: Vk9 = p.viewmodel.vk9
+	var eye: Transform3D = p.camera.global_transform.affine_inverse()
+	var at: Array[Vector3] = [_in_camera(p.viewmodel.muzzle(0))]
+	for part in [Vector3(0, 0.1068, -0.375), Vector3(0, 0.116, 0.055), Vector3(0, 0.045, 0.255)]:
+		at.append(eye * v.gun.global_transform * part)
+	for i in v.arms.get_bone_count():
+		if not v.arms.get_bone_name(i).begins_with("fore"):
+			var bone: Transform3D = eye * v.arms.global_transform * v.arms.get_bone_global_pose(i)
+			at.append(bone.origin)
+			at.append(bone * Vector3(0, 0.03, 0))
+	var out := PackedVector2Array()
+	for q in at:
+		if q.z < -0.03:
+			out.append(Vector2(q.x, -q.y) / -q.z)
+	return out
+
+
+## Steps through a reload that has just begun.
+func _watch() -> Dictionary:
+	var vm: Node3D = p.viewmodel
+	var v: Vk9 = vm.vk9
+	var w: Dictionary = p.weapons[p.current]
+	var out := {"ticks": 0, "early": false, "slide": 0.0, "locked": 0.0, "away": 0.0, "slip": 0.0,
+		"near": 9.0, "top": 9.0, "swap_top": 9.0, "swap_low": 0.0, "dip": 0.0, "cues": []}
+	var ammo: int = w.ammo
+	var seat: Vector3 = v.get_meta("mag").origin
+	while p.reloading > 0.0 and out.ticks < 300:
+		var t: float = (1.0 - p.reloading / float(w.reload)) * Vk9.RELOAD
+		out.ticks += 1
+		if out.ticks > 1 and v.heard.size() > out.cues.size():
+			out.cues.append(t)
+		for q in _outline():
+			out.near = minf(out.near, q.length())
+			if q.x > 0.0:
+				out.top = minf(out.top, q.y)
+				if t > 0.35 and t < 1.05:
+					out.swap_top = minf(out.swap_top, q.y)
+		if t > 0.92 and t < 1.05:
+			var lips := _in_camera(v.magazine, Vector3(0, -0.06, 0))
+			out.swap_low = maxf(out.swap_low, lips.y / lips.z)
+		if t > 0.35:
+			out.dip = maxf(out.dip, absf(vm.position.y - vm.HIP_POS.y) + vm.rotation.length())
+		out.early = out.early or w.ammo != ammo
+		out.slide = maxf(out.slide, v.handle.position.z / v.travel)
+		if t < Vk9.CATCH - 0.02:
+			out.locked = v.handle.position.z / v.travel
+		out.away = maxf(out.away, v.magazine.position.distance_to(seat))
+		if t > Vk9.GRAB + 0.02 and t < Vk9.SEAT:
+			out.slip = maxf(out.slip, _apart(_hand_on(v.magazine), v.poses.mag.hold))
+		await _frames(1)
+	return out
+
+
+## A reload has to leave the player a view of what is coming. Pixels at 900
+## lines, for the narrowest, the default and the widest field of view.
+func _check_view(kind: String, a: Dictionary) -> void:
+	for fov: float in [65.0, 78.0, 100.0]:
+		var px := 450.0 / tan(deg_to_rad(fov) / 2.0)
+		# the same three angles whatever the field of view: 100, 55 and 90 px at 78
+		var least := px / (450.0 / tan(deg_to_rad(39.0)))
+		_check("%s reload at FOV %d: clear of the crosshair, low on the right" % [kind, fov],
+			a.near * px > 100.0 * least and a.top * px > 55.0 * least and a.swap_top * px > 90.0 * least,
+			"%.0f px from the centre, top %.0f px below it, %.0f during the swap" % [a.near * px, a.top * px, a.swap_top * px])
+	_check("%s reload: the fresh magazine goes in on screen" % kind, a.swap_low < tan(deg_to_rad(39.0)),
+		"%.0f of 450 px down" % (a.swap_low * 450.0 / tan(deg_to_rad(39.0))))
+	_check("%s reload: the viewmodel's own dip stays off" % kind, a.dip < 0.01, "%.3f" % a.dip)
+
+
+## Sounds on the contacts, to the tick.
+func _on_time(cues: Array, want: Array) -> bool:
+	return cues.size() == want.size() and range(want.size()).all(func(i): return cues[i] >= want[i] - 0.001 and cues[i] < want[i] + 0.018)
+
+
+## Headless runs play nothing, so hand the switch a voice to cut.
+func _reload_sound() -> void:
+	var clip := AudioStreamPlayer.new()
+	main.add_child(clip)
+	p.combat._reload_clip = clip
+	p.reloading = 1.0
+	var was: int = p.current
+	p.combat.select_weapon(1 - was, true)
+	_check("switching weapon cuts the reload and its sound", p.reloading == 0.0 and clip.is_queued_for_deletion())
+	p.combat.select_weapon(was, true)
+
+
+func _vk9() -> void:
+	var vm: Node3D = p.viewmodel
+	var w: Dictionary = p.weapons[0]
+	var plain := Weapons.model("carbine")
+	_check("racks, drops and icons keep the plain carbine", plain.find_children("*", "Skeleton3D", true, false).is_empty())
+	var bore: Vector3 = plain.get_meta("muzzle")
+	plain.free()
+	_check("the VK-9 is in hand unless the models are set to procedural", (vm.vk9 != null) == (main.settings.get_v("models") == "kit"))
+	if vm.vk9 == null:
+		_check("the plain carbine is in hand when the models are off or missing", not (Vk9.wanted() and Vk9.available())
+			and vm.muzzle(0).position.is_equal_approx(bore))
+		return
+	var v: Vk9 = vm.vk9
+	var gun := v.gun
+	var fore: Transform3D = v.poses.fore.hold
+	await _frames(60)
+	var rest := _in_camera(vm.muzzle(0))
+	# the kit's carbine has its muzzle 0.502 m ahead; without the pack it is a shorter one
+	_check("VK-9 in hand, muzzle where the kit's carbine has it", v.visible and v.arms.is_visible_in_tree()
+		and (not ModelKit.enabled or absf(vm.muzzle(0).position.z - bore.z) < 0.002) and absf(vm.muzzle(0).position.z + 0.502) < 0.002
+		and absf(vm.muzzle(0).position.x) < 0.001, "%s, plain %s" % [vm.muzzle(0).position, bore])
+	_check("support hand holds the handguard", _apart(_hand_on(gun), fore) < 0.0005)
+	# ---- fire and settle
+	await _shoot(5)
+	_check("a burst works the bolt", not v.shots.is_empty() and w.ammo == 27, "ammo %d" % w.ammo)
+	var high := 0.0
+	for i in 60:
+		high = maxf(high, _in_camera(vm.muzzle(0)).distance_to(rest))
+		await _frames(1)
+	_check("the muzzle moves with a burst and settles where it was", high > 0.004 and _in_camera(vm.muzzle(0)).distance_to(rest) < 0.004,
+		"%.1f mm, then %.1f" % [high * 1000.0, _in_camera(vm.muzzle(0)).distance_to(rest) * 1000.0])
+	# ---- partial reload
+	var reserve: int = w.reserve
+	Input.action_press("reload")
+	await _frames(2)
+	Input.action_release("reload")
+	var a := await _watch()
+	_check("partial reload: 27 to 32 at the end of 1.8 s, 5 from the reserve", not a.early and w.ammo == 32 and w.reserve == reserve - 5
+		and absi(a.ticks - 108) <= 2, "%d ticks, ammo %d, reserve %d" % [a.ticks, w.ammo, w.reserve])
+	_check("partial reload leaves the bolt alone", a.slide < 0.001 and v.heard == ["vk9_seat", "vk9_grip"], str(v.heard))
+	_check("partial reload: seat heard at 1.05 s, grip at 1.47", _on_time(a.cues, [1.05, 1.47]), str(a.cues))
+	_check_view("partial", a)
+	_check("the magazine leaves the gun in the hand's grip", a.away > 0.3 and a.slip < 0.001, "%.2f m away, hand slips %.2f mm" % [a.away, a.slip * 1000.0])
+	_check("after the reload the hand and magazine are home", _apart(_hand_on(gun), fore) < 0.0005
+		and v.magazine.transform.is_equal_approx(v.get_meta("mag")))
+	# ---- the last round, a dry reload and the first shot after it
+	w.ammo = 1
+	reserve = w.reserve
+	Input.action_press("fire")
+	for i in 20:
+		if w.ammo == 0:
+			break
+		await _frames(1)
+	await _frames(1)
+	a = await _watch()
+	_check("empty reload fills the magazine", not a.early and w.reserve == reserve - 32, "%d ticks, reserve %d" % [a.ticks, w.reserve])
+	_check("the first shot leaves on the tick the reload ends", w.ammo == 31, "ammo %d" % w.ammo)
+	Input.action_release("fire")
+	_check("empty reload finds the bolt locked back and drops it", a.locked > 0.9 and v.handle.position.z / v.travel < 1.01
+		and v.heard == ["vk9_seat", "vk9_bolt", "vk9_grip"], "%.2f %s" % [a.locked, v.heard])
+	_check("empty reload: seat heard at 1.05 s, bolt at 1.29, grip at 1.56", _on_time(a.cues, [1.05, 1.29, 1.56]), str(a.cues))
+	_check_view("empty", a)
+	await _frames(40)
+	_check("the bolt is home with a round up", v.handle.position.z < 0.0001)
+	# ---- a switch cancels the reload and takes the hands with it
+	var ammo: int = w.ammo
+	await _press("reload")
+	await _frames(38)
+	_check("the hand is off the gun mid-reload", _apart(_hand_on(gun), fore) > 0.05)
+	await _press("weapon_2")
+	_check("switching cancels the reload", p.reloading <= 0.0 and w.ammo == ammo and p.current == 1)
+	_check("no VK-9 hands on the sidearm", not v.visible and not v.arms.is_visible_in_tree())
+	await _frames(40)
+	await _press("weapon_1")
+	_check("the magazine is back in the well on the next draw", v.visible and v.magazine.transform.is_equal_approx(v.get_meta("mag")))
+	await _frames(60)
+	_check("the draw ends at rest", _apart(_hand_on(gun), fore) < 0.0005 and _in_camera(vm.muzzle(0)).distance_to(rest) < 0.004)
+	# ---- pause
+	await _press("reload")
+	await _frames(50)
+	get_tree().paused = true
+	await _frames(2)
+	var still := [gun.transform, v.magazine.transform, _hand_on(gun), p.reloading]
+	await _frames(20)
+	_check("a pause holds the pose", still == [gun.transform, v.magazine.transform, _hand_on(gun), p.reloading])
+	get_tree().paused = false
+	a = await _watch()
+	_check("and the reload finishes from there", w.ammo == 32 and a.ticks < 62, "%d more ticks" % a.ticks)
+	# ---- the pose is a function of the clock alone, and takes no random numbers
+	var pure := true
+	for t in [0.2, 0.55, 0.93, 1.2, 1.31, 1.5]:
+		v.pose(t, 1.0)
+		var once := [gun.transform, v.magazine.transform, v.handle.transform, _hand_on(gun)]
+		v.pose(1.7, 0.0)
+		v.pose(0.7, 0.0)
+		v.pose(t, 1.0)
+		pure = pure and once == [gun.transform, v.magazine.transform, v.handle.transform, _hand_on(gun)]
+	_check("any frame rate lands on the same pose", pure)
+	seed(11)
+	var next := randi()
+	seed(11)
+	for i in 120:
+		v.animate(p, w, 1.0 / 60.0)
+	_check("animating takes no random numbers", randi() == next)
+	randomize()
+	# ---- sprint and melee keep the hand on the gun
+	var from: Vector3 = p.global_position
+	Input.action_press("move_forward")
+	Input.action_press("sprint")
+	var loose := 0.0
+	var ran := false
+	for i in 30:
+		await _frames(1)
+		ran = ran or p.sprinting
+		loose = maxf(loose, _apart(_hand_on(gun), fore))
+	Input.action_release("sprint")
+	Input.action_release("move_forward")
+	await _press("melee")
+	for i in 30:
+		await _frames(1)
+		loose = maxf(loose, _apart(_hand_on(gun), fore))
+	_check("sprint and melee keep the hand on the handguard", ran and loose < 0.0005, "%.2f mm" % (loose * 1000.0))
+	# ---- aim: the post, the ring and the camera's axis in line, and the shot along it
+	p.global_position = from + Vector3.UP * 40.0
+	var walls: Array[Node3D] = []
+	var bullseye := _target(Vector3(0, 0, -12), 3.0)
+	walls.append(bullseye)
+	walls.append(_target(Vector3(0, -2.1, 0), 4.0, 0.2, true))
+	p.velocity = Vector3.ZERO
+	p.head.rotation.x = 0.0
+	Input.action_press("aim")
+	await _frames(70)
+	var off := 0.0
+	for z in [-0.37225, 0.0579]:
+		var at := _in_camera(gun, Vector3(0, v.get_meta("sight_y"), z))
+		off = maxf(off, rad_to_deg(Vector2(at.x, at.y).length() / -at.z))
+	_check("post and ring sit on the camera's axis", p.aiming and off < 0.05, "%.3f degrees off" % off)
+	var bearing: Vector3 = -(p.camera.global_basis.inverse() * gun.global_basis.z)
+	_check("the bore points where the shot goes", rad_to_deg(bearing.angle_to(Vector3.FORWARD)) < 0.1)
+	ammo = w.ammo
+	await _shoot(1)
+	_check("an aimed shot hits what the sights are on", w.ammo == ammo - 1 and is_equal_approx(bullseye.hurt, w.damage), "%.1f damage" % bullseye.hurt)
+	Input.action_release("aim")
+	# ---- point blank: a wall half a metre away stops the shot
+	bullseye.hurt = 0.0
+	var wall := _target(Vector3(0, 0, -0.55), 3.0, 0.1)
+	walls.append(wall)
+	await _frames(20)
+	await _shoot(1)
+	_check("against a wall the shot stays on this side", is_equal_approx(wall.hurt, w.damage) and bullseye.hurt == 0.0, "%.1f" % wall.hurt)
+	for n in walls:
+		n.queue_free()
+	p.global_position = from
+	p.velocity = Vector3.ZERO
+	# ---- another gun in its place, and the VK-9 back again
+	var other := WeaponPickup.new()
+	other.state = Weapons.new_state("marksman")
+	main.world.add_child(other)
+	other.global_position = from
+	p.combat.take(other)
+	await _frames(30)
+	_check("picking up an LR-9 takes the VK-9 and its hands away", p.weapons[p.current].id == "marksman" and not v.is_visible_in_tree()
+		and vm.weapon_models[0].is_visible_in_tree())
+	var dropped := _ground("carbine")
+	_check("the VK-9 on the ground is the plain model", dropped.size() == 1 and dropped[0].find_children("*", "Skeleton3D", true, false).is_empty())
+	if dropped.size() == 1:
+		p.combat.take(dropped[0])
+	for n in _ground("marksman"):
+		n.queue_free()
+	await _frames(60)
+	_check("picked up again it is ready", p.weapons[p.current].id == "carbine" and v.is_visible_in_tree()
+		and _apart(_hand_on(gun), fore) < 0.0005 and _in_camera(vm.muzzle(p.current)).distance_to(rest) < 0.004)
+	p.weapons[p.current].ammo = 32
+
+
+## A slab that remembers what hit it, `at` in the player's camera space.
+func _target(at: Vector3, size: float, deep := 0.2, floor := false) -> Node3D:
+	var code := GDScript.new()
+	code.source_code = "extends StaticBody3D\nvar hurt := 0.0\nfunc take_damage(d: float, _k := \"\", _f := Vector3.ZERO, _at := Vector3.ZERO) -> String:\n\thurt += d\n\treturn \"\"\n"
+	code.reload()
+	var body := StaticBody3D.new()
+	body.set_script(code)
+	var box := CollisionShape3D.new()
+	box.shape = BoxShape3D.new()
+	box.shape.size = Vector3(size, deep, size) if floor else Vector3(size, size, deep)
+	body.add_child(box)
+	main.world.add_child(body)
+	body.global_transform = Transform3D(p.global_basis, p.camera.global_position + p.global_basis * at)
+	return body
 
 
 func _finish() -> void:

@@ -55,16 +55,17 @@ static func play_at(node: Node, sname: String, pos: Vector3, vol_db := 0.0, pitc
 	p.play()
 
 
-static func play_ui(node: Node, sname: String, vol_db := 0.0, pitch := 1.0) -> void:
+## Returns the voice, or null when there is none to hear it.
+static func play_ui(node: Node, sname: String, vol_db := 0.0, pitch := 1.0) -> AudioStreamPlayer:
 	if node == null or not node.is_inside_tree():
-		return
+		return null
 	var scale := pitch * randf_range(0.96, 1.04)
 	if DisplayServer.get_name() == "headless":
-		return
-	play_local(node, sname, vol_db, scale)
+		return null
+	return play_local(node, sname, vol_db, scale)
 
 
-static func play_local(node: Node, sname: String, vol_db: float, scale: float) -> void:
+static func play_local(node: Node, sname: String, vol_db: float, scale: float) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
 	p.stream = _next_clip(sname)
 	p.bus = "Effects"
@@ -74,3 +75,4 @@ static func play_local(node: Node, sname: String, vol_db: float, scale: float) -
 	p.finished.connect(p.queue_free)
 	node.get_tree().current_scene.add_child(p)
 	p.play()
+	return p

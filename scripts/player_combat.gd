@@ -25,6 +25,8 @@ var player: CharacterBody3D
 var fire_cd := 0.0
 var grenade_cd := 0.0
 var melee_cd := 0.0
+## The reload sound while it lasts, so a weapon switch can cut it short.
+var _reload_clip: AudioStreamPlayer
 ## The Incinerator's flame particles (made on its first shot) and how long
 ## they keep spraying.
 var _jet: CPUParticles3D
@@ -43,6 +45,8 @@ func select_weapon(i: int, instant := false) -> void:
 		player.weapons[player.current].charge = 0.0
 		player.weapons[player.current].charging = false
 	player.current = i
+	if player.reloading > 0.0 and is_instance_valid(_reload_clip):
+		_reload_clip.queue_free()
 	player.reloading = 0.0
 	player.viewmodel.show_slot(i)
 	if not instant:
@@ -192,7 +196,9 @@ func _dry_fire(w: Dictionary) -> void:
 func _start_reload() -> void:
 	var w: Dictionary = player.weapons[player.current]
 	player.reloading = w.reload
-	Sfx.play_ui(player, "reload", -3.0)
+	_reload_clip = Sfx.play_ui(player, "reload", -3.0)
+	if _reload_clip != null:
+		_reload_clip.process_mode = Node.PROCESS_MODE_PAUSABLE   # the hands stop too
 
 
 func _aim_ray(spread: float) -> Dictionary:

@@ -416,7 +416,8 @@ Brood Mother, Rime, Lancer Spire, Spine and Thorn Colossus have their own
 articulated bodies and breakable targets.
 
 **Settings → World → Enemy & weapon models** defaults to **Animated**.
-Choose **Procedural** for simpler bodies and weapons. See the
+Choose **Procedural** for simpler bodies and weapons, including the plain
+VK-9 without hands. See the
 [interactive field guide and rig notes](docs/art/thorn/README.md) to orbit
 all eleven creatures, study an attack frame by frame or rebuild the art.
 [Shearjaw's studio](docs/art/shearjaw/README.md) also includes an extended
@@ -636,6 +637,7 @@ scripts/thorn/       shared skins, gait and aiming, attacks, boss attachments an
 assets/thorn/        five regular and five apex scenes with skins, animations and detachable parts
 scripts/shearjaw/    Stalker animation, terrain contacts, muzzle effects and weapon release
 assets/shearjaw/     self-contained Godot scene, including the Stalker's audio
+assets/vk9/          the first-person VK-9 and gloves (how they were made: docs/art/vk9/README.md)
 scripts/showcase.gd  scripted camera paths for recording videos
 assets/manifest.json third-party asset packs (fetched, not committed)
 tools/fetch_assets.py  downloads + verifies the packs
@@ -667,6 +669,7 @@ assets/levels/       level card images for the mission screen (rendered with --c
 scripts/player.gd    movement, input and aim assist, shields/health, damage, score, pickups
 scripts/player_combat.gd  firing, ammo/heat, reload/switch, weapon pickups, grenades, melee
 scripts/viewmodel.gd the weapon in hand: models, muzzle flash, bob/sway/kick
+scripts/firstperson/ the VK-9 in two gloved hands: poses its reload, swap and recoil from the weapon's state
 scripts/player_bot.gd  the --autotest bot
 scripts/enemy.gd     the six regular Thorn enemy types and their AI
 scripts/waves.gd     wave composition and spawning
@@ -1039,7 +1042,11 @@ Weapon test: `godot --headless -- --weapontest` checks:
 - ground-weapon expiry and the armory restock before swarm waves
 - both caches: limited refills, filling magazines, not spending a refill on a
   small top-up, and the restock before each swarm wave
+- the first-person VK-9: magazine, hands, bolt and sights through full, dry,
+  cancelled and paused reloads, a near wall and a swap
 - difficulty scaling
+
+With `--models=procedural` it checks that the plain carbine takes over.
 
 Add `--difficulty=easy|normal|hard|nightmare` and `--level=<id>` to any run.
 
