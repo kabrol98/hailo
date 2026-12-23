@@ -59,6 +59,35 @@ tools/test.sh --ref=origin/main --only='^bot-hive-frost$'   # or was main alread
 - `.github/workflows/soak.yml` plays random seeds on the engine's own threads
   every night (`tools/test.sh soak`). That is where races still show up.
 
+### Temporary: is the new CI stable? (since #34, 2026-12-23)
+
+The seeded suites, the sharded CI and the nightly soak are new. Until they have
+proved themselves, whoever lands a PR also runs this:
+
+```bash
+gh run list --workflow=ci.yml --limit=20 --json databaseId,event,headBranch,conclusion,attempt,createdAt
+for r in $(gh run list --workflow=soak.yml --limit=10 --json databaseId -q '.[].databaseId'); do
+  gh run view $r --json createdAt,jobs -q '.createdAt + " " + ([.jobs[] | select(.name | startswith("soak (")) | .conclusion] | join(" "))'
+done
+```
+
+- **A soak run counts only if its six `soak (…)` jobs ran.** On a night when
+  main hasn't changed they are skipped and the run still shows green.
+- **A red soak is a finding, not noise.** Its log has the seed; replay it with
+  `tools/test.sh soak --seed=N --only='^job$'` (add `--no-packs` for a "no packs"
+  job, `--repeat=20` if it doesn't come back at once). Fix the game or the test
+  in a PR of its own. Don't loosen a check or drop a job to get to green.
+- **A CI job that fails, then passes on a rerun of the same commit, is a flake.**
+  Find what isn't seeded before you merge past it.
+- More seeds without waiting for the night: `gh workflow run soak.yml -f repeat=3`.
+
+**Delete this whole section**, in the PR you are working on, once all of these
+hold (say so in its description, with the run links):
+1. the last 5 soak runs that count are green, each with a different seed;
+2. the last 10 finished CI runs since #34, from at least 3 PRs, include no flake;
+3. a merge to `main` has skipped its tests because the PR had passed them (`test`
+   skipped, **CI passed** green).
+
 ### Tools that save writing a script
 
 | To | Use |
