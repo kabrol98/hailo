@@ -116,6 +116,10 @@ shipped id.
   Territorial raids run separately from holdout waves.
 - `outposts()`: held from the start, normally just the landing zone.
   - Give it `"pad": true` so dropship flights leave from it.
+- Optional: an outpost can show held, damaged and lost from across a clearing.
+  Add its id to `SITES` in `scripts/campaign/outposts/dressing.gd`; the header
+  there explains the fields. eventtest checks the Crash Site's: footing on the
+  roof, head room, no colliders, no random draws, nothing new in the save.
 - `pois()`: named spots every enemy size must reach (zonetest), and `--at=` targets.
 - `hollows()`: spots where the coarse navmesh floats over a dip, each with a
   post to walk to (zonetest walks a trooper out of each). Add one for every

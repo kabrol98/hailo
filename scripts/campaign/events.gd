@@ -308,7 +308,7 @@ func _source(at: Vector3) -> Node:
 func stakes(id: String) -> String:
 	var op: Dictionary = campaign.outpost(id)
 	var after := int(Difficulty.campaign("fall_after"))
-	if not can_fall(op) or after <= 0:
+	if not at_risk(op):
 		return "Safe if skipped · Reward only"
 	if reserves.has(id):
 		return "Reserve covers one missed defense"
@@ -319,7 +319,7 @@ func stakes(id: String) -> String:
 
 func reinforce(id: String) -> bool:
 	var op: Dictionary = campaign.outpost(id)
-	if not can_fall(op) or not op.captured or reserves.has(id) or int(Difficulty.campaign("fall_after")) <= 0:
+	if not at_risk(op) or not op.captured or reserves.has(id):
 		return false
 	if campaign.salvage_banked < RESERVE_COST or _flat(player.global_position, op.at) > 12.0:
 		return false
@@ -408,6 +408,7 @@ func _tick_raid(dt: float) -> void:
 		_banner("RAID ENDED", "The attackers withdrew · Outpost safe", 4.0)
 	else:
 		fails.erase(id)
+		campaign.refresh_outpost(id)
 		campaign.pay(CA_SALVAGE, CA_CORES, "Raid repelled")
 		_banner("OUTPOST SECURE", "Garrison relieved · Damage repaired", 4.0)
 	if _alive():
@@ -427,6 +428,7 @@ func _ca_fail(id: String) -> void:
 	if can_fall(op) and after > 0 and n >= after:
 		_fall(id)
 	else:
+		campaign.refresh_outpost(id)
 		_banner("OUTPOST HELD", "%s · %s" % [op.name, stakes(id)], 5.0)
 
 
@@ -436,6 +438,13 @@ func can_fall(op: Dictionary) -> bool:
 	return not op.is_empty() and str(op.get("from", "")) != ""
 
 
+## Can a raid still damage or take this outpost? Not where it can't fall, and
+## not once the last hive is dead: raids come from living hives.
+func at_risk(op: Dictionary) -> bool:
+	return can_fall(op) and int(Difficulty.campaign("fall_after")) > 0 \
+		and (campaign.hives.is_empty() or campaign.hives.any(func(h): return not h.is_complete()))
+
+
 func _fall(id: String) -> void:
 	var op: Dictionary = campaign.outpost(id)
 	op.captured = false
@@ -443,6 +452,7 @@ func _fall(id: String) -> void:
 	fails.erase(id)
 	_set_caches(op.at, false)
 	fallen[id] = _hold_squad(id, op.at, null)
+	campaign.refresh_outpost(id)
 	print("EVENT outpost fell %s" % id)
 	_banner("OUTPOST LOST", "The Thorn hold %s: no travel or resupply there until you clear them out" % op.name, 5.0)
 
@@ -471,6 +481,7 @@ func _restore(id: String) -> void:
 	op.erase("fallen")
 	campaign._build_outpost(op)
 	_set_caches(op.at, true)
+	campaign.refresh_outpost(id)   # _build_outpost() returns early once built
 	campaign.pay(RETAKE_SALVAGE, RETAKE_CORES, "Outpost retaken")
 	print("EVENT outpost restored %s" % id)
 	_banner("OUTPOST RETAKEN", str(op.name), 4.0)
@@ -1015,6 +1026,9 @@ func load_state(d: Dictionary) -> void:
 			"squad": _add_squad({"id": "event.hunt", "home": h.at, "leash": 45.0, "members": members}, h.get("squad", []))}
 	if _no_first_night and first_night == "":
 		first_night = "done"   # --no-first-night: as if it had been played
+	# the outposts were built from the objectives, before this knew which fell
+	for op in campaign.outposts:
+		campaign.refresh_outpost(op.id, true)
 
 
 static func _flat(a: Vector3, b: Vector3) -> float:
