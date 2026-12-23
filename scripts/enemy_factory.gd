@@ -5,17 +5,20 @@ const Enemy = preload("res://scripts/enemy.gd")
 const Shearjaw = preload("res://scripts/shearjaw/stalker.gd")
 const ApexSkin = preload("res://scripts/thorn/apex_skin.gd")
 const Thorn = preload("res://scripts/thorn/creature.gd")
+const Shot = preload("res://scripts/thorn/shot.gd")
 
 
 static func configure(animated: bool, sky: Node) -> void:
 	Shearjaw.configure(animated, sky)
 	Thorn.configure(animated, sky)
 	ApexSkin.configure(animated, sky)
+	Shot.configure(sky)
 
 
 static func warm_up(parent: Node) -> void:
 	Shearjaw.warm_up(parent)
 	Thorn.warm_up(parent)
+	Shot.warm_up(parent)
 
 
 static func create(kind: String, wave: int) -> Enemy:

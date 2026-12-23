@@ -103,6 +103,7 @@ def suite_jobs(tree):
     add("audiotest", "AUDIOTEST DONE: 0 failure", ["--headless", "--audio-driver", "Dummy", "--", "--test=audiotest",
                                                   "--zone=jungle", "--at=landing"])
     test("thorntest")
+    test("shottest", "--level=jungle")
     test("shearjawtest", "--level=jungle --difficulty=nightmare --deploy --wave=10")
     test("shearjawtest", "--models=procedural", job="shearjawtest-procedural")
     test("rostertest")
@@ -139,11 +140,11 @@ def suite_jobs(tree):
     # What only one zone has (its boss, objective kinds, hazards) is a test of
     # its own; the shared systems run on the jungle's data.
     own = {
-        "jungle": ["awaretest", "elitetest", "objtest", "savetest", "progtest", "fieldtest", "flytest", "apextest",
+        "jungle": ["awaretest", "elitetest", "objtest", "savetest", "progtest", "fieldtest", "flytest", "apextest", "shottest",
                    ("eventtest", "--clock=0.495")],   # from just before the first dusk
         "desert": ["desertsystems"],                  # sandstorms, sabotage, the Lancer Spire
-        "frost": ["frosttest"],                       # the escort, the cold and blizzards, Rime
-        "hulk": ["colossustest", "gatetest"],         # the finale; membrane gates and acid pools
+        "frost": ["frosttest", "shottest"],           # the escort, the cold and blizzards, Rime; frost on his lake
+        "hulk": ["colossustest", "gatetest", "shottest"],   # the finale; membrane gates and acid pools; acid under it
         "meridian": ["spinetest", "meridiantest"],    # the Spine; weak floors and fires
     }
     # game seconds the bot needs, at most: a tier-3 capstone is five waves from

@@ -852,27 +852,26 @@ class Sac extends StaticBody3D:
 ## An acid glob: arcs from her mouth and leaves a pool where it lands.
 class Glob extends Node3D:
 	const GRAV := 16.0
-	const Fx = preload("res://scripts/effects.gd")
+	const Shot = preload("res://scripts/thorn/shot.gd")
+	const TINT := Color(0.7, 1.0, 0.15)
 	var vel := Vector3.ZERO
 	var boss: Node
 	var _life := 4.0
+	var _parts: Array = []
 
 	func _ready() -> void:
-		var mi := MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = 0.35
-		sm.height = 0.7
-		sm.radial_segments = 10
-		sm.rings = 5
-		mi.mesh = sm
-		mi.material_override = Fx.glow_mat(Color(0.7, 1.0, 0.15), 4.0)
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(mi)
+		_parts = [Shot.sac(self, TINT, 0.35, 1.6, true), Shot.thread(self, TINT, 0.35)]
 		var l := OmniLight3D.new()
 		l.light_color = Color(0.7, 1.0, 0.2)
 		l.light_energy = 1.5
 		l.omni_range = 4.0
 		add_child(l)
+		# whoever spits it places and throws it after adding it
+		_launched.call_deferred()
+
+	func _launched() -> void:
+		if is_inside_tree():
+			Shot.launched(_parts, global_position, vel, GRAV)
 
 	func _physics_process(delta: float) -> void:
 		_life -= delta
@@ -884,7 +883,7 @@ class Glob extends Node3D:
 			var at: Vector3 = hit.position if not hit.is_empty() else from
 			if not hit.is_empty() and hit.collider != null and hit.collider.has_method("take_damage") and hit.collider.is_in_group("player"):
 				hit.collider.take_damage(12.0, "plasma", from)
-			Fx.burst(self, at, Vector3.UP, Color(0.7, 1.0, 0.2), 16, 5.0, 0.5, 0.08)
+			Shot.splash(self, at, Vector3.UP, Color(0.7, 1.0, 0.2), 16, 5.0, 0.5, 0.08)
 			if boss != null and is_instance_valid(boss):
 				boss.make_pool(at)
 			queue_free()
@@ -894,41 +893,44 @@ class Glob extends Node3D:
 
 ## A pool of acid: burns the player standing in it, then dries up.
 class AcidPool extends Node3D:
+	const Shot = preload("res://scripts/thorn/shot.gd")
 	var dps := 14.0
 	var radius := 3.2
 	var life := 7.0
 	var player: Node3D
 	var _tick := 0.0
-	var _mat: StandardMaterial3D
+	var _film: MeshInstance3D
 	var _t := 0.0
 
 	func _ready() -> void:
-		_mat = StandardMaterial3D.new()
-		_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_mat.albedo_color = Color(0.55, 1.0, 0.1, 0.55)
-		var mi := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = radius
-		cm.bottom_radius = radius
-		cm.height = 0.04
-		cm.radial_segments = 24
-		cm.rings = 1
-		mi.mesh = cm
-		mi.material_override = _mat
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(mi)
 		var l := OmniLight3D.new()
 		l.light_color = Color(0.6, 1.0, 0.2)
 		l.light_energy = 1.0
 		l.omni_range = radius * 2.0
+		# no hard white reflection of it on the wet acid
+		l.light_specular = 0.0
 		l.position.y = 0.6
 		add_child(l)
+		# the boss puts it on the ground after adding it
+		_pour.call_deferred()
+
+	func _pour() -> void:
+		if not is_inside_tree():
+			return
+		_film = Shot.lay(self, global_position, radius, "pool")
+		_show()
+
+	## The rim lies on the burn radius from the moment the splash has spread to
+	## it until the last of the acid is gone.
+	func _show() -> void:
+		var swirl := fposmod(global_position.x * 0.37 + global_position.z * 0.61, 1.0)
+		_film.set_instance_shader_parameter("state", Vector4(_t, maxf(life, 0.0), swirl, radius))
 
 	func _physics_process(delta: float) -> void:
 		life -= delta
 		_t += delta
-		_mat.albedo_color.a = clampf(life, 0.0, 1.0) * (0.45 + 0.12 * sin(_t * 5.0))
+		if _film != null:
+			_show()
 		if life <= 0.0:
 			queue_free()
 			return

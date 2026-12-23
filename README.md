@@ -299,6 +299,19 @@ following at startup.
   AO/roughness/metal textures in world space, so there are no UV seams.
 - **Effects:** an animated water shader, bullet-hole and scorch-mark decals,
   and muzzle flashes.
+- **Thorn shots** (`scripts/thorn/shot.gd`) are traced in the shader inside a
+  loose hull, one or two draw calls each: plasma bolts with torn tails, clear
+  spore sacs lit from inside with a thread of slime, Rime's ice. The Arc
+  Caster's bolt is a human one: straight, jagged and blue. All shots share their
+  meshes and materials. Colour, seed and launch are instance uniforms, and the
+  trails are worked out from the launch, so a shot in flight runs no script for
+  its looks. Far off a sac never gets smaller than about 20 pixels (until it is
+  2.4 times its own size). A bolt is only helped part of the way, so that one
+  coming at you grows. The glow in the air round a shot follows the daylight.
+  Acid pools and Rime's frost are skins over the terrain, and show through
+  anything lying up to 0.3 m deep on it (`Shot.COVER`). The rim of a pool is
+  where it stops burning. The rim of the frost is the shell's radius, and its
+  blast still catches you up to half a metre outside it.
 - **Thorn skin shader** with textured chitin, a wet sheen, moonlit edges,
   pulsing elite markings and a flash around the point of impact.
 
@@ -648,6 +661,7 @@ scripts/nature_kit.gd  loads the optional vegetation pack, swaps in the wind sha
 scripts/model_kit.gd   loads the optional robot / gun / pickup models
 scripts/enemy_factory.gd  creates wave and campaign enemies with their configured models
 scripts/thorn/       shared skins, gait and aiming, attacks, boss attachments and pose correction
+scripts/thorn/shot.gd  the look of all they throw: bolts, spores, acid and its pools, Rime's ice, splashes, lit organs of their guns
 assets/thorn/        five regular and five apex scenes with skins, animations and detachable parts
 scripts/shearjaw/    Stalker animation, terrain contacts, muzzle effects and weapon release
 assets/shearjaw/     self-contained Godot scene, including the Stalker's audio
@@ -749,6 +763,7 @@ scripts/campaign/finale.gd    the Hulk's finale: locked until its main objective
 scripts/campaign/bosses/colossus.gd  the Thorn Colossus: walks a circle round the heart; knees, topple, shield pylons, regeneration
 scripts/campaign/city_hazards.gd  Meridian's hazards: weak floors (collapse, navmesh rebake) and fires
 tests/zonetest.gd    zone navmesh reach + edge check (godot --headless -- --test=zonetest --zone=<id>)
+tests/shottest.gd    Thorn shots: shared parts, draws and triangles, shader parameters, random draws, warm-up, colours, ground films, spore fuse, what a shell leaves (--test=shottest --level=jungle); with --zone=<id>, that nothing on the ground of the last fight hides the films
 tests/thorntest.gd   enemy voice bank, movement, damage, attack cues and spatial routing (--test=thorntest)
 tests/audiotest.gd   audio assets, mixer controls and encounter transitions (--test=audiotest --zone=jungle --at=landing)
 tests/awaretest.gd   enemy awareness, squads, idle scans that ignore scenery, holdout, hive (godot --headless --fixed-fps 60 -- --test=awaretest --zone=<id> --at=landing)
