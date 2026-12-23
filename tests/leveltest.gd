@@ -36,11 +36,11 @@ const Weapons = preload("res://scripts/weapons.gd")
 const WeaponPickup = preload("res://scripts/weapon_pickup.gd")
 const ArenaScript = preload("res://scripts/arena.gd")
 
-## headless build time of one level (arena.build(), navmesh bake included).
-## Levels take ~0.4-0.8 s on an M-series Mac, but CI runners are slower and run
-## four Godot jobs at once, so this only catches gross regressions; measure
-## real build/restart times with the bench harness, not this.
-const BUILD_BUDGET_MS := 5000
+## Only there to catch a build that never ends or grows tenfold. Levels take
+## under a second here, but a CI runner is slower and shares its cores: a 5 s
+## budget failed main at 5.2 s with nothing wrong. Measure real build and restart
+## times with tools/bench.sh restart.
+const BUILD_BUDGET_MS := 30000
 const MIN_SPAWNS := 4
 ## waves.gd only spawns at points farther than this from the player
 const SPAWN_SAFE_RADIUS := 28.0
@@ -261,6 +261,7 @@ func _check_level(id: String) -> void:
 		var waited := 0
 		while waited < 600 and (NavigationServer3D.map_get_iteration_id(m.map) == 0
 				or NavigationServer3D.map_get_closest_point(m.map, arena.player_spawn) == Vector3.ZERO):
+			OS.delay_msec(5)   # at a fixed frame rate the frames outrun the thread that syncs the map
 			await get_tree().physics_frame
 			waited += 1
 	await get_tree().physics_frame

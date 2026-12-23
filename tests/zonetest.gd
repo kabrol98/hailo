@@ -72,6 +72,7 @@ func _run() -> void:
 		var waited := 0
 		while waited < 600 and (NavigationServer3D.map_get_iteration_id(map) == 0
 				or NavigationServer3D.map_get_closest_point(map, start) == Vector3.ZERO):
+			OS.delay_msec(5)   # at a fixed frame rate the frames outrun the thread that syncs the map
 			await get_tree().physics_frame
 			waited += 1
 		var from := NavigationServer3D.map_get_closest_point(map, _ground(arena, start))

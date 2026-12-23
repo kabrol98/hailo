@@ -140,7 +140,7 @@ func _run() -> void:
 		snow.use_fixed_seed = true
 		snow.seed = 6151
 		snow.restart()
-	for i in 30:
+	for i in mini(30, settle * 3):
 		await get_tree().process_frame
 	get_tree().paused = true
 	var wind_offset := Vector3.ZERO

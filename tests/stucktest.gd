@@ -52,6 +52,7 @@ func _run() -> void:
 				var cp := NavigationServer3D.map_get_closest_point(m.map, spawn)
 				if cp != Vector3.ZERO and Vector2(cp.x - spawn.x, cp.z - spawn.z).length() < 4.0:
 					break
+			OS.delay_msec(5)   # at a fixed frame rate the frames outrun the thread that syncs the map
 			await get_tree().physics_frame
 			waited += 1
 	_base = player.global_position

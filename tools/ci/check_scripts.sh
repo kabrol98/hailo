@@ -1,32 +1,18 @@
 #!/usr/bin/env bash
-# Parse and type-check every GDScript file in the project, including ones the
-# test runs never load. Godot's --check-only exits 0 even on a parse error, so
-# the output is checked instead.
+# Parse and type-check GDScript files, including ones the test runs never load
+# and new ones git doesn't track yet. ~3 s for the whole project.
 #
-# Usage: tools/ci/check_scripts.sh   (GODOT=/path/to/godot to override)
+# Usage: tools/ci/check_scripts.sh [file.gd]...   (default: every one)
 set -uo pipefail
-
-GODOT="${GODOT:-godot}"
 cd "$(dirname "$0")/../.." || exit 1
 
-fail=0
-n=0
-while IFS= read -r f; do
-	n=$((n + 1))
-	out=$("$GODOT" --headless --check-only --script "res://$f" 2>&1)
-	if grep -qE '^(SCRIPT |USER )?ERROR:|Parse Error' <<< "$out"; then
-		fail=1
-		echo "✗ $f"
-		printf '%s\n' "$out" | grep -E 'ERROR|at: ' | sed 's/^/    /'
-		if [ -n "${GITHUB_ACTIONS:-}" ]; then
-			msg=$(printf '%s\n' "$out" | grep -m1 -E 'ERROR' | sed 's/^[A-Z ]*ERROR: //')
-			line=$(printf '%s\n' "$out" | grep -m1 -oE "res://$f:[0-9]+" | sed 's/.*://')
-			echo "::error file=$f,line=${line:-1}::$msg"
-		fi
-	else
-		echo "✓ $f"
-	fi
-done < <(git ls-files '*.gd')
-
-echo "$n scripts checked"
-exit $fail
+if [ $# -gt 0 ]; then
+	files=("$@")
+else
+	files=()
+	while IFS= read -r f; do
+		[ -f "$f" ] && files+=("$f")
+	done < <(git ls-files --cached --others --exclude-standard '*.gd')
+fi
+exec python3 tools/godot.py --name=scripts --timeout=300 --quiet --expect='SCRIPTS CHECKED: ' -- \
+	--headless --script res://tools/ci/check_scripts.gd -- "${files[@]}"
