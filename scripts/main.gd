@@ -84,6 +84,7 @@ func _ready() -> void:
 		return
 	practice = not _launch_args_used and args.has("--thorn-practice")
 	autotest = args.has("--autotest")
+	TestHooks.seed_run(args)
 	for a in args:
 		if a.begins_with("--seconds="):
 			autotest_limit = float(a.get_slice("=", 1))

@@ -66,9 +66,14 @@ func _ready() -> void:
 		player.connect("shield_broken", _on_shield_broken)
 
 
-## When a marked enemy's mark runs out (game time, s); the radar reads it.
+## Seconds of unpaused play, the clock the marks run on (it stops with the
+## world, so a mark doesn't run out behind the pause menu).
+static var _clock := 0.0
+
+
+## True while the motion sensor's mark on e lasts; both HUD layers read it.
 static func is_marked(e: Node) -> bool:
-	return float(e.get_meta(&"marked_until", -1.0)) > Time.get_ticks_msec() / 1000.0
+	return float(e.get_meta(&"marked_until", -1.0)) > _clock
 
 
 func equip(id: String) -> void:
@@ -110,6 +115,7 @@ func hud_text() -> String:
 
 
 func _physics_process(delta: float) -> void:
+	_clock += delta
 	if gadget == "dash":
 		if charges < DASH_CHARGES:
 			cooldown -= delta
@@ -312,7 +318,7 @@ func shatter() -> int:
 
 ## Mark every enemy within SENSOR_RANGE. Returns how many.
 func sensor_pulse() -> int:
-	var until := Time.get_ticks_msec() / 1000.0 + SENSOR_TIME
+	var until := _clock + SENSOR_TIME
 	var n := 0
 	for e in get_tree().get_nodes_in_group("enemy"):
 		if not is_instance_valid(e) or not e.alive:

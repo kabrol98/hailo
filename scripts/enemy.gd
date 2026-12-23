@@ -209,6 +209,8 @@ var awareness := "combat"
 ## Where it stands guard (and returns to), and which way it faces there.
 var post := Vector3.ZERO
 var post_yaw := 0.0
+## where in its side-to-side gaze an enemy starts, so a row of guards doesn't turn as one
+var sweep_phase := randf() * TAU
 ## Patrol posts, walked in a loop; empty means guard `post`.
 var route: Array = []
 var route_i := 0
@@ -1422,7 +1424,7 @@ func _calm_yaw() -> float:
 			var d := known_pos - global_position
 			return atan2(-d.x, -d.z) + sin(aware_t * 0.9) * 1.1
 		"guard", "dormant":
-			return post_yaw + sin(aware_t * 0.45 + float(get_instance_id() % 7)) * 0.8
+			return post_yaw + sin(aware_t * 0.45 + sweep_phase) * 0.8
 	return rotation.y
 
 
@@ -2088,7 +2090,7 @@ func _sentry(delta: float, dist: float, to_p: Vector3, player_alive: bool) -> vo
 		var d := known_pos - global_position
 		want = clampf(angle_difference(rotation.y, atan2(-d.x, -d.z)), -SENTRY_ARC, SENTRY_ARC)
 	else:
-		want = sin(aware_t * 0.5 + float(get_instance_id() % 7)) * 0.9
+		want = sin(aware_t * 0.5 + sweep_phase) * 0.9
 	turret.rotation.y = lerp_angle(turret.rotation.y, want, minf(5.0 * delta, 1.0))
 	if player_alive and awareness == "combat":
 		_sentry_fire(delta, dist, arc)

@@ -4,6 +4,7 @@ extends "res://scripts/hud_layer.gd"
 const Weapons = preload("res://scripts/weapons.gd")
 const WeaponIcons = preload("res://scripts/weapon_icons.gd")
 const Gamepad = preload("res://scripts/gamepad.gd")
+const Gadgets = preload("res://scripts/campaign/gadgets.gd")
 
 var player: Node3D
 var waves: Node
@@ -43,7 +44,7 @@ func _process(delta: float) -> void:
 		_shield_flash = 0.25
 	if player != null:
 		_last_shield = player.shield
-	queue_redraw()
+	_redraw()
 
 
 func _ctext(y: float, t: String, sz := 18, col := C_TEXT) -> void:
@@ -372,7 +373,7 @@ func _draw_radar() -> void:
 	draw_arc(c, rad+2, -PI*0.75, -PI*0.25, 32, C_SHIELD, 2.0, true)
 	var rng := 35.0
 	for e in get_tree().get_nodes_in_group("enemy"):
-		if e.aware and e.awareness != "combat" and float(e.get_meta(&"marked_until", -1.0)) <= Time.get_ticks_msec() / 1000.0:
+		if e.aware and e.awareness != "combat" and not Gadgets.is_marked(e):
 			continue   # campaign: only enemies fighting you (or marked by the motion sensor) show up
 		var v := _local_dir((e as Node3D).global_position)
 		var dist := v.length()

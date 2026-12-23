@@ -56,6 +56,13 @@ void fragment() {
 const MOON := {"night": 1.0, "dusk": 0.28}
 static var _shader: Shader
 
+## Bot runs without a display: a calm enemy's pose is work nobody sees and
+## nothing reads (the skeleton only matters to a shot's muzzle), and it was
+## 40% of a campaign run's CPU. --seen keeps it all going.
+static var _unwatched := DisplayServer.get_name() == "headless" \
+		and OS.get_cmdline_user_args().has("--autotest") and not OS.get_cmdline_user_args().has("--seen")
+var _posing := true
+
 var asset: PackedScene
 var body: MeshInstance3D
 var near_mesh: Mesh
@@ -113,6 +120,25 @@ static func install_shadow(creature: Node3D, part: MeshInstance3D) -> void:
 	caster.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	part.get_parent().add_child(caster)
 	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## True while an unwatched enemy can go without its pose: calm, on its feet and
+## not in the middle of an action. Pauses its players and skeleton passes.
+func _skip_pose() -> bool:
+	if not _unwatched:
+		return false
+	var idle: bool = awareness != "combat" and stun_t <= 0.0 and anim_lock <= 0.0 and not leaping and not _alarm_run
+	if idle == _posing:
+		_posing = not idle
+		for c in model.root.get_children():
+			if c is AnimationPlayer:
+				c.active = _posing
+		var rig: Node = model.root.find_children("*", "Skeleton3D", true, false)[0]
+		for c in rig.get_children():
+			if c is SkeletonModifier3D:
+				c.active = _posing
+				c.set_physics_process(_posing)
+	return idle
 
 
 ## A second vertex buffer keeps GPU skinning proportional to screen size.

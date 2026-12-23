@@ -28,52 +28,117 @@ tools/setup_worktree.sh     # ~8 s: clones assets from the main checkout (APFS c
 ## Testing: use `tools/test.sh`
 
 ```bash
-tools/test.sh                         # quick, ~25 s: scripts, weapontest, padtest, gamerules, per-level navtest, leveltest + bot run from wave 3
-tools/test.sh full                    # exactly what CI runs (~25 s locally)
-tools/test.sh --level=desert --only=navtest|bot   # subsets; --list shows jobs
+tools/test.sh                      # quick: every test script, a short bot run per level and zone
+tools/test.sh changed              # the cheapest jobs that run every function you changed (tests/coverage.json)
+tools/test.sh full                 # what CI runs: plus every zone played to the end twice
+tools/test.sh --level=desert       # or --zone=hulk, --only='navtest|bot'; --list shows jobs and their CPU seconds
+tools/test.sh --only='^bot-hive-frost$' --repeat=20    # flaky? on which seeds?
+tools/test.sh --ref=origin/main --only='^bot-hive-frost$'   # or was main already broken?
 ```
 
-Run it before every push. It checks every level in `Levels.ORDER`, so a new
-level is tested once it's registered. Logs: `build/test-logs/<job>.log`.
-CI (`.github/workflows/ci.yml`) runs `tools/test.sh full` with and without the
-asset packs; branch protection on `main` requires **CI passed**, so don't
-admin-merge around a red or missing check.
+- Run `full` before every push. A job that already passed on exactly these
+  files isn't run again (from any worktree), so running it twice, or `quick`
+  and then `full`, costs nothing. `--force` reruns.
+- It tests a frozen copy: keep editing while it runs. Runs don't share logs:
+  `build/test-logs/<job>.log` is the latest, `build/test-runs/` the last ten.
+- **Game runs are repeatable.** They are seeded (`--seed=1` unless told) and
+  run on one worker thread with synchronous navigation maps, so a failure comes
+  back every time with the command the summary prints. Don't rerun to see if
+  it goes away. A change to the game deals every run new cards: if an
+  unrelated job goes red, `--ref=origin/main --repeat=20` against `--repeat=20`
+  on yours says whether you made it worse.
+- That only holds while nothing in the game reads the clock
+  (`Time.get_ticks_msec()`), an instance id, or an unseeded
+  `RandomNumberGenerator` (`rng.seed = randi()`, not `rng.randomize()`). The
+  `replay` job fails when something does.
+- CI (`.github/workflows/ci.yml`) runs `full` in balanced shards, `quick`
+  without the asset packs, and renders every level; branch protection on `main`
+  requires **CI passed**, so don't admin-merge around a red or missing check.
+  A seed plays out differently on CI's x86 than on this Mac: to look into a
+  CI-only failure, read its log artifact first.
+- `.github/workflows/soak.yml` plays random seeds on the engine's own threads
+  every night (`tools/test.sh soak`). That is where races still show up.
+
+### Temporary: is the new CI stable? (since #34, 2026-12-23)
+
+The seeded suites, the sharded CI and the nightly soak are new. Until they have
+proved themselves, whoever lands a PR also runs this:
+
+```bash
+gh run list --workflow=ci.yml --limit=20 --json databaseId,event,headBranch,conclusion,attempt,createdAt
+for r in $(gh run list --workflow=soak.yml --limit=10 --json databaseId -q '.[].databaseId'); do
+  gh run view $r --json createdAt,jobs -q '.createdAt + " " + ([.jobs[] | select(.name | startswith("soak (")) | .conclusion] | join(" "))'
+done
+```
+
+- **A soak run counts only if its six `soak (…)` jobs ran.** On a night when
+  main hasn't changed they are skipped and the run still shows green.
+- **A red soak is a finding, not noise.** Its log has the seed; replay it with
+  `tools/test.sh soak --seed=N --only='^job$'` (add `--no-packs` for a "no packs"
+  job, `--repeat=20` if it doesn't come back at once). Fix the game or the test
+  in a PR of its own. Don't loosen a check or drop a job to get to green.
+- **A CI job that fails, then passes on a rerun of the same commit, is a flake.**
+  Find what isn't seeded before you merge past it.
+- More seeds without waiting for the night: `gh workflow run soak.yml -f repeat=3`.
+
+**Delete this whole section**, in the PR you are working on, once all of these
+hold (say so in its description, with the run links):
+1. the last 5 soak runs that count are green, each with a different seed;
+2. the last 10 finished CI runs since #34, from at least 3 PRs, include no flake;
+3. a merge to `main` has skipped its tests because the PR had passed them (`test`
+   skipped, **CI passed** green).
+
+### Tools that save writing a script
+
+| To | Use |
+|---|---|
+| ask the running game something (a height, a path, does this enemy get there) | `tools/probe.sh --zone=hulk 'print(ground(0, 0))'`: any GDScript, with the helpers in `tests/probe.gd`. Don't write a `zz_probe.gd` |
+| check that scripts parse and type-check | `tools/ci/check_scripts.sh [files]`, 3 s for all of them, untracked ones too |
+| run Godot once, any way | `tools/godot.py --name=x --expect='DONE' -- <godot args>` |
+| prove a refactor or speed-up didn't change the game, and what it saves | `tools/simspeed.py -- --autotest --godmode --zone=hulk --seconds=300` (CPU instructions and the `sim=` fingerprint, against main) |
+| see which functions the frame time goes to | `tools/profile_godot.py -- <game args>` |
+| find code no test runs | `tools/test.sh full --only=. --coverage` (rewrites `tests/coverage.json`, `--record` `tests/timings.json`: commit those on a branch of their own, stale ones do no harm and fresh ones conflict) |
+| look at a level or zone | `tools/shots.sh jungle` or `--zone=hulk`: no window, works on a busy desktop |
 
 ### Godot gotchas that cost past threads the most time
 
 - **Godot exits 0 on script errors, and a GDScript parse error in a script it
   loads at startup makes it hang forever** (the scene never starts, so nothing
   calls `quit`). For any one-off run:
-  - use `tools/ci/godot_run.sh --name=x --timeout=120 --expect='DONE' -- <godot args>`
-    (timeout, log file, fails on `ERROR`/`FAIL` lines), or at minimum
-    `gtimeout 120 $GODOT ... > log 2>&1` then grep the file;
+  - use `tools/godot.py --name=x --timeout=120 --expect='DONE' -- <godot args>`
+    (`tools/ci/godot_run.sh` is the same thing): log file, a throwaway user
+    dir, fails on `ERROR`/`FAIL`/`STUCK`, and stops at once on a parse error;
   - never pipe a bare Godot run into `grep`/`tail`: the pipe hides the exit
     code and a hang looks like "no output";
+  - zsh passes `$ARGS` as **one** argument, and Godot then sits on the menu.
+    Use an array or `${=ARGS}`;
   - `timeout` on this machine's PATH is a non-GNU shim that waits out the full
     limit when its output is piped. Use `gtimeout` (coreutils).
 - **`var x := <Variant expression>` is a parse error** ("Cannot infer the
   type"), e.g. `:=` from a Dictionary/Array element or an untyped call. Type it
   explicitly (`var x: float = d["k"]`). `tools/ci/check_scripts.sh` catches it.
-- **Isolate user data.** Manual runs share `~/Library/Application Support/Godot/app_userdata/Verdant Hold`
-  (settings, best scores, saved run) with the user and with other agents. Run
-  with `HOME=<scratch dir>` (tools/test.sh does this per job). Two Godot
-  processes sharing one user dir have hung.
+- **Isolate user data.** A bare `$GODOT` run shares `~/Library/Application Support/Godot/app_userdata/Verdant Hold`
+  (settings, best scores, saved run) with the user and with other agents. The
+  tools above don't. Two Godot processes sharing one user dir have hung.
 - **Bot runs: add `--fixed-fps 60`** (engine arg, before `--`). Game time is
   then decoupled from wall time: `--seconds=120` takes ~6 s headless instead
   of 2 minutes. `fps=` in AUTOTEST lines is meaningless then.
 - **Tests run headless.** Windowed runs take real mouse input and padtest /
-  weapontest flake. Rendering (stills, `--card`, `--views`) needs a real
-  window: keep it short, it stalls when occluded, and windowed mode is capped
-  at the display refresh, so frame-time measurement needs fullscreen.
+  weapontest flake. For pictures, `--embedded --debug` in place of `--headless`
+  renders without a window (macOS; what `tools/shots.sh` uses). A window stalls
+  when covered and is capped at the display refresh, so frame-time measurement
+  needs fullscreen (`tools/bench.sh`).
   Metal GPU timestamps read 0, so use frame times, not the GPU profiler.
 - **Navigation maps sync asynchronously.** Wait until
   `NavigationServer3D.map_get_iteration_id(map) > 0` before querying, or the
-  engine logs an ERROR (which fails godot_run.sh).
+  engine logs an ERROR (which fails the run). With `--fixed-fps` on the engine's
+  own threads (soak) frames outrun that thread: a wait counted in frames needs
+  an `OS.delay_msec(5)` in it.
 - Known harmless log lines: `Parameter "m" is null` (allow-listed),
   `WARNING: N ObjectDB instances were leaked at exit`.
-- Don't assert tight wall-clock budgets in tests. CI runners are ~2-3x slower
-  than this Mac and run four Godot jobs at once (a 1.5 s build budget flaked
-  at 1.57 s). Assert counts (draws, nodes, hashes) instead, or use a generous budget.
+- Don't assert wall-clock budgets in tests. CI runners are ~2-3x slower than
+  this Mac and run four Godot jobs at once (a 1.5 s build budget flaked at
+  1.57 s, its 5 s successor at 5.18 s). Assert counts (draws, nodes, hashes).
 - Commit the `.gd.uid` Godot writes next to every new script and the
   `.import` next to every new image (CI fails when an import creates
   untracked files).

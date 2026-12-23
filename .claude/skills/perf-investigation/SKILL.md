@@ -10,6 +10,11 @@ The harness is already built. Don't write a new one. `tools/bench.sh` runs
 `tools/bench_compare.py` diffs the results. README "Benchmarking" has the
 overview.
 
+That is for frames on a GPU. For the CPU side (scripts, AI, physics, bot runs)
+nothing needs a window: `tools/profile_godot.py` says which functions the time
+goes to and `tools/simspeed.py` whether a change saves work and leaves the game
+as it was. Both hold up on a busy machine.
+
 ## The loop
 
 1. **Freeze a baseline.** `tools/bench.sh views --ref=origin/main --label=base`

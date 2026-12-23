@@ -894,7 +894,11 @@ func rebake_nav() -> void:
 	_baking = nav_maps.size()
 	for i in nav_maps.size():
 		var nm := _nav_mesh(NAV_AGENTS[i])
-		NavigationServer3D.bake_from_source_geometry_data_async(nm, src, _on_baked.bind(i, nm))
+		if ProjectSettings.get_setting("navigation/world/map_use_async_iterations"):
+			NavigationServer3D.bake_from_source_geometry_data_async(nm, src, _on_baked.bind(i, nm))
+		else:   # repeatable runs (tools/godot.py): done this frame, not when a thread gets to it
+			BuildCache.bake(nm, src)
+			_on_baked(i, nm)
 
 
 func _on_baked(i: int, nm: NavigationMesh) -> void:

@@ -119,7 +119,7 @@ func setup() -> void:
 	clock = campaign.clock
 	director = campaign.director
 	waves = campaign.waves
-	rng.randomize()
+	rng.seed = randi()   # from the global RNG, so --seed=N replays the events too
 	if arena.has_method("world_events"):
 		cfg = arena.world_events()
 	for a in OS.get_cmdline_user_args():

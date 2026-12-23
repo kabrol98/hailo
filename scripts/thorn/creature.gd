@@ -273,6 +273,8 @@ func _pulse(delta: float) -> void:
 
 
 func _animate_kit(delta: float) -> void:
+	if _skip_pose():
+		return
 	_pulse(delta)
 	if stun_t > 0.0 and _cur_anim in ["Charge", "Slam"]:
 		anim_lock = 0.0

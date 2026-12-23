@@ -1,20 +1,21 @@
 # Checks every pull request (and every push to main) before it can merge.
 #
-#   lint         workflows, shell scripts, Python tools, asset manifest
-#   test         tools/test.sh full: GDScript parse check, weapon + controller
-#                suites, and per level navtest + bot play-throughs, both with
-#                the asset packs and with the procedural fallback that a fresh
-#                clone uses
-#   render       real Vulkan renderer (software, lavapipe): catches shader
-#                compile errors the headless runs can't see; uploads stills
+#   lint         workflows, shell scripts, Python tools and their tests, asset manifest
+#   test         tools/test.sh full with the asset packs: every script, every
+#                system test, and the bot playing every level and zone
+#   no-packs     tools/test.sh quick without them, as in a fresh clone
+#   render       real Vulkan renderer (software, lavapipe) on every level:
+#                catches shader compile errors the headless runs can't see
 #   export       builds the macOS app the same way a release does
 #   CI passed    the single check branch protection requires
 #
-# Run the test job locally (~20 s on an M-series Mac):
-#   tools/test.sh            # quick
-#   tools/test.sh full       # what CI runs
+# A push to main whose files are exactly those a pull request already passed
+# with (the usual squash-merge) isn't tested again: `gate` finds the record
+# that run left. .github/workflows/soak.yml plays with random seeds every night.
+#
+# Run the test job locally: tools/test.sh full (quick, changed: see --help),
 # or one Godot run with the same pass/fail rules:
-#   GODOT=... tools/ci/godot_run.sh --name=weapontest -- --headless -- --weapontest
+#   tools/godot.py --name=weapontest -- --headless --fixed-fps 60 -- --weapontest
 
 name: CI
 
@@ -37,6 +38,32 @@ env:
   LOG_DIR: build/ci-logs
 
 jobs:
+  gate:
+    # Skipped on pull requests, so it never holds them up.
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      tested: ${{ steps.look.outputs.tested }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Has a pull request already passed with these files?
+        id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}')
+          # only a record left by a run of this repository's own branches
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=passed-$tree" --jq \
+            '[.artifacts[] | select(.expired | not) | select(.workflow_run.head_repository_id == .workflow_run.repository_id)][0].workflow_run.id // empty' || true)
+          if [ -n "$run" ]; then
+            echo "tested=true" >> "$GITHUB_OUTPUT"
+            echo "- ✅ the same files passed in [run $run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   lint:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -53,6 +80,9 @@ jobs:
 
       - name: Lint Python tools (ruff, errors only)
         run: pipx run ruff==0.8.6 check --select E9,F --output-format=github tools
+
+      - name: Test the test runner
+        run: python3 tools/ci/test_runner.py
 
       - name: Validate the asset manifest
         run: |
@@ -72,16 +102,16 @@ jobs:
         run: bash -n install.sh
 
   test:
-    name: test (${{ matrix.assets && 'asset packs' || 'procedural fallback' }}, ${{ matrix.shard }}/3)
+    name: test (${{ matrix.shard }}/${{ strategy.job-total }})
+    needs: gate
+    if: ${{ !cancelled() && needs.gate.outputs.tested != 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        assets: [true, false]
-        # the full suite in three round-robin shards (tools/test.sh --shard):
-        # every zone's loop, night and events runs land on different runners
-        shard: [1, 2, 3]
+        # shares balanced by tests/timings.json (tools/test.sh full --record)
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
 
@@ -89,9 +119,9 @@ jobs:
         with:
           version: ${{ env.GODOT_VERSION }}
           status: ${{ env.GODOT_STATUS }}
-          assets: ${{ matrix.assets }}
 
-      - name: Import left the tree clean
+      - &import-clean
+        name: Import left the tree clean
         # Catches scripts or resources committed without their .uid / .import
         # files (Godot writes them on import).
         run: |
@@ -101,26 +131,74 @@ jobs:
             exit 1
           fi
 
-      - name: Test suites (tools/test.sh full — the same command you run locally)
-        # Script check, weapontest, padtest, and for every level in
-        # Levels.ORDER: navtest, leveltest (when present) and bot play-throughs
-        # (god mode, nightmare late waves, easy night). Bot runs use
-        # --fixed-fps 60, so game time runs faster than real time.
-        run: tools/test.sh full -j 4 --shard=${{ matrix.shard }}/3
+      - name: Cache built terrain and navmeshes
+        # Named by a hash of everything they are built from (scripts/build_cache.gd),
+        # so an old entry is never wrong, only unused.
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/verdant-hold/build
+          key: levels-${{ matrix.shard }}-${{ hashFiles('scripts/**/*.gd') }}
+          restore-keys: |
+            levels-${{ matrix.shard }}-
+            levels-
+
+      - name: Test suites (tools/test.sh full, the same command you run locally)
+        run: tools/test.sh full --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
       - name: Upload logs
-        if: always()
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: logs-test-${{ matrix.assets && 'assets' || 'procedural' }}-${{ matrix.shard }}
-          path: |
-            build/ci-logs
-            build/test-logs
+          name: logs-test-${{ matrix.shard }}
+          path: build/ci-logs
+          retention-days: 7
+
+  no-packs:
+    needs: gate
+    if: ${{ !cancelled() && needs.gate.outputs.tested != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-godot
+        with:
+          version: ${{ env.GODOT_VERSION }}
+          status: ${{ env.GODOT_STATUS }}
+          assets: "false"
+
+      - *import-clean
+
+      - name: Cache built terrain and navmeshes
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/verdant-hold/build
+          key: levels-nopacks-${{ hashFiles('scripts/**/*.gd') }}
+          restore-keys: |
+            levels-nopacks-
+            levels-
+
+      - name: Quick suite on the procedural fallback
+        run: tools/test.sh quick
+
+      - name: Upload logs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: logs-no-packs
+          path: build/ci-logs
           retention-days: 7
 
   render:
+    name: render (${{ matrix.level }})
+    needs: gate
+    if: ${{ !cancelled() && needs.gate.outputs.tested != 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        level: [jungle, desert, arctic, city, ship]
     steps:
       - uses: actions/checkout@v7
 
@@ -135,28 +213,32 @@ jobs:
           version: ${{ env.GODOT_VERSION }}
           status: ${{ env.GODOT_STATUS }}
 
-      - name: Render fixed views (day + night, one launch)
-        # Only here to catch shaders that fail to compile on a real renderer,
-        # so it renders small: lavapipe's cost scales with pixels (1600x900
-        # took ~8 min for these five stills).
+      - name: Render every view by day and night
+        # Only here to catch shaders that fail to compile on a real renderer.
+        # Few frames and few pixels: lavapipe takes about a second a frame at
+        # 640x360. Most of the job is the wait for the first picture, and caching
+        # Godot's and Mesa's shaders between runs didn't shorten it.
+        # For stills worth looking at, tools/shots.sh.
         run: |
           mkdir -p build/shots
-          xvfb-run -a -s "-screen 0 640x360x24" \
-            tools/ci/godot_run.sh --name=render --timeout=900 --expect='saved view overview' --expect='saved view trail' -- \
-            --rendering-driver vulkan --audio-driver Dummy --resolution 640x360 -- --autotest --godmode --views \
-            --tod=day,night --shots="$PWD/build/shots" --only=fps,overview,bunker,trail
+          xvfb-run -a -s "-screen 0 480x270x24" \
+            tools/godot.py --name=render --timeout=900 --expect='saved view fps .night.' -- \
+            --rendering-driver vulkan --audio-driver Dummy --resolution 480x270 -- --autotest --godmode --views \
+            --level=${{ matrix.level }} --settle=2 --tod=day,night --shots="$PWD/build/shots"
 
       - name: Upload stills and logs
-        if: always()
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: render-stills
+          name: render-${{ matrix.level }}
           path: |
             build/shots
             build/ci-logs
-          retention-days: 14
+          retention-days: 7
 
   export:
+    # Also after a merge that needs no testing: it keeps the caches every
+    # pull request starts from up to date (one can't read another's).
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -179,15 +261,38 @@ jobs:
           path: |
             build/VerdantHold-macos-arm64.zip
             build/VerdantHold-macos-arm64.zip.sha256
+          compression-level: 0   # it is a zip already
           retention-days: 7
 
   ci-passed:
     name: CI passed
     if: always()
-    needs: [lint, test, render, export]
+    needs: [gate, lint, test, no-packs, render, export]
     runs-on: ubuntu-latest
     steps:
       - name: All jobs succeeded
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          TESTED: ${{ needs.gate.outputs.tested }}
         run: |
-          echo '${{ toJSON(needs) }}' | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-          [ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}" = "false" ]
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          # gate is skipped on pull requests; the test jobs only when it found
+          # that these files have passed before
+          jq -e --arg tested "$TESTED" 'to_entries | all(.value.result == "success"
+            or (.value.result == "skipped" and (.key == "gate"
+              or ($tested == "true" and (.key | IN("test", "no-packs", "render"))))))' <<< "$NEEDS"
+
+      - uses: actions/checkout@v7
+
+      - name: Record what passed
+        id: record
+        run: |
+          echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+          echo "$GITHUB_SHA" > passed.txt
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: passed-${{ steps.record.outputs.tree }}
+          path: passed.txt
+          overwrite: true
+          retention-days: 14

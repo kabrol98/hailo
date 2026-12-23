@@ -7,6 +7,7 @@ extends "res://scripts/hud_layer.gd"
 ## holdouts).
 
 const Gamepad = preload("res://scripts/gamepad.gd")
+const Gadgets = preload("res://scripts/campaign/gadgets.gd")
 
 const C_DIM := Color(0.76, 0.86, 0.91, 0.92)
 const C_ACCENT := Color(1.0, 0.72, 0.32)
@@ -30,7 +31,7 @@ var main: Node
 
 
 func _process(_delta: float) -> void:
-	queue_redraw()
+	_redraw()
 
 
 func _draw() -> void:
@@ -316,9 +317,8 @@ func _draw_marked() -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
 		return
-	var now := Time.get_ticks_msec() / 1000.0
 	for e in get_tree().get_nodes_in_group("enemy"):
-		if not is_instance_valid(e) or float(e.get_meta(&"marked_until", -1.0)) <= now:
+		if not is_instance_valid(e) or not Gadgets.is_marked(e):
 			continue
 		var p: Vector3 = (e as Node3D).global_position + Vector3.UP * float(e.height) * 0.6
 		if cam.is_position_behind(p):
