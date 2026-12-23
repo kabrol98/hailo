@@ -86,27 +86,36 @@ runs:
         unzip -oj /tmp/templates.tpz templates/macos.zip templates/version.txt -d "$T"
         rm /tmp/templates.tpz
 
+    # assets/third_party with the .import files Godot wrote beside the packs, and
+    # the imported copies. Without those .import files Godot takes every model
+    # for a new one and imports it again (66 s, against 6 s to check them all).
+    # Both check themselves: fetch_assets.py goes by each pack's digest and Godot
+    # by each source's checksum, so an older entry only costs what has changed.
+    - name: Cache the asset packs and imported resources
+      id: cache-project
+      uses: actions/cache@v6
+      with:
+        path: |
+          assets/third_party
+          .godot
+        key: godot-project-${{ inputs.version }}-assets-${{ inputs.assets }}-${{ hashFiles('assets/manifest.json', '**/*.import', 'project.godot') }}
+        restore-keys: |
+          godot-project-${{ inputs.version }}-assets-${{ inputs.assets }}-
+
+    # Only when a pack changed: the others come from here, not from their sites.
     - name: Cache asset downloads
-      if: inputs.assets == 'true'
+      if: inputs.assets == 'true' && steps.cache-project.outputs.cache-hit != 'true'
       uses: actions/cache@v6
       with:
         path: assets/.cache
         key: assets-${{ hashFiles('assets/manifest.json') }}
+        restore-keys: |
+          assets-
 
     - name: Fetch third-party assets (CC0, verified by SHA-256)
       if: inputs.assets == 'true'
       shell: bash
       run: python3 tools/fetch_assets.py
-
-    # Only the imported copies are cached: Godot re-checks each one against its
-    # source's checksum on import, so a stale entry is simply re-imported.
-    - name: Cache imported resources
-      uses: actions/cache@v6
-      with:
-        path: .godot/imported
-        key: godot-imported-${{ inputs.version }}-assets-${{ inputs.assets }}-${{ hashFiles('assets/manifest.json', '**/*.import', 'project.godot') }}
-        restore-keys: |
-          godot-imported-${{ inputs.version }}-assets-${{ inputs.assets }}-
 
     - name: Import project
       shell: bash
@@ -114,4 +123,4 @@ runs:
       run: |
         # build/ holds logs, screenshots and exports; keep Godot out of it.
         mkdir -p build && touch build/.gdignore
-        tools/ci/godot_run.sh --name=import --timeout=1200 -- --headless --import
+        tools/ci/godot_run.sh --name=import --timeout=1200 --quiet -- --headless --import

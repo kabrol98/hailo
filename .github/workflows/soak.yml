@@ -1,0 +1,74 @@
+# Every night main has changed: the full suite the way players run the game,
+# with a new seed. The engine's own threads, every enemy animated, levels built
+# from scratch, with the asset packs and without. What it finds comes back with
+#   tools/test.sh soak --seed=<the seed in the log> --only='^<job>$'
+# (nearly always: the engine's threads are the one thing a seed doesn't fix).
+
+name: Soak
+
+on:
+  schedule:
+    - cron: "17 9 * * *"
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: "Seed (empty: random)"
+        default: ""
+      repeat:
+        description: "Seeds to play"
+        default: "1"
+
+permissions:
+  contents: read
+
+env:
+  LOG_DIR: build/ci-logs
+
+jobs:
+  changed:
+    runs-on: ubuntu-latest
+    outputs:
+      seed: ${{ steps.pick.outputs.seed }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: pick
+        env:
+          SEED: ${{ inputs.seed }}
+        run: |
+          # one seed for every shard; none (so no soak) when main stood still
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && [ "$(git log -1 --format=%ct)" -lt $(( $(date +%s) - 90000 )) ]; then exit 0; fi
+          echo "seed=${SEED:-$(( RANDOM * 32768 + RANDOM + 1 ))}" >> "$GITHUB_OUTPUT"
+
+  soak:
+    name: soak (${{ matrix.assets && 'asset packs' || 'no packs' }}, ${{ matrix.shard }}/3)
+    needs: changed
+    if: needs.changed.outputs.seed != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        assets: [true, false]
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-godot
+        with:
+          version: "4.7.2"
+          status: "stable"
+          assets: ${{ matrix.assets }}
+
+      - name: Soak
+        env:
+          SEED: ${{ needs.changed.outputs.seed }}
+          REPEAT: ${{ inputs.repeat || '1' }}
+        run: tools/test.sh soak --shard=${{ matrix.shard }}/3 --seed="$SEED" --repeat="$REPEAT"
+
+      - name: Upload logs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: logs-soak-${{ matrix.assets && 'assets' || 'nopacks' }}-${{ matrix.shard }}
+          path: build/ci-logs
+          retention-days: 14
