@@ -366,8 +366,9 @@ Looking at a nearby cache shows its family and remaining refills in the HUD.
 
 - **Human ammo cache** (crate by the bunker's east wall). It refills human
   magazines and reserves, the Arc Caster's battery and frags (to 3).
-- **Alien ammo cache** (a glowing Thorn pod grown out of the crashed craft,
-  south-east). It recharges alien weapon batteries.
+- **Alien ammo cache** (an open Thorn pod grown out of the crashed craft,
+  south-east). It recharges alien weapon batteries. One charge stands in it
+  for each refill left. Empty, it goes dark and folds up.
 
 Walk into one to use it. Each has a few refills (Easy 4, Normal 3, Hard 2, Nightmare 1),
 shown as dots above it. A refill is only spent once a weapon of that family
@@ -481,6 +482,11 @@ finale.
   groups by sight or sound. On Hard and Nightmare the garrison mobilizes
   together and the hive resets on death. Stop howlers before they reach an
   alarm spore to keep the hive off full alert.
+- **What grows there.** A hive's magenta heart is lobed muscle, strapped down
+  by its own rooted arteries. Its green spawner pods are eggs held shut by
+  plates that strain apart on each beat. Cyan alarm spores are ribbed sacs
+  that open in a trumpet. A yellow-green seed pod is a scorched husk, cracked
+  open where it hit the ground. Destroyed, each of them slumps and sinks away.
 
 ### Levels
 
@@ -665,6 +671,7 @@ scripts/thorn/shot.gd  the look of all they throw: bolts, spores, acid and its p
 assets/thorn/        five regular and five apex scenes with skins, animations and detachable parts
 scripts/shearjaw/    Stalker animation, terrain contacts, muzzle effects and weapon release
 assets/shearjaw/     self-contained Godot scene, including the Stalker's audio
+assets/growths/      hive pods, hearts, alarm spores, nest eggs and other Thorn growths (how they were made: docs/art/growths/README.md)
 assets/vk9/          the first-person VK-9 and gloves (how they were made: docs/art/vk9/README.md)
 scripts/showcase.gd  scripted camera paths for recording videos
 assets/manifest.json third-party asset packs (fetched, not committed)
@@ -729,6 +736,7 @@ scripts/campaign/director.gd  a zone's squads (activation rings) and its enemy b
 scripts/campaign/squad.gd     a squad: home, leash, roster, shared alerts
 scripts/campaign/objective.gd objective base: id, state (dormant/active/complete), reveal, reset, save
 scripts/campaign/hive.gd, hive_part.gd  hive: garrison, heart, spawner pods, clear condition
+scripts/environment/growth.gd  plants a Thorn growth: shared mesh and material, colour, beat, the ground's slope and soil, and its collapse
 scripts/campaign/holdout.gd   holdout: beacon, barrier ring, waves through breaches
 scripts/campaign/uplink.gd    uplink: hold the ring 60 s through light waves; reveals, fast travel
 scripts/campaign/site.gd      minor sites: lancer nest, seed pod, supply cache, intel log
@@ -768,6 +776,7 @@ tests/thorntest.gd   enemy voice bank, movement, damage, attack cues and spatial
 tests/audiotest.gd   audio assets, mixer controls and encounter transitions (--test=audiotest --zone=jungle --at=landing)
 tests/awaretest.gd   enemy awareness, squads, idle scans that ignore scenery, holdout, hive (godot --headless --fixed-fps 60 -- --test=awaretest --zone=<id> --at=landing)
 tests/objtest.gd     every objective type: start, complete, reset on death; outposts, fast travel, clock
+tests/growthtest.gd  Thorn growths: a shot at one hits its collider, no loose ends above ground, footing on a slope, triangle budget, cache states, collapse, random draws (godot --headless --fixed-fps 60 -- --test=growthtest; --level=arctic and --zone=jungle check the draws of their own growths)
 tests/savetest.gd    campaign save round trip, the v1 fixture (tests/fixtures/), backup fallback
 tests/progtest.gd    catalogue, buying, upgrades on and off, mods, gadgets, every Phase 3 item, rewards, salvage case, economy save
 tests/apextest.gd    apex hunt: start, leash and death resets, weak points, brood, phases, payout, save; sticky spores

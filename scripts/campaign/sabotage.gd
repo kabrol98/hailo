@@ -25,7 +25,7 @@ extends "res://scripts/campaign/objective.gd"
 
 const EnemyFactory = preload("res://scripts/enemy_factory.gd")
 const Effects = preload("res://scripts/effects.gd")
-const Shaders = preload("res://scripts/shaders.gd")
+const Growth = preload("res://scripts/environment/growth.gd")
 
 const PLANT_TIME := 2.0
 const PLANT_R := 2.8
@@ -51,8 +51,6 @@ var enemies: Array = []
 var reward_cores := REWARD_CORES
 var _wave_i := 0
 var _t := 0.0
-var _skin: ShaderMaterial
-var _bulb: StandardMaterial3D
 var _charge_mat: StandardMaterial3D
 
 
@@ -70,13 +68,9 @@ func _build(spec: Dictionary) -> void:
 		for i in 3:
 			var a := TAU * i / 3.0 + 0.5
 			approaches.append(center + Vector3(cos(a), 0, sin(a)) * 36.0)
-	_skin = Shaders.enemy_skin(Color(0.24, 0.09, 0.08), GLOW, 1.6)
-	_bulb = StandardMaterial3D.new()
-	_bulb.albedo_color = Color(0.4, 0.14, 0.05)
-	_bulb.emission_enabled = true
-	_bulb.emission = GLOW
-	_bulb.emission_energy_multiplier = 2.2
-	_bulb.roughness = 0.25
+	# The game's random stream must not move: the enemy skin the structures
+	# used to wear took one of these for its pulse.
+	randf_range(1.8, 2.8)
 	_charge_mat = StandardMaterial3D.new()
 	_charge_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_charge_mat.albedo_color = Color(3.0, 0.2, 0.1)
@@ -96,9 +90,9 @@ func _grow() -> void:
 		t.charge = null
 
 
-## One Thorn structure: a root conduit (a ribbed stalk with a glowing bulb
-## and roots splayed into the sand) or a hatchery (a clutch of egg pods on a
-## fleshy mound). Solid to the player (layer 4), not to the Thorn.
+## One Thorn structure: a root conduit (roots braided round the light they
+## carry) or a hatchery (a clutch of every age on a fleshy mound). Solid to the
+## player (layer 4), not to the Thorn.
 func _structure(at: Vector3) -> Node3D:
 	var body := StaticBody3D.new()
 	body.collision_layer = 4
@@ -110,27 +104,9 @@ func _structure(at: Vector3) -> Node3D:
 	cs.shape = sh
 	cs.position.y = 1.5
 	body.add_child(cs)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(id) ^ int(at.x * 7.0 + at.z * 13.0)
-	if look == "hatchery":
-		_mesh(body, _cyl_mesh(1.5, 1.9, 0.9), _skin, Vector3(0, 0.35, 0), Vector3.ONE)
-		for k in 5:
-			var a := TAU * k / 5.0 + rng.randf_range(-0.2, 0.2)
-			var r := 0.7 if k > 0 else 0.0
-			var s := rng.randf_range(0.55, 0.8)
-			_mesh(body, _sph_mesh(), _bulb, Vector3(cos(a) * r, 1.1 + s * 0.9 + (0.6 if k == 0 else 0.0), sin(a) * r),
-				Vector3(s, s * 1.5, s))
-	else:
-		_mesh(body, _cyl_mesh(0.45, 0.75, 3.0), _skin, Vector3(0, 1.5, 0), Vector3.ONE)
-		for k in 4:
-			var y := 0.5 + k * 0.7
-			_mesh(body, _cyl_mesh(0.7, 0.7, 0.16), _skin, Vector3(0, y, 0), Vector3(1.0 - k * 0.08, 1.0, 1.0 - k * 0.08))
-		_mesh(body, _sph_mesh(), _bulb, Vector3(0, 3.3, 0), Vector3(0.85, 1.05, 0.85))
-		for k in 5:
-			var a := TAU * k / 5.0 + rng.randf_range(-0.3, 0.3)
-			var root := _mesh(body, _cyl_mesh(0.08, 0.3, 2.6), _skin, Vector3(cos(a) * 1.0, 0.25, sin(a) * 1.0), Vector3.ONE)
-			root.rotation = Vector3(0, -a, 0)
-			root.rotate_object_local(Vector3.FORWARD, -1.25)
+	var growth := Growth.plant(body, "hatchery" if look == "hatchery" else "conduit", GLOW, 1.0, true)
+	growth.name = "Growth"
+	growth.set_instance_shader_parameter("rate", 1.7)
 	var l := OmniLight3D.new()
 	l.name = "Glow"
 	l.light_color = GLOW
@@ -144,35 +120,6 @@ func _structure(at: Vector3) -> Node3D:
 	add_child(body)
 	body.global_position = at
 	return body
-
-
-func _mesh(parent: Node3D, m: Mesh, mat: Material, pos: Vector3, scl: Vector3) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	mi.mesh = m
-	mi.material_override = mat
-	mi.position = pos
-	mi.scale = scl
-	parent.add_child(mi)
-	return mi
-
-
-static func _cyl_mesh(top: float, bottom: float, h: float) -> CylinderMesh:
-	var m := CylinderMesh.new()
-	m.top_radius = top
-	m.bottom_radius = bottom
-	m.height = h
-	m.radial_segments = 10
-	m.rings = 1
-	return m
-
-
-static func _sph_mesh() -> SphereMesh:
-	var m := SphereMesh.new()
-	m.radius = 1.0
-	m.height = 2.0
-	m.radial_segments = 12
-	m.rings = 6
-	return m
 
 
 func planted() -> int:
@@ -374,6 +321,8 @@ func _on_complete(loading: bool) -> void:
 	for t in targets:
 		for n in [t.node, t.charge]:
 			if n != null and is_instance_valid(n):
+				if n == t.node and not loading:
+					Growth.collapse(n.get_node("Growth"), self)
 				n.queue_free()
 		t.node = null
 		t.charge = null

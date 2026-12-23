@@ -1,12 +1,14 @@
 extends StaticBody3D
-## A hive's heart, one of its spawner pods or an alarm spore (kind "alarm":
-## a tall frilled bulb its howlers run to): a pulsing growth that takes
-## damage like an enemy (hitscan, bolts and blasts) and breaks when emptied.
+## A hive's heart, one of its spawner pods, a fallen seed or an alarm spore
+## (kind "alarm": a frilled horn its howlers run to): a pulsing growth that
+## takes damage like an enemy (hitscan, bolts and blasts) and breaks when
+## emptied. A boss brings its own `art`; the rest wear environment/growth.gd.
 
 signal damaged(amount: float, hp: float)
 signal destroyed(part: Node)
 
 const Shaders = preload("res://scripts/shaders.gd")
+const Growth = preload("res://scripts/environment/growth.gd")
 const Effects = preload("res://scripts/effects.gd")
 const Sfx = preload("res://scripts/sfx.gd")
 
@@ -37,17 +39,24 @@ func _ready() -> void:
 	shape.shape = sph
 	shape.position.y = size
 	add_child(shape)
-	_mat = Shaders.enemy_skin(color.darkened(0.48), color, 1.5)
-	_mesh = MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = size
-	sm.height = size * {"heart": 2.0, "alarm": 3.4}.get(kind, 2.6)
-	sm.radial_segments = 28
-	sm.rings = 14
-	_mesh.mesh = sm
-	_mesh.material_override = _mat
-	_mesh.position.y = size
-	add_child(_mesh)
+	if art:
+		_mat = Shaders.enemy_skin(color.darkened(0.48), color, 1.5)
+		_mesh = MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = size
+		sm.height = size * {"heart": 2.0, "alarm": 3.4}.get(kind, 2.6)
+		sm.radial_segments = 28
+		sm.rings = 14
+		_mesh.mesh = sm
+		_mesh.material_override = _mat
+		_mesh.position.y = size
+		add_child(_mesh)
+	else:
+		# The game's random stream must not move: the two enemy skins this
+		# growth used to wear each took one of these for their pulse.
+		randf_range(1.8, 2.8)
+		randf_range(1.8, 2.8)
+		_mesh = Growth.plant(self, form(), color, size, true)
 	var light := OmniLight3D.new()
 	light.light_color = color
 	light.light_energy = 1.4 if kind == "heart" else 0.7
@@ -56,46 +65,16 @@ func _ready() -> void:
 	add_child(light)
 	if art:
 		_emitter = art.fit(_mesh, socket)
-		return
-	# Scalloped carapace in one draw. The thinner ends part at the crown,
-	# leaving the coloured, pulsing core visible from above and between ribs.
-	var shell := MultiMesh.new()
-	shell.transform_format = MultiMesh.TRANSFORM_3D
-	var rib := SphereMesh.new()
-	rib.radius = size
-	rib.height = size * 2.0
-	rib.radial_segments = 10
-	rib.rings = 6
-	shell.mesh = rib
-	shell.instance_count = 9 if kind == "heart" else 6
-	for i in shell.instance_count:
-		var turn := Basis(Vector3.UP, TAU * i / shell.instance_count)
-		var curve := turn * Basis(Vector3.RIGHT, -0.17) * Basis(Vector3.BACK, 0.18)
-		var scale_v := Vector3(0.21, sm.height / (size * 2.25), 0.29)
-		var offset := turn.z * size * 0.79 - Vector3.UP * size * 0.14
-		shell.set_instance_transform(i, Transform3D(curve.scaled_local(scale_v), offset))
-	var casing := MultiMeshInstance3D.new()
-	casing.multimesh = shell
-	casing.material_override = Shaders.enemy_skin(Color("301c32"), color, 0.18)
-	_mesh.add_child(casing)
+
+
+## Which growth stands here. The seeds that fall from the sky are the big
+## pods: a hive's own are 0.8 m.
+func form() -> String:
 	if kind == "alarm":
-		# a frill of quills round the bulb's waist
-		var dark := StandardMaterial3D.new()
-		dark.albedo_color = color.darkened(0.8)
-		var cone := CylinderMesh.new()
-		cone.top_radius = 0.0
-		cone.bottom_radius = size * 0.18
-		cone.height = size * 1.3
-		cone.radial_segments = 5
-		for i in 8:
-			var q := MeshInstance3D.new()
-			q.mesh = cone
-			q.material_override = dark
-			var a := TAU * i / 8.0
-			q.position = Vector3(cos(a) * size * 0.9, size * 0.9, sin(a) * size * 0.9)
-			q.rotation = Vector3(0, -a, 0)
-			q.rotate_object_local(Vector3.FORWARD, -1.1)
-			add_child(q)
+		return "alarm"
+	if kind == "pod":
+		return "seed" if size > 0.9 else "pod"
+	return "heart"
 
 
 func is_alive() -> bool:
@@ -108,12 +87,16 @@ func _process(delta: float) -> void:
 	_t += delta
 	_flash = maxf(_flash - delta, 0.0)
 	var beat := pow(maxf(sin(_t * {"heart": 3.2, "alarm": 4.5}.get(kind, 2.0)), 0.0), 6.0)
-	_mesh.scale = Vector3.ONE * (1.0 + beat * 0.06)
-	if _emitter:
-		_emitter.emission_energy_multiplier = 1.5 + beat * 1.9 + (6.0 if _flash > 0.0 else 0.0)
+	if _mat:
+		_mesh.scale = Vector3.ONE * (1.0 + beat * 0.06)
+		if _emitter:
+			_emitter.emission_energy_multiplier = 1.5 + beat * 1.9 + (6.0 if _flash > 0.0 else 0.0)
+			return
+		_mat.set_shader_parameter("glow_amount", 1.5 + beat * 1.9)
+		_mat.set_shader_parameter("flash", 1.0 if _flash > 0.0 else 0.0)
 		return
-	_mat.set_shader_parameter("glow_amount", 1.5 + beat * 1.9)
-	_mat.set_shader_parameter("flash", 1.0 if _flash > 0.0 else 0.0)
+	_mesh.set_instance_shader_parameter("beat", beat)
+	_mesh.set_instance_shader_parameter("flash", 1.0 if _flash > 0.0 else 0.0)
 
 
 func take_damage(amount: float, _kind: String, _from: Vector3, hit_pos = null) -> String:
@@ -132,6 +115,8 @@ func take_damage(amount: float, _kind: String, _from: Vector3, hit_pos = null) -
 	Effects.burst(self, c, Vector3.UP, color, 30, 9.0, 0.8, 0.12, 12.0, 180.0)
 	Effects.flash(self, c, color, 6.0, size * 8.0, 0.5)
 	Sfx.play_at(self, "shield_break", c, 4.0, 0.6)
+	if not art:
+		Growth.collapse(_mesh, get_parent())
 	destroyed.emit(self)
 	queue_free()
 	return "kill"

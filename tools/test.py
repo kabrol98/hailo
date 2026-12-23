@@ -108,6 +108,8 @@ def suite_jobs(tree):
     test("shearjawtest", "--models=procedural", job="shearjawtest-procedural")
     test("rostertest")
     test("rostertest", "--models=procedural", job="rostertest-procedural")
+    test("growthtest")
+    test("growthtest", "--level=arctic", job="growthtest-arctic")
     test("apexarttest")
     test("apexarttest", "--models=procedural", job="apexarttest-procedural")
     # The same seed twice, once building the level and once from the build cache,
@@ -140,7 +142,8 @@ def suite_jobs(tree):
     # What only one zone has (its boss, objective kinds, hazards) is a test of
     # its own; the shared systems run on the jungle's data.
     own = {
-        "jungle": ["awaretest", "elitetest", "objtest", "savetest", "progtest", "fieldtest", "flytest", "apextest", "shottest",
+        "jungle": ["awaretest", "elitetest", "objtest", "savetest", "progtest", "fieldtest", "flytest", "apextest", "growthtest",
+                   "shottest",
                    ("eventtest", "--clock=0.495")],   # from just before the first dusk
         "desert": ["desertsystems"],                  # sandstorms, sabotage, the Lancer Spire
         "frost": ["frosttest", "shottest"],           # the escort, the cold and blizzards, Rime; frost on his lake

@@ -10,6 +10,7 @@ const Drift = preload("res://scripts/environment/drift.gd")
 const Conifer = preload("res://scripts/environment/conifer.gd")
 const PolarKit = preload("res://scripts/environment/polar_kit.gd")
 const PressureIce = preload("res://scripts/environment/pressure_ice.gd")
+const Growth = preload("res://scripts/environment/growth.gd")
 
 ## Ground layers: powder snow, trodden snow, wind-scoured snow, cliff rock.
 const ARCTIC_GROUND := {
@@ -35,7 +36,6 @@ const ICE_Y := -0.4
 var drift_noise := FastNoiseLite.new()
 var cliff_noise := FastNoiseLite.new()
 var m_cone: CylinderMesh
-var m_cap: CapsuleMesh
 var snow: CPUParticles3D
 var shelter := AABB()
 var snow_cover: ShaderMaterial
@@ -164,11 +164,6 @@ func _make_materials() -> void:
 	m_cone.bottom_radius = 1.0
 	m_cone.height = 1.0
 	m_cone.radial_segments = 8
-	m_cap = CapsuleMesh.new()
-	m_cap.radius = 0.5
-	m_cap.height = 2.0
-	m_cap.radial_segments = 10
-	m_cap.rings = 4
 	for i in 3:
 		shards.append(PressureIce.slab(i))
 	super()
@@ -753,19 +748,21 @@ func _seed(at := SEED) -> void:
 	body.position = c + Vector3(0, 1.4, 0)
 	body.rotation = Vector3(0.55, 0.7, 0.25)
 	nav_region.add_child(body)
-	_deco_mesh(m_cap, mats.thorn, Vector3.ZERO, Vector3(4.4, 4.0, 4.4), Vector3.ZERO, body)
-	# thorny ribs along the pod
-	for k in 8:
-		var a := TAU * k / 8.0
-		_deco_mesh(m_cone, mats.thorn, Vector3(cos(a) * 2.0, rng.randf_range(-2.0, 2.5), sin(a) * 2.0), Vector3(0.35, 2.2, 0.35),
-			Vector3(sin(a) * 1.2, 0, -cos(a) * 1.2), body)
+	# a husk of the collider's shape, burst along its flanks
+	var husk := Growth.plant(body, "frozen", Color(1.0, 0.25, 0.5), 2.2)
+	husk.set_instance_shader_parameter("rate", 1.1)
+	for k in 8:   # where its thorns used to grow: the level's scatter goes on from here
+		rng.randf_range(-2.0, 2.5)
 	# roots spreading out under the snow
+	var roots: Array[Transform3D] = []
 	for k in 7:
 		var a := TAU * k / 7.0 + rng.randf() * 0.4
 		var r := rng.randf_range(6.0, 9.0)
 		var e := c + Vector3(cos(a) * r, 0, sin(a) * r)
 		e.y = height_at(e.x, e.z) + 0.05
-		_rod(c + Vector3(cos(a) * 1.5, 0.2, sin(a) * 1.5), e, 0.18, mats.thorn)
+		var from := c + Vector3(cos(a) * 1.5, 0.2, sin(a) * 1.5)
+		roots.append(Transform3D(Basis.looking_at(e - from, Vector3.UP, true).scaled_local(Vector3(1, 1, from.distance_to(e) / 6.0)), from))
+	Growth.scatter(deco, "tendril", Color(1.0, 0.25, 0.5), roots)
 	# glacial ice encasing it, clear enough to see the glow
 	var ice := [[Vector3(-2.4, 0, 1.8), Vector3(2.0, 5.5, 1.6), Vector3(0.2, 0.3, -0.25)],
 		[Vector3(2.6, 0, -1.2), Vector3(2.2, 4.2, 1.8), Vector3(-0.15, 1.1, 0.3)],

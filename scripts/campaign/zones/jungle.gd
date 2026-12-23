@@ -10,6 +10,8 @@ extends "res://scripts/levels/jungle.gd"
 ## and east pockets, and minor sites between them. The landing zone's
 ## recorder starts the story and reveals the uplinks' surroundings.
 
+const Growth = preload("res://scripts/environment/growth.gd")
+
 const ZONE_HALF := 200.0
 const ZONE_GRID_HALF := 240
 
@@ -282,31 +284,31 @@ func _apex_arena() -> void:
 	var ar := RandomNumberGenerator.new()
 	ar.seed = 4417
 	_occupy(Vector2(c.x, c.z), Vector2(APEX_R + 8.0, APEX_R + 8.0))
-	if not mats.has("membrane"):
-		mats["membrane"] = Shaders.enemy_skin(Color(0.16, 0.07, 0.1), Color(1.0, 0.3, 0.6), 0.45)
-		var egg := StandardMaterial3D.new()
-		egg.albedo_color = Color(0.3, 0.38, 0.08)
-		egg.emission_enabled = true
-		egg.emission = Color(0.7, 1.0, 0.25)
-		egg.emission_energy_multiplier = 1.2
-		egg.roughness = 0.2
-		mats["egg"] = egg
+	# The game's random stream must not move: the enemy skin the membrane used
+	# to wear took one of these for its pulse.
+	randf_range(1.8, 2.8)
 	var gy := height_at(c.x, c.z)
-	# the nest: a membrane sheet with a raised rim (no collider; it's flat)
-	_deco_mesh(m_cyl, mats.membrane, Vector3(c.x, gy + 0.03, c.z), Vector3(9.0, 0.04, 9.0), Vector3.ZERO, null, false)
-	for i in 14:
-		var a := TAU * i / 14.0 + ar.randf_range(-0.1, 0.1)
-		var r := 8.6 + ar.randf_range(-0.4, 0.4)
-		var p := c + Vector3(cos(a) * r, 0, sin(a) * r)
-		_deco_mesh(m_sph, mats.membrane, Vector3(p.x, gy + 0.05, p.z), Vector3(ar.randf_range(1.0, 1.5), 0.16, 0.7), Vector3(0, -a, 0))
+	# the nest: a membrane sheet with a rolled rim, reaching out to its six
+	# clutches (no collider; it's flat)
+	var nest := Growth.plant(deco, "nest", Color(1.0, 0.3, 0.6))
+	nest.position = Vector3(c.x, gy, c.z)
+	nest.set_instance_shader_parameter("rate", 1.3)
+	for i in 14 * 3:   # what its rim used to take from this stream
+		ar.randf_range(0.0, 1.0)
 	# egg clusters on the nest's edge, knee high
+	var spin := RandomNumberGenerator.new()
+	spin.seed = 4418
+	var clutch := {"egg_whole": [] as Array[Transform3D], "egg_slack": [] as Array[Transform3D], "egg_hatched": [] as Array[Transform3D]}
 	for k in 6:
 		var a := TAU * k / 6.0 + 0.4
 		var p := c + Vector3(cos(a) * 10.5, 0, sin(a) * 10.5)
 		for e in 6:
 			var off := Vector3(ar.randf_range(-0.7, 0.7), 0, ar.randf_range(-0.7, 0.7))
 			var sz := ar.randf_range(0.16, 0.24)
-			_deco_mesh(m_sph, mats.egg, Vector3(p.x + off.x, gy + sz * 1.1, p.z + off.z), Vector3(sz, sz * 1.4, sz), Vector3.ZERO, null, false)
+			var age: String = ["egg_whole", "egg_whole", "egg_slack", "egg_whole", "egg_hatched", "egg_slack"][(k * 7 + e) % 6]
+			clutch[age].append(Transform3D(Basis(Vector3.UP, spin.randf() * TAU).scaled(Vector3.ONE * sz * 1.25), Vector3(p.x + off.x, gy + 0.02, p.z + off.z)))
+	for age: String in clutch:
+		Growth.scatter(deco, age, Color(0.7, 1.0, 0.25), clutch[age]).set_instance_shader_parameter("rate", 0.9 if age != "egg_hatched" else 0.0)
 	for a in [0.4, 0.4 + PI]:
 		var l := OmniLight3D.new()
 		l.light_color = Color(0.7, 1.0, 0.3)
