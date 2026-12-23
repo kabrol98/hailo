@@ -163,10 +163,10 @@ func _sidebar() -> void:
 		_section(list, reason, GOLD)
 	for p in campaign.travel_points():
 		var status := ""
-		if ev.reserves.has(p.id):
+		if campaign.outpost_state(p.id) == "damaged":
+			status = "   ·   Damaged, reserve" if ev.reserves.has(p.id) else "   ·   Damaged"
+		elif ev.reserves.has(p.id):
 			status = "   ·   Reserve"
-		elif ev.can_fall(campaign.outpost(p.id)) and ev.fails.has(p.id) and int(ev.Difficulty.campaign("fall_after")) > 0:
-			status = "   ·   Damaged"
 		var b := _button(list, "   ■   " + p.name + status, _travel.bind(p.id), 0, 48, false, reason != "")
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		rows[p.id] = b

@@ -198,7 +198,7 @@ func _defense() -> void:
 	var id: String = op.id
 	_label(frame, str(op.name).to_upper(), 332, 168, 790, 38, 22, CYAN)
 	_label(frame, ev.stakes(id), 332, 216, 800, 32, 19)
-	if ev.can_fall(op) and int(Difficulty.campaign("fall_after")) > 0:
+	if ev.at_risk(op):
 		_label(frame, "Post a reserve to cover one failed or unattended defense.", 332, 258, 805, 36, 17, MUTED)
 		var ready: bool = ev.reserves.has(id)
 		var b := _button(frame, "Reserve posted" if ready else "Post reserve   /   %d salvage" % ev.RESERVE_COST, func():

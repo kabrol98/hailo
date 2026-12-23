@@ -5,6 +5,8 @@ extends Node
 ## an outpost, blight and its shield bonus, spore fog, and all of it through a
 ## save and load. Runs in the jungle zone just before the first dusk:
 ##   godot --headless --fixed-fps 60 -- --test=eventtest --zone=jungle --at=landing --clock=0.495
+## The Crash Site's dressing (outposts/dressing.gd) is checked along the way:
+## it follows captured / damaged / lost / repaired through two cycles and a load.
 ## Prints PASS / FAIL per check, then "EVENTTEST DONE: N failure(s)".
 ##
 ## The director's squads are off and the random rolls are zeroed; the test
@@ -16,6 +18,8 @@ const Save = preload("res://scripts/campaign/save.gd")
 const CampaignScript = preload("res://scripts/campaign/campaign.gd")
 const Difficulty = preload("res://scripts/difficulty.gd")
 const SaveTest = preload("res://tests/savetest.gd")
+const Dressing = preload("res://scripts/campaign/outposts/dressing.gd")
+const CRASH := "jungle.hive.crash"
 
 var main: Node
 var fails := 0
@@ -136,6 +140,8 @@ func _run() -> void:
 	await _counterattack()
 	await _blight()
 	await _undefended()
+	await _second_cycle()
+	await _dressing_space()
 	await _pods()
 	await _patrols()
 	await _hunt()
@@ -275,20 +281,25 @@ func _blight() -> void:
 	await _secs(0.5)
 	var ratio: float = e_c.shield / maxf(e_h.shield, 0.01)
 	_check("and they do", absf(ratio - 1.25) < 0.08 or e_c.shield >= e_c.max_shield, "%.1f vs %.1f" % [e_c.shield, e_h.shield])
-	var hive: Node = camp.by_id["jungle.hive.crash"]
+	var hive: Node = camp.by_id[CRASH]
+	_check("the Crash Site is dressed, and not before it's taken", camp.dressings.has(CRASH) and camp.dressings.size() == Dressing.SITES.keys().filter(func(id): return not camp.outpost(id).is_empty()).size()
+		and camp.outpost_state(CRASH) == "" and _site().state == "" and not _site()._gear.visible and not _site()._thorns.visible)
 	hive.complete()
+	_check("taking it puts the garrison's gear up, out of the ground", _site().state == "held" and _site()._gear.visible and not _site().settled()
+		and _site()._stand.position.y < -4.9, "%.2f" % _site()._stand.position.y)
 	await _secs(1.0)
 	_check("clearing a hive starts its pocket's blight receding", float(_pk(b, "crash").level) < 1.0 and float(_pk(b, "crash").level) > 0.0)
 	await _secs(5.0)
 	_check("in 5 s it's gone, and only there", float(_pk(b, "crash").level) == 0.0 and float(_pk(b, "temple").level) == 1.0,
 		"%.2f %.2f" % [_pk(b, "temple").level, _pk(b, "crash").level])
+	_check("the aerial is up, the hatch open and both work lights on", _looks("held"), _site_text())
 	_check("the shield bonus goes with it", e_c.shield_boost == 1.0 and e_t.shield_boost == 1.25)
 	_check("its veins fade out", _pk(b, "crash").mesh == null or not _pk(b, "crash").mesh.visible)
 	_clear()
 
 
 func _undefended() -> void:
-	var id := "jungle.hive.crash"
+	var id := CRASH
 	var op: Dictionary = camp.outpost(id)
 	_check("the cleared hive's outpost is held", op.captured)
 	await _teleport(op.at)
@@ -299,14 +310,34 @@ func _undefended() -> void:
 	await _teleport(camp.outpost("landing").at)
 	await _fail_ca(id)
 	_check("the reserve absorbs exactly one missed defense", not ev.reserves.has(id) and op.captured and not ev.fails.has(id))
+	_check("and leaves no mark on the site", _looks("held"), _site_text())
 	await _teleport(camp.outpost("landing").at)
 	_check("Normal: outposts fall after 2 failed counterattacks", int(Difficulty.campaign("fall_after")) == 2)
 	await _fail_ca(id)
 	_check("undefended once: it holds", op.captured and int(ev.fails.get(id, 0)) == 1)
+	await _until(_site().settled, 6.0)
+	_check("but the raid shows: aerial folded over, a work light dead, the hatch burnt", _looks("damaged"), _site_text())
+	_check("its terminal, cache and travel still work", _powered(true) and _caches(op).all(func(c): return c.visible and c.refills > 0)
+		and camp.travel_points().any(func(p): return p.id == id))
+	ev.reserves[id] = true
+	_check("the map calls it damaged too, with or without a reserve", _map_label(id).ends_with("Damaged, reserve"), _map_label(id))
+	ev.reserves.erase(id)
+	var easiest: String = camp.easiest
+	camp.set_difficulty("easy")
+	await _until(_site().settled, 6.0)
+	_check("switching to Easy, where it's a permanent base, mends it on site and map", _looks("held") and not _map_label(id).contains("Damaged")
+		and ev.stakes(id).begins_with("Safe") and ev.fails.has(id), _site_text() + _map_label(id))
+	camp.set_difficulty("normal")
+	camp.easiest = easiest
+	await _until(_site().settled, 6.0)
+	_check("and back on Normal the raid still counts", _looks("damaged") and _map_label(id).ends_with("Damaged"), _site_text() + _map_label(id))
 	await _fail_ca(id)
 	_check("undefended twice: it falls", not op.captured and ev.fallen.has(id))
 	_check("a fallen outpost has no fast travel", not camp.travel_points().any(func(p): return p.id == id))
-	var caches: Array = get_tree().get_nodes_in_group("ammo_cache").filter(func(c): return _flat(c.global_position, op.at) < 8.0)
+	var caches := _caches(op)
+	await _until(_site().settled, 6.0)
+	_check("lost reads lost: aerial down, hatch and terminal shut, no light, overgrown", _looks("lost") and _powered(false), _site_text())
+	_check("and what the raids broke is still broken", _site()._hatch_burnt.visible and not _site()._hatch_good.visible)
 	_check("nor its cache", not caches.is_empty() and caches.all(func(c): return not c.visible and c.process_mode == Node.PROCESS_MODE_DISABLED))
 	_check("a Thorn squad holds it", camp.director.by_id.has("event.hold." + id) and ev.fallen[id].size() == 4)
 	_check("its alert is on the compass", ev.alerts().any(func(a): return a.kind == "fallen"))
@@ -320,11 +351,17 @@ func _undefended() -> void:
 	_check("clearing its squad retakes it", op.captured and not ev.fallen.has(id) and camp.travel_points().any(func(p): return p.id == id)
 		and not camp.director.by_id.has("event.hold." + id) and camp.cores == cores0 + ev.RETAKE_CORES)
 	_check("with its cache back", caches.all(func(c): return c.visible and c.process_mode == Node.PROCESS_MODE_INHERIT and c.refills > 0))
+	_check("the gear goes back up where it stood, played once", _site().state == "held" and not _site().settled())
+	await _until(_site().settled, 6.0)
+	camp.refresh_outpost(id)
+	_check("asking again changes nothing", _looks("held") and _powered(true) and _site().settled(), _site_text())
 	Difficulty.level = "easy"
 	await _teleport(camp.outpost("landing").at)
 	for i in 3:
 		await _fail_ca(id)
 	_check("on Easy outposts never fall", op.captured and int(ev.fails.get(id, 0)) == 3)
+	await _until(_site().settled, 6.0)
+	_check("nor do they or the map show damage", _looks("held") and not _map_label(id).contains("Damaged"), _site_text() + _map_label(id))
 	Difficulty.level = "normal"
 	ev.fails.clear()
 	await _teleport(camp.outpost("home").at + Vector3(0, 0, 25))
@@ -332,6 +369,221 @@ func _undefended() -> void:
 		await _fail_ca("landing")
 	_check("the zone's own outposts (home, landing) never fall", camp.outpost("landing").captured)
 	ev.fails.clear()
+	camp.refresh_outpost(id)
+	await _until(_site().settled, 6.0)
+
+
+## The Crash Site's dressing.
+func _site(c: Node = null) -> Node3D:
+	return (c if c != null else camp).dressings[CRASH]
+
+
+## The outpost's line on the campaign map.
+func _map_label(id: String) -> String:
+	main.open_map()
+	var text: String = main.ui.cui.map_screen.rows[id].text
+	main.resume_game()
+	return text
+
+
+func _caches(op: Dictionary) -> Array:
+	return get_tree().get_nodes_in_group("ammo_cache").filter(func(c): return _flat(c.global_position, op.at) < 8.0)
+
+
+## The lamps and caps of the terminal and beacon posts are all on / all off.
+func _powered(on: bool, c: Node = null) -> bool:
+	var posts: Array = _site(c)._posts
+	return posts.size() == 4 and posts.all(func(n): return is_instance_valid(n) and n.visible == on)
+
+
+## Judged on where the parts are, not on the state's name alone.
+func _looks(want: String, c: Node = null) -> bool:
+	var d := _site(c)
+	var tip: float = d._dish.global_position.y - d._mast.global_position.y
+	var lamps: Array = d._spots.filter(func(l): return l.visible and l.light_energy > 10.0)   # not the dead one's spitting
+	var hatch_up: bool = d._hatch.rotation.x < -1.0
+	var screens: bool = d._now[d.SCREEN] > 0.9   # headless keeps no instance transforms
+	var thorns: bool = d._thorns.visible and d._roots.all(func(n): return n.scale.x > 0.99)
+	if d.state != want or not d._gear.visible:
+		return false
+	match want:
+		"held":
+			return tip > 9.0 and lamps.size() == 2 and hatch_up and screens and d._hatch_good.visible and not d._hatch_burnt.visible \
+				and not d._thorns.visible and d._stand.position.y == 0.0
+		"damaged":
+			return tip > 4.0 and tip < 8.6 and lamps.size() == 1 and screens and d._hatch_burnt.visible and not d._hatch_good.visible \
+				and not d._thorns.visible
+		"lost":
+			return absf(tip) < 0.6 and lamps.is_empty() and not d._bay_light.visible and not hatch_up and not screens and thorns
+	return false
+
+
+func _site_text(c: Node = null) -> String:
+	var d := _site(c)
+	return "%s dish %.1f m, hatch %.0f deg, growth %.2f" % [d.state, d._dish.global_position.y - d._mast.global_position.y,
+		rad_to_deg(d._hatch.rotation.x), d._now[d.GROWTH]]
+
+
+func _nodes() -> int:
+	return camp.find_children("*", "", true, false).size()
+
+
+## Damage and repair, then lose it and take it back a second time, with a raid
+## answered the way the game answers one.
+func _second_cycle() -> void:
+	var op: Dictionary = camp.outpost(CRASH)
+	var before := _nodes()
+	var own := _site().find_children("*", "", true, false).size()
+	await _teleport(camp.outpost("landing").at)
+	for i in 2:
+		await _fail_ca(CRASH)
+		await _until(_site().settled, 6.0)
+		_check("cycle %d: a raid gets through and marks it" % (i + 2), _looks("damaged"), _site_text())
+		ev.start_counterattack(CRASH)
+		ev.raid.prep = 0.0
+		ev._tick_raid(0.5)
+		_kill_all(ev.raid.party.members)
+		ev._tick_raid(0.5)
+		var shut := true   # the burnt hatch and the new one only show together shut
+		var both := 0
+		while not _site().settled():
+			await get_tree().process_frame
+			if _site()._hatch_burnt.visible and _site()._hatch_good.visible:
+				both += 1
+				shut = shut and _site()._hatch.rotation.x > -0.05
+		_check("cycle %d: the next one repelled, the garrison mends it" % (i + 2), ev.raid == null and not ev.fails.has(CRASH) and _looks("held"), _site_text())
+		_check("cycle %d: its hatch is changed while it's shut" % (i + 2), shut and both > 5, "%d frames" % both)
+		await _fail_ca(CRASH)
+		await _fail_ca(CRASH)
+		await _until(_site().settled, 6.0)
+		_check("cycle %d: lost again" % (i + 2), not op.captured and _looks("lost") and _powered(false), _site_text())
+		ev.fallen[CRASH].roster.clear()
+		await _until(func(): return op.captured, 3.0)
+		await _until(_site().settled, 6.0)
+		_check("cycle %d: retaken again" % (i + 2), _looks("held") and _powered(true), _site_text())
+	_check("no nodes left behind by three cycles", _site().find_children("*", "", true, false).size() == own and _nodes() == before,
+		"%d -> %d" % [before, _nodes()])
+
+
+## The dressing is scenery: no colliders, nothing drawn from the game's random
+## stream, and nothing in the way of anyone who can walk under or past it.
+func _dressing_space() -> void:
+	var d := _site()
+	_check("the dressing has no colliders", d.find_children("*", "CollisionObject3D", true, false).is_empty()
+		and d.find_children("*", "CollisionShape3D", true, false).is_empty())
+	seed(77)
+	var want := randi()
+	seed(77)
+	var copy: Node3D = Dressing.new()
+	main.world.add_child(copy)
+	copy.setup(camp.outpost(CRASH), arena)
+	for s in ["held", "damaged", "lost", "held"]:
+		copy.show_state(s, true)
+	_check("nor any draw on the game's random stream", randi() == want)
+	copy.queue_free()
+	var foot: Vector3 = d._mast.global_position
+	var q := PhysicsRayQueryParameters3D.create(foot + Vector3.UP * 3.0, foot + Vector3.DOWN * 3.0, 1)
+	var hit: Dictionary = arena.get_world_3d().direct_space_state.intersect_ray(q)
+	_check("the aerial is footed on the wreck's roof", not hit.is_empty() and foot.y - (hit.position as Vector3).y > 0.2
+		and foot.y - (hit.position as Vector3).y < 1.0, str(foot.y - (hit.get("position", Vector3.ZERO) as Vector3).y))
+	var op: Dictionary = camp.outpost(CRASH)
+	var posts := [op.at, op.at + Dressing.TERMINAL]
+	for s in ["held", "damaged", "lost"]:
+		d.show_state(s, true)
+		_bay_shots(s)
+		var low := _lowest(d)
+		for m in arena.nav_maps.size():
+			# a post's own collider already keeps people off its footprint
+			var tall: float = [2.0, 2.7][m]
+			var worst := ""
+			var bad := 0
+			for cell: Vector2i in low:
+				var p := Vector3(cell.x * 0.2 + 0.1, 0, cell.y * 0.2 + 0.1)
+				p.y = arena.height_at(p.x, p.z)
+				if low[cell] - p.y >= tall or posts.any(func(at): return _flat(at, p) < 0.95):
+					continue
+				# someone's middle would have to pass over it, a hand's breadth in
+				var over := [Vector3.ZERO, Vector3(0.25, 0, 0), Vector3(-0.25, 0, 0), Vector3(0, 0, 0.25), Vector3(0, 0, -0.25)].all(func(o):
+					var q2 := NavigationServer3D.map_get_closest_point(arena.nav_maps[m].map, p + o)
+					return _flat(q2, p + o) < 0.01 and q2.y - p.y < 1.0)   # the wreck's roof has its own scrap of navmesh
+				if over and _reaches(m, p):
+					bad += 1
+					worst = "%.1f m up at %s" % [low[cell] - p.y, p.snapped(Vector3.ONE * 0.1)]
+			_check("%s: nothing hangs in the way of %s" % [s, ["troopers", "a bulwark"][m]], bad == 0, "%d spots, %s" % [bad, worst] if bad > 0 else "")
+	d.show_state("held", true)
+
+
+## The bay has no collider, so shots stop at the wreck behind it. They have to
+## show on the stores or the shut hatch, whichever is drawn there. The raised
+## hatch is out of it: like the aerial, shots pass through.
+func _bay_shots(s: String) -> void:
+	var contact: Node = main.soundscape.get("contact")
+	if contact == null:
+		return
+	var d := _site()
+	var drawn: Array = []
+	for part: MeshInstance3D in d._gear.find_children("*", "MeshInstance3D", true, false):
+		if part.is_visible_in_tree() and not (d._now[d.HATCH] > 0.5 and d._hatch.is_ancestor_of(part)):
+			drawn.append([part.mesh.generate_triangle_mesh(), part.global_transform])
+	var hull: Array = Dressing.SITES[CRASH].hull
+	var bay := Transform3D(Basis.from_euler(hull[1]), hull[0]) * Transform3D(Basis.IDENTITY, Dressing.SITES[CRASH].bay)
+	var space: PhysicsDirectSpaceState3D = arena.get_world_3d().direct_space_state
+	var shots := 0
+	var buried := 0
+	var gap := Vector2(INF, -INF)
+	for from: Vector3 in [Vector3(0, 0, 3), Vector3(1, 0, 9), Vector3(-6, 0, 6), Vector3(5, 0, 5)]:
+		var eye := bay * from
+		eye.y = arena.height_at(eye.x, eye.z) + 1.62
+		for i in 121:
+			# out to the edges of the frame, which stands well off the wreck
+			var to := eye + (bay * Vector3((i % 11 - 5) * 0.36, (i / 11 - 5) * 0.2, 0.24) - eye) * 1.4
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, to, 1, [player.get_rid()]))
+			var near := INF
+			for part: Array in drawn:
+				var back: Transform3D = part[1].affine_inverse()
+				var met: Dictionary = part[0].intersect_segment(back * eye, back * to)
+				if not met.is_empty():
+					near = minf(near, eye.distance_to(part[1] * met.position))
+			var struck: Dictionary = contact.strike(eye, hit) if not hit.is_empty() else {}
+			if near == INF or struck.is_empty():
+				continue
+			var behind := eye.distance_to(struck.at) - near
+			shots += 1
+			buried += int(behind > 0.12 or struck.id != &"metal")
+			gap = Vector2(minf(gap.x, behind), maxf(gap.y, behind))
+	_check("%s: shots at the bay show on what's there" % s, shots > 400 and buried == 0 and gap.x > -0.7, "%d of %d hidden, %.2f to %.2f m behind" % [buried, shots, gap.x, gap.y])
+	# someone can stand among the stores, with their back to the open air
+	var close := bay * Vector3(0, 0, 0.2)
+	var wall := space.intersect_ray(PhysicsRayQueryParameters3D.create(close, bay * Vector3(0, 0, -0.4), 1, [player.get_rid()]))
+	var mark: Vector3 = contact.strike(close, wall).get("at", close)
+	_check("%s: a shot from inside the bay marks what's ahead" % s, (mark - close).dot(-bay.basis.z) > 0.25, "%.2f m" % (mark - close).dot(-bay.basis.z))
+
+
+## The bake also leaves scraps of navmesh inside solid things.
+func _reaches(m: int, p: Vector3) -> bool:
+	var map: RID = arena.nav_maps[m].map
+	var from: Vector3 = camp.outpost(CRASH).at + Vector3(0, 0, 6)
+	var path := NavigationServer3D.map_get_path(map, NavigationServer3D.map_get_closest_point(map, from), p, true)
+	return not path.is_empty() and _flat(path[path.size() - 1], p) < 0.3
+
+
+## The lowest point of what's showing over each 20 cm square.
+func _lowest(root: Node3D) -> Dictionary:
+	var low := {}
+	for n in root.find_children("*", "GeometryInstance3D", true, false):
+		if not (n as Node3D).is_visible_in_tree():
+			continue
+		var mesh: Mesh = n.mesh if n is MeshInstance3D else n.multimesh.mesh
+		var poses: Array = [n.global_transform]
+		if n is MultiMeshInstance3D:
+			poses = range(n.multimesh.instance_count).map(func(i): return n.global_transform * n.multimesh.get_instance_transform(i))
+		var verts: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		for pose: Transform3D in poses:
+			for v in verts:
+				var p := pose * v
+				var cell := Vector2i(floori(p.x * 5.0), floori(p.z * 5.0))
+				low[cell] = minf(low.get(cell, INF), p.y)
+	return low
 
 
 func _fail_ca(id: String) -> void:
@@ -542,6 +794,8 @@ func _save_load() -> void:
 	e2._tick_raid(0.0)
 	_check("loaded: the same raiding party and mobilization", e2.raid != null and e2.raid.outpost == "landing"
 		and absf(e2.raid.prep - float(z1.events.counterattack.prep)) < 0.01 and e2.raid.count == ev.raid.count)
+	_check("loaded: the lost site looks lost from the first frame", c2.outpost(CRASH).get("built", false) and _site(c2).settled()
+		and _looks("lost", c2) and _powered(false, c2), _site_text(c2))
 	_check("loaded: the fallen outpost", not c2.outpost("jungle.hive.crash").captured and e2.fallen.has("jungle.hive.crash")
 		and e2.fallen["jungle.hive.crash"].size() == 3)
 	_check("loaded: the pod, its damage and age", e2.pods.size() == 1 and e2.pods[0].node != null
@@ -556,5 +810,36 @@ func _save_load() -> void:
 	await _until(func(): return c2.clock.phase == "dusk", 5.0)
 	await _secs(0.6)
 	_check("not again after a load", c2.clock.phase == "dusk" and e2.first_night == "done" and e2.raid == null)
+	# retaken in the loaded game: everything there was built before it was lost
+	e2._restore(CRASH)
+	await _until(_site(c2).settled, 6.0)
+	_check("loaded: retaking it raises the gear again", c2.outpost(CRASH).captured and _looks("held", c2) and _powered(true, c2), _site_text(c2))
 	c2.queue_free()
 	await _secs(0.2)
+	# and a site that was only damaged comes back damaged
+	ev._restore(CRASH)
+	ev._ca_fail(CRASH)
+	_check("the damaged save writes", Save.write(camp.state_dict()))
+	var c3 := _load_copy()
+	_check("loaded: damaged stays damaged, with its supplies up", _site(c3).settled() and _looks("damaged", c3) and _powered(true, c3)
+		and c3.outpost(CRASH).captured, _site_text(c3))
+	var saved: Dictionary = c3.state_dict()["zone.jungle"].events
+	_check("the dressing adds nothing to the save", saved.keys().all(func(k): return k in ["first_night", "last_target", "fn_day", "fails",
+		"reserves", "last_patrol_day", "counterattack", "fallen", "pods", "grown", "hunt"]), str(saved.keys()))
+	c3.queue_free()
+	await _secs(0.2)
+	# no hives, no raids: nothing could repair it by being repelled
+	var left: Array = camp.hives.filter(func(h): return not h.is_complete())
+	for h in left.slice(1):
+		h.complete()
+	await _until(_site().settled, 6.0)
+	_check("with one hive left the damage stands", _looks("damaged") and _map_label(CRASH).ends_with("Damaged"), _site_text() + _map_label(CRASH))
+	left[0].complete()
+	await _until(_site().settled, 6.0)
+	_check("with the last hive dead the site is held, on the map too", _looks("held") and not _map_label(CRASH).contains("Damaged")
+		and ev.fails.has(CRASH), _site_text() + _map_label(CRASH))
+	ev.reserves.erase(CRASH)
+	camp.salvage_banked += ev.RESERVE_COST
+	await _teleport(camp.outpost(CRASH).at)
+	_check("and the terminal calls it safe and sells no reserve for it", ev.stakes(CRASH).begins_with("Safe")
+		and not ev.reinforce(CRASH) and not ev.reserves.has(CRASH), ev.stakes(CRASH))

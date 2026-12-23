@@ -39,6 +39,7 @@ const ApexScript = preload("res://scripts/campaign/apex.gd")
 const EventsScript = preload("res://scripts/campaign/events.gd")
 const BlightScript = preload("res://scripts/campaign/blight.gd")
 const HazardsScript = preload("res://scripts/campaign/hazards.gd")
+const Dressing = preload("res://scripts/campaign/outposts/dressing.gd")
 const SabotageScript = preload("res://scripts/campaign/sabotage.gd")
 const EnemyScript = preload("res://scripts/enemy.gd")
 const AmmoCache = preload("res://scripts/ammo_cache.gd")
@@ -86,6 +87,8 @@ var uplinks: Array = []
 var sites: Array = []
 ## [{id, name, at: Vector3, captured: bool, from: objective id or ""}]
 var outposts: Array = []
+## outpost id -> its dressing (outposts/dressing.gd), for the ids it has a site for
+var dressings := {}
 var tracked: Node = null
 var play_time := 0.0
 var intel_read: Array = []
@@ -344,6 +347,13 @@ func _build_outposts() -> void:
 		if not o.outpost.is_empty():
 			outposts.append({"id": o.id, "name": o.outpost.name, "at": _ground(o.outpost.at), "captured": false, "from": o.id,
 				"pad": bool(o.outpost.get("pad", false))})
+	for op in outposts:
+		if Dressing.SITES.has(op.id):
+			var dress := Dressing.new()
+			dress.player = player
+			add_child(dress)
+			dress.setup(op, arena)
+			dressings[op.id] = dress
 
 
 func _ground(p: Vector3) -> Vector3:
@@ -532,6 +542,9 @@ func _on_objective_completed(o: Node) -> void:
 		op.captured = true
 		_build_outpost(op)
 		lines.push_front("Outpost captured: %s" % op.name)
+	if o.kind == "hive":
+		for op in outposts:
+			refresh_outpost(op.id)   # the last hive takes the raids with it
 	if o.kind == "uplink":
 		lines.push_front("Fast travel point")
 	if o.has_method("result_text") and o.result_text() != "":
@@ -700,20 +713,46 @@ func _build_outpost(o: Dictionary) -> void:
 	var term := SiteScript.new()   # for its _post() builder
 	term.name = "Terminal_" + str(o.id).replace(".", "_")
 	add_child(term)
-	term._post(tat, Color(0.4, 0.8, 1.0), 1.4, 0.7)
+	var screen := term._post(tat, Color(0.4, 0.8, 1.0), 1.4, 0.7)
 	_terminals.append({"id": o.id, "at": tat})
 	if o.from == "":
 		return   # home and the landing zone have their own caches
 	var beacon := SiteScript.new()   # just for its _post() builder
 	beacon.name = "Outpost_" + str(o.id).replace(".", "_")
 	add_child(beacon)
-	beacon._post(at, Color(0.4, 1.0, 0.5), 2.4, 0.6)
+	var lamp := beacon._post(at, Color(0.4, 1.0, 0.5), 2.4, 0.6)
 	var cache := AmmoCache.new()
 	cache.family = "human"
 	add_child(cache)
 	cache.global_position = at + Vector3(3.0, 0.0, 0.0)
 	cache.global_position.y = arena.height_at(cache.global_position.x, cache.global_position.z)
 	_cache_nodes.append(cache)
+	if dressings.has(o.id):
+		dressings[o.id].adopt(screen)
+		dressings[o.id].adopt(lamp)
+	refresh_outpost(o.id, events == null)
+
+
+## What an outpost should look like, from what the save already holds:
+## "" (not captured), "held", "damaged" (a raid got through and hasn't been
+## answered) or "lost". The map's "Damaged" label reads it too.
+func outpost_state(id: String) -> String:
+	var o := outpost(id)
+	if o.get("fallen", false):
+		return "lost"
+	if not o.get("captured", false):
+		return ""
+	# damage only counts while the terminal calls the site at risk
+	if events != null and int(events.fails.get(id, 0)) > 0 and events.at_risk(o):
+		return "damaged"
+	return "held"
+
+
+## Match an outpost's dressing to its state. Call it after anything that
+## changes the state; it is safe to call at any time. `snap`: no animation.
+func refresh_outpost(id: String, snap := false) -> void:
+	if dressings.has(id):
+		dressings[id].show_state(outpost_state(id), snap)
 
 
 func travel_points() -> Array:
@@ -813,6 +852,8 @@ func set_difficulty(d: String) -> void:
 	Difficulty.level = d
 	easiest = Difficulty.easier(easiest, d)
 	print("CAMPAIGN difficulty %s (easiest %s)" % [d, easiest])
+	for op in outposts:
+		refresh_outpost(op.id)   # it decides whether damage counts
 	save()
 
 

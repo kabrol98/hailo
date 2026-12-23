@@ -739,6 +739,7 @@ scripts/campaign/dome.gd, turret.gd  the shield dome and sentry turret those gad
 scripts/campaign/fire.gd      burns and the incendiary grenade's burning area (Incinerator, incendiary)
 scripts/campaign/raid.gd      raiding party, route, interception and occupation
 scripts/campaign/events.gd    world events: First Night, counterattacks (outposts fall), pod drops, night hunts, patrols at dawn, threat/adaptation
+scripts/campaign/outposts/    what a captured outpost looks like: dressing.gd (held, damaged, lost; add an id to SITES to dress another), kit.gd and growth.gd (its parts)
 scripts/campaign/blight.gd    blight per pocket: shield bonus, ground veins, spores, map overlay
 scripts/campaign/hazards.gd   biome hazards: the jungle's spore fog (halves sight both ways); Frost's cold and blizzards; Meridian's (city_hazards.gd) (cold.gd)
 scripts/campaign/sabotage.gd  sabotage: charge three Thorn structures, hold 45 s, weaken the hive or apex they feed
@@ -1142,7 +1143,12 @@ fresh in each zone. The route, combat decisions and events can vary.
 - A lost defense damages a captured outpost. On Normal a second loss
   cuts travel and supplies until you clear the occupying squad. Winning
   a defense repairs the damage. Spend 150 banked salvage in **Defense**
-  at a vulnerable outpost to cover one loss. Starting bases never fall.
+  at a vulnerable outpost to cover one loss. Starting bases never fall,
+  and once a zone's last hive is dead its outposts are safe.
+- The Crash Site shows how it stands from across the clearing. Held, an
+  aerial turns over the wreck and work lights cover the terminal and the
+  cache. Damaged, the aerial is snapped and one light is dead. Lost, it is
+  shuttered and dark under Thorn claws. Retake it and the gear goes back up.
 
 Seed pods drop by day or night. Destroy them within five minutes for cores,
 or they grow into small hives at dawn. Some nights a pack of elites hunts
