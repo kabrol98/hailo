@@ -141,6 +141,8 @@ func _inspect(a: Thorn, b: Thorn) -> void:
 	_check(kind + " shared mesh and tracks, independent effects", a.body.mesh == b.body.mesh
 			and a.skin_mat != b.skin_mat and a.charge != b.charge and a.anim != b.anim
 			and a.anim.get_animation("Death") == b.anim.get_animation("Death"))
+	_check(kind + " eases into the light of the next time of day", _follows_clock(a))
+	_check(kind + " keeps ticking without a sky", _outlives_sky(a))
 	var shadow := a.rig.find_child("Shadow", true, false) as MeshInstance3D
 	_check(kind + " one shadow surface on the same skeleton", shadow and shadow.mesh.get_surface_count() == 1
 			and shadow.skin == a.body.skin and shadow.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
@@ -168,6 +170,48 @@ func _inspect(a: Thorn, b: Thorn) -> void:
 					and absf(start.distance_to(end) - expected) < 0.005)
 		a.anim.play("Run", 0.0)
 		a.anim.seek(0.0, true)
+
+
+## The campaign clock changes the name of the light in one tick. The skin of
+## everyone in view has to cross over slowly instead of switching. Only a jump
+## between night and day, from the settings, takes effect at once.
+func _follows_clock(a: Thorn) -> bool:
+	var sky: Node = main.atmosphere
+	var before: String = sky.tod
+	var start: float = a.skin_mat.get_shader_parameter("moon")
+	a.tod = "day"
+	a.skin_mat.set_shader_parameter("moon", 0.0)
+	var eases: Array[Tween] = []
+	var ok := true
+	# Time of day, share of the ease that passes, moon after it. Each change
+	# comes before the last ease is over.
+	for step: Array in [["dusk", 0.0, 0.0], ["dusk", 0.5, 0.14], ["night", 0.5, 0.57], ["day", 0.0, 0.0]]:
+		sky.tod = step[0]
+		a._pulse(0.0)
+		if a._sky_ease:
+			a._sky_ease.custom_step(Thorn.SKY_EASE * step[1])
+			eases.append(a._sky_ease)
+		ok = ok and is_equal_approx(a.skin_mat.get_shader_parameter("moon"), step[2])
+	# An ease that was cut short must not pull the skin back.
+	for old in eases:
+		old.custom_step(Thorn.SKY_EASE)
+	ok = ok and a.skin_mat.get_shader_parameter("moon") == 0.0
+	sky.tod = before
+	a.tod = before
+	a.skin_mat.set_shader_parameter("moon", start)
+	return ok and eases.size() == 3
+
+
+## The tick that follows the sky also drives the charge cues.
+func _outlives_sky(a: Thorn) -> bool:
+	var sky := Thorn._sky
+	var gone := Node.new()
+	Thorn._sky = gone
+	gone.free()
+	var age := a.shot_age
+	a._pulse(0.05)
+	Thorn._sky = sky
+	return is_equal_approx(a.shot_age, age + 0.05)
 
 
 func _act(a: Thorn) -> void:

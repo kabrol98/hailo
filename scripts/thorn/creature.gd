@@ -240,9 +240,7 @@ func _update_beam(locked: bool) -> void:
 
 
 func _pulse(delta: float) -> void:
-	if is_instance_valid(_sky) and _sky.tod != tod:
-		tod = _sky.tod
-		skin_mat.set_shader_parameter("moon", MOON.get(tod, 0.0))
+	follow_sky(_sky)
 	var energy := 0.0
 	var lit := los and awareness == "combat" and stun_t <= 0.0
 	match type:

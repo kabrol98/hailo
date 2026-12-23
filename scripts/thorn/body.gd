@@ -3,6 +3,7 @@ extends "res://scripts/enemy.gd"
 
 const Discharge = preload("res://scripts/shearjaw/discharge.gd")
 const Ejection = preload("res://scripts/shearjaw/ejection.gd")
+const Levels = preload("res://scripts/levels.gd")
 
 ## Put hit feedback and elite markings in the opaque pass. A transparent
 ## overlay would redraw every skinned surface, even between hits.
@@ -12,6 +13,7 @@ uniform sampler2D pigment : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D normal_map : hint_normal, filter_linear_mipmap_anisotropic;
 uniform sampler2D orm : filter_linear_mipmap_anisotropic;
 uniform float moon;
+uniform float open_sky = 0.0;
 uniform float patina = 0.0;
 uniform float tone = 1.0;
 uniform float pulse_speed = 2.3;
@@ -42,6 +44,21 @@ void fragment() {
 	vec3 sky = vec3(0.054, 0.094, 0.154) * (0.42 + up + edge*(3.1+distance_fade));
 	EMISSION = moon * sky * packed.r * (1.0 + 0.85*distance_fade)
 		* (hide + vec3(0.032,0.056,0.086)*edge);
+	// At dusk the low sun paints hide, bark and loam the same orange. The sky
+	// overhead is still blue. Lay it along what is turned up to it: crest, fins
+	// and shoulders. Scutes mirror it; soft hide only cools, or the hands turn
+	// pale. Flanks and undersides keep the light of the ground, so the edge
+	// never closes into an outline. It picks out a run-in and single bodies in
+	// a crowd, and thins out close up. A crouch or planted feet read no better.
+	// Zero by day (moon 0), at night (moon 1) and where open_sky is off.
+	float dusk = moon * (1.0 - moon) * open_sky;
+	if (dusk > 0.0) {
+		float crown = smoothstep(0.5, 0.94, up) * (0.36 + 0.64 * rim) * packed.r;
+		float reach = mix(0.35, 1.0, smoothstep(2.0, 8.0, length(VERTEX)));
+		vec3 overhead = mix(vec3(0.017, 0.029, 0.051) + hide * vec3(0.5, 0.8, 1.5),
+			vec3(0.055, 0.095, 0.17) + hide * vec3(0.3, 0.6, 1.0), keratin);
+		EMISSION += 2.22 * dusk * crown * reach * overhead;
+	}
 	// Elite scutes carry a gold edge and the hide's creases catch the light.
 	EMISSION += glow * glow_amount * (1.0 + 0.15 * sin(TIME * pulse_speed)) * (keratin * (0.24 + 1.7 * rim * rim)
 		+ 0.8 * smoothstep(0.21, 0.65, 1.0 - packed.r));
@@ -54,6 +71,11 @@ void fragment() {
 """
 
 const MOON := {"night": 1.0, "dusk": 0.28}
+## Levels where the ground turns the colour of the hide at dusk. On snow and
+## paving it already stands out, and a pale crest would sink towards the floor.
+const WARM_DUSK := ["jungle", "desert"]
+## Seconds to cross from one time of day to the next on the campaign clock.
+const SKY_EASE := 3.0
 static var _shader: Shader
 
 ## Bot runs without a display: a calm enemy's pose is work nobody sees and
@@ -68,6 +90,7 @@ var body: MeshInstance3D
 var near_mesh: Mesh
 var range_mesh: Mesh
 var tod := "day"
+var _sky_ease: Tween
 var charge: StandardMaterial3D
 var discharge: Discharge
 var shot_age := 1.0
@@ -89,6 +112,7 @@ static func coat_skin(creature: Node3D, time_of_day: String) -> MeshInstance3D:
 	coat.set_shader_parameter("normal_map", original.normal_texture)
 	coat.set_shader_parameter("orm", original.roughness_texture)
 	coat.set_shader_parameter("moon", MOON.get(time_of_day, 0.0))
+	coat.set_shader_parameter("open_sky", 1.0 if Levels.current in WARM_DUSK else 0.0)
 	part.set_surface_override_material(0, coat)
 	# Release instance overrides while the underlying material RIDs are
 	# still live. The dummy renderer also queries them during teardown.
@@ -97,6 +121,32 @@ static func coat_skin(creature: Node3D, time_of_day: String) -> MeshInstance3D:
 			part.set_surface_override_material(index, null)
 	)
 	return part
+
+
+## The campaign clock names the next time of day halfway through the change of
+## light. Ease the skin across, so no one's shoulders switch on in view. Left
+## running, that clock passes through dusk. The settings and a wait at an
+## outpost can jump between night and day, sky and all: easing there would
+## light the dusk term in full daylight.
+## Returns the running tween, to pass back in at the next change.
+static func cross_light(host: Node, coat: ShaderMaterial, from: String, to: String, running: Tween) -> Tween:
+	if running:
+		running.kill()
+	var moon: float = MOON.get(to, 0.0)
+	if not "dusk" in [from, to]:
+		coat.set_shader_parameter("moon", moon)
+		return null
+	running = host.create_tween()
+	running.tween_property(coat, "shader_parameter/moon", moon, SKY_EASE)
+	return running
+
+
+## Untyped: a freed node fails a typed parameter before the check below runs.
+func follow_sky(sky) -> void:
+	if not is_instance_valid(sky) or sky.tod == tod:
+		return
+	_sky_ease = cross_light(self, skin_mat, tod, sky.tod, _sky_ease)
+	tod = sky.tod
 
 
 func install_skin(creature: Node3D, part: MeshInstance3D) -> void:

@@ -4,8 +4,10 @@ extends Node
 const Weapons = preload("res://scripts/weapons.gd")
 const Shearjaw = preload("res://scripts/shearjaw/stalker.gd")
 const Thorn = preload("res://scripts/thorn/creature.gd")
+const Body = preload("res://scripts/thorn/body.gd")
 const Squad = preload("res://scripts/campaign/squad.gd")
 const Enemy = preload("res://scripts/enemy.gd")
+const Levels = preload("res://scripts/levels.gd")
 
 var main: Node
 var failures := 0
@@ -87,6 +89,13 @@ func _run() -> void:
 			and a.body.get_active_material(0) == a.skin_mat and a.body.get_active_material(2) == a.charge)
 		a.update_mesh(1.0)
 		_check("melee skin restores cleanly", a.body.mesh == a.near_mesh and a.body.get_active_material(0) == a.skin_mat)
+		var sky: Node = main.atmosphere
+		var was: String = sky.tod
+		sky.tod = "dusk" if was != "dusk" else "night"
+		a._animate_kit(0.0)
+		_check("the Stalker follows the time of day", a.tod == sky.tod and a._sky_ease != null)
+		sky.tod = was
+		a._animate_kit(0.0)
 		a._shoot_bolt()
 		_check("one moving muzzle and independent recoil", a.shots == 1 and a.slide.is_playing()
 			and a._muzzle().is_equal_approx(a.gun_muzzle.global_position) and b.shots == 0 and not b.slide.is_playing())
@@ -102,10 +111,41 @@ func _run() -> void:
 			and actors.front().model.is_empty())
 	waves.abort()
 	await get_tree().process_frame
+	if animated:
+		_dusk_light()
 	if animated and failures == 0:
 		await _squad()
 	print("SHEARJAWTEST DONE: %d failure(s)" % failures)
 	main.test_finished(failures)
+
+
+## The cool light on the shoulders belongs to dusk over warm ground. Headless
+## runs draw nothing, so work out the shader's own weight at each time of day.
+func _dusk_light() -> void:
+	var weight := RegEx.create_from_string("(?m)^\\s*float dusk = (.+);").search(Shearjaw.HIDE)
+	var glow := RegEx.create_from_string("(?m)^\\s*EMISSION \\+= [^;]*\\bdusk\\b[^;]*;").search(Shearjaw.HIDE)
+	var formula := Expression.new()
+	var found := weight != null and glow != null and Shearjaw.HIDE.contains("if (dusk > 0.0)") and formula.parse(weight.get_string(1), ["moon", "open_sky"]) == OK
+	_check("the skin adds the dusk sheen to its own light", found)
+	if found:
+		var at := func(tod: String, open: float) -> float:
+			return formula.execute([Shearjaw.MOON.get(tod, 0.0), open])
+		_check("no dusk sheen by day, at night or on cold ground", at.call("day", 1.0) == 0.0
+			and at.call("night", 1.0) == 0.0 and at.call("dusk", 0.0) == 0.0
+			and is_equal_approx(at.call("dusk", 1.0), 0.28 * 0.72))
+	var here := Levels.current
+	var lit: Array = []
+	for id: String in Levels.ORDER:
+		Levels.current = id
+		var sample: Node3D = Shearjaw.game_asset.instantiate()
+		main.world.add_child(sample)
+		var coat := Shearjaw.coat_skin(sample, "dusk").get_surface_override_material(0) as ShaderMaterial
+		if coat.get_shader_parameter("open_sky") > 0.0:
+			lit.append(id)
+		sample.free()
+	Levels.current = here
+	_check("dusk sheen only where the ground matches the hide (%s)" % ", ".join(lit), lit == Levels.ORDER.filter(func(id: String): return id in Body.WARM_DUSK)
+		and not lit.is_empty() and not "arctic" in lit)
 
 
 func _after_spawn(enemy: Enemy, small: bool) -> Array:
