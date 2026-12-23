@@ -245,9 +245,8 @@ func _animate_kit(delta: float) -> void:
 	# from CharacterBody3D. Short and long jumps settle on the floor signal.
 	# Read the existing cooldowns. Only the Spitter glows before a shot.
 	var distance := global_position.distance_to(player.global_position)
-	if asset == game_asset and tod != _sky.tod:
-		tod = _sky.tod
-		skin_mat.set_shader_parameter("moon", MOON.get(tod, 0.0))
+	if asset == game_asset:
+		follow_sky(_sky)
 	var charging := los and distance > 4.5 and distance < 26.0 and not leaping
 	var energy := 1.0 - smoothstep(0.0, 0.29, fire_cd) if charging else 0.0
 	charge.emission_energy_multiplier = cell_energy + energy * 6.5

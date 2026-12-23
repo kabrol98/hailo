@@ -32,6 +32,7 @@ func _run() -> void:
 	main.player.godmode = true
 	main.waves.set_physics_process(false)
 	var animated: bool = main.settings.get_v("models") == "kit"
+	var tod: String = main.atmosphere.tod
 	for kind: String in APEX:
 		var stage := Node3D.new()
 		main.world.add_child(stage)
@@ -50,6 +51,7 @@ func _run() -> void:
 		_check(kind + " follows model setting", (art != null) == animated)
 		if art:
 			_inspect(art)
+			_check(kind + " eases into the light of the next time of day", _follows_clock(art))
 			# Sample explicitly. In normal play the modifier runs after the mixer
 			# and Godot restores the pre-modifier pose at the end of each frame.
 			art.active = false
@@ -78,7 +80,15 @@ func _run() -> void:
 			art.death()
 			_check(kind + " independent final pose", art.dead and art.player.assigned_animation == "Death"
 					and art.eyes.emission_energy_multiplier < 0.1)
+			main.atmosphere.tod = "dusk"
+			art._light(0, 0, 0)
+		var ease_: Tween = art._sky_ease if art else null
 		stage.free()
+		main.atmosphere.tod = tod
+		if ease_:
+			await get_tree().process_frame
+			await get_tree().process_frame
+			_check(kind + " freed while its light is changing", not ease_.is_valid())
 	print("APEXARTTEST DONE: %d failure(s)" % failures)
 	main.test_finished(failures)
 
@@ -94,6 +104,29 @@ func _inspect(art: ApexSkin) -> void:
 	for mesh: Mesh in [body.mesh, art.model.get_meta("range_mesh"), shadow.mesh]:
 		isolated = isolated and _clean_mesh(mesh, body.skin, art)
 	_check(art.kind + " no extra copy of weak points in any skinned mesh", isolated)
+
+
+## Same crossing as the rest of the Thorn (rostertest), with a reset of the
+## fight in the middle: dusk, night before that is over, then a jump to day.
+func _follows_clock(art: ApexSkin) -> bool:
+	var sky: Node = main.atmosphere
+	var before: String = sky.tod
+	var ok := true
+	var eases: Array[Tween] = []
+	for step: Array in [["dusk", 0.0, 0.0], ["dusk", 0.5, 0.14], ["night", 0.5, 0.57], ["day", 0.0, 0.0]]:
+		sky.tod = step[0]
+		art._light(0, 1, 1)
+		art.reset()
+		if art._sky_ease:
+			art._sky_ease.custom_step(ApexSkin.Body.SKY_EASE * step[1])
+			eases.append(art._sky_ease)
+		ok = ok and is_equal_approx(art.coat.get_shader_parameter("moon"), step[2])
+	for old in eases:
+		old.custom_step(ApexSkin.Body.SKY_EASE)
+	ok = ok and art.coat.get_shader_parameter("moon") == 0.0 and eases.size() == 3
+	sky.tod = before
+	art._light(0, 1, 1)
+	return ok
 
 
 func _clean_mesh(mesh: Mesh, skin: Skin, art: ApexSkin) -> bool:

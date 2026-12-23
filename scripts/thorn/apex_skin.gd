@@ -23,6 +23,7 @@ var dead := false
 var open := 0.0
 var focus := 0.0
 var _tod: String
+var _sky_ease: Tween
 var _last := ""
 var _recover := 0.0
 var _bones := {}
@@ -107,8 +108,8 @@ func fit(mesh: MeshInstance3D, key: String) -> StandardMaterial3D:
 
 func _light(flash: float, energy: float, eye: float) -> void:
 	if is_instance_valid(_sky) and _sky.tod != _tod:
+		_sky_ease = Body.cross_light(self, coat, _tod, _sky.tod, _sky_ease)
 		_tod = _sky.tod
-		coat.set_shader_parameter("moon", Body.MOON.get(_tod, 0.0))
 	coat.set_shader_parameter("flash", flash * 5.0)
 	eyes.emission_energy_multiplier = eye
 	signal_mat.emission_energy_multiplier = energy

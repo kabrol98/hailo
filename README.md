@@ -508,7 +508,10 @@ To add a level:
    entry holds the name and text, the QA camera orbit, the card camera, and
    any atmosphere overrides: per time of day (or `"*"` for all), any key of
    `TOD` in `scripts/atmosphere.gd`, such as fog colour or the sun, plus
-   `pollen_color` / `firefly_color` to recolour the drifting motes.
+   `pollen_color` / `firefly_color` to recolour the drifting motes. If its
+   ground turns the orange of a Stalker's hide at dusk, add the id to
+   `WARM_DUSK` in `scripts/thorn/body.gd`: cool sky light then picks out
+   their backs and fins.
 3. Render its card: `godot --path . -- --card=<id>`. This saves a 960×540
    JPEG to `assets/levels/<id>.jpg` and quits (it needs a real renderer, not
    `--headless`). To try framings without editing the entry, add
