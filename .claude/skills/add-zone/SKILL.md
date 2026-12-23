@@ -128,11 +128,10 @@ shipped id.
    jobs. The system tests (awaretest, elitetest, objtest, savetest, progtest,
    apextest, eventtest) run on the jungle only, against its ids and spots.
    Give a zone's own systems (its boss, a new objective kind, its hazard) a
-   test of their own and add it in a `[ "$z" = <id> ]` block in tools/test.sh.
-   A zone that needs longer bot runs sets `hold_secs`/`hold_limit` and
-   `loop_secs`/`loop_limit` in its block (game seconds / wall seconds).
-   CI shards the jobs three ways (`--shard=I/3`), so a long loop costs one
-   shard, not the whole run.
+   test of their own and add it to `own` in `suite_jobs()` in tools/test.py.
+   A zone that needs longer bot runs goes in `hold` and `loop` there (game
+   seconds). Then `tools/test.sh full --zone=<id> --record`, so CI's shards
+   stay balanced.
 4. Run the whole loop three times:
    `--autotest --godmode --zone=<id> --seconds=3600`. Every objective must
    complete, with `stuck=0 stalls=0` and no ERROR lines. A STUCK line names a

@@ -640,8 +640,12 @@ scripts/showcase.gd  scripted camera paths for recording videos
 assets/manifest.json third-party asset packs (fetched, not committed)
 tools/fetch_assets.py  downloads + verifies the packs
 tools/setup_worktree.sh  readies a fresh clone / worktree: assets (cloned from the main checkout) + import
-tools/test.sh        runs every test suite in parallel, as CI does (tools/test.sh [quick|full])
-tools/ci/            CI helpers: godot_run.sh (pass/fail rules), check_scripts.sh, export_macos.sh
+tools/test.sh        runs every test suite in parallel, as CI does (tools/test.sh [quick|changed|full|soak])
+tools/godot.py       one Godot run with real pass/fail rules, a log and a user dir of its own
+tools/probe.sh       runs a few lines of GDScript in a built level (helpers: tests/probe.gd)
+tools/simspeed.py    CPU work and sameness of play, this tree against another commit
+tools/profile_godot.py  script profile of a headless run, summed over every frame
+tools/ci/            CI helpers: check_scripts.sh, export_macos.sh, test_runner.py (tests of the runner)
 tools/bench.sh       frame-time benchmarks (tools/bench/bench.gd harness, tools/bench_compare.py; see Benchmarking)
 tools/add_polyhaven.py adds Poly Haven textures to the manifest
 tools/shots.sh         renders a level's QA stills + contact sheet
@@ -760,32 +764,44 @@ merge. The jobs:
 
 | Job | What it checks |
 |---|---|
-| `lint` | workflows (actionlint), shell scripts (shellcheck), Python tools (ruff), the asset manifest |
-| `test (asset packs)` / `test (procedural fallback)` | importing leaves no untracked `.uid` / `.import` files, then `tools/test.sh full`: every script parses and type-checks, the weapon, controller and game-rules suites, and for every level the navmesh test plus three bot play-throughs (god mode, nightmare from wave 6 where the bot can die, easy at night). It runs once with the asset packs and once without them, as a fresh clone would |
-| `render` | the real Vulkan renderer (software, via lavapipe and Xvfb) draws fixed views by day and night. This catches shader compile errors that headless runs can't see. The stills are uploaded as the `render-stills` artifact |
+| `lint` | workflows (actionlint), shell scripts (shellcheck), Python tools (ruff), the test runner's own tests (`tools/ci/test_runner.py`), the asset manifest |
+| `test (1/4)` … | importing leaves no untracked `.uid` / `.import` files, then `tools/test.sh full` in shards of equal length: every script parses and type-checks, a test for every system, the navmesh and layout of every level and zone, bots playing every level (god mode, nightmare from wave 6 where the bot can die, easy at night) and every zone to its last objective, once through the First Night and once with every random event on |
+| `no-packs` | `tools/test.sh quick` without the asset packs, as a fresh clone would run |
+| `render (<level>)` | the real Vulkan renderer (software, via lavapipe and Xvfb) draws every view of each level by day and night. This catches shader compile errors that headless runs can't see |
 | `export` | builds and checks the macOS app the same way a release does. The zip is kept as a workflow artifact for a week |
 
-Godot exits 0 even when a script throws, so the Godot steps run through
-`tools/ci/godot_run.sh`. The step fails on a non-zero exit, a timeout, a
-`FAIL` check, an expected line that never shows up, or any `ERROR` /
-`SCRIPT ERROR` / `SHADER ERROR` in the log, or a navmesh edge-error
-warning. A few known engine messages are
-allow-listed in the script. Each log is uploaded as an artifact.
+A push to `main` whose files are exactly those a pull request passed with isn't
+tested a second time (`gate`). `.github/workflows/soak.yml` plays the full suite
+every night with a new seed, on the engine's own threads, with and without the packs.
 
-Run the same checks locally with one command. It runs the jobs in parallel and
-finishes in about 20 seconds on an M-series Mac:
+Godot exits 0 even when a script throws, so every Godot run goes through
+`tools/godot.py`. A run fails on a non-zero exit, a crash, a timeout, a `FAIL`
+check, an expected line that never shows up, a stuck enemy or stalled wave, any
+`ERROR` / `SCRIPT ERROR` / `SHADER ERROR` in the log, or a navmesh edge-error
+warning. A few known engine messages are allow-listed there. The logs are
+uploaded as artifacts.
+
+Run the same checks locally:
 
 ```bash
 tools/setup_worktree.sh   # once per fresh clone / worktree: assets + import (~8 s)
-tools/test.sh             # quick: scripts, weapontest, padtest, gamerules, and per level navtest, leveltest + a bot run from wave 3
+tools/test.sh             # quick: every test script and a short bot run per level and zone
+tools/test.sh changed     # the jobs that run something you changed since main
 tools/test.sh full        # exactly what CI runs
 tools/test.sh --level=desert --only=navtest   # a subset; --list shows the jobs
+tools/test.sh --help      # repeat over seeds, test another commit, without the packs, coverage
 ```
 
 Bot runs use Godot's `--fixed-fps 60`. Each frame advances exactly 1/60 s of
-game time and headless frames aren't paced, so two minutes of play take about
-six seconds. Every Godot process gets a throwaway `HOME`, so tests never touch
-your settings or best scores. Logs are in `build/test-logs/`.
+game time and headless frames aren't paced, so two minutes of play take a few
+seconds. They are also repeatable: `--seed=N` seeds the game, and the runner
+gives each process one worker thread and synchronous navigation maps (through a
+`user://override.cfg` that only its throwaway user dir has), so the same files
+and seed play the same game tick for tick. `sim=` on each `AUTOTEST` line is a
+running fingerprint of it. Every Godot process gets a throwaway `HOME`, so tests
+never touch your settings or best scores. Terrain and navmeshes are kept in
+`~/.cache/verdant-hold`, named by a hash of what they are built from.
+Logs are in `build/test-logs/`.
 
 ## Releasing
 
@@ -908,6 +924,8 @@ A bot plays the game by itself (used for headless testing):
 godot --headless -- --autotest --godmode --seconds=120
 # the same 120 game-seconds in ~6 s of real time:
 godot --headless --fixed-fps 60 -- --autotest --godmode --seconds=120
+# repeatable, with a log and pass/fail:
+tools/godot.py -- --headless --fixed-fps 60 --audio-driver Dummy -- --autotest --godmode --seconds=120 --seed=1
 ```
 
 For a playable swarm with normal damage and player controls, run
@@ -921,7 +939,9 @@ Extra flags: `--tod=day|dusk|night`, `--preset=low|medium|high|ultra`,
 `--shots=<dir>` (saves screenshots; needs a real renderer, not `--headless`),
 `--veg=kit|procedural`, `--models=kit|procedural`, `--wave=N` (start at wave
 N), `--shot-times=a,b,c` (when to take screenshots) and `--debug` (prints
-straggler enemy state). `stuck=N` on the `AUTOTEST DONE:` line counts enemies
+straggler enemy state). `--seed=N` seeds the game (tests and bot runs print the
+one they drew). Headless bot runs leave calm enemies' animations and most HUD
+redraws out; `--seen` keeps them. `stuck=N` on the `AUTOTEST DONE:` line counts enemies
 that stopped getting anywhere, each printed once as `STUCK <type> at (x, y, z)
 (<why>: …)`, where `<why>` is one of:
 - `still`: moved under 1 m in 10 s while not attacking or holding in range of
@@ -1057,9 +1077,9 @@ racks, drops and loadout never hand them out. The campaign save is
 The bot (`--autotest`) follows the tracked objective along the navmesh,
 respawns when it dies, and the `AUTOTEST DONE` line adds `objectives=`,
 `deaths=` and `zone_done=` (the run ends early once every objective is done;
-`tools/test.sh full` runs the whole jungle loop as `campaign-loop-jungle`,
-again from just before the first dusk as `campaign-night-jungle`, and from
-nightfall with every event certain as `campaign-events-jungle`);
+`tools/test.sh full` runs every zone whole from just before the first dusk, e.g.
+`campaign-night-jungle`, and from nightfall with every event certain,
+`campaign-events-jungle`; the nightly soak also by day, `campaign-loop-jungle`);
 `CAMPAIGN objectives=` lines report progress.
 
 The CI campaigns use `--godmode` for route coverage. The
