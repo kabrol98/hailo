@@ -213,26 +213,16 @@ jobs:
           version: ${{ env.GODOT_VERSION }}
           status: ${{ env.GODOT_STATUS }}
 
-      - name: Cache compiled shaders
-        # Godot's and Mesa's, both keyed by the shader's own source: one that
-        # doesn't compile is never in here.
-        uses: actions/cache@v6
-        with:
-          path: build/render-home
-          key: shaders-${{ env.GODOT_VERSION }}-${{ matrix.level }}-${{ hashFiles('scripts/**/*.gd') }}
-          restore-keys: |
-            shaders-${{ env.GODOT_VERSION }}-${{ matrix.level }}-
-
       - name: Render every view by day and night
         # Only here to catch shaders that fail to compile on a real renderer.
         # Few frames and few pixels: lavapipe takes about a second a frame at
-        # 640x360. For stills worth looking at, tools/shots.sh.
-        env:
-          MESA_SHADER_CACHE_DIR: ${{ github.workspace }}/build/render-home/mesa
+        # 640x360. Most of the job is the wait for the first picture, and caching
+        # Godot's and Mesa's shaders between runs didn't shorten it.
+        # For stills worth looking at, tools/shots.sh.
         run: |
           mkdir -p build/shots
           xvfb-run -a -s "-screen 0 480x270x24" \
-            tools/godot.py --name=render --timeout=900 --home=build/render-home --expect='saved view fps .night.' -- \
+            tools/godot.py --name=render --timeout=900 --expect='saved view fps .night.' -- \
             --rendering-driver vulkan --audio-driver Dummy --resolution 480x270 -- --autotest --godmode --views \
             --level=${{ matrix.level }} --settle=2 --tod=day,night --shots="$PWD/build/shots"
 
