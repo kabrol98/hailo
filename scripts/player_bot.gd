@@ -25,6 +25,11 @@ var _tight_turn := false
 ## How long it has stood at the end of a path that stops well short of its
 ## goal (it hopped onto a crate stack whose top baked a navmesh island).
 var _island_t := 0.0
+## Where it last got 4 m on, and the walking time since: sliding to and fro
+## along something it can't step onto (the side of the jungle temple's ramp)
+## is too quick for _stall_t.
+var _lap_at := Vector3.INF
+var _lap_t := 0.0
 
 
 func _init(p: CharacterBody3D) -> void:
@@ -150,8 +155,13 @@ func drive(delta: float) -> void:
 				# walking at a hive across rough ground: hop and side-step round
 				# whatever stops it
 				_stall_t = _stall_t + delta if Vector2(p.velocity.x, p.velocity.z).length() < 1.5 else 0.0
-				if _stall_t > 0.8:
+				_lap_t += delta
+				if p.global_position.distance_squared_to(_lap_at) > 16.0:
+					_lap_at = p.global_position
+					_lap_t = 0.0
+				if _stall_t > 0.8 or _lap_t > 6.0:
 					_stall_t = 0.0
+					_lap_t = 4.0   # again in 2 s if that didn't do it
 					_detour_t = 1.5
 					p.in_jump = true
 				if precise:
