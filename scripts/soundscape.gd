@@ -3,7 +3,7 @@ extends Node
 ## so even an interrupted fade stays in time with the orchestra.
 const ThornAudio = preload("res://scripts/thorn_audio.gd")
 const Levels = preload("res://scripts/levels.gd")
-const Sfx = preload("res://scripts/sfx.gd")
+const Contact = preload("res://scripts/contact/contact.gd")
 const Zones = preload("res://scripts/campaign/zones.gd")
 const STATES := ["explore", "search", "combat", "apex"]
 const TRACKS := ["snowfall", "first_light", "summit", "vanguard"]
@@ -17,10 +17,10 @@ var main: Node
 var tracks: Array[AudioStreamPlayer] = []
 var bed: AudioStreamPlayer
 var target := THEME
+## Footsteps and bullet impacts by surface.
+var contact: Contact
 var _scan := 0.0
 var _hold := 0.0
-var _stride := 0.0
-var _foot := 0
 var _duck := 1.0
 var _speech_eq: AudioEffectEQ6
 
@@ -49,7 +49,12 @@ func _ready() -> void:
 	var room := AudioServer.get_bus_effect(fx, 0) as AudioEffectReverb
 	room.wet = ROOMS.get(Levels.current, 0.11)
 	room.room_size = 0.48 if Levels.current == "ship" else 0.72
-	if DisplayServer.get_name() == "headless" or main.hooks.card_level != "" or OS.get_cmdline_user_args().has("--views"):
+	contact = Contact.new()
+	contact.main = main
+	add_child(contact)
+	var still: bool = main.hooks.card_level != "" or OS.get_cmdline_user_args().has("--views")
+	contact.set_physics_process(not still)
+	if DisplayServer.get_name() == "headless" or still:
 		set_process(false)
 		return
 	start()
@@ -120,8 +125,6 @@ func _process(delta: float) -> void:
 			if desired >= target or _hold <= 0.0 or main.state != "playing":
 				target = desired
 				_hold = 4.0 if target >= COMBAT else 0.0
-		if main.state == "playing":
-			_steps(delta)
 	var blend := 1.0 - exp(-delta * (2.4 if target >= COMBAT else 1.25))
 	var speaking := false
 	if not AudioServer.is_bus_mute(AudioServer.get_bus_index("Dialogue")):
@@ -138,19 +141,3 @@ func _process(delta: float) -> void:
 		var gain := (0.32 if paused else _duck) if i == target else 0.0
 		tracks[i].volume_linear = lerpf(tracks[i].volume_linear, gain, blend)
 	bed.volume_linear = lerpf(bed.volume_linear, 1.0 if main.state == "playing" else 0.35, blend)
-
-
-func _steps(delta: float) -> void:
-	var player: CharacterBody3D = main.player
-	if not player.is_on_floor() or not player.alive:
-		return
-	var speed := Vector2(player.velocity.x, player.velocity.z).length()
-	_stride += speed * delta
-	if _stride < (2.15 if player.sprinting else 1.8):
-		return
-	_stride = 0.0
-	_foot = 1 - _foot
-	var biome: String = Levels.current if Levels.current in ROOMS else "jungle"
-	# Steps have their own cadence and never draw from gameplay's random stream.
-	Sfx.play_local(player, "step_%s_%d" % [biome, _foot], -18.0 if player.crouching else -9.0,
-		1.08 if player.sprinting else 1.0)

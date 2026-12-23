@@ -17,6 +17,7 @@ uv venv --python 3.12 build/audio-env
 uv pip install numpy==2.5.5 scipy==1.18.1 soundfile==0.14.0 pyloudnorm==0.2.0 imageio-ffmpeg==0.8.2
 uv pip install --no-deps tinysoundfont==0.3.7 pretty_midi==0.2.11.post0
 python tools/audio/effects.py
+python tools/audio/contact.py
 python tools/audio/thorn.py
 python tools/audio/ambience.py
 for track in snowfall first_light summit vanguard; do
@@ -24,7 +25,7 @@ for track in snowfall first_light summit vanguard; do
 done
 ```
 
-Reimport changed audio in Godot and run `tools/test.sh --only='audiotest|thorntest'`.
+Reimport changed audio in Godot and run `tools/test.sh --only='audiotest|thorntest|contacttest'`.
 Keep the Ogg import files with looping enabled. Different Vorbis serial
 numbers can change file hashes even when the decoded samples are identical.
 

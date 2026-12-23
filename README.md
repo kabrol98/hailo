@@ -149,6 +149,12 @@ recording in **Pause → Campaign Log → Intel**. Closing the log stops replay,
 and resuming the game continues any paused transmission. Muting dialogue
 keeps captions visible.
 
+Boots and bullets sound like what they land on in the Jungle and on Frost:
+loam, steel deck, concrete, timber, shallow and deep water, snow and lake ice.
+Step into the creek and a wave runs out from your boot. Rounds throw dust off
+loam, a spark off steel and a plume out of the water. The other levels use one
+pair of footsteps per biome.
+
 The Timber effects bank includes four alternating shot samples, distinct boss
 calls and paired footsteps per biome. The jungle, desert, arctic, city and ship
 each have a stereo ambience loop and their own reverb settings. Campaign zones
@@ -502,6 +508,11 @@ To add a level:
      like `JUNGLE_TERRAIN` in `scripts/shaders.gd`, with its own Poly Haven
      layers, colours and `wet_amount`
    - `_kit_cfg()`, to retint the vegetation pack
+   To give steps and shots their own surfaces, fill in a
+   `scripts/contact/surfaces.gd` while you build and keep it as `surfaces`
+   (`paint()` for the shared materials, `water()`, and `plate()` for floors
+   with no collider). `jungle.gd` does all three. Without one the level keeps
+   its biome's step pair and the plain impact burst.
    Set `cover_color` (what creeps up walls: moss, sand...) and `level_seed`
    in `_init()`. `scripts/levels/desert.gd` is a compact example.
 2. Add an entry to `LEVELS` and its id to `ORDER` in `scripts/levels.gd`. The
@@ -677,6 +688,7 @@ scripts/hud.gd       in-game HUD and radar
 scripts/projectile.gd, grenade.gd, barrel.gd, pickup.gd
 scripts/effects.gd   particles, tracers, explosions (with area damage)
 scripts/soundscape.gd adaptive score, ambience, footsteps and mix buses
+scripts/contact/     surfaces under boots and behind bullets: surfaces.gd (what is where), contact.gd (which clip and effect), spray.gd (the pooled effects)
 scripts/thorn_audio.gd per-enemy voices, gait, directional filtering and crowd limits
 scripts/sfx.gd       Timber sound bank, local and positional playback
 scripts/gamepad.gd   controller state: active device, rumble, prompts, stick shaping
@@ -689,6 +701,7 @@ tests/weapontest.gd  weapon-system test (godot --headless -- --weapontest)
 tests/padtest.gd     simulated-controller test (godot --headless -- --padtest)
 tests/gamerules.gd   game rules: waves, difficulty table, cache refills, best scores (godot --headless -- --test=gamerules)
 tests/navtest.gd     navmesh reachability per level (godot --headless -- --navtest --level=<id>)
+tests/contacttest.gd  surfaces per level: every boundary walked both ways, landings, world hits, pools, random draws (godot --headless -- --test=contacttest --level=<id>, or --zone=jungle|frost)
 tests/leveltest.gd   registry, layout and enemy clearance per level (godot --headless -- --test=leveltest [--level=<id>])
 scripts/stuck_watch.gd  autotest: reports enemies that stop making progress and waves that stall (STUCK / STALL lines, stuck=N stalls=M)
 tests/stucktest.gd   the stuck detector and live pursuits on city, ship and desert (godot --headless --fixed-fps 60 -- --test=stucktest --level=city)
@@ -941,8 +954,9 @@ be mistaken for real-time measurements. For a separate player profile, run
 Extra flags: `--tod=day|dusk|night`, `--preset=low|medium|high|ultra`,
 `--shots=<dir>` (saves screenshots; needs a real renderer, not `--headless`),
 `--veg=kit|procedural`, `--models=kit|procedural`, `--wave=N` (start at wave
-N), `--shot-times=a,b,c` (when to take screenshots) and `--debug` (prints
-straggler enemy state). `--seed=N` seeds the game (tests and bot runs print the
+N), `--shot-times=a,b,c` (when to take screenshots), `--contact=off|sound|sight`
+(surface sounds and effects off, or only one of them, for matched takes) and
+`--debug` (prints straggler enemy state). `--seed=N` seeds the game (tests and bot runs print the
 one they drew). Headless bot runs leave calm enemies' animations and most HUD
 redraws out; `--seen` keeps them. `stuck=N` on the `AUTOTEST DONE:` line counts enemies
 that stopped getting anywhere, each printed once as `STUCK <type> at (x, y, z)
