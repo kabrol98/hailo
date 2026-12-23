@@ -75,6 +75,9 @@ All ids are local ("ruins"). campaign.gd prefixes the zone and kind
 shipped id.
 
 - `squads()`: `{id, home, leash, members: [{type, post, yaw, route?, elite?}]}`.
+  A guard's idle scan starts from its squad's id and its place in `members`,
+  so renaming a squad or reordering members changes who looks where (and the
+  indices saves use). Scenery doesn't.
   - Use `_m()` and `_patrol()` like the jungle does.
   - Garrison sizes by tier follow "Hives (clear the base)".
 - `hives()`: `{id, title, center, radius, heart, pods, squads, alarms?, outpost: {name, at}}`.

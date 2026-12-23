@@ -139,6 +139,8 @@ hold (say so in its description, with the run links):
 - Don't assert wall-clock budgets in tests. CI runners are ~2-3x slower than
   this Mac and run four Godot jobs at once (a 1.5 s build budget flaked at
   1.57 s, its 5 s successor at 5.18 s). Assert counts (draws, nodes, hashes).
+- Don't seed behaviour from `get_instance_id()`: any new node, sound or
+  texture shifts it. Derive it from a stable id (`Enemy.scan_phase_for()`).
 - Commit the `.gd.uid` Godot writes next to every new script and the
   `.import` next to every new image (CI fails when an import creates
   untracked files).
