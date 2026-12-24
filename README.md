@@ -374,6 +374,11 @@ Plasma does extra damage to shields and less to flesh.
 | Spore Launcher | Bulwark | Lobs explosive spores in an arc. Watch the blast radius |
 | Thorn Lance | Lancer | Hold to charge, release for a long-range beam that does 90 damage |
 
+The two boss guns show what they hold. The **Brood Launcher** has up to three
+eggs lying ready on its back, and the next moves up after each shot. The
+**Hive Lance** lights its lenses one after another as it charges. Both go
+dark when they are empty.
+
 The usual combo is to strip shields with plasma (Arc Caster or any Thorn
 weapon), then switch and finish with a human gun.
 
@@ -456,7 +461,7 @@ articulated bodies and breakable targets.
 
 **Settings → World → Enemy & weapon models** defaults to **Animated**.
 Choose **Procedural** for simpler bodies and weapons, including the plain
-VK-9 without hands. See the
+VK-9 without hands and the plain boss guns. See the
 [interactive field guide and rig notes](docs/art/thorn/README.md) to orbit
 all eleven creatures, study an attack frame by frame or rebuild the art.
 [Shearjaw's studio](docs/art/shearjaw/README.md) also includes an extended
@@ -695,10 +700,12 @@ scripts/thorn/       shared skins, gait and aiming, attacks, boss attachments an
 scripts/thorn/shot.gd  the look of all they throw: bolts, spores, acid and its pools, Rime's ice, splashes, lit organs of their guns
 scripts/thorn/ordnance.gd  the Spitter, Repeater, Spore Launcher and Lance once they leave the Thorn: mesh, charge, heat, recoil
 assets/thorn/        five regular and five apex scenes with skins, animations and detachable parts
+scripts/thorn/arms.gd  the sculpted Brood Launcher and Hive Lance: eggs, charge, muzzle, the light they keep on the ground
 scripts/shearjaw/    Stalker animation, terrain contacts, muzzle effects and weapon release
 assets/shearjaw/     self-contained Godot scene, including the Stalker's audio
 assets/growths/      hive pods, hearts, alarm spores, nest eggs and other Thorn growths (how they were made: docs/art/growths/README.md)
 assets/ordnance/     the Thorn's guns in the hand and on the ground (how they were made: docs/art/ordnance/README.md)
+assets/arms/         the Brood Launcher and the Hive Lance (how they were made: docs/art/arms/README.md)
 assets/vk9/          the first-person VK-9 and gloves (how they were made: docs/art/vk9/README.md)
 scripts/showcase.gd  scripted camera paths for recording videos
 assets/manifest.json third-party asset packs (fetched, not committed)
@@ -802,6 +809,7 @@ scripts/campaign/city_hazards.gd  Meridian's hazards: weak floors (collapse, nav
 tests/zonetest.gd    zone navmesh reach + edge check (godot --headless -- --test=zonetest --zone=<id>)
 tests/shottest.gd    Thorn shots: shared parts, draws and triangles, shader parameters, random draws, warm-up, colours, ground films, spore fuse, what a shell leaves (--test=shottest --level=jungle); with --zone=<id>, that nothing on the ground of the last fight hides the films
 tests/blasttest.gd   blasts and bursts: drawn where they happen, the look of every caller's burst, colours, draws, random draws, pool (--test=blasttest --level=jungle)
+tests/armstest.gd    the sculpted boss guns: grip, rest, muzzle and sight line, triangles, draws, random draws, eggs and charge, a shot that ends when the gun is put away, a dropped one after its charge is taken, the plain ones without the file (--test=armstest --level=jungle; --models=procedural)
 tests/thorntest.gd   enemy voice bank, movement, damage, attack cues and spatial routing (--test=thorntest)
 tests/audiotest.gd   audio assets, mixer controls and encounter transitions (--test=audiotest --zone=jungle --at=landing)
 tests/awaretest.gd   enemy awareness, squads, idle scans that ignore scenery, holdout, hive (godot --headless --fixed-fps 60 -- --test=awaretest --zone=<id> --at=landing)

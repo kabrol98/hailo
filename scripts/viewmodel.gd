@@ -8,6 +8,7 @@ const Weapons = preload("res://scripts/weapons.gd")
 const Discharge = preload("res://scripts/shearjaw/discharge.gd")
 const Ordnance = preload("res://scripts/thorn/ordnance.gd")
 const Vk9 = preload("res://scripts/firstperson/vk9.gd")
+const Arms = preload("res://scripts/thorn/arms.gd")
 
 const HIP_POS := Vector3(0.21, -0.2, -0.36)
 const AIM_POS := Vector3(0.0, -0.105, -0.28)
@@ -18,6 +19,7 @@ var heat_mat: StandardMaterial3D
 ## Weapon id -> {"gun", "cell", "jet"} of the Thorn's guns. cell: the glowing
 ## material of a gun that is still the mesh its Thorn carried, else null.
 var _emitters := {}
+var _arms: Arms                # the boss gun in the hand, or null
 var _fired := ""
 var _shot_age := 1.0
 var flash_mesh: MeshInstance3D
@@ -44,6 +46,8 @@ func _init() -> void:
 func _ready() -> void:
 	# after main.gd has applied the settings: the antialiasing picks the shaders
 	Vk9.warm_up.call_deferred(self)
+	if Weapons.animated():
+		Arms.warm_up.call_deferred(self)
 
 
 func _vm(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, rot := Vector3.ZERO) -> MeshInstance3D:
@@ -89,8 +93,13 @@ func _viewmodel_for(id: String) -> Dictionary:
 		var jet := Discharge.new()
 		mz.add_child(jet)
 		_emitters[id] = {"gun": barrel, "cell": cell, "jet": jet}
+	elif n is Arms:
+		n.arm(mz)
 	n.visible = false
 	add_child(n)
+	if n is Arms:
+		n.jet.lamp.shadow_enabled = false
+		n.tint_jet(Weapons.DEFS[id].flash)
 	if _emitters.has(id):
 		var jet: Discharge = _emitters[id].jet
 		jet.lamp.shadow_enabled = false
@@ -180,6 +189,8 @@ func set_heat(heat: float) -> void:
 func fire_thorn(id: String) -> void:
 	_fired = id
 	_shot_age = 0.0
+	if _vm_nodes[id].node is Arms:
+		_vm_nodes[id].node.fired()
 
 
 ## Use the same cell and pressure jet as the shoulder mount. This material
@@ -213,6 +224,12 @@ func cell_energy(id: String) -> float:
 ## Moves the weapon toward where the player's state puts it: hip or sights,
 ## walk bob, sprint tilt, reload dip, weapon switch, melee swing, kick, sway.
 func animate(p: CharacterBody3D, delta: float) -> void:
+	var held := weapon_models[p.current] as Arms
+	if held != _arms and _arms:
+		_arms.rest()
+	_arms = held
+	if held:
+		held.operate(p.weapons[p.current], delta)
 	if _emitters.has(p.weapons[p.current].id):
 		_thorn(p.weapons[p.current], delta)
 	else:

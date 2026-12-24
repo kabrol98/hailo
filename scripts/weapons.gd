@@ -34,6 +34,7 @@ const Shaders = preload("res://scripts/shaders.gd")
 const ModelKit = preload("res://scripts/model_kit.gd")
 const Ordnance = preload("res://scripts/thorn/ordnance.gd")
 const Shot = preload("res://scripts/thorn/shot.gd")
+const Arms = preload("res://scripts/thorn/arms.gd")
 
 const BREACHER_FBX := "res://assets/third_party/guns/FBX/Shotgun_ShortStock.fbx"
 
@@ -280,6 +281,11 @@ static func _glow(c: Color, e := 3.0) -> StandardMaterial3D:
 	return m
 
 
+## The models setting asks for the animated arsenal (as Vk9.wanted()).
+static func animated() -> bool:
+	return ModelKit.enabled or spitter_mesh != null or not thorn_meshes.is_empty()
+
+
 ## Model for a weapon, pointing down -Z with the grip near the origin. The
 ## muzzle position is stored in meta "muzzle" (Vector3, model space).
 ## Human weapons use the textured asset-pack guns when available.
@@ -289,6 +295,8 @@ static func model(id: String) -> Node3D:
 	var loose := released(id)
 	if loose:
 		root = _carried(id, loose)
+	elif animated() and Arms.available(id):
+		root = Arms.build(id)
 	elif d.family == "human" and ModelKit.enabled and d.has("kit") and ModelKit.gun_available(d.kit[0]):
 		var g := ModelKit.gun(d.kit[0], d.kit[1], d.kit[2])
 		root = Node3D.new()
