@@ -9,6 +9,7 @@ const Discharge = preload("res://scripts/shearjaw/discharge.gd")
 const Ordnance = preload("res://scripts/thorn/ordnance.gd")
 const Vk9 = preload("res://scripts/firstperson/vk9.gd")
 const Arms = preload("res://scripts/thorn/arms.gd")
+const Held = preload("res://scripts/firstperson/held.gd")
 
 const HIP_POS := Vector3(0.21, -0.2, -0.36)
 const AIM_POS := Vector3(0.0, -0.105, -0.28)
@@ -33,6 +34,9 @@ var _vm_nodes := {}            # weapon id -> {"node", "muzzle"} viewmodels, bui
 ## The VK-9 with its gloves (firstperson/vk9.gd), or null when the carbine is
 ## the kit or procedural gun.
 var vk9: Vk9
+## The gloves on whichever Thorn gun is in hand (firstperson/held.gd), or null
+## until the first one, and with procedural models.
+var hands: Held
 
 
 func _init() -> void:
@@ -107,7 +111,17 @@ func _viewmodel_for(id: String) -> Dictionary:
 			jet.bare(Weapons.DEFS[id].flash)
 		if id != "spitter":
 			jet.tint(Weapons.DEFS[id].flash, 0.72)
-	_vm_nodes[id] = {"node": n, "muzzle": mz}
+	var bore := mz
+	if Held.wanted(id):
+		# Held moves the gun. The jet goes with it, but shots keep leaving from
+		# where the gun rests, or its recoil would shift their aim.
+		if hands == null:
+			hands = Held.new()
+			add_child(hands)
+		bore = Node3D.new()
+		bore.position = mz.position
+		add_child(bore)
+	_vm_nodes[id] = {"node": n, "muzzle": bore}
 	return _vm_nodes[id]
 
 
@@ -124,6 +138,7 @@ func refresh(weapons: Array, current: int) -> void:
 		muzzles.append(vm.muzzle)
 	(weapon_models[current] as Node3D).visible = true
 	_attach_flash(current)
+	_hold(current)
 
 
 ## Shows the model in slot `i` and moves the muzzle flash to it.
@@ -131,6 +146,13 @@ func show_slot(i: int) -> void:
 	for j in weapon_models.size():
 		(weapon_models[j] as Node3D).visible = j == i
 	_attach_flash(i)
+	_hold(i)
+
+
+func _hold(slot: int) -> void:
+	if hands:
+		var n: Node3D = weapon_models[slot]
+		hands.hold(n.name, n if Held.wanted(n.name) else null)
 
 
 func muzzle(slot: int) -> Node3D:
@@ -191,6 +213,8 @@ func fire_thorn(id: String) -> void:
 	_shot_age = 0.0
 	if _vm_nodes[id].node is Arms:
 		_vm_nodes[id].node.fired()
+	if hands and hands.visible:
+		hands.shot()
 
 
 ## Use the same cell and pressure jet as the shoulder mount. This material
@@ -265,3 +289,5 @@ func animate(p: CharacterBody3D, delta: float) -> void:
 	rotation = rotation.lerp(rot, 12.0 * delta)
 	if operated:
 		vk9.animate(p, p.weapons[p.current], delta)
+	elif hands and hands.visible:
+		hands.animate(p, p.weapons[p.current], sway, bob_t, delta)

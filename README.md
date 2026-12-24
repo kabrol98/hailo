@@ -738,7 +738,8 @@ assets/levels/       level card images for the mission screen (rendered with --c
 scripts/player.gd    movement, input and aim assist, shields/health, damage, score, pickups
 scripts/player_combat.gd  firing, ammo/heat, reload/switch, weapon pickups, grenades, melee
 scripts/viewmodel.gd the weapon in hand: models, muzzle flash, bob/sway/kick
-scripts/firstperson/ the VK-9 in two gloved hands: poses its reload, swap and recoil from the weapon's state
+scripts/firstperson/ gloved hands: vk9.gd poses the VK-9's reload, swap and recoil from the weapon's state;
+                     held.gd holds and moves the six Thorn guns, grasps.gd (generated) says how
 scripts/player_bot.gd  the --autotest bot
 scripts/enemy.gd     the six regular Thorn enemy types and their AI
 scripts/waves.gd     wave composition and spawning
@@ -1124,6 +1125,8 @@ Weapon test: `godot --headless -- --weapontest` checks:
 - ground-weapon expiry and the armory restock before swarm waves
 - both caches: limited refills, filling magazines, not spending a refill on a
   small top-up, and the restock before each swarm wave
+- the gloves on every Thorn gun: they stay on through fire and charge, let go of
+  one that overheats, keep out of the sights, and leave shots and random draws alone
 - the first-person VK-9: magazine, hands, bolt and sights through full, dry,
   cancelled and paused reloads, a near wall and a swap
 - difficulty scaling
