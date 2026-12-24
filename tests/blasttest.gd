@@ -76,6 +76,7 @@ func _run() -> void:
 	await _inside()
 	await _pool()
 	await _sacs()
+	await _beams()
 	print("BLASTTEST DONE: %d failure(s)" % fails)
 	main.test_finished(fails)
 
@@ -515,3 +516,27 @@ func _sacs() -> void:
 		var skins: Array = blast.puts.filter(func(q: Dictionary) -> bool: return q.kind == "skin")
 		var hue := absf((skins[0].color as Color).linear_to_srgb().h - GREEN.h) if skins.size() == 1 else 1.0
 		_check("a sac that goes off %s bursts green, there" % how, hue < 0.01 and _off(at) < 1.6)
+
+
+## Tracers and beams: one shared strip that lies along the shot, takes no random
+## number and is gone in a moment.
+func _beams() -> void:
+	var from: Vector3 = main.player.global_position
+	var to := from + Vector3(3, -5, 40)
+	var had: Array = main.world.get_children()
+	seed(5)
+	Effects.tracer(main, from, to)
+	Effects.tracer(main, from, to, Color(0.75, 0.35, 1.0), 0.12)
+	var after := randi()
+	seed(5)
+	_check("a beam takes nothing from the random stream", after == randi())
+	var drawn: Array = main.world.get_children().filter(func(n): return n not in had)
+	_check("a beam is one node on a shared mesh and material", drawn.size() == 2 and drawn[0].mesh == drawn[1].mesh
+		and drawn[0].material_override == drawn[1].material_override)
+	var beam: MeshInstance3D = drawn[1]
+	var reach: float = beam.get_instance_shader_parameter("reach")
+	_check("a beam runs from the bore to what it hit", beam.global_position.is_equal_approx(from)
+		and (beam.global_basis.z * reach + beam.global_position).distance_to(to) < 0.01)
+	for i in 20:
+		await get_tree().process_frame
+	_check("beams are cleared away", not drawn.any(func(n): return is_instance_valid(n)))

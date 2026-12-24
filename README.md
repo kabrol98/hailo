@@ -746,7 +746,7 @@ scripts/waves.gd     wave composition and spawning
 scripts/hud.gd       in-game HUD and radar
 scripts/projectile.gd, grenade.gd, barrel.gd, pickup.gd
 scripts/effects.gd   bursts, smoke, tracers, explosions (with area damage)
-scripts/blast/       the look of blasts, bursts and smoke: blast.gd (the pools, and what each kind is made of) and its shaders
+scripts/blast/       the look of blasts, bursts and smoke: blast.gd (the pools, and what each kind is made of), its shaders, and the strip every tracer and beam is drawn with
 scripts/soundscape.gd adaptive score, ambience, footsteps and mix buses
 scripts/contact/     surfaces under boots and behind bullets: surfaces.gd (what is where), contact.gd (which clip and effect), spray.gd (the pooled effects)
 scripts/thorn_audio.gd per-enemy voices, gait, directional filtering and crowd limits
