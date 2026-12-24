@@ -104,6 +104,7 @@ def suite_jobs(tree):
                                                   "--zone=jungle", "--at=landing"])
     test("thorntest")
     test("shottest", "--level=jungle")
+    test("blasttest", "--level=jungle")
     test("shearjawtest", "--level=jungle --difficulty=nightmare --deploy --wave=10")
     test("shearjawtest", "--models=procedural", job="shearjawtest-procedural")
     test("rostertest")

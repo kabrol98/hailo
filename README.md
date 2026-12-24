@@ -312,6 +312,20 @@ following at startup.
   anything lying up to 0.3 m deep on it (`Shot.COVER`). The rim of a pool is
   where it stops burning. The rim of the frost is the shell's radius, and its
   blast still catches you up to half a metre outside it.
+- **Blasts and bursts** (`scripts/blast/`) are five pools, animated in the
+  shader, so any number of them is at most five draws. A Thorn sac bursts in its
+  own colour: torn film, juice, a splash, and spots where its last drops fall. A
+  grenade, a barrel or a volatile elite makes a fireball that breaks up into
+  soot, with dust along the ground. The spots and the dust end where the blast
+  does. A volatile elite's fuse is fire that swells in its body and licks out of
+  it (`Effects.fuse()`). `Effects.burst()` reads from its colour and gravity
+  whether it throws sparks, juice, shield arcs, ice, dirt or flames
+  (`Blast.look_of()`); a caller that means another passes `look`. 14 or more
+  pieces of dirt or ice thrown low are a heavy foot coming down, and raise dust
+  to match. What bursts inside its caller's own body is drawn on the near side
+  of it. No colour goes past `Blast.KEEP`, above which AgX turns it white. The
+  cards take none of the engine's fog, which draws an outline round thin ones,
+  and fade with the distance by its density instead.
 - **Thorn skin shader** with textured chitin, a wet sheen, moonlit edges,
   pulsing elite markings and a flash around the point of impact.
 
@@ -710,7 +724,8 @@ scripts/enemy.gd     the six regular Thorn enemy types and their AI
 scripts/waves.gd     wave composition and spawning
 scripts/hud.gd       in-game HUD and radar
 scripts/projectile.gd, grenade.gd, barrel.gd, pickup.gd
-scripts/effects.gd   particles, tracers, explosions (with area damage)
+scripts/effects.gd   bursts, smoke, tracers, explosions (with area damage)
+scripts/blast/       the look of blasts, bursts and smoke: blast.gd (the pools, and what each kind is made of) and its shaders
 scripts/soundscape.gd adaptive score, ambience, footsteps and mix buses
 scripts/contact/     surfaces under boots and behind bullets: surfaces.gd (what is where), contact.gd (which clip and effect), spray.gd (the pooled effects)
 scripts/thorn_audio.gd per-enemy voices, gait, directional filtering and crowd limits
@@ -772,6 +787,7 @@ scripts/campaign/bosses/colossus.gd  the Thorn Colossus: walks a circle round th
 scripts/campaign/city_hazards.gd  Meridian's hazards: weak floors (collapse, navmesh rebake) and fires
 tests/zonetest.gd    zone navmesh reach + edge check (godot --headless -- --test=zonetest --zone=<id>)
 tests/shottest.gd    Thorn shots: shared parts, draws and triangles, shader parameters, random draws, warm-up, colours, ground films, spore fuse, what a shell leaves (--test=shottest --level=jungle); with --zone=<id>, that nothing on the ground of the last fight hides the films
+tests/blasttest.gd   blasts and bursts: drawn where they happen, the look of every caller's burst, colours, draws, random draws, pool (--test=blasttest --level=jungle)
 tests/thorntest.gd   enemy voice bank, movement, damage, attack cues and spatial routing (--test=thorntest)
 tests/audiotest.gd   audio assets, mixer controls and encounter transitions (--test=audiotest --zone=jungle --at=landing)
 tests/awaretest.gd   enemy awareness, squads, idle scans that ignore scenery, holdout, hive (godot --headless --fixed-fps 60 -- --test=awaretest --zone=<id> --at=landing)

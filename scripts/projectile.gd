@@ -76,7 +76,7 @@ func _physics_process(delta: float) -> void:
 	life -= delta
 	if life <= 0.0:
 		if blast_radius > 0.0:
-			Effects.explode(self, global_position, blast_radius, damage, kind, _source())
+			Effects.explode(self, global_position, blast_radius, damage, kind, _source(), color)
 		queue_free()
 		return
 	vel.y -= grav * delta
@@ -110,7 +110,7 @@ func _impact(hit: Dictionary) -> void:
 		_stick(hit)
 		return
 	if blast_radius > 0.0:
-		Effects.explode(self, pos + normal * 0.2, blast_radius, damage, kind, _source())
+		Effects.explode(self, pos + normal * 0.2, blast_radius, damage, kind, _source(), color)
 	else:
 		var c: Object = hit.collider
 		if c != null and c.has_method("take_damage"):
@@ -155,5 +155,5 @@ func _stuck_tick(delta: float) -> void:
 			_lit = lit
 			Shot.pulse(_parts[0], 2.4 if lit else 0.15, 0.0)
 	if fuse <= 0.0:
-		Effects.explode(self, global_position, blast_radius, damage, kind, _source())
+		Effects.explode(self, global_position, blast_radius, damage, kind, _source(), color)
 		queue_free()

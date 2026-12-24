@@ -287,8 +287,8 @@ func _fire(w: Dictionary, charged := false) -> void:
 						if struck.is_empty():
 							Effects.impact(player, end, hit.normal, Color(1.0, 0.7, 0.3))
 						else:
-							# Effects.impact makes a CPUParticles3D, which seeds itself
-							# from the global stream. Spend the same draw.
+							# Effects.impact() takes one draw from the global stream.
+							# Spend the same one.
 							randi()
 							contact.land(struck, 1.0 if pellets == 1 else 0.5)
 				if randf() < float(w.get("tracer", 0.5)):
@@ -491,11 +491,13 @@ func _update_jet(delta: float) -> void:
 	if not is_instance_valid(_jet):
 		_jet = null
 		return
-	_jet.emitting = _jet_t > 0.0 and player.alive
-	if _jet.emitting and player.current < player.viewmodel.muzzles.size():
+	var on: bool = _jet_t > 0.0 and player.alive
+	# put in place before it is lit: the first flames leave from where it is then
+	if on and player.current < player.viewmodel.muzzles.size():
 		var camera: Camera3D = player.camera
 		_jet.global_position = player.viewmodel.muzzle(player.current).global_position
 		Effects.safe_look_at(_jet, camera.global_position - camera.global_transform.basis.z * 8.0)
+	_jet.emitting = on
 
 
 ## The Railgun: one slug through up to "pierce" enemies; anything else stops

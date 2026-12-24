@@ -136,8 +136,8 @@ static func shell(node: Node3D, size: float, from: Vector3, target: Vector3, ris
 ## Effects.burst()'s.
 static func splash(node: Node, pos: Vector3, normal: Vector3, color: Color, amount := 8, speed := 5.0,
 		lifetime := 0.3, size := 0.04, grav := 9.8, dry := false) -> void:
-	# Effects.burst() makes a CPUParticles3D, which seeds itself from the global
-	# stream. Spend the same draw, or every later spawn and shot changes.
+	# This used to be an Effects.burst(), which takes one draw from the global
+	# stream. Spend the same one, or every later spawn and shot changes.
 	randi()
 	var up := normal.normalized() if normal.length_squared() > 0.01 else Vector3.UP
 	# box confetti became drops of all sizes, so there are more of them
