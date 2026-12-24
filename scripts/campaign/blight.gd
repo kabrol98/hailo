@@ -7,12 +7,13 @@ extends Node3D
 ##
 ## Effects: Thorn shields recharge SHIELD_BONUS times faster inside blight
 ## (director.gd sets enemy.shield_boost from shield_mult()). Visible as
-## glowing veins on the ground (one mesh per pocket, faded with its level) and
-## spores in the air around the player instead of fireflies. The map screen
-## draws each pocket's level (campaign_map.gd). Saved per pocket in
-## zone.<id>.blight.
+## the hive's roots in the ground, with light running through them (one mesh per
+## pocket, faded with its level: environment/vessels.gd), and spores in the air
+## around the player instead of fireflies. The wreck has flat veins of ichor and
+## spores of its own. The map screen draws each pocket's level (campaign_map.gd).
+## Saved per pocket in zone.<id>.blight.
 
-const Shaders = preload("res://scripts/shaders.gd")
+const Vessels = preload("res://scripts/environment/vessels.gd")
 const HazardsScript = preload("res://scripts/campaign/hazards.gd")
 
 const SHIELD_BONUS := 1.25
@@ -22,25 +23,6 @@ const VEINS := 320
 const VEIN_SQM := 180.0
 const NEAR_SHARE := 0.6
 const VEIN_COL := Color(0.95, 0.25, 0.8)
-const FILAMENT := """
-shader_type spatial;
-render_mode unshaded, cull_disabled, depth_draw_never;
-uniform vec3 tint : source_color;
-uniform float strength;
-varying vec3 wp;
-void vertex() {
-	wp = VERTEX;
-}
-void fragment() {
-	float u = COLOR.r * 2.0 - 1.0;
-	float wave = sin(dot(wp.xz, vec2(2.1,3.4)) - TIME*1.8);
-	float strand = abs(u + wave*0.18 + sin(wp.x*13.0 + wp.z*11.0)*0.09);
-	float pulse = 0.58 + wave*0.26;
-	float core = 1.0 - smoothstep(0.03,0.22 + fwidth(u),strand);
-	ALBEDO = mix(vec3(0.055,0.009,0.045),tint * pulse * 2.0,core);
-	ALPHA = (1.0-smoothstep(0.39,1.0,abs(u))) * COLOR.a * strength;
-}
-"""
 const SPORE_COL := Color(1.6, 0.6, 1.5, 0.8)
 
 var campaign: Node
@@ -49,7 +31,7 @@ var main: Node
 ## [{id, name, owner (objective id), poly: PackedVector2Array, level, target, mesh, mat}]
 var pockets: Array = []
 var spores: CPUParticles3D
-var _spore_mat: StandardMaterial3D
+var _spore_mat: Material
 var _here := 0.0
 
 
@@ -75,6 +57,9 @@ func setup() -> void:
 		_show(pk)
 	if not HazardsScript.fx_off("spores"):
 		_spores()
+		if arena.biome != "ship":
+			var there := pockets.filter(func(pk: Dictionary) -> bool: return pk.has("mesh"))
+			Vessels.warm_up(self, there[0].mesh if not there.is_empty() else null, spores.mesh)
 	campaign.objective_changed.connect(_on_objective_changed)
 
 
@@ -141,7 +126,10 @@ func _process(delta: float) -> void:
 		spores.visible = on
 		spores.emitting = on
 	if on:
-		_spore_mat.albedo_color = Color(1, 1, 1, _here)
+		if _spore_mat is ShaderMaterial:
+			_spore_mat.set_shader_parameter("strength", _here)
+		else:
+			_spore_mat.albedo_color = Color(1, 1, 1, _here)
 	var at: Node = main.atmosphere if main != null else null
 	if at != null and at.get("fireflies") != null and _here > 0.3:
 		at.fireflies.visible = false
@@ -156,9 +144,9 @@ func _show(pk: Dictionary) -> void:
 	(pk.mat as ShaderMaterial).set_shader_parameter("strength", lv)
 
 
-## Glowing veins over a pocket's ground: short crooked strips that follow the
-## terrain, most of them spreading from the owner (its hive), the rest
-## anywhere in the pocket. One mesh, one draw call.
+## The veins of a pocket's ground: short crooked paths, most of them spreading
+## from the owner (its hive), the rest anywhere in the pocket. One mesh, one
+## draw call.
 func _veins(pk: Dictionary, near: Vector3, rng: RandomNumberGenerator) -> void:
 	var poly: PackedVector2Array = pk.poly
 	var lo := Vector2(1e9, 1e9)
@@ -168,11 +156,9 @@ func _veins(pk: Dictionary, near: Vector3, rng: RandomNumberGenerator) -> void:
 		hi = Vector2(maxf(hi.x, v.x), maxf(hi.y, v.y))
 	var area := absf(_area(poly))
 	var count := mini(VEINS, int(area / VEIN_SQM))
-	var verts := PackedVector3Array()
-	var cols := PackedColorArray()
-	var made := 0
+	var paths: Array = []
 	var tries := 0
-	while made < count and tries < count * 6:
+	while paths.size() < count and tries < count * 6:
 		tries += 1
 		var p: Vector2
 		if near != Vector3.INF and rng.randf() < NEAR_SHARE:
@@ -185,26 +171,22 @@ func _veins(pk: Dictionary, near: Vector3, rng: RandomNumberGenerator) -> void:
 			continue
 		if arena.height_at(p.x, p.y) < -0.4:
 			continue   # not in the creek's water
-		_vein(p, rng, verts, cols)
-		made += 1
-	if verts.is_empty():
+		paths.append(_path(p, rng))
+	if paths.is_empty():
 		return
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = verts
-	arr[Mesh.ARRAY_COLOR] = cols
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	var mat := ShaderMaterial.new()
+	var mi := MeshInstance3D.new()
+	mi.name = "Blight_" + str(pk.id)
+	var mat: ShaderMaterial
 	if arena.biome == "ship":
+		mi.mesh = _strips(paths)
+		mat = ShaderMaterial.new()
 		mat.shader = preload("res://scripts/environment/ichor.gdshader")
 		mat.set_shader_parameter("cells", load("res://assets/environment/froth.png"))
 	else:
-		mat.shader = Shaders._shader("blight", FILAMENT)
+		var heart: Variant = campaign.by_id[pk.owner].get("heart") if campaign.by_id.has(pk.owner) else null
+		mi.mesh = Vessels.mesh(paths, arena, heart.global_position if is_instance_valid(heart) else near)
+		mat = Vessels.material(arena)
 	mat.set_shader_parameter("tint", VEIN_COL)
-	var mi := MeshInstance3D.new()
-	mi.name = "Blight_" + str(pk.id)
-	mi.mesh = mesh
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
@@ -212,29 +194,50 @@ func _veins(pk: Dictionary, near: Vector3, rng: RandomNumberGenerator) -> void:
 	pk["mat"] = mat
 
 
-## One vein: 3-5 segments wandering from `p`, tapering, 6 cm over the ground.
-func _vein(p: Vector2, rng: RandomNumberGenerator, verts: PackedVector3Array, cols: PackedColorArray) -> void:
+## One vein's way over the ground: 3-5 steps wandering from `p`.
+func _path(p: Vector2, rng: RandomNumberGenerator) -> Dictionary:
 	var dir := rng.randf() * TAU
 	var w := rng.randf_range(0.1, 0.22)
 	var n := rng.randi_range(3, 5)
-	var a := p
+	var points := PackedVector2Array([p])
+	var headings: Array[float] = []
 	for i in n:
 		dir += rng.randf_range(-0.6, 0.6)
-		var b := a + Vector2(cos(dir), sin(dir)) * rng.randf_range(0.7, 1.4)
-		var side := Vector2(-sin(dir), cos(dir))
-		var wa := w * (1.0 - float(i) / n)
-		var wb := w * (1.0 - float(i + 1) / n)
-		var pa := [a + side * wa, a - side * wa]
-		var pb := [b + side * wb, b - side * wb]
-		var q := [_on_ground(pa[0]), _on_ground(pa[1]), _on_ground(pb[0]), _on_ground(pb[1])]
-		var ca := Color(1, 1, 1, 1.0 - 0.6 * float(i) / n)
-		var cb := Color(1, 1, 1, 1.0 - 0.6 * float(i + 1) / n)
-		for k in [0, 1, 2, 1, 3, 2]:
-			verts.append(q[k])
-			var col := ca if k < 2 else cb
-			col.r = float(k % 2)
-			cols.append(col)
-		a = b
+		headings.append(dir)
+		points.append(points[i] + Vector2(cos(dir), sin(dir)) * rng.randf_range(0.7, 1.4))
+	return {"points": points, "headings": headings, "width": w}
+
+
+## The wreck's ichor: flat strips along the paths, tapering, 6 cm over the deck.
+func _strips(paths: Array) -> ArrayMesh:
+	var verts := PackedVector3Array()
+	var cols := PackedColorArray()
+	for path in paths:
+		var points: PackedVector2Array = path.points
+		var w: float = path.width
+		var n := points.size() - 1
+		for i in n:
+			var a := points[i]
+			var b := points[i + 1]
+			var dir: float = path.headings[i]
+			var side := Vector2(-sin(dir), cos(dir))
+			var wa := w * (1.0 - float(i) / n)
+			var wb := w * (1.0 - float(i + 1) / n)
+			var q := [_on_ground(a + side * wa), _on_ground(a - side * wa), _on_ground(b + side * wb), _on_ground(b - side * wb)]
+			var ca := Color(1, 1, 1, 1.0 - 0.6 * float(i) / n)
+			var cb := Color(1, 1, 1, 1.0 - 0.6 * float(i + 1) / n)
+			for k in [0, 1, 2, 1, 3, 2]:
+				verts.append(q[k])
+				var col := ca if k < 2 else cb
+				col.r = float(k % 2)
+				cols.append(col)
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_COLOR] = cols
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return mesh
 
 
 func _on_ground(p: Vector2) -> Vector3:
@@ -266,17 +269,27 @@ func _spores() -> void:
 	p.initial_velocity_min = 0.05
 	p.initial_velocity_max = 0.3
 	p.gravity = Vector3(0.05, 0.08, 0.02)
-	var m := SphereMesh.new()
-	m.radius = 0.04
-	m.height = 0.08
-	m.radial_segments = 6
-	m.rings = 3
-	_spore_mat = StandardMaterial3D.new()
-	_spore_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_spore_mat.vertex_color_use_as_albedo = true
-	_spore_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.material = _spore_mat
-	p.mesh = m
+	if arena.biome == "ship":
+		var m := SphereMesh.new()
+		m.radius = 0.04
+		m.height = 0.08
+		m.radial_segments = 6
+		m.rings = 3
+		var plain := StandardMaterial3D.new()
+		plain.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		plain.vertex_color_use_as_albedo = true
+		plain.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.material = plain
+		p.mesh = m
+		_spore_mat = plain
+	else:
+		var m := QuadMesh.new()
+		m.size = Vector2(0.13, 0.13)
+		var seed_mat := ShaderMaterial.new()
+		seed_mat.shader = preload("res://scripts/environment/spore.gdshader")
+		m.material = seed_mat
+		p.mesh = m
+		_spore_mat = seed_mat
 	var g := Gradient.new()
 	g.set_color(0, Color(SPORE_COL.r, SPORE_COL.g, SPORE_COL.b, 0.0))
 	g.set_color(1, Color(SPORE_COL.r, SPORE_COL.g, SPORE_COL.b, 0.0))

@@ -271,8 +271,8 @@ All presets use the AgX tonemapper. It keeps the sun, muzzle flashes and the
 Thorn's glow from clipping into flat colour.
 
 **Time of day** (World tab): Day, Dusk or Night. At night the floodlights and
-lamps come on, fireflies come out, the Thorn's glowing veins stand out, and
-you carry a flashlight.
+lamps come on, fireflies come out, the light in the Thorn's veins stands out,
+and you carry a flashlight.
 
 To add a new option, add a default to `DEFAULTS` and a row to `OPTIONS` in
 `scripts/settings.gd`. The settings screen builds itself from that list.
@@ -501,6 +501,12 @@ finale.
   plates that strain apart on each beat. Cyan alarm spores are ribbed sacs
   that open in a trumpet. A yellow-green seed pod is a scorched husk, cracked
   open where it hit the ground. Destroyed, each of them slumps and sinks away.
+- **Blighted ground.** Around a hive its roots break the soil: dark, wet vessels
+  that part and join again, thickest near the heart, with the light of each
+  heartbeat running out through them. In Meridian they pass under the kerbs and
+  crack the paving. Downy spores drift in the air. Thorn shields recharge 25% faster there,
+  until the hive is cleared and the roots fade. The Hulk's decks have flat veins
+  of ichor instead.
 
 ### Levels
 
@@ -752,6 +758,7 @@ scripts/campaign/squad.gd     a squad: home, leash, roster, shared alerts
 scripts/campaign/objective.gd objective base: id, state (dormant/active/complete), reveal, reset, save
 scripts/campaign/hive.gd, hive_part.gd  hive: garrison, heart, spawner pods, clear condition
 scripts/environment/growth.gd  plants a Thorn growth: shared mesh and material, colour, beat, the ground's slope and soil, and its collapse
+scripts/environment/vessels.gd  the blight's veins: a pocket's roots as one mesh on the drawn ground and paving, their material, their first draw (relief: docs/art/growths/vessel.py)
 scripts/campaign/holdout.gd   holdout: beacon, barrier ring, waves through breaches
 scripts/campaign/uplink.gd    uplink: hold the ring 60 s through light waves; reveals, fast travel
 scripts/campaign/site.gd      minor sites: lancer nest, seed pod, supply cache, intel log
@@ -777,7 +784,7 @@ scripts/campaign/fire.gd      burns and the incendiary grenade's burning area (I
 scripts/campaign/raid.gd      raiding party, route, interception and occupation
 scripts/campaign/events.gd    world events: First Night, counterattacks (outposts fall), pod drops, night hunts, patrols at dawn, threat/adaptation
 scripts/campaign/outposts/    what a captured outpost looks like: dressing.gd (held, damaged, lost; add an id to SITES to dress another), kit.gd and growth.gd (its parts)
-scripts/campaign/blight.gd    blight per pocket: shield bonus, ground veins, spores, map overlay
+scripts/campaign/blight.gd    blight per pocket: shield bonus, where the veins run (vessels.gd draws them), spores, map overlay
 scripts/campaign/hazards.gd   biome hazards: the jungle's spore fog (halves sight both ways); Frost's cold and blizzards; Meridian's (city_hazards.gd) (cold.gd)
 scripts/campaign/sabotage.gd  sabotage: charge three Thorn structures, hold 45 s, weaken the hive or apex they feed
 scripts/campaign/zones/desert.gd  the Desert zone (tier 2): relay capstone, three hives, the Lancer Spire, sandstorms
@@ -793,6 +800,7 @@ tests/audiotest.gd   audio assets, mixer controls and encounter transitions (--t
 tests/awaretest.gd   enemy awareness, squads, idle scans that ignore scenery, holdout, hive (godot --headless --fixed-fps 60 -- --test=awaretest --zone=<id> --at=landing)
 tests/objtest.gd     every objective type: start, complete, reset on death; outposts, fast travel, clock
 tests/growthtest.gd  Thorn growths: a shot at one hits its collider, no loose ends above ground, footing on a slope, triangle budget, cache states, collapse, random draws (godot --headless --fixed-fps 60 -- --test=growthtest; --level=arctic and --zone=jungle check the draws of their own growths)
+tests/blighttest.gd  the blight's look: veins where they always ran, on the ground and the paving, kerbs and crossings, thickness, triangle budget, the Hulk's ichor unchanged, fading, spores, random draws (godot --headless --fixed-fps 60 -- --test=blighttest --zone=<id>)
 tests/savetest.gd    campaign save round trip, the v1 fixture (tests/fixtures/), backup fallback
 tests/progtest.gd    catalogue, buying, upgrades on and off, mods, gadgets, every Phase 3 item, rewards, salvage case, economy save
 tests/apextest.gd    apex hunt: start, leash and death resets, weak points, brood, phases, payout, save; sticky spores

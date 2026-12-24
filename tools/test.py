@@ -159,6 +159,7 @@ def suite_jobs(tree):
     for z in zones:
         kw = {"zone": z}
         test("zonetest", "--zone=" + z, job="zonetest-" + z, **kw)
+        test("blighttest", "--zone=" + z, job="blighttest-" + z, **kw)
         if z in ("jungle", "frost"):   # the zones with surfaces of their own
             test("contacttest", "--zone=" + z, job="contacttest-zone-" + z, **kw)
         for t in own.get(z, []):
