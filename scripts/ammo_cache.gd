@@ -7,10 +7,12 @@ extends Area3D
 
 const FieldKit = preload("res://scripts/field_kit.gd")
 const Sfx = preload("res://scripts/sfx.gd")
-const Shaders = preload("res://scripts/shaders.gd")
+const Growth = preload("res://scripts/environment/growth.gd")
 const Difficulty = preload("res://scripts/difficulty.gd")
 
 const RESET_EVERY := 5
+## What is left of an alien cache's colour once it is empty.
+const DRAINED := Color(0.24, 0.17, 0.19)
 
 static var case_mesh: ArrayMesh
 var family := "human"
@@ -20,6 +22,10 @@ var _cd := 0.0
 var _told := false  # "not low enough" shown for this visit
 var _glow: StandardMaterial3D
 var _light: OmniLight3D
+var _pod: MeshInstance3D
+var _cells: MultiMeshInstance3D
+var _tint := Color(1.0, 0.3, 0.85)
+var _wilt := 0.0
 var _t := 0.0
 
 
@@ -36,7 +42,7 @@ func _ready() -> void:
 	add_child(cs)
 	max_refills = Difficulty.refills()
 	refills = max_refills
-	var col := Color(0.3, 0.9, 1.0) if family == "human" else Color(1.0, 0.3, 0.85)
+	var col := Color(0.3, 0.9, 1.0) if family == "human" else _tint
 	_glow = StandardMaterial3D.new()
 	_glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_glow.albedo_color = Color(col.r * 2.5, col.g * 2.5, col.b * 2.5)
@@ -79,35 +85,25 @@ func _build_crate() -> void:
 	add_child(strip)
 
 
+## An opened pod, its charges standing in the bed; each refill takes one.
 func _build_pod(col: Color) -> void:
-	var skin := Shaders.enemy_skin(Color(0.22, 0.12, 0.2), col, 1.2)
-	var sph := SphereMesh.new()
-	sph.radius = 0.5
-	sph.height = 1.0
-	var body := MeshInstance3D.new()
-	body.mesh = sph
-	body.material_override = skin
-	body.scale = Vector3(1.5, 1.1, 1.3)
-	body.position.y = 0.5
-	add_child(body)
-	var core := MeshInstance3D.new()
-	core.mesh = sph
-	core.material_override = _glow
-	core.scale = Vector3.ONE * 0.55
-	core.position = Vector3(0, 0.75, 0.42)
-	add_child(core)
-	var cone := CylinderMesh.new()
-	cone.top_radius = 0.0
-	cone.bottom_radius = 0.08
-	cone.height = 0.6
-	for i in 7:
-		var a := TAU * i / 7.0
-		var sp := MeshInstance3D.new()
-		sp.mesh = cone
-		sp.material_override = skin
-		sp.position = Vector3(cos(a) * 0.55, 0.9, sin(a) * 0.5)
-		sp.rotation = Vector3(sin(a) * 0.6, 0, -cos(a) * 0.6)
-		add_child(sp)
+	# The game's random stream must not move: the enemy skin the pod used to
+	# wear took one of these for its pulse.
+	randf_range(1.8, 2.8)
+	_pod = Growth.plant(self, "cache", col)
+
+
+## Its charges, those already taken burst open.
+func _stock() -> void:
+	if _cells:
+		_cells.queue_free()
+	var at: Array[Transform3D] = []
+	for i in max_refills:
+		var a := TAU * i / max_refills + 0.35
+		var r := 0.0 if max_refills == 1 else 0.17 + 0.012 * max_refills
+		var stand := Basis(Vector3(cos(a), 0, -sin(a)), 0.16 if max_refills > 1 else 0.0) * Basis(Vector3.UP, a * 2.0)
+		at.append(Transform3D(stand.scaled(Vector3.ONE * (0.25 - 0.01 * (i % 3))), Vector3(sin(a) * r, 0.42, cos(a) * r)))
+	_cells = Growth.scatter(_pod, "cell", _tint, at, refills)
 
 
 func _update_lights() -> void:
@@ -116,6 +112,8 @@ func _update_lights() -> void:
 	_glow.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED if on else BaseMaterial3D.TRANSPARENCY_ALPHA
 	if _light:
 		_light.light_energy = 1.2 if on else 0.2
+	if _pod:
+		_stock()
 
 
 func _process(delta: float) -> void:
@@ -123,6 +121,12 @@ func _process(delta: float) -> void:
 	_cd = maxf(_cd - delta, 0.0)
 	if refills > 0:
 		_light.light_energy = 1.0 + 0.3 * sin(_t * 3.0)
+	if _pod:
+		# emptied, the leaves fold down over the bed and their light goes out
+		_wilt = move_toward(_wilt, 0.0 if refills > 0 else 1.0, delta * 0.9)
+		_pod.set_instance_shader_parameter("beat", smoothstep(0.0, 1.0, _wilt))
+		_pod.set_instance_shader_parameter("power", lerpf(1.0 + 0.2 * sin(_t * 3.0), 0.0, _wilt))
+		_pod.set_instance_shader_parameter("tint", _tint.lerp(DRAINED, _wilt))
 	if _cd > 0.0:
 		return
 	var inside := false

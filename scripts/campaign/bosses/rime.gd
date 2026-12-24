@@ -903,6 +903,8 @@ class Shockwave extends Node3D:
 ## bursts there, hurting the player inside `radius`.
 class Shell extends Node3D:
 	const Fx = preload("res://scripts/effects.gd")
+	const Shot = preload("res://scripts/thorn/shot.gd")
+	const RISE := 12.0
 	const Snd = preload("res://scripts/sfx.gd")
 	var boss: Node
 	var player: Node3D
@@ -913,51 +915,28 @@ class Shell extends Node3D:
 	var _from := Vector3.ZERO
 	var _t := 0.0
 	var _mark: MeshInstance3D
-	var _mark_mat: StandardMaterial3D
 	var _ball: MeshInstance3D
 
 	func launch(from: Vector3) -> void:
 		_from = from
 		global_position = from
-		_ball = MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = 0.35
-		sm.height = 0.7
-		sm.radial_segments = 8
-		sm.rings = 4
-		_ball.mesh = sm
-		_ball.material_override = Fx.glow_mat(Color(0.5, 0.9, 1.0), 4.0)
-		_ball.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(_ball)
-		_mark_mat = StandardMaterial3D.new()
-		_mark_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_mark_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_mark_mat.albedo_color = Color(0.5, 0.85, 1.0, 0.0)
-		var tm := TorusMesh.new()
-		tm.inner_radius = radius - 0.2
-		tm.outer_radius = radius
-		tm.rings = 32
-		tm.ring_segments = 4
-		_mark = MeshInstance3D.new()
-		_mark.mesh = tm
-		_mark.material_override = _mark_mat
-		_mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_mark.top_level = true
-		add_child(_mark)
-		_mark.global_position = target + Vector3.UP * 0.08
-		_mark.scale = Vector3(1.0, 0.2, 1.0)
+		_ball = Shot.shell(self, 0.35, from, target, RISE)
+		# frost on the ground it will hit, out to the blast radius
+		_mark = Shot.lay(self, target, radius, "frost")
+		_mark.set_instance_shader_parameter("radius", radius)
+		_mark.set_instance_shader_parameter("state", Vector3.ZERO)
 
 	func _physics_process(delta: float) -> void:
 		_t += delta
 		var k := clampf(_t / flight, 0.0, 1.0)
 		var p := _from.lerp(target, k)
-		p.y += sin(k * PI) * 12.0
+		p.y += sin(k * PI) * RISE
 		_ball.global_position = p
-		_mark_mat.albedo_color.a = 0.3 + 0.5 * k + 0.2 * sin(_t * 20.0)
+		_mark.set_instance_shader_parameter("state", Vector3(k, sin(_t * 20.0), fposmod(target.x * 0.37 + target.z * 0.61, 1.0)))
 		if k < 1.0:
 			return
 		Fx.flash(self, target + Vector3.UP * 0.6, Color(0.5, 0.85, 1.0), 8.0, radius * 3.0, 0.4)
-		Fx.burst(self, target, Vector3.UP, Color(0.75, 0.92, 1.0), 26, 10.0, 0.7, 0.08, 14.0, 80.0)
+		Shot.shatter(_ball, _mark, target)
 		Fx.smoke(self, target + Vector3.UP * 0.4, 10, 1.0, 1.4)
 		Snd.play_at(self, "explosion", target, 3.0, 0.8)
 		if player != null and is_instance_valid(player) and player.is_alive():

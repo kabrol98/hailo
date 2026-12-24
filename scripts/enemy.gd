@@ -828,7 +828,8 @@ func take_damage(amount: float, kind: String, from: Vector3, hit_pos = null, shi
 func _shield_break() -> void:
 	shell_t = 0.6
 	Sfx.play_at(self, "shield_break", global_position + Vector3.UP, 0.0)
-	Effects.burst(self, global_position + Vector3.UP * height * 0.6, Vector3.UP, Color(0.6, 0.4, 1.0), 18, 6.0, 0.5, 0.06, 4.0, 180.0)
+	var big := maxf(height / 1.85, 1.0)   # against a trooper
+	Effects.burst(self, global_position + Vector3.UP * height * 0.6, Vector3.UP, Color(0.6, 0.4, 1.0), int(18 * big), 6.0 * big, 0.5, 0.06 * big, 4.0, 180.0)
 	if type == "trooper" and randf() < 0.75:
 		state = "retreat"
 		state_t = randf_range(2.5, 4.0)
@@ -855,7 +856,8 @@ func _die(_from: Vector3) -> void:
 		beam_root.visible = false
 	var voice := "enemy_die" if type == "trooper" else "die_" + type
 	Sfx.play_at(self, voice, global_position + Vector3.UP)
-	Effects.burst(self, global_position + Vector3.UP * height * 0.5, Vector3.UP, glow_mat.albedo_color / 3.0, 20, 5.0, 0.7, 0.07, 9.8, 120.0)
+	Effects.burst(self, global_position + Vector3.UP * height * 0.5, Vector3.UP, glow_mat.albedo_color / 3.0, 20, 5.0, 0.7, 0.07, 9.8, 120.0, 3.0,
+		Effects.Blast.Look.WET)
 	_drop()
 	died.emit(self)
 	var tw := create_tween()
@@ -1964,7 +1966,7 @@ func _split() -> void:
 	if parent == null:
 		return
 	var c := global_position + Vector3.UP * 0.6
-	Effects.burst(self, c, Vector3.UP, ELITE_GOLD, 24, 7.0, 0.6, 0.08, 9.8, 180.0)
+	Effects.burst(self, c, Vector3.UP, ELITE_GOLD, 24, 7.0, 0.6, 0.08, 9.8, 180.0, 3.0, Effects.Blast.Look.WET)
 	Sfx.play_at(self, "screech", c, 3.0, 1.7)
 	for i in SPLIT_COUNT:
 		var e = get_script().new()
@@ -1988,23 +1990,12 @@ func _split() -> void:
 
 func _arm_volatile() -> void:
 	var at := global_position + Vector3.UP * 0.6
-	var mi := MeshInstance3D.new()
-	mi.mesh = M_SPH
-	mi.material_override = Effects.glow_mat(Color(1.0, 0.45, 0.1), 4.0, true)
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.top_level = true
-	add_child(mi)
-	mi.global_position = at
-	mi.scale = Vector3.ONE * 0.4
-	var tw := mi.create_tween()
-	tw.tween_property(mi, "scale", Vector3.ONE * 1.8, VOLATILE_FUSE).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+	Effects.fuse(self, at, VOLATILE_FUSE, 1.8)
 	Sfx.play_at(self, "lancer_charge", at, 3.0, 1.7)
-	get_tree().create_timer(VOLATILE_FUSE, false, true).timeout.connect(_volatile_blast.bind(at, mi))
+	get_tree().create_timer(VOLATILE_FUSE, false, true).timeout.connect(_volatile_blast.bind(at))
 
 
-func _volatile_blast(at: Vector3, mi: Node) -> void:
-	if is_instance_valid(mi):
-		mi.queue_free()
+func _volatile_blast(at: Vector3) -> void:
 	Effects.explode(self, at, VOLATILE_RADIUS, VOLATILE_DAMAGE * dmg_mult, "explosive", null)
 
 

@@ -944,7 +944,7 @@ func _objective_sites() -> void:
 
 # ---------------------------------------------------------------- streets
 
-## Lane dashes down the open streets (not over the weak floors).
+## Lane dashes down the open streets (not over the weak floors or craters).
 func _markings() -> void:
 	for seg in open_segments():
 		var a: Vector2 = seg[0]
@@ -954,7 +954,8 @@ func _markings() -> void:
 		while t < 38.0:
 			var p := a + dir * t
 			t += 6.0
-			if _on_weak(p, 1.0):
+			if _on_weak(p, 1.0) or craters.any(func(c: Array) -> bool:
+					return Geometry2D.get_closest_point_to_segment(c[0], p - dir * 1.5, p + dir * 1.5).distance_to(c[0]) < 1.5 * float(c[1])):
 				continue
 			_batch(m_box, mats.paint, _bxf(Vector3(0.16, 0.02, 3.0), Vector3(p.x, 0.012, p.y), 0.0 if absf(dir.y) > 0.5 else PI / 2), Color(1, 1, 1), false)
 

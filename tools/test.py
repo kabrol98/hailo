@@ -103,10 +103,14 @@ def suite_jobs(tree):
     add("audiotest", "AUDIOTEST DONE: 0 failure", ["--headless", "--audio-driver", "Dummy", "--", "--test=audiotest",
                                                   "--zone=jungle", "--at=landing"])
     test("thorntest")
+    test("shottest", "--level=jungle")
+    test("blasttest", "--level=jungle")
     test("shearjawtest", "--level=jungle --difficulty=nightmare --deploy --wave=10")
     test("shearjawtest", "--models=procedural", job="shearjawtest-procedural")
     test("rostertest")
     test("rostertest", "--models=procedural", job="rostertest-procedural")
+    test("growthtest")
+    test("growthtest", "--level=arctic", job="growthtest-arctic")
     test("apexarttest")
     test("apexarttest", "--models=procedural", job="apexarttest-procedural")
     # The same seed twice, once building the level and once from the build cache,
@@ -139,11 +143,12 @@ def suite_jobs(tree):
     # What only one zone has (its boss, objective kinds, hazards) is a test of
     # its own; the shared systems run on the jungle's data.
     own = {
-        "jungle": ["awaretest", "elitetest", "objtest", "savetest", "progtest", "fieldtest", "flytest", "apextest",
+        "jungle": ["awaretest", "elitetest", "objtest", "savetest", "progtest", "fieldtest", "flytest", "apextest", "growthtest",
+                   "shottest",
                    ("eventtest", "--clock=0.495")],   # from just before the first dusk
         "desert": ["desertsystems"],                  # sandstorms, sabotage, the Lancer Spire
-        "frost": ["frosttest"],                       # the escort, the cold and blizzards, Rime
-        "hulk": ["colossustest", "gatetest"],         # the finale; membrane gates and acid pools
+        "frost": ["frosttest", "shottest"],           # the escort, the cold and blizzards, Rime; frost on his lake
+        "hulk": ["colossustest", "gatetest", "shottest"],   # the finale; membrane gates and acid pools; acid under it
         "meridian": ["spinetest", "meridiantest"],    # the Spine; weak floors and fires
     }
     # game seconds the bot needs, at most: a tier-3 capstone is five waves from
@@ -154,6 +159,7 @@ def suite_jobs(tree):
     for z in zones:
         kw = {"zone": z}
         test("zonetest", "--zone=" + z, job="zonetest-" + z, **kw)
+        test("blighttest", "--zone=" + z, job="blighttest-" + z, **kw)
         if z in ("jungle", "frost"):   # the zones with surfaces of their own
             test("contacttest", "--zone=" + z, job="contacttest-zone-" + z, **kw)
         for t in own.get(z, []):

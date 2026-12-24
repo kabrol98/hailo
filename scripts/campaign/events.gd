@@ -33,6 +33,7 @@ const HivePart = preload("res://scripts/campaign/hive_part.gd")
 const Difficulty = preload("res://scripts/difficulty.gd")
 const Effects = preload("res://scripts/effects.gd")
 const Sfx = preload("res://scripts/sfx.gd")
+const Shot = preload("res://scripts/thorn/shot.gd")
 
 const TICK := 0.5
 const LEAVE_R := 90.0
@@ -592,14 +593,9 @@ func _crowded(p: Vector3) -> bool:
 func _streak(at: Vector3, landed: Callable) -> void:
 	var root := Node3D.new()
 	root.name = "PodStreak"
-	var mi := MeshInstance3D.new()
-	var cm := CapsuleMesh.new()
-	cm.radius = 0.5
-	cm.height = 9.0
-	mi.mesh = cm
-	mi.material_override = Effects.glow_mat(Color(0.75, 1.0, 0.3), 6.0)
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(mi)
+	var mi := Shot.bolt(root, Color(0.75, 1.0, 0.3), 1.2, 4.0, "pod")
+	# a bolt flies down its -Z, and the root's +Y points back up the fall
+	mi.rotation.x = -PI / 2
 	var l := OmniLight3D.new()
 	l.light_color = Color(0.7, 1.0, 0.35)
 	l.light_energy = 4.0
@@ -609,13 +605,14 @@ func _streak(at: Vector3, landed: Callable) -> void:
 	var dir := Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized()
 	var top := at + dir * 70.0 + Vector3.UP * 160.0
 	root.global_position = top
-	# the capsule's long axis along the fall
+	Shot.launched([mi], top, Vector3.ZERO, 0.0)
+	# the pod's tail streams back up the fall
 	var fall := (at - top).normalized()
 	root.global_basis = Basis(Quaternion(Vector3.UP, -fall))
 	var tw := root.create_tween()
 	tw.tween_property(root, "global_position", at + Vector3.UP * 1.0, POD_FALL).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func():
-		Effects.burst(self, at + Vector3.UP, Vector3.UP, Color(0.7, 1.0, 0.3), 30, 10.0, 0.9, 0.14, 12.0, 180.0)
+		Shot.splash(self, at + Vector3.UP * 0.3, Vector3.UP, Color(0.7, 1.0, 0.3), 30, 13.0, 0.9, 0.14, 12.0)
 		Effects.flash(self, at + Vector3.UP * 2.0, Color(0.7, 1.0, 0.35), 8.0, 24.0, 0.6)
 		Sfx.play_at(self, "explosion", at, 2.0, 0.8)
 		root.queue_free()

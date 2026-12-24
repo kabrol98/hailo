@@ -8,6 +8,7 @@ extends Node3D
 
 const ModelKit = preload("res://scripts/model_kit.gd")
 const EnemyFactory = preload("res://scripts/enemy_factory.gd")
+const Growth = preload("res://scripts/environment/growth.gd")
 const Levels = preload("res://scripts/levels.gd")
 const PlayerScript = preload("res://scripts/player.gd")
 const WavesScript = preload("res://scripts/waves.gd")
@@ -264,6 +265,7 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_apply_render_scale)
 	apply_settings("*")
 	EnemyFactory.warm_up(self)
+	Growth.warm_up(self, Growth.KINDS if campaign else ["cache", "cell"])
 	hooks.start_tests()
 	if not hooks.showcase.is_empty():
 		autotest_limit = 0.0

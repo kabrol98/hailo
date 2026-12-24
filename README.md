@@ -271,8 +271,8 @@ All presets use the AgX tonemapper. It keeps the sun, muzzle flashes and the
 Thorn's glow from clipping into flat colour.
 
 **Time of day** (World tab): Day, Dusk or Night. At night the floodlights and
-lamps come on, fireflies come out, the Thorn's glowing veins stand out, and
-you carry a flashlight.
+lamps come on, fireflies come out, the light in the Thorn's veins stands out,
+and you carry a flashlight.
 
 To add a new option, add a default to `DEFAULTS` and a row to `OPTIONS` in
 `scripts/settings.gd`. The settings screen builds itself from that list.
@@ -299,6 +299,33 @@ following at startup.
   AO/roughness/metal textures in world space, so there are no UV seams.
 - **Effects:** an animated water shader, bullet-hole and scorch-mark decals,
   and muzzle flashes.
+- **Thorn shots** (`scripts/thorn/shot.gd`) are traced in the shader inside a
+  loose hull, one or two draw calls each: plasma bolts with torn tails, clear
+  spore sacs lit from inside with a thread of slime, Rime's ice. The Arc
+  Caster's bolt is a human one: straight, jagged and blue. All shots share their
+  meshes and materials. Colour, seed and launch are instance uniforms, and the
+  trails are worked out from the launch, so a shot in flight runs no script for
+  its looks. Far off a sac never gets smaller than about 20 pixels (until it is
+  2.4 times its own size). A bolt is only helped part of the way, so that one
+  coming at you grows. The glow in the air round a shot follows the daylight.
+  Acid pools and Rime's frost are skins over the terrain, and show through
+  anything lying up to 0.3 m deep on it (`Shot.COVER`). The rim of a pool is
+  where it stops burning. The rim of the frost is the shell's radius, and its
+  blast still catches you up to half a metre outside it.
+- **Blasts and bursts** (`scripts/blast/`) are five pools, animated in the
+  shader, so any number of them is at most five draws. A Thorn sac bursts in its
+  own colour: torn film, juice, a splash, and spots where its last drops fall. A
+  grenade, a barrel or a volatile elite makes a fireball that breaks up into
+  soot, with dust along the ground. The spots and the dust end where the blast
+  does. A volatile elite's fuse is fire that swells in its body and licks out of
+  it (`Effects.fuse()`). `Effects.burst()` reads from its colour and gravity
+  whether it throws sparks, juice, shield arcs, ice, dirt or flames
+  (`Blast.look_of()`); a caller that means another passes `look`. 14 or more
+  pieces of dirt or ice thrown low are a heavy foot coming down, and raise dust
+  to match. What bursts inside its caller's own body is drawn on the near side
+  of it. No colour goes past `Blast.KEEP`, above which AgX turns it white. The
+  cards take none of the engine's fog, which draws an outline round thin ones,
+  and fade with the distance by its density instead.
 - **Thorn skin shader** with textured chitin, a wet sheen, moonlit edges,
   pulsing elite markings and a flash around the point of impact.
 
@@ -353,8 +380,9 @@ Looking at a nearby cache shows its family and remaining refills in the HUD.
 
 - **Human ammo cache** (crate by the bunker's east wall). It refills human
   magazines and reserves, the Arc Caster's battery and frags (to 3).
-- **Alien ammo cache** (a glowing Thorn pod grown out of the crashed craft,
-  south-east). It recharges alien weapon batteries.
+- **Alien ammo cache** (an open Thorn pod grown out of the crashed craft,
+  south-east). It recharges alien weapon batteries. One charge stands in it
+  for each refill left. Empty, it goes dark and folds up.
 
 Walk into one to use it. Each has a few refills (Easy 4, Normal 3, Hard 2, Nightmare 1),
 shown as dots above it. A refill is only spent once a weapon of that family
@@ -468,6 +496,17 @@ finale.
   groups by sight or sound. On Hard and Nightmare the garrison mobilizes
   together and the hive resets on death. Stop howlers before they reach an
   alarm spore to keep the hive off full alert.
+- **What grows there.** A hive's magenta heart is lobed muscle, strapped down
+  by its own rooted arteries. Its green spawner pods are eggs held shut by
+  plates that strain apart on each beat. Cyan alarm spores are ribbed sacs
+  that open in a trumpet. A yellow-green seed pod is a scorched husk, cracked
+  open where it hit the ground. Destroyed, each of them slumps and sinks away.
+- **Blighted ground.** Around a hive its roots break the soil: dark, wet vessels
+  that part and join again, thickest near the heart, with the light of each
+  heartbeat running out through them. In Meridian they pass under the kerbs and
+  crack the paving. Downy spores drift in the air. Thorn shields recharge 25% faster there,
+  until the hive is cleared and the roots fade. The Hulk's decks have flat veins
+  of ichor instead.
 
 ### Levels
 
@@ -648,9 +687,11 @@ scripts/nature_kit.gd  loads the optional vegetation pack, swaps in the wind sha
 scripts/model_kit.gd   loads the optional robot / gun / pickup models
 scripts/enemy_factory.gd  creates wave and campaign enemies with their configured models
 scripts/thorn/       shared skins, gait and aiming, attacks, boss attachments and pose correction
+scripts/thorn/shot.gd  the look of all they throw: bolts, spores, acid and its pools, Rime's ice, splashes, lit organs of their guns
 assets/thorn/        five regular and five apex scenes with skins, animations and detachable parts
 scripts/shearjaw/    Stalker animation, terrain contacts, muzzle effects and weapon release
 assets/shearjaw/     self-contained Godot scene, including the Stalker's audio
+assets/growths/      hive pods, hearts, alarm spores, nest eggs and other Thorn growths (how they were made: docs/art/growths/README.md)
 assets/vk9/          the first-person VK-9 and gloves (how they were made: docs/art/vk9/README.md)
 scripts/showcase.gd  scripted camera paths for recording videos
 assets/manifest.json third-party asset packs (fetched, not committed)
@@ -689,7 +730,8 @@ scripts/enemy.gd     the six regular Thorn enemy types and their AI
 scripts/waves.gd     wave composition and spawning
 scripts/hud.gd       in-game HUD and radar
 scripts/projectile.gd, grenade.gd, barrel.gd, pickup.gd
-scripts/effects.gd   particles, tracers, explosions (with area damage)
+scripts/effects.gd   bursts, smoke, tracers, explosions (with area damage)
+scripts/blast/       the look of blasts, bursts and smoke: blast.gd (the pools, and what each kind is made of) and its shaders
 scripts/soundscape.gd adaptive score, ambience, footsteps and mix buses
 scripts/contact/     surfaces under boots and behind bullets: surfaces.gd (what is where), contact.gd (which clip and effect), spray.gd (the pooled effects)
 scripts/thorn_audio.gd per-enemy voices, gait, directional filtering and crowd limits
@@ -715,6 +757,8 @@ scripts/campaign/director.gd  a zone's squads (activation rings) and its enemy b
 scripts/campaign/squad.gd     a squad: home, leash, roster, shared alerts
 scripts/campaign/objective.gd objective base: id, state (dormant/active/complete), reveal, reset, save
 scripts/campaign/hive.gd, hive_part.gd  hive: garrison, heart, spawner pods, clear condition
+scripts/environment/growth.gd  plants a Thorn growth: shared mesh and material, colour, beat, the ground's slope and soil, and its collapse
+scripts/environment/vessels.gd  the blight's veins: a pocket's roots as one mesh on the drawn ground and paving, their material, their first draw (relief: docs/art/growths/vessel.py)
 scripts/campaign/holdout.gd   holdout: beacon, barrier ring, waves through breaches
 scripts/campaign/uplink.gd    uplink: hold the ring 60 s through light waves; reveals, fast travel
 scripts/campaign/site.gd      minor sites: lancer nest, seed pod, supply cache, intel log
@@ -740,7 +784,7 @@ scripts/campaign/fire.gd      burns and the incendiary grenade's burning area (I
 scripts/campaign/raid.gd      raiding party, route, interception and occupation
 scripts/campaign/events.gd    world events: First Night, counterattacks (outposts fall), pod drops, night hunts, patrols at dawn, threat/adaptation
 scripts/campaign/outposts/    what a captured outpost looks like: dressing.gd (held, damaged, lost; add an id to SITES to dress another), kit.gd and growth.gd (its parts)
-scripts/campaign/blight.gd    blight per pocket: shield bonus, ground veins, spores, map overlay
+scripts/campaign/blight.gd    blight per pocket: shield bonus, where the veins run (vessels.gd draws them), spores, map overlay
 scripts/campaign/hazards.gd   biome hazards: the jungle's spore fog (halves sight both ways); Frost's cold and blizzards; Meridian's (city_hazards.gd) (cold.gd)
 scripts/campaign/sabotage.gd  sabotage: charge three Thorn structures, hold 45 s, weaken the hive or apex they feed
 scripts/campaign/zones/desert.gd  the Desert zone (tier 2): relay capstone, three hives, the Lancer Spire, sandstorms
@@ -749,10 +793,14 @@ scripts/campaign/finale.gd    the Hulk's finale: locked until its main objective
 scripts/campaign/bosses/colossus.gd  the Thorn Colossus: walks a circle round the heart; knees, topple, shield pylons, regeneration
 scripts/campaign/city_hazards.gd  Meridian's hazards: weak floors (collapse, navmesh rebake) and fires
 tests/zonetest.gd    zone navmesh reach + edge check (godot --headless -- --test=zonetest --zone=<id>)
+tests/shottest.gd    Thorn shots: shared parts, draws and triangles, shader parameters, random draws, warm-up, colours, ground films, spore fuse, what a shell leaves (--test=shottest --level=jungle); with --zone=<id>, that nothing on the ground of the last fight hides the films
+tests/blasttest.gd   blasts and bursts: drawn where they happen, the look of every caller's burst, colours, draws, random draws, pool (--test=blasttest --level=jungle)
 tests/thorntest.gd   enemy voice bank, movement, damage, attack cues and spatial routing (--test=thorntest)
 tests/audiotest.gd   audio assets, mixer controls and encounter transitions (--test=audiotest --zone=jungle --at=landing)
 tests/awaretest.gd   enemy awareness, squads, idle scans that ignore scenery, holdout, hive (godot --headless --fixed-fps 60 -- --test=awaretest --zone=<id> --at=landing)
 tests/objtest.gd     every objective type: start, complete, reset on death; outposts, fast travel, clock
+tests/growthtest.gd  Thorn growths: a shot at one hits its collider, no loose ends above ground, footing on a slope, triangle budget, cache states, collapse, random draws (godot --headless --fixed-fps 60 -- --test=growthtest; --level=arctic and --zone=jungle check the draws of their own growths)
+tests/blighttest.gd  the blight's look: veins where they always ran, on the ground and the paving, kerbs and crossings, thickness, triangle budget, the Hulk's ichor unchanged, fading, spores, random draws (godot --headless --fixed-fps 60 -- --test=blighttest --zone=<id>)
 tests/savetest.gd    campaign save round trip, the v1 fixture (tests/fixtures/), backup fallback
 tests/progtest.gd    catalogue, buying, upgrades on and off, mods, gadgets, every Phase 3 item, rewards, salvage case, economy save
 tests/apextest.gd    apex hunt: start, leash and death resets, weak points, brood, phases, payout, save; sticky spores

@@ -32,6 +32,7 @@ extends RefCounted
 
 const Shaders = preload("res://scripts/shaders.gd")
 const ModelKit = preload("res://scripts/model_kit.gd")
+const Shot = preload("res://scripts/thorn/shot.gd")
 
 const BREACHER_FBX := "res://assets/third_party/guns/FBX/Shotgun_ShortStock.fbx"
 
@@ -360,7 +361,7 @@ static func _alien(id: String) -> Node3D:
 	var r := Node3D.new()
 	var skin := Shaders.enemy_skin(d.skin, d.glow, 1.0)
 	var dark := Shaders.enemy_skin(Color(d.skin.r * 0.4, d.skin.g * 0.4, d.skin.b * 0.4), d.glow, 0.3)
-	var glow := _glow(d.glow, 3.0)
+	var glow := Shot.gland(d.glow)
 	var muzzle := Vector3.ZERO
 	match id:
 		"spitter":
@@ -401,7 +402,8 @@ static func _alien(id: String) -> Node3D:
 			# a swollen brood sac with three eggs on top and a fleshy throat
 			_part(r, "sph", skin, Vector3(0, 0, -0.12), Vector3(0.2, 0.18, 0.34))
 			for i in 3:
-				_part(r, "sph", glow, Vector3(-0.05 + i * 0.05, 0.1, -0.2 + i * 0.07), Vector3(0.06, 0.07, 0.06))
+				var egg := Shot.egg(r, d.glow, 0.036 + 0.004 * (i % 2), Vector3(-0.42 + 0.42 * i, 1.0, -0.3 + 0.3 * i).normalized())
+				egg.position = Vector3(-0.05 + i * 0.05, 0.103 - 0.006 * absi(i - 1), -0.2 + i * 0.07)
 			_part(r, "cyl", dark, Vector3(0, 0.01, -0.34), Vector3(0.1, 0.16, 0.1), Vector3(PI / 2, 0, 0))
 			_part(r, "tor", glow, Vector3(0, 0.01, -0.42), Vector3.ONE * 0.07, Vector3(PI / 2, 0, 0))
 			for s in [-1.0, 1.0]:
