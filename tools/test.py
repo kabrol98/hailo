@@ -109,6 +109,8 @@ def suite_jobs(tree):
     test("shearjawtest", "--models=procedural", job="shearjawtest-procedural")
     test("rostertest")
     test("rostertest", "--models=procedural", job="rostertest-procedural")
+    test("ordnancetest")
+    test("ordnancetest", "--models=procedural", job="ordnancetest-procedural")
     test("growthtest")
     test("growthtest", "--level=arctic", job="growthtest-arctic")
     test("apexarttest")

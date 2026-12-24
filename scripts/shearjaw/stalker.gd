@@ -321,7 +321,7 @@ func _drop_weapon() -> void:
 	var barrel := gun_muzzle.global_transform
 	# Keep the native pickup, including charge, gravity and expiry.
 	spent = Ejection.new()
-	spent.mesh = model.root.get_meta("released_spitter")
+	spent.mesh = Weapons.released(weapon_id)
 	spent.impact.connect(_clatter)
 	var pickup := _release_weapon(spent)
 	spent.release(pickup, barrel, global_basis.x)

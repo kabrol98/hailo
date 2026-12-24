@@ -8,6 +8,7 @@ uniform float age;
 uniform vec3 spark = vec3(7.9, 2.15, 0.16);
 uniform vec3 core = vec3(12.0, 7.0, 1.1);
 uniform vec3 fringe = vec3(4.0, 0.55, 0.06);
+uniform float slim = 0.0; // 1: the plumes thin out for an eye that looks along them
 varying vec3 heat;
 void vertex() {
 	if (UV.y > 0.0) {
@@ -22,7 +23,7 @@ void vertex() {
 	}
 }
 void fragment() {
-	ALBEDO = heat;
+	ALBEDO = heat * (1.0 - slim * smoothstep(0.72, 0.90, abs(dot(NORMAL, VIEW))));
 	ALPHA = 0.74 * (1.0-smoothstep(0.091,0.148,age));
 }
 """
@@ -32,6 +33,7 @@ var jet: MeshInstance3D
 var iris: MeshInstance3D
 var hot := ShaderMaterial.new()
 var pilot := StandardMaterial3D.new()
+var _lamp_gain := 1.0
 static var _bead: SphereMesh
 static var _plumes: Mesh
 static var _shader: Shader
@@ -80,13 +82,30 @@ func tint(color: Color, size := 1.0) -> void:
 	lamp.light_color = color
 	lamp.shadow_enabled = false
 	if jet:
-		pilot.emission = color
 		var light := Vector3(color.r, color.g, color.b)
-		hot.set_shader_parameter("core", Vector3.ONE * 2.1 + light * 8.6)
 		hot.set_shader_parameter("spark", light * 6.4)
-		hot.set_shader_parameter("fringe", light * 3.2)
 		jet.scale = Vector3.ONE * size
-		iris.scale = jet.scale
+		if iris:   # see bare()
+			hot.set_shader_parameter("core", Vector3.ONE * 2.1 + light * 8.6)
+			hot.set_shader_parameter("fringe", light * 3.2)
+			pilot.emission = color
+			iris.scale = jet.scale
+
+
+## For a gun that glows by itself and that the player looks along: no bead behind
+## the jet, a jet that keeps its colour and isn't a ball when seen from behind,
+## and a lamp that doesn't bleach the lip of the bore.
+func bare(color: Color) -> void:
+	_lamp_gain = 0.35
+	lamp.light_specular = 0.2
+	if not jet:
+		return
+	iris.queue_free()
+	iris = null
+	var light := Vector3(color.r, color.g, color.b)
+	hot.set_shader_parameter("slim", 1.0)
+	hot.set_shader_parameter("core", light * light * 1.3)
+	hot.set_shader_parameter("fringe", light * light * 0.6)
 
 
 static func _build() -> Mesh:
@@ -127,11 +146,12 @@ func expose(pressure: float, age: float) -> void:
 		return
 	visible = pressure > 0.02 or firing
 	var blast := exp(-48.0 * age) if firing else 0.0
-	lamp.light_energy = 0.18 * pressure + 3.2 * blast
+	lamp.light_energy = (0.18 * pressure + 3.2 * blast) * _lamp_gain
 	if not visible or not jet:
 		return
-	pilot.emission_energy_multiplier = 6.0 * maxf(pressure, blast)
-	iris.visible = pilot.emission_energy_multiplier > 0.12
+	if iris:
+		pilot.emission_energy_multiplier = 6.0 * maxf(pressure, blast)
+		iris.visible = pilot.emission_energy_multiplier > 0.12
 	jet.visible = firing
 	if firing:
 		hot.set_shader_parameter("age", age)

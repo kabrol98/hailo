@@ -185,8 +185,13 @@ CC0 (public domain):
 
 The four wave enemies carry weapons that detach when they die. The dropped
 Spitter, Repeater, Spore Launcher and Lance use the same geometry on the
-ground, in the player's hands and in the weapon icons. The optional robot
-models remain available as a fallback if a creature scene is missing.
+ground, in the player's hands and in the weapon icons (`assets/ordnance/`,
+made as described in `docs/art/ordnance/README.md`). The gun on the creature
+itself is part of its own model: the same length and colours, less detail and
+no grip. As it falls it comes down to the size the player holds it at (a Spore
+Launcher to half), then rolls onto a flank. If a file in `assets/ordnance/` is missing, the creature's gun is what
+drops. The optional robot models remain available as a fallback if a creature
+scene is missing.
 
 Station decks and landing pads use a custom panel surface. Jungle grass
 and city lawns have a layer of windblown blades near the camera. The grass
@@ -688,10 +693,12 @@ scripts/model_kit.gd   loads the optional robot / gun / pickup models
 scripts/enemy_factory.gd  creates wave and campaign enemies with their configured models
 scripts/thorn/       shared skins, gait and aiming, attacks, boss attachments and pose correction
 scripts/thorn/shot.gd  the look of all they throw: bolts, spores, acid and its pools, Rime's ice, splashes, lit organs of their guns
+scripts/thorn/ordnance.gd  the Spitter, Repeater, Spore Launcher and Lance once they leave the Thorn: mesh, charge, heat, recoil
 assets/thorn/        five regular and five apex scenes with skins, animations and detachable parts
 scripts/shearjaw/    Stalker animation, terrain contacts, muzzle effects and weapon release
 assets/shearjaw/     self-contained Godot scene, including the Stalker's audio
 assets/growths/      hive pods, hearts, alarm spores, nest eggs and other Thorn growths (how they were made: docs/art/growths/README.md)
+assets/ordnance/     the Thorn's guns in the hand and on the ground (how they were made: docs/art/ordnance/README.md)
 assets/vk9/          the first-person VK-9 and gloves (how they were made: docs/art/vk9/README.md)
 scripts/showcase.gd  scripted camera paths for recording videos
 assets/manifest.json third-party asset packs (fetched, not committed)
@@ -800,6 +807,7 @@ tests/audiotest.gd   audio assets, mixer controls and encounter transitions (--t
 tests/awaretest.gd   enemy awareness, squads, idle scans that ignore scenery, holdout, hive (godot --headless --fixed-fps 60 -- --test=awaretest --zone=<id> --at=landing)
 tests/objtest.gd     every objective type: start, complete, reset on death; outposts, fast travel, clock
 tests/growthtest.gd  Thorn growths: a shot at one hits its collider, no loose ends above ground, footing on a slope, triangle budget, cache states, collapse, random draws (godot --headless --fixed-fps 60 -- --test=growthtest; --level=arctic and --zone=jungle check the draws of their own growths)
+tests/ordnancetest.gd  the Thorn's dropped guns: grip, support and sight line, bore at the muzzle, how they come to lie, budgets, material states, random draws, and what replaces a missing file (godot --headless --fixed-fps 60 -- --test=ordnancetest)
 tests/blighttest.gd  the blight's look: veins where they always ran, on the ground and the paving, kerbs and crossings, thickness, triangle budget, the Hulk's ichor unchanged, fading, spores, random draws (godot --headless --fixed-fps 60 -- --test=blighttest --zone=<id>)
 tests/savetest.gd    campaign save round trip, the v1 fixture (tests/fixtures/), backup fallback
 tests/progtest.gd    catalogue, buying, upgrades on and off, mods, gadgets, every Phase 3 item, rewards, salvage case, economy save

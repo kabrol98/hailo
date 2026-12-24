@@ -161,7 +161,7 @@ func _run() -> void:
 		var barrel := held.get_child(0) as MeshInstance3D
 		var origin: Vector3 = p.viewmodel.muzzle(p.current).position
 		_check("carried Spitter matches the pickup and fires from its bore", barrel
-			and barrel.mesh == Weapons.spitter_mesh and (barrel.transform * Vector3(0.33, 0, 0)).is_equal_approx(origin))
+			and barrel.mesh == Weapons.released("spitter") and (barrel.transform * Vector3(0.33, 0, 0)).is_equal_approx(origin))
 	await _secs(0.6)
 	var b0: float = w.battery
 	await _click()
@@ -173,7 +173,7 @@ func _run() -> void:
 	await _secs(0.9)
 	if Weapons.spitter_mesh:
 		_check("held Spitter charge lights the cell and muzzle",
-			p.viewmodel.spitter_cell.emission_energy_multiplier >= 8.0 and p.viewmodel.spitter_jet.visible)
+			p.viewmodel.cell_energy("spitter") >= 8.0 and p.viewmodel._emitters.spitter.jet.visible)
 	_mouse(false)
 	await _frames(3)
 	_check("held Spitter fires a charged shot", b1 - w.battery >= w.charge_drain * 0.9, "%.3f -> %.3f" % [b1, w.battery])
@@ -187,7 +187,7 @@ func _run() -> void:
 			break
 	_check("Spitter overheats under sustained fire", w.overheated > 0.0, "heat %.2f" % w.heat)
 	if Weapons.spitter_mesh:
-		_check("overheated Spitter stops glowing", p.viewmodel.spitter_cell.emission_energy_multiplier < 0.2)
+		_check("overheated Spitter stops glowing", p.viewmodel.cell_energy("spitter") < 0.2)
 	# ---- expiry: untouched ground weapons vanish 5 waves later, rack restocks
 	var carbine_drop: Array = _ground("carbine")
 	var w0 := WeaponPickup.current_wave

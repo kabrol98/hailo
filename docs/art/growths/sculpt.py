@@ -1313,9 +1313,9 @@ def flatten(me, pos, tri, label):
         if area[m][ratio < 0.3 * abs(mean)].sum() < 0.01 * area[m].sum():
             continue
         z = cr[m].sum(0)
-        z /= np.linalg.norm(z)
+        z /= np.linalg.norm(z) + 1e-12
         x = np.cross((0.0, 1.0, 0.0) if abs(z[1]) < 0.9 else (1.0, 0.0, 0.0), z)
-        x /= np.linalg.norm(x)
+        x /= np.linalg.norm(x) + 1e-12
         y = np.cross(z, x)
         p = pos[tri[m]]
         uv[m] = np.stack([p @ x, p @ y], -1)

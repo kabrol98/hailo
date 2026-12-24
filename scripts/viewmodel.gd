@@ -6,6 +6,7 @@ extends Node3D
 
 const Weapons = preload("res://scripts/weapons.gd")
 const Discharge = preload("res://scripts/shearjaw/discharge.gd")
+const Ordnance = preload("res://scripts/thorn/ordnance.gd")
 const Vk9 = preload("res://scripts/firstperson/vk9.gd")
 
 const HIP_POS := Vector3(0.21, -0.2, -0.36)
@@ -14,8 +15,8 @@ const AIM_POS := Vector3(0.0, -0.105, -0.28)
 var weapon_models: Array = []
 var muzzles: Array = []
 var heat_mat: StandardMaterial3D
-var spitter_cell: StandardMaterial3D
-var spitter_jet: Discharge
+## Weapon id -> {"gun", "cell", "jet"} of the Thorn's guns. cell: the glowing
+## material of a gun that is still the mesh its Thorn carried, else null.
 var _emitters := {}
 var _fired := ""
 var _shot_age := 1.0
@@ -80,20 +81,21 @@ func _viewmodel_for(id: String) -> Dictionary:
 		# heat cells along the barrel: blue when cool, orange near overheat
 		for s in [-1.0, 1.0]:
 			_vm(n, _bm(Vector3(0.004, 0.012, 0.16)), heat_mat, Vector3(0.024 * s, -0.035, -0.2))
-	elif (id == "spitter" and Weapons.spitter_mesh) or Weapons.thorn_meshes.has(id):
+	elif Weapons.released(id):
 		var barrel := n.get_child(0) as MeshInstance3D
-		var cell := barrel.get_surface_override_material(1) as StandardMaterial3D
+		var cell: StandardMaterial3D = null
+		if barrel.mesh != Ordnance.mesh(id):
+			cell = barrel.get_surface_override_material(1)
 		var jet := Discharge.new()
 		mz.add_child(jet)
-		_emitters[id] = {"cell": cell, "jet": jet}
-		if id == "spitter":
-			spitter_cell = cell
-			spitter_jet = jet
+		_emitters[id] = {"gun": barrel, "cell": cell, "jet": jet}
 	n.visible = false
 	add_child(n)
 	if _emitters.has(id):
 		var jet: Discharge = _emitters[id].jet
 		jet.lamp.shadow_enabled = false
+		if not _emitters[id].cell:
+			jet.bare(Weapons.DEFS[id].flash)
 		if id != "spitter":
 			jet.tint(Weapons.DEFS[id].flash, 0.72)
 	_vm_nodes[id] = {"node": n, "muzzle": mz}
@@ -191,9 +193,21 @@ func _thorn(w: Dictionary, delta: float) -> void:
 		pressure = 0.62 * w.heat
 	var cell: StandardMaterial3D = _emitters[w.id].cell
 	var jet: Discharge = _emitters[w.id].jet
-	cell.emission_energy_multiplier = 1.6 + pressure * 7.5 if can_fire else 0.12
-	jet.expose(pressure, _shot_age if _fired == w.id else 1.0)
+	var energy := 1.6 + pressure * 7.5 if can_fire else 0.12
+	var age := _shot_age if _fired == w.id else 1.0
+	if cell:
+		cell.emission_energy_multiplier = energy
+	else:
+		Ordnance.work(_emitters[w.id].gun, w.id, energy, w.heat if w.has("heat") else 0.0, age)
+	jet.expose(pressure, age)
 	_shot_age += delta
+
+
+## What the cell of a carried Thorn gun holds: 0.12 when it can't fire, 1.6 at
+## rest, 9.1 about to go off.
+func cell_energy(id: String) -> float:
+	var e: Dictionary = _emitters[id]
+	return e.cell.emission_energy_multiplier if e.cell else e.gun.get_instance_shader_parameter("energy")
 
 
 ## Moves the weapon toward where the player's state puts it: hip or sights,
