@@ -13,6 +13,8 @@ const Difficulty = preload("res://scripts/difficulty.gd")
 const WavesScript = preload("res://scripts/waves.gd")
 const ModelKit = preload("res://scripts/model_kit.gd")
 const Vk9 = preload("res://scripts/firstperson/vk9.gd")
+const Held = preload("res://scripts/firstperson/held.gd")
+const Grasps = preload("res://scripts/firstperson/grasps.gd")
 
 var main: Node
 var p: Node
@@ -106,6 +108,7 @@ func _run() -> void:
 	_check("starts with carbine + sidearm", _ids() == ["carbine", "sidearm"], str(_ids()))
 	_reload_sound()
 	await _vk9()
+	await _hands()
 	var racks := get_tree().get_nodes_in_group("weapon_rack")
 	_check("armory rack has 5 weapons", racks.size() == 5 and racks.all(func(r): return r.is_in_group("weapon_pickup")), str(racks.size()))
 	# ---- take the shotgun from the rack (E), carbine drops
@@ -161,7 +164,7 @@ func _run() -> void:
 		var barrel := held.get_child(0) as MeshInstance3D
 		var origin: Vector3 = p.viewmodel.muzzle(p.current).position
 		_check("carried Spitter matches the pickup and fires from its bore", barrel
-			and barrel.mesh == Weapons.spitter_mesh and (barrel.transform * Vector3(0.33, 0, 0)).is_equal_approx(origin))
+			and barrel.mesh == Weapons.released("spitter") and (barrel.transform * Vector3(0.33, 0, 0)).is_equal_approx(origin))
 	await _secs(0.6)
 	var b0: float = w.battery
 	await _click()
@@ -173,7 +176,7 @@ func _run() -> void:
 	await _secs(0.9)
 	if Weapons.spitter_mesh:
 		_check("held Spitter charge lights the cell and muzzle",
-			p.viewmodel.spitter_cell.emission_energy_multiplier >= 8.0 and p.viewmodel.spitter_jet.visible)
+			p.viewmodel.cell_energy("spitter") >= 8.0 and p.viewmodel._emitters.spitter.jet.visible)
 	_mouse(false)
 	await _frames(3)
 	_check("held Spitter fires a charged shot", b1 - w.battery >= w.charge_drain * 0.9, "%.3f -> %.3f" % [b1, w.battery])
@@ -187,7 +190,7 @@ func _run() -> void:
 			break
 	_check("Spitter overheats under sustained fire", w.overheated > 0.0, "heat %.2f" % w.heat)
 	if Weapons.spitter_mesh:
-		_check("overheated Spitter stops glowing", p.viewmodel.spitter_cell.emission_energy_multiplier < 0.2)
+		_check("overheated Spitter stops glowing", p.viewmodel.cell_energy("spitter") < 0.2)
 	# ---- expiry: untouched ground weapons vanish 5 waves later, rack restocks
 	var carbine_drop: Array = _ground("carbine")
 	var w0 := WeaponPickup.current_wave
@@ -285,6 +288,119 @@ func _run() -> void:
 	wv.free()
 	Difficulty.level = "normal"
 	_finish()
+
+
+# ---- the gloves on the Thorn's guns (scripts/firstperson/held.gd)
+
+func _hand(side: String) -> Transform3D:
+	var arms: Skeleton3D = p.viewmodel.hands.arms
+	return arms.get_bone_global_pose(arms.find_bone("hand_" + side))
+
+
+## How far the hands are off the gun, worst of the two.
+func _off_gun(one: bool) -> float:
+	var gun: Transform3D = p.viewmodel.hands.gun.transform
+	var off := _apart(_hand("r"), gun * Grasps.grip_hold)
+	return off if one else maxf(off, _apart(_hand("l"), gun * p.viewmodel.hands.keel))
+
+
+## The highest any knuckle or fingertip stands over the line of sight, in
+## metres at its own depth. Below it is negative.
+func _over_sight() -> float:
+	var arms: Skeleton3D = p.viewmodel.hands.arms
+	var top := -9.0
+	for i in arms.get_bone_count():
+		if not arms.get_bone_name(i).begins_with("fore"):
+			var tip: Vector3 = p.viewmodel.transform * arms.get_bone_global_pose(i) * Vector3(0, 0.03, 0)
+			if tip.z < -0.03:
+				top = maxf(top, tip.y)
+	return top
+
+
+func _hands() -> void:
+	var vm: Node3D = p.viewmodel
+	var was: Dictionary = p.weapons[p.current]
+	var animated := Vk9.wanted() and Vk9.available()
+	_check("no hands on a human gun", vm.hands == null or not vm.hands.visible)
+	for id: String in Held.FEEL:
+		var one: bool = Held.FEEL[id].one
+		var plain := Weapons.model(id)
+		main.world.add_child(plain)   # it lets go of its material on leaving the tree
+		var bore: Vector3 = plain.get_meta("muzzle")
+		plain.free()
+		var w := Weapons.new_state(id)
+		p.weapons[p.current] = w
+		p.combat.refresh_viewmodels()
+		await _frames(50)
+		_check("%s: shots leave from the model's bore" % id, vm.muzzle(p.current).position.is_equal_approx(bore))
+		if not animated:
+			_check("%s: no gloves with procedural models" % id, vm.hands == null)
+			continue
+		_check("%s is held, %s" % [id, "in one hand" if one else "in both"], vm.hands.visible and vm.hands.gun.name == id and _off_gun(one) < 0.0005
+			and (not one or _hand("l").origin.y < -0.7), "%.2f mm off" % (_off_gun(one) * 1000.0))
+		_check("%s: at rest the gun's own bore is where shots leave from" % id, (vm.hands.gun.transform * bore).distance_to(bore) < 0.012,
+			"%.1f mm" % ((vm.hands.gun.transform * bore).distance_to(bore) * 1000.0))
+		# ---- the worst of everything, one state after another. The hands stay
+		# on, the shot's start stays put and the random stream is not touched.
+		var rest: Transform3D = vm.hands.gun.transform
+		var slip := 0.0
+		var moved := 0.0
+		var high := -9.0
+		seed(77)
+		for i in 240:
+			if i % 40 == 5:
+				vm.fire_thorn(id)
+			if i < 90 and w.has("charge_time"):
+				w.charge = w.charge_time * i / 90.0
+			elif i == 90:
+				w.charge = 0.0
+			p.aiming = i >= 60 and i < 180
+			vm.animate(p, 1.0 / 60.0)
+			slip = maxf(slip, _off_gun(one))
+			moved = maxf(moved, vm.hands.gun.transform.origin.distance_to(rest.origin))
+			if i > 90 and i < 180:
+				high = maxf(high, _over_sight())
+		var next := randi()
+		seed(77)
+		_check("%s: moving it takes no random number" % id, next == randi())
+		_check("%s: hands stay on through fire and charge, and the shot's start stays put" % id, slip < 0.0005 and moved > 0.008
+			and vm.muzzle(p.current).position.is_equal_approx(bore), "gun moved %.0f mm" % (moved * 1000.0))
+		_check("%s: no hand rises into the sights" % id, high < -0.05, "%.0f mm under them" % (-high * 1000.0))
+		# ---- a shot can end a run on any tick and follows a melee by 0.45 s.
+		# The bore has to be back where it starts by then.
+		for after: String in ["a run", "a melee"]:
+			var off := 0.0
+			for i in 90:
+				vm.animate(p, 1.0 / 60.0)
+			for i in 60:
+				p.sprinting = after == "a run"
+				p.combat.melee_cd = 0.8 - i / 60.0 if after == "a melee" else 0.0
+				vm.animate(p, 1.0 / 60.0)
+				if after == "a run" and i > 20 or p.combat.melee_cd > 0.0 and p.combat.melee_cd < 0.35:
+					off = maxf(off, (vm.hands.gun.transform * bore).distance_to(bore))
+			p.sprinting = false
+			p.combat.melee_cd = 0.0
+			if after == "a run":
+				# the whole viewmodel starts back in the tick the shot leaves
+				var start: Vector3 = vm.transform * bore
+				vm.fire_thorn(id)
+				vm.animate(p, 1.0 / 60.0)
+				var end: Vector3 = vm.transform * vm.hands.gun.transform * bore
+				off = maxf(off, Vector2(end.x - start.x, end.y - start.y).length())
+			_check("%s: right after %s, shots still leave from its bore" % [id, after], off < 0.025, "%.0f mm" % (off * 1000.0))
+		if w.has("heat_per_shot"):
+			w.overheated = w.overheat_time
+			w.heat = 1.0
+			await _frames(40)
+			if not one:
+				var gap: float = _hand("l").origin.distance_to((vm.hands.gun.transform * vm.hands.keel).origin)
+				_check("%s: too hot, the support hand lets go" % id, gap > 0.04, "%.0f mm" % (gap * 1000.0))
+			await _frames(110)
+			_check("%s: cooled, it is held again" % id, w.overheated <= 0.0 and _off_gun(one) < 0.0005)
+	p.weapons[p.current] = was
+	p.combat.refresh_viewmodels()
+	await _frames(20)
+	_check("the hands put the Thorn gun away", vm.hands == null or not vm.hands.visible)
 
 
 # ---- the VK-9 in hand (scripts/firstperson/vk9.gd): its poses follow the

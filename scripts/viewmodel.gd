@@ -6,7 +6,10 @@ extends Node3D
 
 const Weapons = preload("res://scripts/weapons.gd")
 const Discharge = preload("res://scripts/shearjaw/discharge.gd")
+const Ordnance = preload("res://scripts/thorn/ordnance.gd")
 const Vk9 = preload("res://scripts/firstperson/vk9.gd")
+const Arms = preload("res://scripts/thorn/arms.gd")
+const Held = preload("res://scripts/firstperson/held.gd")
 
 const HIP_POS := Vector3(0.21, -0.2, -0.36)
 const AIM_POS := Vector3(0.0, -0.105, -0.28)
@@ -14,9 +17,10 @@ const AIM_POS := Vector3(0.0, -0.105, -0.28)
 var weapon_models: Array = []
 var muzzles: Array = []
 var heat_mat: StandardMaterial3D
-var spitter_cell: StandardMaterial3D
-var spitter_jet: Discharge
+## Weapon id -> {"gun", "cell", "jet"} of the Thorn's guns. cell: the glowing
+## material of a gun that is still the mesh its Thorn carried, else null.
 var _emitters := {}
+var _arms: Arms                # the boss gun in the hand, or null
 var _fired := ""
 var _shot_age := 1.0
 var flash_mesh: MeshInstance3D
@@ -30,6 +34,9 @@ var _vm_nodes := {}            # weapon id -> {"node", "muzzle"} viewmodels, bui
 ## The VK-9 with its gloves (firstperson/vk9.gd), or null when the carbine is
 ## the kit or procedural gun.
 var vk9: Vk9
+## The gloves on whichever Thorn gun is in hand (firstperson/held.gd), or null
+## until the first one, and with procedural models.
+var hands: Held
 
 
 func _init() -> void:
@@ -43,6 +50,8 @@ func _init() -> void:
 func _ready() -> void:
 	# after main.gd has applied the settings: the antialiasing picks the shaders
 	Vk9.warm_up.call_deferred(self)
+	if Weapons.animated():
+		Arms.warm_up.call_deferred(self)
 
 
 func _vm(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, rot := Vector3.ZERO) -> MeshInstance3D:
@@ -80,23 +89,39 @@ func _viewmodel_for(id: String) -> Dictionary:
 		# heat cells along the barrel: blue when cool, orange near overheat
 		for s in [-1.0, 1.0]:
 			_vm(n, _bm(Vector3(0.004, 0.012, 0.16)), heat_mat, Vector3(0.024 * s, -0.035, -0.2))
-	elif (id == "spitter" and Weapons.spitter_mesh) or Weapons.thorn_meshes.has(id):
+	elif Weapons.released(id):
 		var barrel := n.get_child(0) as MeshInstance3D
-		var cell := barrel.get_surface_override_material(1) as StandardMaterial3D
+		var cell: StandardMaterial3D = null
+		if barrel.mesh != Ordnance.mesh(id):
+			cell = barrel.get_surface_override_material(1)
 		var jet := Discharge.new()
 		mz.add_child(jet)
-		_emitters[id] = {"cell": cell, "jet": jet}
-		if id == "spitter":
-			spitter_cell = cell
-			spitter_jet = jet
+		_emitters[id] = {"gun": barrel, "cell": cell, "jet": jet}
+	elif n is Arms:
+		n.arm(mz)
 	n.visible = false
 	add_child(n)
+	if n is Arms:
+		n.jet.lamp.shadow_enabled = false
+		n.tint_jet(Weapons.DEFS[id].flash)
 	if _emitters.has(id):
 		var jet: Discharge = _emitters[id].jet
 		jet.lamp.shadow_enabled = false
+		if not _emitters[id].cell:
+			jet.bare(Weapons.DEFS[id].flash)
 		if id != "spitter":
 			jet.tint(Weapons.DEFS[id].flash, 0.72)
-	_vm_nodes[id] = {"node": n, "muzzle": mz}
+	var bore := mz
+	if Held.wanted(id):
+		# Held moves the gun. The jet goes with it, but shots keep leaving from
+		# where the gun rests, or its recoil would shift their aim.
+		if hands == null:
+			hands = Held.new()
+			add_child(hands)
+		bore = Node3D.new()
+		bore.position = mz.position
+		add_child(bore)
+	_vm_nodes[id] = {"node": n, "muzzle": bore}
 	return _vm_nodes[id]
 
 
@@ -113,6 +138,7 @@ func refresh(weapons: Array, current: int) -> void:
 		muzzles.append(vm.muzzle)
 	(weapon_models[current] as Node3D).visible = true
 	_attach_flash(current)
+	_hold(current)
 
 
 ## Shows the model in slot `i` and moves the muzzle flash to it.
@@ -120,6 +146,13 @@ func show_slot(i: int) -> void:
 	for j in weapon_models.size():
 		(weapon_models[j] as Node3D).visible = j == i
 	_attach_flash(i)
+	_hold(i)
+
+
+func _hold(slot: int) -> void:
+	if hands:
+		var n: Node3D = weapon_models[slot]
+		hands.hold(n.name, n if Held.wanted(n.name) else null)
 
 
 func muzzle(slot: int) -> Node3D:
@@ -178,6 +211,10 @@ func set_heat(heat: float) -> void:
 func fire_thorn(id: String) -> void:
 	_fired = id
 	_shot_age = 0.0
+	if _vm_nodes[id].node is Arms:
+		_vm_nodes[id].node.fired()
+	if hands and hands.visible:
+		hands.shot()
 
 
 ## Use the same cell and pressure jet as the shoulder mount. This material
@@ -191,14 +228,32 @@ func _thorn(w: Dictionary, delta: float) -> void:
 		pressure = 0.62 * w.heat
 	var cell: StandardMaterial3D = _emitters[w.id].cell
 	var jet: Discharge = _emitters[w.id].jet
-	cell.emission_energy_multiplier = 1.6 + pressure * 7.5 if can_fire else 0.12
-	jet.expose(pressure, _shot_age if _fired == w.id else 1.0)
+	var energy := 1.6 + pressure * 7.5 if can_fire else 0.12
+	var age := _shot_age if _fired == w.id else 1.0
+	if cell:
+		cell.emission_energy_multiplier = energy
+	else:
+		Ordnance.work(_emitters[w.id].gun, w.id, energy, w.heat if w.has("heat") else 0.0, age)
+	jet.expose(pressure, age)
 	_shot_age += delta
+
+
+## What the cell of a carried Thorn gun holds: 0.12 when it can't fire, 1.6 at
+## rest, 9.1 about to go off.
+func cell_energy(id: String) -> float:
+	var e: Dictionary = _emitters[id]
+	return e.cell.emission_energy_multiplier if e.cell else e.gun.get_instance_shader_parameter("energy")
 
 
 ## Moves the weapon toward where the player's state puts it: hip or sights,
 ## walk bob, sprint tilt, reload dip, weapon switch, melee swing, kick, sway.
 func animate(p: CharacterBody3D, delta: float) -> void:
+	var held := weapon_models[p.current] as Arms
+	if held != _arms and _arms:
+		_arms.rest()
+	_arms = held
+	if held:
+		held.operate(p.weapons[p.current], delta)
 	if _emitters.has(p.weapons[p.current].id):
 		_thorn(p.weapons[p.current], delta)
 	else:
@@ -234,3 +289,5 @@ func animate(p: CharacterBody3D, delta: float) -> void:
 	rotation = rotation.lerp(rot, 12.0 * delta)
 	if operated:
 		vk9.animate(p, p.weapons[p.current], delta)
+	elif hands and hands.visible:
+		hands.animate(p, p.weapons[p.current], sway, bob_t, delta)

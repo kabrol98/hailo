@@ -353,7 +353,7 @@ func _drop_weapon() -> void:
 		return
 	var barrel := gun_muzzle.global_transform
 	spent = Ejection.new()
-	spent.mesh = asset.get_meta("weapon")
+	spent.mesh = Weapons.released(weapon_id)
 	spent.impact.connect(_clatter)
 	_foley("latch", barrel.origin, -7.0, MASS_PITCH[type])
 	var pickup := _release_weapon(spent)

@@ -12,6 +12,7 @@ the baked maps. `scripts/firstperson/vk9.gd` poses it. The rack, dropped weapons
 | `gun.py` | Receiver, magazine, handle, sights and markings (Blender) |
 | `bake.py` | Reduces the glove, unwraps, skins and bakes the maps (Blender, Cycles on the processor) |
 | `package.gd` | Compresses the maps and writes the scene, then reopens it and checks it |
+| `unpack.gd`, `holds.py` | The same gloves on the Thorn's guns: grasps for `scripts/firstperson/held.gd`, written to `grasps.gd` |
 | `look.gd`, `look.py`, `contact.py` | Record the real viewmodel headless, draw it without a graphics card, and measure how far the gloves sink into anything |
 | `sound.py` | The magazine-seat, bolt and grip sounds |
 
@@ -39,5 +40,27 @@ cd docs/art/vk9
 uv run --with numpy --with numba --with pillow python contact.py
 uv run --with numpy --with numba --with pillow python look.py partial /tmp/partial.png --every=6
 ```
+
+## The Thorn's guns
+
+`scripts/firstperson/held.gd` puts these gloves on all six. Every one is built round the same two places to hold it, in the gun's own space
+(-Z forward, metres):
+
+- a post for the right hand, its axis from (0, -0.045, 0) to (0, -0.135, 0.028), 34 x 48 mm in section, with a spur for the first finger
+  at (0, -0.055, -0.045)
+- a keel for the left (all but the Spitter): a rounded underside through (0, -0.058, -0.25), 55 mm wide and 90 mm long, with 90 mm clear below
+
+The right hand's grasp is solved on that post. The left hand's is solved on each gun's own mesh, because the bodies over the keel differ. After
+changing a gun's shape, solve again. This needs no full rebuild:
+
+```bash
+$GODOT --headless --script docs/art/vk9/unpack.gd
+uv run --with numpy --with scipy python docs/art/vk9/holds.py      # --dry only measures
+```
+
+It prints how far each glove sinks into each gun, and how much the web of the right thumb stretches. 1 to 4 mm is right for the first; the
+second should stay below the VK-9's. Above it the web folds to a point and shows its inside to the player. A gun that isn't in `grasps.gd` gets the grasp solved on the plain keel.
+
+## Contacts
 
 Magazine and grip contacts should read about 2 mm: the solver lets the glove's padding give that much.

@@ -19,6 +19,15 @@ static func world(node: Node) -> Node3D:
 ## pools for a few frames.
 static func warm_up(parent: Node) -> void:
 	Blast.of(world(parent))
+	var mi := MeshInstance3D.new()
+	mi.mesh = _strip()
+	mi.material_override = _beam
+	mi.set_instance_shader_parameter("gone", 1.0)
+	mi.custom_aabb = AABB(Vector3.ONE * -2000.0, Vector3.ONE * 4000.0)
+	world(parent).add_child(mi)
+	var tw := mi.create_tween()
+	tw.tween_interval(0.25)
+	tw.tween_callback(mi.queue_free)
 
 
 static func glow_mat(color: Color, energy := 3.0, additive := false) -> StandardMaterial3D:
@@ -44,23 +53,59 @@ static func safe_look_at(n: Node3D, target: Vector3) -> void:
 	n.look_at(target, up)
 
 
+static var _beam: ShaderMaterial
+static var _beam_mesh: ArrayMesh
+
+
+## One strip for every tracer and beam. Pre-drawn by warm_up().
+static func _strip() -> ArrayMesh:
+	if _beam_mesh == null:
+		_beam = ShaderMaterial.new()
+		_beam.shader = preload("res://scripts/blast/beam.gdshader")
+		var rows := 9   # enough for the taper at the gun, which is short
+		var at := PackedVector3Array()
+		var uv := PackedVector2Array()
+		var tri := PackedInt32Array()
+		for i in rows:
+			var v := pow(float(i) / (rows - 1), 3.0)
+			for u in [0.0, 1.0]:
+				at.append(Vector3(u - 0.5, 0.0, v))
+				uv.append(Vector2(u, v))
+			if i > 0:
+				var n := i * 2
+				tri.append_array([n - 2, n - 1, n, n - 1, n + 1, n])
+		var parts := []
+		parts.resize(Mesh.ARRAY_MAX)
+		parts[Mesh.ARRAY_VERTEX] = at
+		parts[Mesh.ARRAY_TEX_UV] = uv
+		parts[Mesh.ARRAY_INDEX] = tri
+		_beam_mesh = ArrayMesh.new()
+		_beam_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, parts)
+	return _beam_mesh
+
+
 static func tracer(node: Node, from: Vector3, to: Vector3, color := Color(1.0, 0.85, 0.5), width := 0.012) -> void:
-	if from.distance_to(to) > 3.0:
+	# a bullet's starts clear of the flash, a beam at the bore
+	if from.distance_to(to) > 3.0 and width < 0.05:
 		from = from.move_toward(to, 1.5)
 	var length := from.distance_to(to)
 	if length < 0.5:
 		return
 	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(width, width, length)
-	mi.mesh = bm
-	mi.material_override = glow_mat(color, 2.2)
+	mi.mesh = _strip()
+	mi.material_override = _beam
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# the strip is laid out in the shader: tell the culling how far it goes
+	mi.custom_aabb = AABB(Vector3(-0.5, -0.5, 0.0), Vector3(1.0, 1.0, length))
+	mi.set_instance_shader_parameter("tint", Vector3(color.r, color.g, color.b))
+	mi.set_instance_shader_parameter("wide", width)
+	mi.set_instance_shader_parameter("reach", length)
+	mi.set_instance_shader_parameter("gone", 0.0)
 	world(node).add_child(mi)
-	mi.global_position = (from + to) * 0.5
-	safe_look_at(mi, to)
+	mi.global_position = from
+	safe_look_at(mi, from * 2.0 - to)   # +Z along the shot
 	var tw := mi.create_tween()
-	tw.tween_property(mi, "transparency", 1.0, 0.08)
+	tw.tween_property(mi, "instance_shader_parameters/gone", 1.0, 0.08)
 	tw.tween_callback(mi.queue_free)
 
 

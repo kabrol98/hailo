@@ -20,6 +20,10 @@ func _ready() -> void:
 		if _animated.get(id) != active:
 			icons.erase(id)
 			_animated[id] = active
+	for id in Weapons.Arms.MUZZLE:
+		if _animated.get(id) != Weapons.animated():
+			icons.erase(id)
+			_animated[id] = Weapons.animated()
 	for id in Weapons.DEFS:
 		request(id)
 

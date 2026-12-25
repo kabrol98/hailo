@@ -44,6 +44,8 @@ func _build(appearance: Node3D = null) -> void:
 		_model.queue_free()
 	_model = appearance if appearance else Weapons.model(state.id)
 	add_child(_model)
+	if _model is Weapons.Arms:
+		_model.hold(state)
 	for mi in _model.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	if not _light:
@@ -59,7 +61,8 @@ func _build(appearance: Node3D = null) -> void:
 		# hang on the wall: barrel pointing sideways
 		_model.rotation = Vector3(0, PI / 2, 0)
 	else:
-		_model.rotation = Vector3(0, randf() * TAU, PI / 2)
+		# on its side. The boss guns lean on their grip, with what shines in them up
+		_model.rotation = Vector3(0, randf() * TAU, 1.0 if _model is Weapons.Arms else PI / 2)
 
 
 func _physics_process(delta: float) -> void:
@@ -86,6 +89,8 @@ func _physics_process(delta: float) -> void:
 ## Called when the player walks over it and takes some ammo.
 func touched() -> void:
 	last_touch = current_wave
+	if _model is Weapons.Arms:
+		_model.hold(state)
 
 
 ## Hands the weapon to the player. Rack slots empty until the next restock.

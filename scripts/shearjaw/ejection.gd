@@ -7,6 +7,9 @@ signal impact(point: Vector3, strength: float)
 const Pickup = preload("res://scripts/weapon_pickup.gd")
 const UP := Vector3.UP
 const GRAVITY := 14.0  # WeaponPickup's acceleration in metres per second squared.
+## Seconds in which a gun comes from the size its Thorn carried it at to the
+## size the player holds it at (the mesh's "held" meta).
+const SHRINK := 0.55
 var pickup: Pickup
 var spin: float
 var yaw_speed: float
@@ -16,6 +19,15 @@ var bounce_speed := 0.0
 var elapsed := 0.0
 var resting_basis := Basis.IDENTITY
 var resting_point := Vector3.ZERO
+var loose := 0.0  # seconds since the release
+# A gun with a grip falls over onto one of its flanks ("rests" in its mesh).
+var falling := false
+var fall_time := 0.0
+var fallen := 0.0
+var upright := Quaternion.IDENTITY
+var lying := Quaternion.IDENTITY
+var ground_point := Vector3.ZERO
+var ground_normal := UP
 
 
 func _ready() -> void:
@@ -41,16 +53,20 @@ func release(item: Pickup, barrel: Transform3D, side: Vector3) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	loose += delta
+	var size := lerpf(1.0, mesh.get_meta("held", 1.0), smoothstep(0.0, SHRINK, loose))
 	if not pickup._resting:
-		global_basis = Basis(UP, signf(spin) * yaw_speed * delta) * global_basis * Basis(Vector3.RIGHT, spin * delta)
+		global_basis = Basis(UP, signf(spin) * yaw_speed * delta) * global_basis.orthonormalized() * Basis(Vector3.RIGHT, spin * delta) * size
 		return
 	if bounces == 0:
-		_contact()
+		_contact(size)
 		bounce_speed = minf(1.12, absf(pickup.drop_velocity.y) * 0.18)
 		bounces = 1
 		impact.emit(resting_point, 1.0)
 	else:
 		elapsed += delta
+		if falling:
+			_fall(delta, size)
 	var height := elapsed * (bounce_speed - 0.5 * GRAVITY * elapsed)
 	if height < 0.0:
 		height = 0.0
@@ -59,32 +75,58 @@ func _physics_process(delta: float) -> void:
 			bounces = 2
 			elapsed = 0.0
 			bounce_speed *= 0.29
-		else:
+		elif fallen >= fall_time and loose >= SHRINK:
 			settled = true
 			set_physics_process(false)
 	# A brief rocking motion, limited by the available clearance at each end.
 	global_position = resting_point + UP * height
-	global_basis = resting_basis * Basis(Vector3.BACK, height * 1.95)
+	global_basis = resting_basis * Basis(Vector3.BACK, height * 1.95) * size
 
 
-func _contact() -> void:
+func _contact(size: float) -> void:
 	resting_point = pickup.global_position
-	resting_basis = global_basis
+	resting_basis = global_basis.orthonormalized()
 	var space := get_world_3d().direct_space_state
 	var query := PhysicsRayQueryParameters3D.create(resting_point + UP * 0.18, resting_point - UP * 0.29, 1)
 	var ground := space.intersect_ray(query)
 	if ground.is_empty() or ground.normal.y < 0.72:
 		return
-	var normal: Vector3 = ground.normal
+	ground_point = ground.position
+	ground_normal = ground.normal
+	if mesh.has_meta("rests"):
+		# Whichever flank is lower. It pivots on what touched first, so it
+		# never stands on its grip or lies with the grip in the air.
+		var flanks: PackedVector3Array = mesh.get_meta("rests")
+		var down := -ground_normal * resting_basis
+		var flank := flanks[0] if down.dot(flanks[0]) > down.dot(flanks[1]) else flanks[1]
+		upright = resting_basis.get_rotation_quaternion()
+		lying = Quaternion(resting_basis * flank, -ground_normal) * upright
+		fall_time = 0.12 + 0.17 * upright.angle_to(lying)
+		falling = true
+		_fall(0.0, size)
+		return
 	# Keep axial roll. Set the bore parallel to the slope and lower the
 	# actual hardware onto it. A fixed radius leaves the thin side floating.
 	var axis := resting_basis.x.normalized()
-	var tangent := axis.slide(normal).normalized()
+	var tangent := axis.slide(ground_normal).normalized()
 	resting_basis = Basis(Quaternion(axis, tangent)) * resting_basis
-	var down := -normal * resting_basis
+	_lower(size)
+
+
+## Slowly off its edge, then faster, and dead when the flank meets the ground.
+func _fall(delta: float, size: float) -> void:
+	fallen += delta
+	var t := minf(fallen / fall_time, 1.0)
+	resting_basis = Basis(upright.slerp(lying, t * t * (1.5 - 0.5 * t)))
+	_lower(size)
+
+
+## Puts the lowest point of the gun on the ground.
+func _lower(size: float) -> void:
+	var down := -ground_normal * resting_basis
 	var support := 0.0
 	var points: PackedVector3Array = mesh.get_meta("support_points") if mesh.has_meta("support_points") \
 		else mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]  # older standalone art builds
 	for point in points:
 		support = maxf(support, point.dot(down))
-	resting_point = ground.position + UP * ((support + 0.0015) / normal.y)
+	resting_point = ground_point + UP * ((support * size + 0.0015) / ground_normal.y)

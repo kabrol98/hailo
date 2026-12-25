@@ -55,7 +55,8 @@ func _run() -> void:
 		main.world.add_child(gun)
 		var prop := gun.get_child(0) as MeshInstance3D
 		main.world.remove_child(gun)
-		_check("detached Spitter releases its local material", prop and not prop.get_surface_override_material(1))
+		_check("detached Spitter releases its local material", prop and range(prop.mesh.get_surface_count()).all(
+			func(i: int) -> bool: return prop.get_surface_override_material(i) == null))
 		gun.free()
 		for small in [false, true]:
 			_check("same random sequence after spawning and dropping as %s" % ("offspring" if small else "a Stalker"),
@@ -105,7 +106,7 @@ func _run() -> void:
 		_check("one headshot, one Spitter, one free slot", a.headshot_kill and waves.kills == 1 and waves.alive_count == 17
 			and a.released and not a.gun.visible and a.spent.pickup.state.id == "spitter"
 			and a.spent.pickup.is_in_group("weapon_pickup") and a.spent.mesh.has_meta("support_points")
-			and a.spent.pickup._model == a.spent and a.spent.mesh == Weapons.spitter_mesh)
+			and a.spent.pickup._model == a.spent and a.spent.mesh == Weapons.released("spitter"))
 	elif not animated:
 		_check("procedural mode loads no hero scene", Shearjaw.game_asset == null and Weapons.spitter_mesh == null
 			and actors.front().model.is_empty())
