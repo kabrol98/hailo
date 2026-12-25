@@ -733,7 +733,8 @@ scripts/levels/jungle.gd  the Jungle Outpost level
 scripts/levels/desert.gd  the Desert Relay level
 scripts/levels/arctic.gd  the Frost Array level
 scripts/levels/ship.gd    the Thorn Hulk level (alien ship)
-scripts/levels/city.gd    the Meridian Block level
+scripts/levels/city.gd    Meridian Block layout and terrain
+scripts/levels/city/      shared materials and batching, buildings, precinct, streets, public space, construction and wreckage shared with campaign Meridian
 assets/levels/       level card images for the mission screen (rendered with --card)
 scripts/player.gd    movement, input and aim assist, shields/health, damage, score, pickups
 scripts/player_combat.gd  firing, ammo/heat, reload/switch, weapon pickups, grenades, melee
@@ -742,7 +743,8 @@ scripts/firstperson/ gloved hands: vk9.gd poses the VK-9's reload, swap and reco
                      human.gd operates the P-7, KR-4, LR-9 and Arc Caster.
                      held.gd holds and moves the six Thorn guns, grasps.gd (generated) says how
 scripts/player_bot.gd  the --autotest bot
-scripts/enemy.gd     the six regular Thorn enemy types and their AI
+scripts/enemy.gd     the six regular Thorn types, setup and physics update
+scripts/enemy/       shared body, awareness, movement, combat, damage, elites, howlers and sentries, and fallback visuals
 scripts/waves.gd     wave composition and spawning
 scripts/hud.gd       in-game HUD and radar
 scripts/projectile.gd, grenade.gd, barrel.gd, pickup.gd
