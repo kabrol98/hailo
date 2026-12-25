@@ -24,7 +24,7 @@ func _ready() -> void:
 	if _animated.get("carbine") != vk9:
 		icons.erase("carbine")
 		_animated.carbine = vk9
-	for id in Weapons.Arms.MUZZLE:
+	for id in ["sidearm", "breacher", "marksman", "arc_caster"] + Weapons.Arms.MUZZLE.keys():
 		if _animated.get(id) != Weapons.animated():
 			icons.erase(id)
 			_animated[id] = Weapons.animated()

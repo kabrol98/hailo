@@ -323,6 +323,8 @@ static func model(id: String) -> Node3D:
 		root = _human_proc(id)
 	else:
 		root = _alien(id)
+	if animated() and id in ["sidearm", "breacher", "marksman", "arc_caster"]:
+		_furniture(root, id)
 	root.name = id
 	return root
 
@@ -363,6 +365,43 @@ static func _carried(id: String, loose: Mesh) -> Node3D:
 	var reach: float = loose.get_meta("reach", 0.33)
 	root.set_meta("muzzle", barrel.position + Vector3.FORWARD * reach * size)
 	return root
+
+
+## Moving furniture belongs to the model, so an unheld gun has the same
+## outline as a loaded one. Only the viewmodel drives these nodes.
+static func _furniture(root: Node3D, id: String) -> void:
+	var action := Node3D.new()
+	action.name = "Action"
+	root.add_child(action)
+	var steel := _std(Color(0.22, 0.24, 0.25), 0.36, 0.76)
+	var rubber := _std(Color(0.068, 0.075, 0.082), 0.82)
+	match id:
+		"sidearm", "marksman":
+			var pistol := id == "sidearm"
+			action.position = Vector3(0, -0.086, -0.069) if pistol else Vector3(0, -0.102, -0.082)
+			var width := 0.029 if pistol else 0.043
+			var depth := 0.045 if pistol else 0.085
+			_part(action, "box", steel, Vector3.ZERO, Vector3(width, 0.104, depth))
+			_part(action, "box", rubber, Vector3.DOWN * 0.052, Vector3(width + 0.008, 0.012, depth + 0.007))
+			for s in [-1, 1]:
+				_part(action, "box", rubber, Vector3(width * s * 0.5, 0, 0), Vector3(0.002, 0.087, 0.005))
+			if not pistol:
+				var bolt := Node3D.new()
+				bolt.name = "Bolt"
+				root.add_child(bolt)
+				bolt.position = Vector3(0.019, -0.056, 0.08)
+				_part(bolt, "cyl", steel, Vector3(0.022, -0.009, 0), Vector3(0.012, 0.055, 0.012), Vector3(0, 0, 1.16))
+				_part(bolt, "sph", rubber, Vector3(0.048, -0.02, 0), Vector3.ONE * 0.029)
+		"breacher":
+			action.position = Vector3(0, -0.083, -0.306)
+			for i in 11:
+				_part(action, "cyl", rubber if i % 2 == 0 else steel, Vector3(0, 0, (i - 5) * 0.011),
+					Vector3(0.047, 0.011, 0.047), Vector3(PI / 2, 0, 0))
+		"arc_caster":
+			for i in 4:
+				var z := -0.061 * i
+				_part(action, "cyl", steel, Vector3(0, -0.036, z), Vector3(0.072, 0.048, 0.072), Vector3(PI / 2, 0, 0))
+				_part(action, "cyl", _glow(Color(0.1, 0.65, 1)), Vector3(0, -0.036, z - 0.026), Vector3(0.069, 0.005, 0.069), Vector3(PI / 2, 0, 0))
 
 
 ## Simple box-and-cylinder guns for when the asset packs aren't downloaded.
