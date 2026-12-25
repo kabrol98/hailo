@@ -17,6 +17,7 @@ extends CharacterBody3D
 signal died(enemy)
 
 const ThornAudio = preload("res://scripts/thorn_audio.gd")
+const Contact = preload("res://scripts/contact/contact.gd")
 const Effects = preload("res://scripts/effects.gd")
 const Sfx = preload("res://scripts/sfx.gd")
 const ProjectileScript = preload("res://scripts/projectile.gd")
@@ -1747,6 +1748,7 @@ func _fire_beam() -> void:
 		var c: Object = hit.collider
 		if c != null and c.has_method("take_damage"):
 			c.take_damage(38.0 * dmg_mult, "plasma", global_position, end)
+		end = Contact.impact(self, from, hit)
 		Effects.impact(self, end, hit.normal, Color(1, 0.3, 0.1))
 	Effects.tracer(self, from, end, Color(1.0, 0.35, 0.2), 0.08)
 	Effects.flash(self, from, Color(1, 0.3, 0.2), 4.0, 6.0, 0.2)

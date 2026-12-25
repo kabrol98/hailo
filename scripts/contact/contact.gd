@@ -120,8 +120,8 @@ func attach(arena: Node) -> void:
 	_attached = true
 	if mode != "off":
 		surfaces = arena.get("surfaces")
-		if arena.biome == "arctic":
-			surfaces = Surfaces.frozen(arena)
+		if surfaces == null:
+			surfaces = Surfaces.survey(arena)
 	if surfaces != null and mode != "sound":
 		spray = Spray.new()
 		main.world.add_child(spray)
@@ -237,6 +237,19 @@ func strike(from: Vector3, hit: Dictionary) -> Dictionary:
 	if surfaces == null or body == null or body.has_method("take_damage"):
 		return {}
 	return surfaces.struck(from, hit)
+
+
+## A single projectile or beam keeps its existing discharge and its random
+## draws. Add only the pooled material response at the visible point of impact.
+static func impact(node: Node, from: Vector3, hit: Dictionary) -> Vector3:
+	var contact := node.get_tree().get_first_node_in_group("contact")
+	if contact != null:
+		var what: Dictionary = contact.strike(from, hit)
+		if not what.is_empty():
+			contact.land(what)
+			contact.settle()
+			return what.at
+	return hit.position
 
 
 ## Shows one hit. `share` is below 1 for a shotgun pellet. Call settle() once
