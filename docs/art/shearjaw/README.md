@@ -1,8 +1,10 @@
 # Shearjaw
 
-Shearjaw is the showcase enemy for the Stalker in *Verdant Hold*. A pair of chipped jade shoulder plates frames the Spitter. A bright bore signals a shot. When the animal is about to jump, the muzzle goes dark, the hips sink and the hands draw back. At arm’s length the silhouette opens into six eyes, two tusks and a sweeping claw.
+Shearjaw is the showcase enemy for the Stalker in *Verdant Hold*. Overlapping jade blades on each shoulder frame the Spitter. A bright bore signals a shot. When the animal is about to jump, the muzzle goes dark, the hips sink and the hands draw back. At arm’s length the silhouette opens into six eyes, two tusks and a sweeping claw.
 
 Shearjaw is the default Stalker from wave 1 and in campaign squads and reinforcements. The game loads [the packed scene](../../../assets/shearjaw/Shearjaw.scn) with **Settings → World → Enemy & weapon models → Animated**. It works without the optional asset packs. Choose **Procedural** for the simpler body. The separate viewer and training fight keep their settings and saves under `build/shearjaw/`.
+
+See the [braking stance study](study/design.md) for the anatomy, motion targets and differences between the blockout and playable rig. The [engine note](study/engine.md) records the crowd comparison.
 
 ## Try it
 
@@ -105,11 +107,11 @@ The duel never adds authored root travel to the character controller. It times *
 
 ## Surface and scope
 
-The hero mesh has 161,340 triangles across three material surfaces. The first surface includes the body, plates, mouth, claws and hardware. The other two isolate the eyes and luminous details from the gun’s charge cell. A shared 4096 × 4096 atlas carries sRGB base color, tangent-space normals and packed occlusion, roughness and metallic channels in RGB order. The desktop Godot scene uses BPTC and mipmaps, about 64 MiB for the three shared maps. The main surface ranges from 156,480 to 4,820 triangles with automatic LODs.
+The hero mesh has 163,036 triangles across three material surfaces. The first surface includes the body, plates, mouth, claws and hardware. The other two isolate the eyes and luminous details from the gun’s charge cell. A shared 4096 × 4096 atlas carries sRGB base color, tangent-space normals and packed occlusion, roughness and metallic channels in RGB order. The desktop Godot scene uses BPTC and mipmaps, about 64 MiB for the three shared maps. The main surface ranges from 158,176 to 4,942 triangles with automatic LODs.
 
 The game scene keeps all 64 bones, the 11 gameplay clips, the released gun and 11 mono sounds. Its three 2048 × 2048 maps use about 16 MiB with mipmaps. Actors share geometry, animations, maps and sounds. Each has independent pose, recoil, charge and damage state.
 
-The near mesh starts at 83,100 triangles and 70,525 vertices. The distance mesh starts at 10,674 triangles and skins 14,778 vertices. Both use Godot’s automatic index LODs. A single untextured surface casts shadows from the same skeleton at up to 9,780 triangles. The game uses the baked stride beyond 20 m and keeps independent eye tracking within 10 m.
+The near mesh starts at 83,948 triangles and 71,411 vertices. The distance mesh starts at 10,780 triangles and skins 14,566 vertices. Both use Godot’s automatic index LODs. A single untextured surface casts shadows from the same skeleton at up to 9,886 triangles. The game uses the baked stride beyond 20 m and keeps independent eye tracking within 10 m.
 
 Run `tools/test.sh --only=shearjawtest` to exercise both model settings, full wave occupancy, weapon drops, campaign elites and splitter children. The [crowd benchmarks](../../../README.md#benchmarking) cover moving fights, a full mixed wave and an animated lineup.
 

@@ -204,6 +204,12 @@ Surface skin(Sample s) {
     color = color + V{.21f, .13f, .053f} * (freckle * (1 - belly * .64f));
     color = mix(color, {.07f, .046f, .042f}, .32f * scale);
     color = color + V{.31f, .175f, .061f} * (bead * gauss((shields.edge - .091f) / .048f) * .26f);
+    // Broken dark bars run from the withers down the outside of the forelimb.
+    // A warm rim survives in the gaps where the hide stretches over the deltoid.
+    float mantle = patch(side, {.145f, .32f, .79f}, {.18f, .175f, .29f});
+    float bar = sinf(69.f * x - 24.f * z + 3.2f * cloud + .65f * ripple);
+    color = mix(color, {.032f, .018f, .017f}, .77f * mantle * smooth(.03f, .56f, bar));
+    color = color + V{.092f, .051f, .019f} * (mantle * gauss((bar + .24f) / .21f));
     // Lines radiate out of flexion points. Warp before evaluating so they
     // follow the skin around the elbow, knee, collar, heel and knuckles.
     float pleat = 0;

@@ -146,6 +146,13 @@ def carve(mesh, m):
     d += patch(-0.119, 0.267, 0.42, 0.063, 0.092, 0.063) * fold(z - 0.15 * x + warp, 0.019, 0.0023)
     d += patch(-0.405, 0.268, 0.233, 0.05, 0.065, 0.052) * fold(z + 0.43 * x + warp, 0.019, 0.002)
     d += patch(0.508, 0.409, 0.128, 0.092, 0.083, 0.052) * fold(z - 0.21 * x + warp, 0.013, 0.0014)
+    # Loose skin bunches behind the deeper chest. The varying radius
+    # spreads the folds toward the sternum as the shoulder rolls forward.
+    pit = patch(0.083, 0.198, 0.672, 0.108, 0.088, 0.086)
+    radius = np.hypot(x - 0.19, 0.83 * (z - 0.764))
+    d += pit * fold(radius + 0.19 * y + warp, 0.032, 0.0041)
+    # Groove between the extensor tendons above the two long fingers.
+    d -= 0.005 * patch(0.502, 0.426, 0.185, 0.026, 0.009, 0.041)
     co += n * (d * np.clip((z - 0.022) * 30, 0, 1))[:, None]
     for center, normal, r, vertical in m.sockets:
         offset = co - np.array(center)

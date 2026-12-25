@@ -103,7 +103,7 @@ def stance(f):
     beat = tau * f / LENGTHS["Idle"]
     breath = sin(beat - 0.34) + 0.21 * sin(2 * beat + 0.2)
     focus = curve(f, (0, 0), (28, 0), (42, 1), (68, 0.96), (82, -0.38), (119, -0.46), (138, 0))
-    p.hip = V((-0.034 + 0.011 * breath, 0.053 + 0.014 * sin(beat), 0.061 + 0.014 * breath))
+    p.hip = V((-0.034 + 0.011 * breath, 0.053 + 0.014 * sin(beat), 0.022 + 0.016 * breath))
     p.pelvis = -6.5 + 2 * sin(beat)
     p.lean = -1.8 - 1.65 * breath
     p.sway = -2.1 + 1.8 * focus + 0.68 * sin(beat)
@@ -111,7 +111,7 @@ def stance(f):
     p.nod = 3.2 + 0.92 * breath - 4.2 * focus + 2 * pulse(f, 88, 109, 128)
     p.look = -6.4 + 17 * focus + 1.15 * sin(beat)
     p.cant = 0.7 + 5 * focus
-    p.jaw = 1.1 + 1.1 * sin(beat - 0.8) + 5.3 * pulse(f, 65, 81, 104)
+    p.jaw = 5.1 + 1.1 * sin(beat - 0.8) + 5.3 * pulse(f, 65, 81, 104)
     p.gaze = 9 * pulse(f, 24, 29, 43) - 10 * pulse(f, 63, 68, 83) + 7 * pulse(f, 111, 119, 126)
     p.blink = tuple(
         max(pulse(f, 51 - i, 54 - i, 58 - i), pulse(f, 134 - i, 136 - i, 142 - i)) for i in range(3)
@@ -127,14 +127,14 @@ def stance(f):
             leg.turn = -6
             leg.twist = -36
             leg.fan = 10
-            leg.curl = 16 + 10 * pulse(f, 20, 36, 62)
+            leg.curl = 28 + 13 * pulse(f, 20, 36, 62)
         else:
             leg.wrist = V((0.078 + 0.016 * sin(beat), 0.029, 0.012 + 0.008 * breath))
             leg.pitch = -5
             leg.turn = 7
             leg.twist = 8
             leg.fan = 6
-            leg.curl = -1 + 6 * breath
+            leg.curl = 19 + 6 * breath
     return p
 
 
@@ -185,7 +185,7 @@ def locomotion(f, run):
         leg.pitch = -drive * 23 + 10
         leg.turn = 9 * s
         leg.twist = 15 * s
-        leg.curl = 18 - 14 * drive
+        leg.curl = 24 - 20 * drive + 6 * sin(tau * u - 0.62)
         leg.elbow = 0.64
     return p
 
@@ -205,7 +205,7 @@ def gather(f):
         limb.wrist.z = limb.wrist.z * 0.4 - 0.044
         limb.elbow += 0.39
         limb.pitch -= 26
-        limb.curl += 7
+        limb.curl += 13
         limb.splay = 0.119
         limb.foot.z = (limb.foot.z - 0.00093) * 0.71 + 0.00093
         limb.heel *= 0.83
@@ -271,12 +271,13 @@ def recoil(f):
     p = stance(0)
     jolt = pulse(f, 0, 3, 12)
     lag = pulse(f, 3, 7, 16)
-    p.hip += V((-0.08 * jolt, 0.065 * jolt, -0.067 * lag))
+    p.hip += V((-0.08 * jolt, 0.065 * jolt, -0.043 * lag))
     p.sway += 8 * jolt
     p.roll += 10 * jolt
     p.nod += -11 * jolt + 6 * lag
     p.look += 12 * lag
-    p.flare -= 6 * lag
+    p.flare -= 9 * lag
+    p.cant += 8 * pulse(f, 2, 6, 15)
     p.jaw += 19 * lag
     p.blink = (jolt, jolt, jolt)
     for s, leg in p.limbs.items():
@@ -303,7 +304,7 @@ def swipe(f):
     leg.wrist += V(
         (
             -0.31 * draw + 0.79 * cut + 0.28 * follow,
-            -0.13 * draw + 0.26 * cut + 0.34 * follow,
+            -0.13 * draw + 0.26 * cut + 0.21 * follow,
             0.485 * draw + 0.243 * cut - 0.025 * follow,
         )
     )
@@ -326,7 +327,7 @@ def leap(f, travel=True):
     coil = c((0, 0), (9, 0), (24, 1), (31, 0))
     push = pulse(f, 23, 30, 38)
     air = c((28, 0), (37, 1), (46, 1), (58, 0))
-    reach = c((30, 0), (41, 1), (47, 1), (58, 0))
+    reach = c((32, 0), (42, 1), (47, 1), (58, 0))
     hit = pulse(f, 55, 64, 81)
     recover = pulse(f, 67, 79, 92)
     p.hip = V(
@@ -344,7 +345,7 @@ def leap(f, travel=True):
     p.look = -p.sway * 0.52
     p.cant = -p.roll * 0.57
     p.jaw = c((0, 4), (18, 1), (26, 3), (34, 42), (44, 36), (54, 29), (62, 13), (70, 2), (83, 7), (96, 4))
-    p.flare = 6 * coil - 3 * air + 8 * hit
+    p.flare = 9 * coil - 5 * air + 12 * hit
     p.blink = tuple(0.86 * pulse(f, 55 - i, 59 - i, 65 - i) for i in range(3))
     p.lids = 0.29 + 0.17 * coil - 0.24 * air
     for s, leg in p.limbs.items():
@@ -436,13 +437,13 @@ def collapse(f):
     p.hip.z += 0.026 * stagger
     p.pelvis += 9 * twist + 4 * fall
     p.sway += 12 * stagger - 7 * twist - 5 * fall
-    p.lean += -7 * stagger + 6 * twist + 4.4 * drop
+    p.lean += -7 * stagger + 6 * twist + 4.0 * drop
     p.roll += -9 * stagger + 14 * twist + 5 * drop
-    p.nod += -16 * stagger + 4 * twist - 1 * pulse(f, 16, 22, 28) + 0.77 * settle
+    p.nod += -16 * stagger + 4 * twist - 1 * pulse(f, 16, 22, 28) + 0.77 * settle - 10.4 * drop
     p.cant += 6 * twist + 16 * settle
     p.look += 14 * stagger + 14 * settle
     p.flare += 8 * stagger + 12 * settle + 7 * pulse(f, 20, 24, 32)
-    p.jaw += 23 * pulse(f, 1, 9, 21) + 9 * pulse(f, 21, 25, 34) + 3 * settle
+    p.jaw += 23 * pulse(f, 1, 9, 21) + 12 * pulse(f, 21, 26, 36) + 5 * settle
     p.blink = tuple(curve(f, (0, 0), (3, 1), (9, 0.12), (21 + i, 1)) for i in range(3))
     for s, leg in p.limbs.items():
         slip = curve(f, (6 if s > 0 else 12, 0), (23 + s * 2, 1))
@@ -540,7 +541,7 @@ def rake(f):
     arm.turn += 16 * hit + 24 * drag
     arm.twist -= 38 * hit
     arm.fan += 12 * hit
-    arm.curl -= 19 * wind + 38 * hit - 8 * drag
+    arm.curl -= 16 * wind + 44 * hit - 24 * pulse(f, 11, 16, 23)
     arm.elbow += 0.4 * hit
     p.limbs[1].wrist += V((-0.24 * hit, 0.14 * hit, -0.169 * hit))
     return p
@@ -608,7 +609,7 @@ def respiration(p, name, f):
     flutter = 0.0
     if name == "Idle":
         scent = pulse(f, 16, 26, 33) + 0.79 * pulse(f, 33, 37, 49) + 0.37 * pulse(f, 72, 78, 91)
-        p.ribs = 0.62 * sin(t - 0.46) + 0.125 * sin(2 * t + 0.36)
+        p.ribs = 0.89 * sin(t - 0.46) + 0.125 * sin(2 * t + 0.36)
         p.flare_nose = 0.71 * scent + 0.27 * p.ribs
         p.throat = 0.36 * p.ribs + 0.52 * scent - 0.42 * pulse(f, 86, 93, 106)
     elif name == "Alert":
@@ -628,7 +629,7 @@ def respiration(p, name, f):
         p.ribs = 0.38 * sin(t - 0.58)
         p.throat = 0.18 + 0.24 * sin(t * 2)
         p.flare_nose = 0.34 + 0.3 * sin(t - 0.2)
-        p.shell_lag = (1.7 if name == "Walk" else 3.2) * sin(t - 0.79)
+        p.shell_lag = (2.4 if name == "Walk" else 5.8) * sin(t - 0.79)
     elif name == "Pounce":
         load = pulse(f, 3, 19, 29)
         p.ribs = 0.69 * load - 0.49 * pulse(f, 23, 33, 54)
