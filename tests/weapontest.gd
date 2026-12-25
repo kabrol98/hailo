@@ -98,6 +98,53 @@ func _ids() -> Array:
 	return p.weapons.map(func(w): return w.id)
 
 
+## Drive intents without ticking combat. A perfectly lined up shot still
+## needs acquisition time, and a lull is a chance to reload a partial mag.
+func _bot_inputs() -> void:
+	var bot := preload("res://scripts/player_bot.gd").new(p)
+	var saved: Transform3D = p.global_transform
+	var look: Vector3 = p.head.rotation
+	var gun: Dictionary = p.weapons[p.current]
+	var ammo: int = gun.ammo
+	gun.ammo = 6
+	for tick in 32:
+		bot.drive(1.0 / 60.0)
+	_check("bot reloads a short magazine during a lull", p.in_reload)
+	var target := Factory.create("trooper", 1)
+	main.world.add_child(target)
+	target.global_position = p.camera.global_position - p.global_basis.z * 3.0 - Vector3.UP * target.head_y
+	var early := false
+	for tick in 10:
+		bot.drive(1.0 / 60.0)
+		early = early or p.in_fire
+	_check("bot waits before firing at a new contact", not early)
+	for tick in 15:
+		bot.drive(1.0 / 60.0)
+	_check("bot fires after tracking the exposed target", p.in_fire and not p.in_reload)
+	target.free()
+	# A campaign defense runs the wave scheduler too. Hold the marker
+	# instead of sprinting toward an endless-mode patrol point.
+	var campaign := Node.new()
+	campaign.name = "Campaign"
+	main.world.add_child(campaign)
+	p.bot_goal = p.global_position
+	bot = preload("res://scripts/player_bot.gd").new(p)
+	gun.ammo = 0
+	bot.drive(1.0 / 60.0)
+	_check("campaign defense stays at its marker", main.waves.auto_start and not p.in_sprint and p.in_move.is_zero_approx())
+	_check("campaign reloads an empty magazine before firing", p.in_reload and not p.in_fire and not p.in_fire_just)
+	p.reloading = 0.4
+	bot.drive(1.0 / 60.0)
+	_check("campaign lets the reload finish", not p.in_reload and not p.in_switch)
+	p.reloading = 0.0
+	campaign.free()
+	p.bot_goal = null
+	gun.ammo = ammo
+	p.global_transform = saved
+	p.head.rotation = look
+	p._read_input()
+
+
 func _run() -> void:
 	await _frames(5)
 	main.start_game()
@@ -106,6 +153,7 @@ func _run() -> void:
 	await _secs(0.5)
 	# ---- loadout and rack
 	_check("starts with carbine + sidearm", _ids() == ["carbine", "sidearm"], str(_ids()))
+	_bot_inputs()
 	_reload_sound()
 	await _vk9()
 	await _hands()

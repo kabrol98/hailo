@@ -25,6 +25,40 @@ python3 "$runner" --scenario raid meridian
 - Night starts before dusk. Inspect `EVENT first night` where the mission exists. Raid starts just before night with First Night disabled and event odds forced. Verify the raid actually spawned and check its outcome. These probes still use real damage. Use eventtest for opt-in, withdrawal, capture and recovery rules.
 - Use `--seconds N` for a simulated time limit and `--jobs 1` on a busy machine. Each zone writes a Godot log and wrapper output under the printed directory. Review with `python3 "$runner" --report "$dir"` and `rg -n 'player died|objectives=|HOLDOUT|HIVE|APEX|FINALE|EVENT|RAID|STUCK|STALL|AUTOTEST DONE' "$dir"/*.log`.
 
+## Interpret the damage-enabled bot
+
+Start with Normal. The bot now holds targets through bursts, aims for exposed
+heads and reloads during breaks. In wave mode it also runs a perimeter route
+and breaks contact to recharge. Campaign defenses stay on the objective.
+Don't extrapolate endless survival to a defense with a capture radius.
+
+Use matched seeds for comparisons. The scenario runner above does not pin a
+seed. For repeatable fresh day routes use the isolated wrapper directly,
+varying the zone and difficulty as needed. Allow 4800 seconds for Frost.
+
+```bash
+for seed in {1..10}; do
+  tools/godot.py --name="day-normal-jungle-$seed" --timeout=1800 --expect='AUTOTEST DONE:' -- \
+    --headless --fixed-fps 60 --audio-driver Dummy -- --autotest --zone=jungle \
+    --difficulty=normal --seconds=3600 --seed="$seed" || break
+done
+```
+
+Check completion, objectives, deaths per route and resets per encounter.
+Even the earlier bot could finish Normal by respawning. On Hard and Nightmare
+check for missed shots, dry guns and failed retreats before attributing deaths
+to the encounter. Use the same bot revision for both sides of a tuning change.
+The bot buys upgrades in a fixed order and uses available med-injectors.
+It does not reproduce a human player's use of cover.
+
+For scale, ten fresh Normal day starts per zone (seeds 1–10 on Apple
+silicon, 3600 seconds or 4800 for Frost) finished every route with the
+stronger bot. Across those ten runs Jungle had 1 death, Desert 3, Frost 3,
+Meridian 3 and Hulk 5. No holdout reset. Treat those as a reference for
+spotting regressions, not a difficulty target. If the bot starts running
+against holdout barriers, check mode selection. Both campaign defenses and
+endless waves set `Waves.auto_start`.
+
 ## Diagnose and prioritize
 
 1. **Blockers.** Investigate script errors, stuck agents, bad navigation, endless resets, missing outcomes and incomplete routes first. Check the last objective and position before extending the time limit. Keep the watchdog intact.

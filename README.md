@@ -1019,6 +1019,25 @@ and live FPS. The bot shows only the counts so fixed-step recordings cannot
 be mistaken for real-time measurements. For a separate player profile, run
 `bash docs/art/shearjaw/play.sh --wave=10`.
 
+For a damage-enabled balance run, omit `--godmode`. For example, start from
+wave 1 with the default loadout and repeat with seeds 1 through 10.
+
+```bash
+tools/godot.py --name=normal-jungle-1 --timeout=1800 --expect='AUTOTEST DONE:' -- --headless --fixed-fps 60 --audio-driver Dummy -- --autotest --level=jungle --difficulty=normal --seconds=2400 --seed=1
+```
+
+The bot waits 200 ms before firing on a new target, tries for a visible head
+then the body, and reloads partial magazines during lulls. It uses the same
+spread, recoil and ammunition as the player. In endless mode it circles the
+arena, sprints away to recharge, looks for visible ammo and health drops,
+and visits the human cache. It follows the last few contacts on radar after
+losing sight of them. Campaign routes instead follow the tracked objective
+and use the campaign's resupply logic.
+
+Compare the wave reached and kills across the same seeds. A run ending
+with `alive=true` at the time limit gives a lower bound on survival. For
+campaigns compare deaths and defense resets too, since the bot respawns.
+
 Extra flags: `--tod=day|dusk|night`, `--preset=low|medium|high|ultra`,
 `--shots=<dir>` (saves screenshots; needs a real renderer, not `--headless`),
 `--veg=kit|procedural`, `--models=kit|procedural`, `--wave=N` (start at wave
@@ -1042,9 +1061,9 @@ player (in sight and in its range, or within 4 m): a wave that can't be
 finished; or where the wave's last one or two enemies (nothing left to
 spawn) outlived 120 s without a kill while the player had ammo, even if they
 were shooting at it. `STALL wave N: …` lists every enemy left, its distance, state and
-goal, and whether it can still path to the player. A bot that is only losing
-the fight (on nightmare it runs out of carbine ammo, and its sidearm can't
-beat the troopers' shields) isn't a stall. Each line also gives
+goal, and whether it can still path to the player. A long gap between kills can also
+mean the bot is losing a fight. Check the guns, enemy engagement and path
+details before drawing conclusions about navigation. Each line also gives
 the enemy's distance from its navmesh (`offnav=`) and `path to player ok` or
 `NONE` (a navmesh island). `tools/test.sh` fails a bot run with stuck=N or
 stalls=M above 0. `--test=stucktest` checks the detector itself against
