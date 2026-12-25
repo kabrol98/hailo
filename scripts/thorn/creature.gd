@@ -151,7 +151,9 @@ func _arm() -> void:
 		# The two material variations of the standard alien weapon.
 		_rest_energy *= randf_range(0.87, 1.13)
 		charge.emission = Color(1, randf_range(0.93, 1.0), 0.97)
-	var source := mouth if mouth else gun_muzzle
+		charge.emission_energy_multiplier = _rest_energy
+		_mount_gun()
+	var source := mouth if mouth else _flash_point()
 	if source:
 		discharge = Discharge.new()
 		source.add_child(discharge)
@@ -267,6 +269,7 @@ func _pulse(delta: float) -> void:
 		charge.emission_energy_multiplier = _rest_energy + energy * (1.4 if type == "howler" else 5.2)
 	if discharge:
 		discharge.expose(energy, shot_age)
+	_work_gun()
 	shot_age += delta
 
 
@@ -359,6 +362,8 @@ func _drop_weapon() -> void:
 	var pickup := _release_weapon(spent)
 	spent.release(pickup, barrel, global_basis.x)
 	released = true
+	if mounted:
+		mounted.visible = false
 
 
 func _clatter(point: Vector3, strength: float) -> void:

@@ -118,6 +118,7 @@ func select_species(i: int) -> void:
 	model.scale = Vector3.ONE * (1.27 / float(entry.extent))
 	model.position = -Vector3(entry.center.x, 0, entry.center.z) * model.scale.x
 	_attach_subject(kind == "stalker")
+	_mount_gun(Colony.Weapons.ENEMY_WEAPON.get(kind, ""))
 	if discharge and Colony.COLORS.has(kind):
 		discharge.tint(Colony.COLORS[kind], 1.46 if kind == "bulwark" else 0.85)
 	elif discharge and kind == "brood_mother":
@@ -251,6 +252,7 @@ func _pressure() -> void:
 	charge.emission_energy_multiplier = light_level + 5.5 * signal_amount
 	if discharge:
 		discharge.expose(signal_amount, age)
+	_work_gun(age if age < 1.0 else 9.0)
 
 
 func step(direction: int) -> void:

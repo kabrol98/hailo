@@ -1,7 +1,8 @@
 extends RefCounted
-## The guns the Thorn carry, as the player meets them: in the hand and on the
-## ground (docs/art/ordnance). The enemies keep the gun of their own rig, which
-## has the same outline but no grip a hand could hold.
+## The guns of the Thorn: on the creature that carries one, on the ground and in
+## the player's hand (docs/art/ordnance). Every creature was modelled with a gun
+## of its own, in one skin with its body. mount() folds that one away and hangs
+## the real one on the same bones. Without the file here, it keeps its own.
 ##
 ## All of a kind share one mesh and one material. What a gun is doing goes in
 ## its instance uniforms: energy, heat, recoil, shot.
@@ -13,7 +14,11 @@ const KINDS := ["spitter", "repeater", "spore_launcher", "lance"]
 const THROW := {"spitter": 0.016, "repeater": 0.013, "spore_launcher": 0.050, "lance": 0.030}
 const HOME := {"spitter": 0.13, "repeater": 0.085, "spore_launcher": 0.42, "lance": 0.38}
 
+## The bones that carry nothing but the creature's own gun.
+const RIG := [&"Cradle", &"Barrel"]
+
 static var _meshes := {}
+static var _folded := {}  # a creature's Skin -> the same with its own gun folded away
 static var _warmed := false
 
 
@@ -68,3 +73,55 @@ static func kick(t: float) -> float:
 	if t >= 1.0:
 		return 0.0
 	return smoothstep(0.0, 0.14, t) * (1.0 - smoothstep(0.14, 1.0, t))
+
+
+## Hangs `id` on a creature's rig in place of the gun it was modelled with, or
+## returns null and changes nothing. It sits where that gun's bore was and turns
+## with its cradle. The recoil is in its own shader, so it isn't on the slide.
+static func mount(creature: Node3D, id: String) -> MeshInstance3D:
+	if not mesh(id):
+		return null
+	var muzzle: Node3D = creature.find_child("Muzzle", true, false)
+	var rig: Skeleton3D = muzzle.get_parent().get_parent()
+	for part: MeshInstance3D in rig.find_children("*", "MeshInstance3D", false, false):
+		if part.skin:
+			part.skin = _fold(rig, part.skin)
+	var cradle := BoneAttachment3D.new()
+	cradle.name = "Mount"
+	rig.add_child(cradle)
+	cradle.bone_name = RIG[0]
+	var gun := MeshInstance3D.new()
+	gun.name = "Gun"
+	gun.mesh = mesh(id)
+	# The mesh's bore is +X and its mouth at "reach". The marker looks down -Z.
+	var mouth := rig.get_bone_global_rest(rig.find_bone(RIG[1])) * muzzle.transform
+	gun.transform = rig.get_bone_global_rest(cradle.bone_idx).affine_inverse() * mouth \
+		* Transform3D(Basis(Vector3.UP, PI / 2), Vector3(0, 0, gun.mesh.get_meta("reach")))
+	cradle.add_child(gun)
+	var lip := Marker3D.new()
+	lip.name = "Mouth"
+	lip.basis = Basis(Vector3.UP, -PI / 2)
+	gun.add_child(lip)
+	recoil(gun, 0.0)
+	return gun
+
+
+## Drives the barrel of a mounted gun back, and the flash at its mouth with it.
+static func recoil(gun: MeshInstance3D, by: float) -> void:
+	gun.get_node("Mouth").position = Vector3(float(gun.mesh.get_meta("reach")) - by, 0, 0)
+
+
+## The bones stay as they are, since the muzzle and the aim depend on them. Only
+## what they draw shrinks to a point.
+static func _fold(rig: Skeleton3D, skin: Skin) -> Skin:
+	if not _folded.has(skin):
+		var flat: Skin = skin.duplicate()
+		for i in flat.get_bind_count():
+			var bone := flat.get_bind_name(i)
+			if bone == &"":
+				bone = rig.get_bone_name(flat.get_bind_bone(i))
+			if bone in RIG:
+				flat.set_bind_pose(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+		_folded[skin] = flat
+		_folded[flat] = flat
+	return _folded[skin]

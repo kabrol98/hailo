@@ -2,13 +2,15 @@ extends Node
 ## The Thorn's guns in the player's hand (scripts/thorn/ordnance.gd): the grip and
 ## the saddle a glove closes on, a muzzle at the mouth of an open bore, a clear
 ## line of sight, what one costs, how it answers the weapon's state, and that it
-## takes from the game's random stream what the old model took.
+## takes from the game's random stream what the old model took. Then the same guns
+## on the living creatures.
 ##   godot --headless --fixed-fps 60 -- --test=ordnancetest [--models=procedural]
 ## Prints PASS / FAIL per check, then "ORDNANCETEST DONE: N failure(s)".
 
 const Weapons = preload("res://scripts/weapons.gd")
 const Ordnance = preload("res://scripts/thorn/ordnance.gd")
 const Viewmodel = preload("res://scripts/viewmodel.gd")
+const Factory = preload("res://scripts/enemy_factory.gd")
 const Ejection = preload("res://scripts/shearjaw/ejection.gd")
 const WeaponPickup = preload("res://scripts/weapon_pickup.gd")
 
@@ -51,6 +53,8 @@ func _run() -> void:
 		await _drop(id)
 	if Weapons.released("spitter"):
 		_state()
+		for kind: String in Weapons.ENEMY_WEAPON:
+			await _carry(kind, Weapons.ENEMY_WEAPON[kind])
 	print("ORDNANCETEST DONE: %d failure(s)" % fails)
 	main.test_finished(fails)
 
@@ -251,3 +255,115 @@ func _state() -> void:
 	var jet: Node3D = p.viewmodel._emitters.repeater.jet
 	_check("nothing but the gun itself glows in its bore", jet.iris == null and jet.lamp.light_specular < 0.5)
 	_check("a shot drives the barrel back", rest[2] == 0.0 and fired[2] > 0.004 and Ordnance.kick(1.0) == 0.0 and Ordnance.kick(0.0) == 0.0, "%.4f m" % fired[2])
+
+
+func _creature(kind: String) -> Factory.Enemy:
+	var one := Factory.create(kind, 1)
+	one.player = main.player
+	one.position = main.player.global_position + Vector3(6.0, 0.0, -6.0)
+	main.world.add_child(one)
+	one.set_physics_process(false)
+	return one
+
+
+## What is left of the gun a creature was modelled with: the longest side of all
+## that hangs on the gun's bones, near, far and in its shadow. And what is left
+## of the rest of it.
+func _own_gun(one: Factory.Enemy) -> Vector2:
+	var rig: Skeleton3D = one.body.get_parent()
+	var size := Vector2.ZERO
+	for part: MeshInstance3D in rig.find_children("*", "MeshInstance3D", false, false):
+		if not part.skin:
+			continue
+		for mesh: Mesh in [part.mesh, one.range_mesh]:
+			var boxes := [AABB(), AABB()]
+			var seen := [false, false]
+			for s in mesh.get_surface_count():
+				var a := mesh.surface_get_arrays(s)
+				var at: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+				var joints: PackedInt32Array = a[Mesh.ARRAY_BONES]
+				for v in range(0, at.size(), 3):
+					var bind := joints[v * 4]
+					var bone := part.skin.get_bind_name(bind)
+					if bone == &"":
+						bone = rig.get_bone_name(part.skin.get_bind_bone(bind))
+					var pose := rig.get_bone_global_rest(rig.find_bone(bone)) * part.skin.get_bind_pose(bind)
+					var which := 0 if bone in Ordnance.RIG else 1
+					var p := pose * at[v]
+					boxes[which] = boxes[which].expand(p) if seen[which] else AABB(p, Vector3.ZERO)
+					seen[which] = true
+			size = Vector2(maxf(size.x, boxes[0].get_longest_axis_size()), maxf(size.y, boxes[1].get_longest_axis_size()))
+	return size
+
+
+## What hangs on a bone follows at the end of a frame. Not here: by then the
+## animation has posed the rig again.
+func _settle(rig: Skeleton3D) -> void:
+	rig.force_update_all_bone_transforms()
+	for hook: BoneAttachment3D in rig.find_children("*", "BoneAttachment3D", false, false):
+		hook.on_skeleton_update()
+
+
+## The living one carries the very gun it drops, where its own gun was.
+func _carry(kind: String, id: String) -> void:
+	var a := _creature(kind)
+	var b := _creature(kind)
+	var gun: MeshInstance3D = a.mounted
+	_check(kind + " carries the gun it drops", gun != null and gun.mesh == Weapons.released(id) and gun.is_visible_in_tree())
+	if gun == null:
+		a.free()
+		b.free()
+		return
+	await get_tree().physics_frame
+	var rig: Skeleton3D = a.body.get_parent()
+	rig.reset_bone_poses()
+	_settle(rig)
+	var tip := gun.to_global(Vector3.RIGHT * float(gun.mesh.get_meta("reach")))
+	var off := tip.distance_to(a.gun_muzzle.global_position)
+	var turn := (gun.global_basis.x.normalized()).dot(-a.gun_muzzle.global_basis.z.normalized())
+	_check(kind + " fires from its mouth", off < 0.002 and turn > 0.9999 and absf(gun.global_basis.get_scale().x - 1.0) < 0.001,
+		"%.4f m off, %.5f" % [off, turn])
+	var left := _own_gun(a)
+	# its bones are up to 13 cm apart, and what they carried is a point on each
+	_check(kind + " has put away the gun it was modelled with", left.x < 0.15 and left.y > 0.8, str(left))
+	_check(kind + " shares the folded skin", a.body.skin == b.body.skin)
+	var lip: Node3D = gun.get_node("Mouth")
+	_check(kind + " flashes at the mouth one sees", a.discharge.get_parent() == lip
+		and lip.global_transform.is_equal_approx(a.gun_muzzle.global_transform))
+	# It hangs on the cradle, which aims. The slide has a recoil of its own.
+	var cradle := rig.find_bone("Cradle")
+	var slide := rig.find_bone("Barrel")
+	var still := gun.global_transform
+	rig.set_bone_pose_position(slide, rig.get_bone_pose_position(slide) - Vector3(0, 0.1, 0))
+	_settle(rig)
+	var stays := gun.global_transform.is_equal_approx(still)
+	rig.set_bone_pose_rotation(cradle, rig.get_bone_pose_rotation(cradle) * Quaternion(Vector3.RIGHT, 0.3))
+	_settle(rig)
+	var turned := gun.global_basis.x.normalized().angle_to(still.basis.x.normalized())
+	_check(kind + " aims with its cradle, not its slide", stays and absf(turned - 0.3) < 0.01, "%s, %.3f" % [stays, turned])
+	# One tick of the creature, not of the gun: the glow and the kick follow the fight.
+	a.awareness = "combat"
+	a.los = true
+	a.fire_cd = 0.0
+	if kind == "lancer":
+		a.charge_t = 0.1
+	a.shot_age = 0.02
+	a._animate_kit(1.0 / 60.0)
+	var kicked: float = gun.get_instance_shader_parameter("recoil")
+	var lit: float = gun.get_instance_shader_parameter("energy")
+	_check(kind + " charges and kicks alone", lit > b.mounted.get_instance_shader_parameter("energy") + 2.0 and kicked > 0.003
+		and is_equal_approx(lip.position.x, gun.mesh.get_meta("reach") - kicked)
+		and b.mounted.get_instance_shader_parameter("recoil") == 0.0, "energy %.1f, %.1f mm" % [lit, kicked * 1000.0])
+	a.take_damage(9999.0, "ballistic", main.player.global_position, a.global_position + Vector3.UP)
+	_check(kind + " lets go of it", a.released and not gun.visible and a.spent.mesh == gun.mesh and b.mounted.visible)
+	a.spent.pickup.free()
+	a.free()
+	b.free()
+	# without the file it keeps its own, whole
+	var kept := Ordnance.mesh(id)
+	Ordnance._meshes[id] = null
+	var c := _creature(kind)
+	var own := _own_gun(c)
+	_check(kind + " keeps its own gun without the file", c.mounted == null and own.x > 0.5, str(own))
+	Ordnance._meshes[id] = kept
+	c.free()

@@ -169,6 +169,8 @@ func _arm() -> void:
 		# The two materials of Weapons._alien() also draw from the game RNG.
 		cell_energy = randf_range(3.05, 3.45)
 		shot_pitch = randf_range(0.95, 1.05)
+		charge.emission_energy_multiplier = cell_energy
+		_mount_gun()
 	var rig: Skeleton3D = gun.get_parent()
 	if minion:
 		# The smaller, unarmed offspring still spit. Follow the palate
@@ -182,7 +184,7 @@ func _arm() -> void:
 		mouth.transform = rig.get_bone_global_rest(head.bone_idx).affine_inverse() * lip
 		mouth.add_child(discharge)
 	else:
-		gun_muzzle.add_child(discharge)
+		_flash_point().add_child(discharge)
 	glow_light = gun_muzzle.get_node("ChargeCell")
 	discharge.lamp.shadow_enabled = asset != game_asset
 	slide = AnimationPlayer.new()
@@ -251,6 +253,7 @@ func _animate_kit(delta: float) -> void:
 	var energy := 1.0 - smoothstep(0.0, 0.29, fire_cd) if charging else 0.0
 	charge.emission_energy_multiplier = cell_energy + energy * 6.5
 	discharge.expose(energy, shot_age)
+	_work_gun()
 	shot_age += delta
 	if leaping:
 		last_support = -1
@@ -326,6 +329,8 @@ func _drop_weapon() -> void:
 	var pickup := _release_weapon(spent)
 	spent.release(pickup, barrel, global_basis.x)
 	released = true
+	if mounted:
+		mounted.visible = false
 	_foley("clack", gun.global_position, -4.0)
 
 
