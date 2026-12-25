@@ -97,6 +97,13 @@ func _run() -> void:
 		_check("the Stalker follows the time of day", a.tod == sky.tod and a._sky_ease != null)
 		sky.tod = was
 		a._animate_kit(0.0)
+		a._anim_loop("gather")
+		a._animate_kit(1.0 / 60.0)
+		var plates: Vector3 = a.skin_mat.get_shader_parameter("signal_light")
+		a._anim_loop("run")
+		a._animate_kit(0.1)
+		_check("Gather lights the plates and an interrupted run clears them",
+			plates.y > 0.0 and a.skin_mat.get_shader_parameter("signal_light") == Vector3.ZERO)
 		a._shoot_bolt()
 		_check("one moving muzzle and independent recoil", a.shots == 1 and a.slide.is_playing()
 			and a._muzzle().is_equal_approx(a.gun_muzzle.global_position) and b.shots == 0 and not b.slide.is_playing())

@@ -236,6 +236,9 @@ func _act(a: Thorn) -> void:
 			_check("hammer strikes on the damage frame (%.2f to %.2f m)" % [up, down], a.anim.current_animation == "Slam"
 					and not a.overlay.is_playing() and up > 1.78 and absf(down - 0.464) < 0.012)
 		"lancer":
+			a._pulse(0.01)
+			var fins: Vector3 = a.skin_mat.get_shader_parameter("signal_light")
+			_check("fins visible before the beam", fins.x > 0.0 and not a.beam_root.visible)
 			a._combat(1.0 / 60.0, 18.0)
 			_check("1.4 second aperture and beam lock", a.beam_root.visible and a.anim.current_animation == "Charge"
 					and is_equal_approx(a.charge_t, a.anim.current_animation_length)
@@ -244,6 +247,7 @@ func _act(a: Thorn) -> void:
 			a._pulse(0.01)
 			_check("white lock at the end of the trace", a.beam_mat.albedo_color.g > 1.0
 					and a.discharge.lamp.light_color == Color.WHITE
+					and a.skin_mat.get_shader_parameter("signal_light").y > fins.y
 					and a.gun_muzzle.global_position.is_equal_approx(a.beam_root.global_position))
 			a._combat(0.41, 18.0)
 			_check("beam release and recoil", not a.beam_root.visible and a.shots == 1 and a.anim.current_animation == "Fire")

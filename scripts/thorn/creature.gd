@@ -249,6 +249,14 @@ func _pulse(delta: float) -> void:
 		"lancer":
 			energy = 1.0 - charge_t / 1.4 if charge_t > 0.0 else 0.0
 			var white := charge_t > 0.0 and charge_t < 0.45
+			# Red wing tips precede the beam. Follow its existing lock and
+			# release, including a charge cancelled by a stun.
+			var fins := Vector3(0.74, 0.045, 0.015)
+			if charge_t > 0.0:
+				fins = Vector3(1.42, 0.56, 0.21) if white else fins * (1.15 + energy)
+			elif not lit:
+				fins = Vector3.ZERO
+			skin_mat.set_shader_parameter("signal_light", fins)
 			if white != _locked:
 				_locked = white
 				discharge.tint(Color.WHITE if white else COLORS[type], 1.2 if white else 0.85)
@@ -383,5 +391,6 @@ func _die(from: Vector3) -> void:
 	var fade := create_tween().set_parallel()
 	var contact := 0.686 if type == "sentry" else 0.533
 	fade.tween_callback(_land).set_delay(anim.get_animation("Death").length * contact)
+	skin_mat.set_shader_parameter("signal_light", Vector3.ZERO)
 	fade.tween_property(skin_mat, "shader_parameter/glow_amount", 0.0, 0.16)
 	fade.tween_property(charge, "emission_energy_multiplier", 0.0, 0.39)

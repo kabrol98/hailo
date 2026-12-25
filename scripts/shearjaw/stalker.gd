@@ -86,6 +86,7 @@ var cell_energy := 3.25
 var shot_pitch := 1.0
 
 
+var gather_light := 0.0
 var airborne := false
 var shots := 0
 var landings := 0
@@ -243,6 +244,12 @@ func _anim_action(key: String, hold := 0.35, rate := 1.0) -> void:
 func _animate_kit(delta: float) -> void:
 	if _skip_pose():
 		return
+	# Bring up the shoulder plates as the body drops. Release on interruption
+	# or launch, independently of the Spitter's firing cycle.
+	var light := move_toward(gather_light, 1.0 if _cur_anim == "Gather" else 0.0, delta * 15.0)
+	if light != gather_light:
+		gather_light = light
+		skin_mat.set_shader_parameter("signal_light", Vector3(0.035, 1.05, 1.38) * light)
 	# The exported leap is already pitched. Its translation comes entirely
 	# from CharacterBody3D. Short and long jumps settle on the floor signal.
 	# Read the existing cooldowns. Only the Spitter glows before a shot.
@@ -290,7 +297,7 @@ func _animate_kit(delta: float) -> void:
 		# while compressing the body to keep the paw on the same spot.
 		var winding_up := los and is_on_floor() and distance > 3.0 and distance < 8.5 and leap_cd <= 0.31
 		var key := "gather" if winding_up else "run"
-		_anim_loop(key, clampf(horizontal / 6.0, 0.7, 1.6), 0.105)
+		_anim_loop(key, clampf(horizontal / 6.0, 0.7, 1.6), 0.048 if winding_up else 0.105)
 	if previous != _cur_anim:
 		if previous in GAITS and ((previous == "Walk") != (_cur_anim == "Walk")):
 			phase = _match_stride(phase, previous == "Walk")
@@ -351,6 +358,7 @@ func take_damage(amount: float, kind: String, from: Vector3, hit_pos = null, shi
 
 
 func _die(from: Vector3) -> void:
+	skin_mat.set_shader_parameter("signal_light", Vector3.ZERO)
 	slide.stop()
 	# The death animation catches the body on its forearm. Preserve a
 	# portion of the lunge when a round interrupts the leap.
