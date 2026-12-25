@@ -33,11 +33,6 @@ if [ -n "$zone" ]; then
     esac
     set -- "--zone=$zone" "--clock=$time" --clock-scale=0 "$@"
 fi
-lock=/tmp/hailo-gpu.lock
-mkdir "$lock" || { echo 'GPU busy' >&2; exit 1; }
-trap 'rm -f "$lock/pid" "$lock/owner"; rmdir "$lock"' EXIT
-echo $$ > "$lock/pid"
-echo "Verdant Hold film $key" > "$lock/owner"
 raw=$(mktemp -d "$dest/$key.XXXXXX")
 export HOME="$raw/home"
 export LOG_DIR="$dest"

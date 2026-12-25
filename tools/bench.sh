@@ -26,8 +26,8 @@
 # (--bench-frames=N, --bench-secs=S, --bench-warm=S, ...). See the header of
 # tools/bench/bench.gd for the full list.
 #
-# Each windowed run holds a cross-process GPU lock (an atomic mkdir of
-# /tmp/hailo-gpu.lock; a lock whose owner PID is gone is taken over) and then
+# Each windowed bench takes the exclusive GPU lease across warmup and repeats,
+# draining pictures and excluding older /tmp/hailo-gpu.lock clients. It then
 # waits for any other Godot game window to exit, since another render on the
 # GPU skews frame times. Runs use an isolated HOME under build/bench/home, so
 # the user's settings and other agents' runs never leak in. The first run in a
@@ -45,7 +45,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 GODOT="${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}"
 [ -x "$GODOT" ] || GODOT="$(command -v godot || true)"
 [ -n "$GODOT" ] || { echo "bench.sh: Godot not found (set GODOT=)" >&2; exit 2; }
-LOCK="${BENCH_GPU_LOCK:-/tmp/hailo-gpu.lock}"
+original=("$@")
 
 die() { echo "bench.sh: $*" >&2; exit 1; }
 
@@ -81,6 +81,12 @@ done
 [ -n "$ref" ] && [ "$freeze" = 1 ] && die "--ref and --freeze are exclusive"
 if [ -z "$repeat" ]; then
 	if [ "$mode" = fp ]; then repeat=1; else repeat=3; fi
+fi
+
+# Re-enter once with an inherited lease, including during wait_idle.
+if [ "$mode" != fp ] && [ "${HAILO_TIMING_PID:-}" != "$$" ]; then
+	export HAILO_TIMING_PID=$$
+	exec python3 "$ROOT/tools/gpu.py" "--wait=$lock_wait" timing bash "$0" "${original[@]}"
 fi
 
 timeout_bin=""
@@ -167,44 +173,6 @@ mkdir -p "$rundir"
 
 # --------------------------------------------------------------- GPU lock
 
-have_lock=0
-release_lock() {
-	if [ "$have_lock" = 1 ] && [ "$(cat "$LOCK/pid" 2>/dev/null)" = "$$" ]; then
-		rm -rf "$LOCK"
-	fi
-	have_lock=0
-}
-trap 'release_lock' EXIT
-trap 'release_lock; exit 130' INT TERM
-
-acquire_lock() {
-	local start owner pid age
-	start=$(date +%s)
-	while ! mkdir "$LOCK" 2>/dev/null; do
-		pid="$(cat "$LOCK/pid" 2>/dev/null || true)"
-		if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then
-			echo "bench.sh: removing stale GPU lock (pid $pid is gone)"
-			rm -rf "$LOCK"
-			continue
-		fi
-		if [ -z "$pid" ]; then   # mid-creation, or a crashed owner before it wrote its pid
-			age=$(( $(date +%s) - $(stat -f %m "$LOCK" 2>/dev/null || date +%s) ))
-			if [ "$age" -gt 30 ]; then rm -rf "$LOCK"; continue; fi
-		fi
-		if [ $(( $(date +%s) - start )) -ge "$lock_wait" ]; then
-			die "GPU lock $LOCK still held by pid $pid after ${lock_wait}s"
-		fi
-		if [ $(( ($(date +%s) - start) % 30 )) -eq 0 ]; then
-			owner="$(cat "$LOCK/owner" 2>/dev/null || true)"
-			echo "bench.sh: waiting for GPU lock (pid $pid: $owner)"
-		fi
-		sleep 2
-	done
-	echo "$$" > "$LOCK/pid"
-	echo "bench.sh $mode $label ($ROOT)" > "$LOCK/owner"
-	have_lock=1
-}
-
 # Godot processes drawing to a window, other than editors, imports and
 # headless runs (tests, tools) that don't touch the GPU much.
 other_renders() {
@@ -254,7 +222,6 @@ run_one() {
 	local name=$1 home=$2 json=$3 log="$rundir/$1.log" code
 	contended=0
 	if [ "$mode" != fp ]; then
-		acquire_lock
 		wait_idle
 	fi
 	HOME="$home" "$timeout_bin" --kill-after=10 "$limit" "$GODOT" "${godot_args[@]}" res://tools/bench/bench.tscn -- \
@@ -266,7 +233,6 @@ run_one() {
 		other_renders | cut -c1-160 >&2
 		contended=1
 	fi
-	release_lock
 	if [ "$code" -eq 124 ] || [ "$code" -eq 137 ]; then
 		echo "bench.sh: $name timed out after ${limit}s; log: $log" >&2
 		return 1

@@ -31,6 +31,7 @@ Env: GODOT (binary; default: godot on PATH, then /Applications/Godot.app),
      LOG_DIR, HAILO_CACHE (default ~/.cache/verdant-hold).
 Exit: 0 passed, 1 failed, 2 bad usage. tools/test.py runs every suite through run().
 """
+import contextlib
 import os
 import pwd
 import re
@@ -41,6 +42,8 @@ import sys
 import tempfile
 import threading
 import time
+
+import gpu
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAC_APP = "/Applications/Godot.app/Contents/MacOS/Godot"
@@ -176,7 +179,6 @@ def run(name, args, timeout=600, expects=(), log_dir=None, home=None, repeatable
 
     count = count and sys.platform == "darwin"
     cmd = (["/usr/bin/time", "-l"] if count else []) + [find_godot()] + (listener.args if listener else []) + list(args)
-    t0 = time.time()
     stopped = []  # why we killed it
     ended = []
     bad = {}
@@ -184,8 +186,12 @@ def run(name, args, timeout=600, expects=(), log_dir=None, home=None, repeatable
     fails = []
     seen = [False] * len(expects)
     want = [re.compile(x) for x in expects]
-    p = subprocess.Popen(cmd, cwd=cwd, env=e, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                         stdin=subprocess.DEVNULL, start_new_session=True)
+    engine = args[:args.index("--")] if "--" in args else args
+    guard = contextlib.nullcontext(()) if "--headless" in engine else gpu.acquire()
+    with guard as leases:
+        t0 = time.time()
+        p = subprocess.Popen(cmd, cwd=cwd, env=e, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                             stdin=subprocess.DEVNULL, start_new_session=True, pass_fds=leases)
 
     def stop(why):
         if not ended and not stopped:

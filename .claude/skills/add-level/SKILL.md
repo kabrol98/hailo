@@ -5,6 +5,11 @@ description: Build a new map/level for Verdant Hold (hailo) end to end, from the
 
 # Add a level
 
+Start with a playable build and passing tests. Only visual changes need
+pictures. Inspect a few stills or one short `tools/film.py` clip. Keep each
+review folder under 50 MB. Prepare a full evidence package only when Karan
+asks (see CLAUDE.md, Review evidence).
+
 Every level so far (desert, arctic, ship, city) followed the same 11 steps
 and hit the same problems. Follow this order. README "To add a level" is the
 reference for the framework itself.
@@ -99,7 +104,7 @@ enemies stop getting anywhere (they fail the bot run, as do `STALL` lines).
 ## 5. Look at it
 
 ```bash
-tools/shots.sh <id>                         # fps, card + views × day/dusk/night → build/shots/<id>/sheet.jpg
+tools/shots.sh <id> --only=fps              # day/dusk/night → build/shots/<id>/sheet.jpg
 ```
 
 Open the sheet with the Read tool. Check the numbers under each tile.
@@ -113,7 +118,7 @@ entry's `"views"`.
 ## 6. Card
 
 ```bash
-$GODOT --path . -- --card=<id>              # writes assets/levels/<id>.jpg (needs a window)
+tools/godot.py --name=card -- --path . -- --card=<id>              # writes assets/levels/<id>.jpg (needs a window)
 $GODOT --headless --import                  # creates the .jpg.import: commit both
 ```
 

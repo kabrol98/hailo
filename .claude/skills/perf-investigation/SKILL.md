@@ -5,6 +5,11 @@ description: Measure and compare Verdant Hold performance with tools/bench.sh. U
 
 # Perf investigation
 
+Start with a playable build and passing tests. Only visual changes need
+pictures. Inspect a few stills or one short `tools/film.py` clip. Keep each
+review folder under 50 MB. Prepare a full evidence package only when Karan
+asks (see CLAUDE.md, Review evidence).
+
 The harness is already built. Don't write a new one. `tools/bench.sh` runs
 `tools/bench/bench.gd` (modes and flags are in its header) and
 `tools/bench_compare.py` diffs the results. README "Benchmarking" has the
@@ -28,7 +33,7 @@ as it was. Both hold up on a busy machine.
 3. **Try ideas without code.** Settings overrides:
    `-- --set=shadows:2,sdfgi:false`. Render experiments: `-- --exp=softmed,gi_half`.
    To list the experiments, run
-   `/Applications/Godot.app/Contents/MacOS/Godot --path . res://tools/bench/bench.tscn -- --bench-exps`.
+   `tools/godot.py --name=experiments -- --path . res://tools/bench/bench.tscn -- --bench-exps`.
    Label each variant and compare them all in one table:
    `tools/bench_compare.py build/bench/base.json build/bench/a.json build/bench/b.json`.
 4. **Repeat, then believe.** Use `--repeat=3` or more (the default is 3).
@@ -40,10 +45,10 @@ as it was. Both hold up on a busy machine.
    `tools/bench.sh fp --level=<id>` before and after, on every level you
    touched. Equal `set_hash` means the same transforms and MultiMesh
    instances. `main_ready_ms` in the same run is the level build time.
-6. **Look at it.** If `tools/shots.sh` exists, render stills before and
-   after. Or pass `-- --bench-shots=<dir>` to views mode, which saves each
-   view as a PNG. Check that a speed-up didn't cost visible quality, and
-   check dusk and night as well as day.
+6. **Check visible changes.** Sample one relevant camera with
+   `tools/shots.sh <id> --only=fps` or compare motion with
+   `tools/film.py --level=<id> --ref=origin/main`. Keep capture separate
+   from frame timing.
 
 Modes: `views` (paused world, fixed cameras: the level's `views` entry, or
 its card shot plus orbit views, plus `fps`), `bot` (a real play-through:
@@ -60,8 +65,9 @@ p50 / p99 / 1% low / hitches / spikes / first appearance of each enemy type
   fullscreen (`--bench-fs`) with vsync off and `Engine.max_fps = 0`.
   `--windowed` is for debugging only.
 - **Occluded windows stall.** Don't cover the bench window. Keep runs short.
-- **Other Godot renders skew GPU timings.** bench.sh takes
-  `/tmp/hailo-gpu.lock` (atomic `mkdir`, stale-PID takeover). It then waits
+- **Other Godot renders skew GPU timings.** bench.sh waits for the three
+  shared picture slots to drain and takes an exclusive lease compatible with
+  `/tmp/hailo-gpu.lock`. It then waits
   for other Godot game windows to exit, and marks a run `contended` when one
   overlapped it. `bench_compare` shows this in the runs table. Re-run
   contended results.

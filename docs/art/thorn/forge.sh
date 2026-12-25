@@ -50,7 +50,7 @@ for role in "$@"; do
         sculpt|game|draft)
             options=()
             if [ "$mode" = draft ]; then options=(--draft); fi
-            blender -b --factory-startup --python-exit-code 1 -P "$src/build.py" -- "$role" \
+            python3 tools/gpu.py picture blender -b --factory-startup --python-exit-code 1 -P "$src/build.py" -- "$role" \
                 --angles="${ANGLES-Portrait,Front,Profile,Back,Head}" ${options[@]+"${options[@]}"}
             if [ "$mode" != sculpt ]; then pack_skin "$role" --game ${options[@]+"${options[@]}"}; fi ;;
         studio) pack_skin "$role" ;;

@@ -571,7 +571,7 @@ To add a level:
    ground turns the orange of a Stalker's hide at dusk, add the id to
    `WARM_DUSK` in `scripts/thorn/body.gd`: cool sky light then picks out
    their backs and fins.
-3. Render its card: `godot --path . -- --card=<id>`. This saves a 960×540
+3. Render its card: `tools/godot.py --name=card -- --path . -- --card=<id>`. This saves a 960×540
    JPEG to `assets/levels/<id>.jpg` and quits (it needs a real renderer, not
    `--headless`). To try framings without editing the entry, add
    `--card-shot=x,y,z,tx,ty,tz`, `--card-tod=day|dusk|night` and
@@ -589,7 +589,7 @@ To add a level:
    itself, its navmesh keeps 1 m off every wall).
 6. Run `tools/test.sh`. It picks up the new id from `ORDER` and runs the
    navmesh test, leveltest and a bot play-through on every level.
-7. Look at it by day, dusk and night: `tools/shots.sh <id>` (see
+7. Look at it by day, dusk and night: `tools/shots.sh <id> --only=fps` (see
    [Visual QA tools](#visual-qa-tools)). Add a `"views"` list to the entry
    for hand-placed QA cameras; without one you get four orbit views.
 
@@ -718,6 +718,7 @@ tools/profile_godot.py  script profile of a headless run, summed over every fram
 tools/ci/            CI helpers: check_scripts.sh, export_macos.sh, test_runner.py (tests of the runner)
 tools/bench.sh       frame-time benchmarks (tools/bench/bench.gd harness, tools/bench_compare.py; see Benchmarking)
 tools/add_polyhaven.py adds Poly Haven textures to the manifest
+tools/film.py          streams a seeded walk or fight to MP4, optionally beside a git ref
 tools/shots.sh         renders a level's QA stills + contact sheet
 tools/contact_sheet.gd tiles images into a labelled sheet with brightness stats
 tools/make_arm64_template.py  arm64-only macOS export template (for releases)
@@ -828,7 +829,7 @@ tests/eventtest.gd   world events, waiting, blight and spore fog, and their save
 tests/desertsystems.gd  sandstorms, sabotage and the Lancer Spire (godot --headless --fixed-fps 60 -- --test=desertsystems --zone=desert --at=landing)
 tests/colossustest.gd  the Hulk's finale: lock rule, heart gates, Colossus phases, resets, the 7-wave last stand, the ending, save (godot --headless --fixed-fps 60 -- --test=colossustest --zone=hulk --at=landing)
 tests/gatetest.gd    the Hulk's membrane gates (movement, shots, navmesh, pylons, save) and acid pools (godot --headless --fixed-fps 60 -- --test=gatetest --zone=hulk --at=landing)
-tests/views.gd       fixed-camera stills, every view x time of day (godot -- --autotest --godmode --views --shots=<dir> --level=<id>)
+tests/views.gd       fixed-camera stills, every view x time of day (tools/godot.py --name=views -- -- --autotest --godmode --views --shots=<dir> --level=<id>)
 ```
 
 Physics runs on Jolt, which is built into Godot 4.6+ and set in
@@ -931,7 +932,9 @@ godot --headless --export-release macOS build/VerdantHold-macos-arm64.zip
 `tools/bench.sh` measures frame times with `tools/bench/bench.gd`, a harness
 that wraps `main.tscn`. Each run gets its own `HOME` (your settings and
 saved run are not touched), a time limit, and a cross-process GPU lock
-(`/tmp/hailo-gpu.lock`). It then waits for any other Godot game window to
+compatible with `/tmp/hailo-gpu.lock`. Up to three renders through
+`tools/godot.py` can share the GPU. A waiting timing run blocks new pictures
+until current renders drain and the bench finishes. It also waits for any other Godot game window to
 close, because another render on the GPU skews the numbers. It repeats the
 run N times and writes `build/bench/<label>.json`, with the raw runs and the
 median / min / max of each metric.
@@ -1058,7 +1061,27 @@ They have to round the obstacle and regain a line of sight.
 frozen player and steps through hip fire and aiming on both guns. Add
 `--live` and the enemies attack, then the bot fights back.
 
-Visual comparison: `godot -- --autotest --godmode --views --shots=<dir>`
+### Short gameplay clips
+
+Install ffmpeg (`brew install ffmpeg`), then run from an imported checkout.
+
+```bash
+tools/film.py --level=jungle --seconds=10 --ref=origin/main
+tools/film.py --zone=hulk --fight --seed=7 --tod=dusk --final --out=build/hulk.mp4
+```
+
+The default is an eight-second scripted walk from spawn. Use `--fight` for
+an invulnerable bot with two live attackers. In a zone, `--at=pass_0` or
+another point of interest changes the starting position. Preview is 960×540 at 15 fps.
+`--final` is 1600×900 at 60 fps. Both stream silent frames straight into
+H.264. Find the MP4 and logs in `build/film/` or use `--out`. A comparison
+runs the same driver twice in sequence, with the imported ref on the left
+and the working tree on the right. Compare the same seed and mode. Game
+edits can change the bot's decisions. Use `tools/bench.sh` for frame times.
+
+### Fixed camera views
+
+Visual comparison: `tools/godot.py --name=views -- -- --autotest --godmode --views --shots=<dir>`
 renders fixed camera views to `view_<name>.png` and quits: first person
 (`fps`), the level's card camera (`card`), then the level's `"views"` list in
 `scripts/levels.gd` (the jungle has overview, bunker, trail, ruins, creek and
@@ -1405,5 +1428,5 @@ and exits non-zero on any failure.
 To record a fly-through video with Godot's Movie Maker, run:
 
 ```bash
-godot --write-movie out.avi --fixed-fps 24 -- --autotest --godmode --showcase=overview,trail,ruins,creek,crash,fps
+tools/godot.py --name=flythrough -- --write-movie out.avi --fixed-fps 24 -- --autotest --godmode --showcase=overview,trail,ruins,creek,crash,fps
 ```

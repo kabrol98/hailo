@@ -112,7 +112,7 @@ capture() {
 }
 
 render() {
-    blender -b "$dest/Shearjaw.blend" --python-exit-code 1 -P "$src/film.py" -- "$@"
+    python3 tools/gpu.py picture blender -b "$dest/Shearjaw.blend" --python-exit-code 1 -P "$src/film.py" -- "$@"
 }
 
 encode() {
@@ -237,7 +237,7 @@ kit() (
     else
         mkdir -p "$folder/Films" "$folder/Stills" "$folder/$dest/maps" "$folder/tools/ci"
         cp tools/ci/godot_run.sh "$folder/tools/ci/"
-        cp tools/godot.py "$folder/tools/"
+        cp tools/godot.py tools/gpu.py "$folder/tools/"
         touch "$folder/Films/.gdignore" "$folder/Stills/.gdignore"
         cp "$src/review.html" "$folder/Review.html"
         # Keep a local copy that points directly at the working renders.
