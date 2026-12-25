@@ -283,8 +283,8 @@ func _finish(a: Thorn, b: Thorn) -> void:
 		var muzzle: Vector3 = prop.get_meta("muzzle")
 		var mesh := (prop.get_child(0) as MeshInstance3D).mesh
 		var reach: float = mesh.get_meta("reach")
-		# The rig keeps the gun it was sculpted with. What falls and is picked up
-		# is the finer one, with a grip, and lies along the same bore.
+		# The rig still has the gun it was sculpted with, folded away. What it
+		# carries, drops and leaves to the player lies along the same bore.
 		var worn: Mesh = a.asset.get_meta("weapon")
 		_check(kind + " same gun on the ground and in hand, as long as the rig's", a.released and not a.gun.visible
 				and b.gun.visible and a.spent.mesh == mesh and mesh == Weapons.released(weapon)

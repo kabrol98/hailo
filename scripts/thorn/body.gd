@@ -4,6 +4,7 @@ extends "res://scripts/enemy.gd"
 const Discharge = preload("res://scripts/shearjaw/discharge.gd")
 const Ejection = preload("res://scripts/shearjaw/ejection.gd")
 const Levels = preload("res://scripts/levels.gd")
+const Ordnance = preload("res://scripts/thorn/ordnance.gd")
 
 ## Put hit feedback and elite markings in the opaque pass. A transparent
 ## overlay would redraw every skinned surface, even between hits.
@@ -94,6 +95,7 @@ var _sky_ease: Tween
 var charge: StandardMaterial3D
 var discharge: Discharge
 var shot_age := 1.0
+var mounted: MeshInstance3D  # the gun it carries; null when that is part of its own mesh
 var released := false
 var spent: Ejection
 var sounds: Dictionary
@@ -170,6 +172,25 @@ static func install_shadow(creature: Node3D, part: MeshInstance3D) -> void:
 	caster.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	part.get_parent().add_child(caster)
 	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _mount_gun() -> void:
+	if weapon_id != "":
+		mounted = Ordnance.mount(model.root, weapon_id)
+		_work_gun()
+
+
+## The same light as the cell of its own gun: brighter up to the shot.
+func _work_gun() -> void:
+	if mounted:
+		Ordnance.work(mounted, weapon_id, charge.emission_energy_multiplier, 0.0, shot_age)
+		Ordnance.recoil(mounted, mounted.get_instance_shader_parameter("recoil"))
+
+
+## Where the flash of a shot goes: the mouth of the gun one can see. The shot
+## itself leaves from gun_muzzle, on the slide of the gun that is folded away.
+func _flash_point() -> Node3D:
+	return mounted.get_node("Mouth") if mounted else gun_muzzle
 
 
 ## True while an unwatched enemy can go without its pose: calm, on its feet and

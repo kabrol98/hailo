@@ -1,15 +1,16 @@
 # The Thorn's guns
 
 Original work, made for Verdant Hold by the scripts in this folder. No third-party meshes, scans or textures.
-Each file in `assets/ordnance/` is the Spitter, Repeater, Spore Launcher or Lance as the player meets it: on the
+Each file in `assets/ordnance/` is the Spitter, Repeater, Spore Launcher or Lance: on the Thorn that carries it, on the
 ground, in the hand and in the weapon icon. It holds one mesh with two lower levels of detail, three compressed maps
 and the shared shader `scripts/thorn/ordnance.gdshader`. `scripts/thorn/ordnance.gd` loads and drives them.
 
-The gun a living Thorn carries stays part of the creature's model. It has no grip a hand could close round and is
-never seen closer than a few metres. Both have the same bore, length and colour, and the swap happens as the gun
-comes loose. A Thorn carries it larger than a hand could (a Spore Launcher twice as large), so it comes down to the
-player's size as it falls (`scripts/shearjaw/ejection.gd`) and rolls onto a flank. The `held` meta is that size, and
-`rests` the two ways it lies still, which `package.gd` works out from the mesh.
+A living Thorn carries the same mesh. Its own model has a plainer gun of the same bore, length and colour, moulded in
+one skin with the body but rigid on two bones of its own, `Cradle` and `Barrel`. `Ordnance.mount()` gives the creature a
+skin that shrinks what hangs on those two to a point, and puts this gun on the cradle with its mouth where the old one
+was. Nothing is swapped when it comes loose. A Thorn carries it larger than a hand could (a Spore Launcher twice as
+large), so it comes down to the player's size as it falls (`scripts/shearjaw/ejection.gd`) and rolls onto a flank. The
+`held` meta is that size, and `rests` the two ways it lies still, which `package.gd` works out from the mesh.
 
 | File | What it does |
 | --- | --- |
@@ -27,7 +28,7 @@ It borrows the noise, the surface and the unwrap from `docs/art/growths/`.
   trigger finger in front. Nothing else within 30 mm of its axis but the body above.
 - **Support.** The underside passes through (0, -0.058, -0.25) as a rounded saddle along the bore, with 90 mm clear
   below. The Spitter is held in one hand and has none.
-- **Muzzle.** The bore ends where the shots start. The `reach` meta is the same as on the creature's gun.
+- **Muzzle.** The bore ends where the shots start. The `reach` meta is the same as on the gun of the creature's model.
 - **Sights.** Nothing stands above the line from the eye to the crosshair.
 
 ## Maps

@@ -3,6 +3,7 @@ extends Control
 
 const Filaments = preload("res://scripts/shearjaw/filaments.gd")
 const Discharge = preload("res://scripts/shearjaw/discharge.gd")
+const Ordnance = preload("res://scripts/thorn/ordnance.gd")
 const CLIPS := [
 	"Idle", "Alert", "Walk", "Run", "Gather", "Ambush", "Pounce", "Leap", "Land",
 	"Guard", "Rake", "Swipe", "Shoot", "Hit", "Death"
@@ -20,8 +21,15 @@ uniform sampler2D pigment : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D normal_map : hint_normal, filter_linear_mipmap_anisotropic;
 uniform sampler2D orm : filter_linear_mipmap_anisotropic;
 uniform int channel;
+// the guns of docs/art/ordnance: normals in their own space, roughness first
+uniform bool ordnance = false;
 void fragment() {
-	if (channel == 2) {
+	if (ordnance && channel == 3) {
+		vec3 n = normalize(texture(normal_map, UV).rgb * 2.0 - 1.0);
+		ALBEDO = pow(0.5 + 0.5 * normalize(mat3(VIEW_MATRIX * MODEL_MATRIX) * n), vec3(2.2));
+	} else if (ordnance && channel > 3) {
+		ALBEDO = vec3(pow(texture(orm, UV).r, 2.2));
+	} else if (channel == 2) {
 		ALBEDO = texture(pigment, UV).rgb;
 	} else if (channel == 3) {
 		vec2 xy = texture(normal_map, UV).rg * 2.0 - 1.0;
@@ -58,6 +66,9 @@ var rig: Skeleton3D
 var camera := Camera3D.new()
 var set_root := Node3D.new()
 var mesh: MeshInstance3D
+var gun: MeshInstance3D
+var gun_id := ""
+var gun_maps: ShaderMaterial
 var filaments: MeshInstance3D
 var discharge: Discharge
 var clips := CLIPS
@@ -244,6 +255,19 @@ func select_clip(i: int) -> void:
 	seek(0.0)
 
 
+## The gun this one carries in the game, on the same mount. null: it has none.
+func _mount_gun(id: String) -> void:
+	gun_id = id
+	gun = Ordnance.mount(model, id)
+	if gun:
+		discharge.reparent(gun.get_node("Mouth"), false)
+		var own: ShaderMaterial = gun.mesh.surface_get_material(0)
+		gun_maps = maps.duplicate()
+		gun_maps.set_shader_parameter("ordnance", true)
+		for pair in [["pigment", "skin"], ["normal_map", "form"], ["orm", "matter"]]:
+			gun_maps.set_shader_parameter(pair[0], own.get_shader_parameter(pair[1]))
+
+
 func set_finish(key: String) -> void:
 	finish = key
 	match key:
@@ -252,6 +276,11 @@ func set_finish(key: String) -> void:
 		_:
 			maps.set_shader_parameter("channel", PASSES.find(key))
 			mesh.material_override = maps
+	if gun:
+		gun.material_override = mesh.material_override
+		if gun.material_override == maps:
+			gun_maps.set_shader_parameter("channel", PASSES.find(key))
+			gun.material_override = gun_maps
 	if filaments:
 		filaments.visible = key == "Lit"
 	_pressure()
@@ -262,11 +291,19 @@ func _pressure() -> void:
 	if clips[index] != "Shoot" or finish != "Lit":
 		discharge.visible = false
 		charge.emission_energy_multiplier = 3.25
+		_work_gun(9.0)
 		return
 	var frame := playhead * 48
 	var pressure := smoothstep(0.0, 5.0, frame) * (1 - smoothstep(5.0, 7.21, frame))
 	charge.emission_energy_multiplier = 3.25 + 6.5 * pressure
 	discharge.expose(pressure, (frame - 4.5) / 48.0)
+	_work_gun((frame - 5.0) / 48.0)
+
+
+func _work_gun(age: float) -> void:
+	if gun:
+		Ordnance.work(gun, gun_id, charge.emission_energy_multiplier, 0.0, age if age >= 0.0 else 9.0)
+		Ordnance.recoil(gun, gun.get_instance_shader_parameter("recoil"))
 
 
 func _sync_sound() -> void:
