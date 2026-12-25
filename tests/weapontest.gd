@@ -531,7 +531,11 @@ func _vk9() -> void:
 	var vm: Node3D = p.viewmodel
 	var w: Dictionary = p.weapons[0]
 	var plain := Weapons.model("carbine")
-	_check("racks, drops and icons keep the plain carbine", plain.find_children("*", "Skeleton3D", true, false).is_empty())
+	_check("world carbine has no gloves", plain.find_children("*", "Skeleton3D", true, false).is_empty())
+	if vm.vk9:
+		_check("world and icon use the held receiver and seated magazine", plain.has_node("Gun/Body")
+			and plain.get_node("Gun/Body").mesh == vm.vk9.gun.get_node("Body").mesh
+			and plain.get_node("Gun/Magazine").transform.is_equal_approx(vm.vk9.get_meta("mag")))
 	var bore: Vector3 = plain.get_meta("muzzle")
 	plain.free()
 	_check("the VK-9 is in hand unless the models are set to procedural", (vm.vk9 != null) == (main.settings.get_v("models") == "kit"))
@@ -691,7 +695,7 @@ func _vk9() -> void:
 	_check("picking up an LR-9 takes the VK-9 and its hands away", p.weapons[p.current].id == "marksman" and not v.is_visible_in_tree()
 		and vm.weapon_models[0].is_visible_in_tree())
 	var dropped := _ground("carbine")
-	_check("the VK-9 on the ground is the plain model", dropped.size() == 1 and dropped[0].find_children("*", "Skeleton3D", true, false).is_empty())
+	_check("the dropped VK-9 keeps its receiver without gloves", dropped.size() == 1 and dropped[0]._model.has_node("Gun/Body") and dropped[0].find_children("*", "Skeleton3D", true, false).is_empty())
 	if dropped.size() == 1:
 		p.combat.take(dropped[0])
 	for n in _ground("marksman"):

@@ -4,13 +4,13 @@
 ## last few shots, so it can't drift from the rules in player_combat.gd,
 ## holds still while paused and lands on the same frame at any tick rate.
 ##
-## Racks, dropped weapons and icons keep Weapons.model("carbine").
+## Weapons.model uses the same scene without Arms for world models and icons.
 extends Node3D
 
 const Sfx = preload("res://scripts/sfx.gd")
 const Weapons = preload("res://scripts/weapons.gd")
 const ModelKit = preload("res://scripts/model_kit.gd")
-const PATH := "res://assets/vk9/VK9.scn"
+const PATH := Weapons.VK9_PATH
 
 ## The keys below are seconds of a reload this long, whatever the weapon's
 ## own "reload" says.
@@ -62,8 +62,8 @@ static func wanted() -> bool:
 
 
 static func available() -> bool:
-	if _asset == null and ResourceLoader.exists(PATH):
-		_asset = load(PATH)
+	if _asset == null and Weapons.has_vk9():
+		_asset = Weapons.vk9_scene
 	return _asset != null
 
 
@@ -99,6 +99,11 @@ static func warm_up(parent: Node) -> void:
 func _setup() -> void:
 	gun = $Gun
 	arms = $Arms
+	# Keep the flashlight from producing a grazing highlight on the cloth.
+	var glove: MeshInstance3D = $Arms/Gloves
+	var cloth := glove.get_active_material(0).duplicate() as StandardMaterial3D
+	cloth.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	glove.material_override = cloth
 	magazine = $Gun/Magazine
 	handle = $Gun/Handle
 	cartridge = $Gun/Magazine/Round
@@ -355,6 +360,13 @@ func _grip(t: float, dry: float, draw: float) -> void:
 		b = "open"
 		w = _ease(draw, 0.20, 0.7)
 	_fingers("l", poses[a].joints, poses[b].joints, w)
+	# The thumb clears the magazine in one sweep. The claw intermediate
+	# curls it back towards the palm while the wrist is already retreating.
+	if t >= SEAT and t < SEAT + (0.19 if dry > 0.5 else 0.22):
+		var dest: Array = poses["catch" if dry > 0.5 else "open"].joints
+		var release := _ease(t, SEAT, SEAT + 0.15)
+		for j in range(12, DIGITS):
+			arms.set_bone_pose_rotation(_bone.l[j], (poses.mag.joints[j] as Quaternion).slerp(dest[j], release))
 
 
 func _fingers(side: String, a: Array, b: Array, w: float) -> void:

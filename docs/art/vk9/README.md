@@ -2,7 +2,7 @@
 
 Original work, made for Verdant Hold by the scripts in this folder. No third-party meshes, scans or textures.
 `assets/vk9/VK9.scn` holds the receiver, magazine, charging handle, two gloves with sleeves, 34 bones, the solved grasps and
-the baked maps. `scripts/firstperson/vk9.gd` poses it. The rack, dropped weapons and the HUD icon use `Weapons.model("carbine")` instead.
+the baked maps. `scripts/firstperson/vk9.gd` poses it. The rack, dropped weapons and the HUD icon use the same scene with the magazine seated and the skeleton removed.
 
 | File | What it does |
 | --- | --- |
