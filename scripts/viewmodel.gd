@@ -9,6 +9,7 @@ const Discharge = preload("res://scripts/shearjaw/discharge.gd")
 const Ordnance = preload("res://scripts/thorn/ordnance.gd")
 const Vk9 = preload("res://scripts/firstperson/vk9.gd")
 const Arms = preload("res://scripts/thorn/arms.gd")
+const Human = preload("res://scripts/firstperson/human.gd")
 const Held = preload("res://scripts/firstperson/held.gd")
 
 const HIP_POS := Vector3(0.21, -0.2, -0.36)
@@ -37,6 +38,7 @@ var vk9: Vk9
 ## The gloves on whichever Thorn gun is in hand (firstperson/held.gd), or null
 ## until the first one, and with procedural models.
 var hands: Held
+var human: Human
 
 
 func _init() -> void:
@@ -85,10 +87,23 @@ func _viewmodel_for(id: String) -> Dictionary:
 		vk9.gun.add_child(mz)
 	else:
 		n.add_child(mz)
+	if n.has_node("Action") and Vk9.available() and Human.GRIP.has(id):
+		if not human:
+			human = Human.new()
+			add_child(human)
+		if id == "breacher":
+			var shell := Node3D.new()
+			shell.name = "Shell"
+			n.add_child(shell)
+			shell.visible = false
+			Weapons._part(shell, "cyl", Weapons._std(Color(0.62, 0.08, 0.04)), Vector3.ZERO,
+				Vector3(0.022, 0.064, 0.022), Vector3(PI / 2, 0, 0))
+			Weapons._part(shell, "cyl", Weapons._std(Color(0.73, 0.49, 0.2), 0.3, 0.8), Vector3.BACK * 0.03,
+				Vector3(0.023, 0.013, 0.023), Vector3(PI / 2, 0, 0))
 	if id == "arc_caster":
 		# heat cells along the barrel: blue when cool, orange near overheat
 		for s in [-1.0, 1.0]:
-			_vm(n, _bm(Vector3(0.004, 0.012, 0.16)), heat_mat, Vector3(0.024 * s, -0.035, -0.2))
+			_vm(n.get_node("Action") if n.has_node("Action") else n, _bm(Vector3(0.004, 0.012, 0.16)), heat_mat, Vector3((0.036 if n.has_node("Action") else 0.024) * s, -0.035, -0.2))
 	elif Weapons.released(id):
 		var barrel := n.get_child(0) as MeshInstance3D
 		var cell: StandardMaterial3D = null
@@ -112,10 +127,10 @@ func _viewmodel_for(id: String) -> Dictionary:
 		if id != "spitter":
 			jet.tint(Weapons.DEFS[id].flash, 0.72)
 	var bore := mz
-	if Held.wanted(id):
+	if Held.wanted(id) or (human and Human.GRIP.has(id)):
 		# Held moves the gun. The jet goes with it, but shots keep leaving from
 		# where the gun rests, or its recoil would shift their aim.
-		if hands == null:
+		if hands == null and Held.wanted(id):
 			hands = Held.new()
 			add_child(hands)
 		bore = Node3D.new()
@@ -150,6 +165,9 @@ func show_slot(i: int) -> void:
 
 
 func _hold(slot: int) -> void:
+	if human:
+		var model: Node3D = weapon_models[slot]
+		human.hold(model if Human.GRIP.has(model.name) else null)
 	if hands:
 		var n: Node3D = weapon_models[slot]
 		hands.hold(n.name, n if Held.wanted(n.name) else null)
@@ -192,6 +210,8 @@ func _build_muzzle_flash() -> void:
 func flash() -> void:
 	if vk9 and vk9.visible:
 		vk9.shot()
+	if human and human.visible:
+		human.age = 0.0
 	flash_t = 0.04
 	flash_mesh.visible = true
 	flash_mesh.rotation.z = randf() * TAU
@@ -258,7 +278,7 @@ func animate(p: CharacterBody3D, delta: float) -> void:
 		_thorn(p.weapons[p.current], delta)
 	else:
 		_shot_age = 1.0
-	# The VK-9 operates its own reload. Every other weapon dips.
+	# The VK-9 and gloved human guns operate their own reloads.
 	var operated: bool = vk9 != null and p.weapons[p.current].id == "carbine"
 	var target := AIM_POS if p.aiming else HIP_POS
 	var rot := Vector3.ZERO
@@ -270,7 +290,7 @@ func animate(p: CharacterBody3D, delta: float) -> void:
 	if p.sprinting:
 		target += Vector3(-0.04, -0.06, 0.02)
 		rot += Vector3(-0.15, 0.55, 0.25)
-	if p.reloading > 0.0 and not operated:
+	if p.reloading > 0.0 and not operated and not (human and human.visible):
 		var w: Dictionary = p.weapons[p.current]
 		var prog: float = 1.0 - p.reloading / float(w.reload)
 		var dip := sin(prog * PI)
@@ -289,5 +309,7 @@ func animate(p: CharacterBody3D, delta: float) -> void:
 	rotation = rotation.lerp(rot, 12.0 * delta)
 	if operated:
 		vk9.animate(p, p.weapons[p.current], delta)
+	elif human and human.visible:
+		human.animate(p, p.weapons[p.current], delta)
 	elif hands and hands.visible:
 		hands.animate(p, p.weapons[p.current], sway, bob_t, delta)

@@ -108,6 +108,7 @@ func _run() -> void:
 	_check("starts with carbine + sidearm", _ids() == ["carbine", "sidearm"], str(_ids()))
 	_reload_sound()
 	await _vk9()
+	_human_grips()
 	await _hands()
 	var racks := get_tree().get_nodes_in_group("weapon_rack")
 	_check("armory rack has 5 weapons", racks.size() == 5 and racks.all(func(r): return r.is_in_group("weapon_pickup")), str(racks.size()))
@@ -315,6 +316,36 @@ func _over_sight() -> float:
 			if tip.z < -0.03:
 				top = maxf(top, tip.y)
 	return top
+
+
+func _human_grips() -> void:
+	var vm: Node3D = p.viewmodel
+	var saved: Array = p.weapons
+	for id in ["sidearm", "breacher", "marksman", "arc_caster"]:
+		var w := Weapons.new_state(id)
+		p.weapons = [w]
+		vm.refresh(p.weapons, 0)
+		var world := Weapons.model(id)
+		var active := Vk9.wanted() and Vk9.available()
+		_check(id + " world and held fittings match", world.has_node("Action") == active
+			and world.find_children("*", "Skeleton3D", true, false).is_empty())
+		world.free()
+		if not active:
+			_check(id + " procedural fallback", vm.human == null)
+			continue
+		var h = vm.human
+		var bore: Transform3D = vm.muzzle(0).transform
+		var home: Transform3D = h.action.transform
+		h.pose(0.48, 0.0)
+		_check(id + " gloves and reload", h.rig.arms.is_visible_in_tree()
+			and h.gun == vm.weapon_models[0] and (h.gun.get_node("Shell").visible if id == "breacher"
+			else not h.action.transform.is_equal_approx(home)))
+		_check(id + " shot origin stays fixed", vm.muzzle(0).transform.is_equal_approx(bore) and vm.muzzle(0).get_parent() == vm)
+		h.pose(-1.0, 0.0)
+		_check(id + " returns to battery", h.action.transform.is_equal_approx(home))
+	p.weapons = saved
+	vm.refresh(saved, p.current)
+	_check("human support hands stow on swap", vm.human == null or not vm.human.visible)
 
 
 func _hands() -> void:

@@ -738,6 +738,7 @@ scripts/player.gd    movement, input and aim assist, shields/health, damage, sco
 scripts/player_combat.gd  firing, ammo/heat, reload/switch, weapon pickups, grenades, melee
 scripts/viewmodel.gd the weapon in hand: models, muzzle flash, bob/sway/kick
 scripts/firstperson/ gloved hands: vk9.gd poses the VK-9's reload, swap and recoil from the weapon's state;
+                     human.gd operates the P-7, KR-4, LR-9 and Arc Caster.
                      held.gd holds and moves the six Thorn guns, grasps.gd (generated) says how
 scripts/player_bot.gd  the --autotest bot
 scripts/enemy.gd     the six regular Thorn enemy types and their AI
