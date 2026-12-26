@@ -11,15 +11,12 @@ extends Node3D
 ##              folded over, the hatch is burnt and sagging, one work light
 ##              hangs dead. The terminal and the cache still work
 ##   "lost"     the aerial lies on the roof, everything is shut and dark, and
-##              the Thorn have grown over it. What the raids broke stays broken
-##              (until the next load: only the loss itself is saved)
+##              the Thorn have grown over it. The hatch stays burnt on load.
 ##
 ## Changes near the player play out once; at a distance and on load they snap.
-## Everything is built at zone load (a capture mid-fight must not hitch) and
-## only posed afterwards, so repeated raids add no nodes. No colliders: what
-## stands in walkable space is clamped to the terminal and beacon posts, or
-## hangs above the tallest enemy, or lies against the wreck. No global random
-## draws (particle nodes make one each, so there are none here).
+## Meshes and shapes are built at zone load. Bodies join on first capture
+## and stay for subsequent raids. The bay and aerial
+## carry collision. There are no draws from the global random stream.
 ##
 ## To dress another outpost, add its id to SITES. `hull` is the frame of a wall
 ## or wreck (position, euler), `aerial` a spot on its roof, `bay` the middle of
@@ -51,12 +48,6 @@ const TERMINAL := Vector3(-3, 0, 0)
 ## shutter, length] for the terminal and the beacon.
 const SHUTTERED := [[TERMINAL, 0.72, 1.38, 0.72], [Vector3.ZERO, 0.62, 2.3, 1.12]]
 
-## A shot at the bay stops at the wreck's collider, BEHIND the bay's own frame.
-## What it met stands this far off the collider: the stores, or the shut hatch.
-const BEHIND := 0.2
-const OPEN_BAY := 0.5
-const SHUT_BAY := 0.6
-
 ## RISE brings the light gantry out of the ground. MEND is 0 with a burnt hatch
 ## and leaves missing from the dish, 1 once they're replaced.
 enum {LIFT, REACH, BEND, BLOOM, HATCH, ARM_L, ARM_R, SCREEN, LAMP_L, LAMP_R, BAY, GROWTH, RISE, MEND, COUNT}
@@ -64,7 +55,7 @@ const LOOK := {
 	"": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
 	"held": [1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1],
 	"damaged": [0.96, 1, 1, 0.45, 1.06, 0.05, 1, 1, 0, 1, 0.55, 0, 1, 0],
-	"lost": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+	"lost": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0],
 }
 ## When each part moves on the way to a state: [delay, length] in seconds.
 const CUES := {
@@ -114,7 +105,10 @@ var _roots: Array[Node3D] = []
 var _glow: OmniLight3D
 var _sound := AudioStreamPlayer3D.new()
 var _bend_axis := Vector3.RIGHT
-var _bay_face := {}
+var _pending: Dictionary = {}
+var _petal_shape: ConcavePolygonShape3D
+var _solids: Array[StaticBody3D] = []
+var _petals: Array[StaticBody3D] = []
 ## The caps and lights of the terminal and beacon posts (campaign.gd builds
 ## the posts when the outpost is captured).
 var _posts: Array = []
@@ -131,9 +125,6 @@ func setup(op: Dictionary, arena: Node) -> void:
 	_aerial(kit, hull, level, site.aerial)
 	var bay := hull * Transform3D(Basis.IDENTITY, site.bay)
 	_service_bay(kit, bay)
-	if arena.get("surfaces") != null:
-		var size := Vector3(Kit.BAY.x + 0.36, Kit.BAY.y + 0.36, 0.3)
-		_bay_face = arena.surfaces.face(AABB(size * -0.5 - Vector3(0, 0, BEHIND), size), &"metal", 0.0, bay)
 	var term: Vector3 = op.at + TERMINAL
 	term.y = arena.height_at(term.x, term.z)
 	_gantry(kit, op.at)
@@ -159,20 +150,22 @@ func adopt(post: Node3D) -> void:
 	_apply()
 
 
-func _exit_tree() -> void:
-	_bay_face["proud"] = 0.0
-
-
 func show_state(s: String, snap := false) -> void:
 	if s == state and not (snap and _moving):
 		return
+	# Bake the triangles at load, but keep bodies out of the physics
+	# space until capture. Even masked bodies can change query ordering.
+	if s != "" and not _pending.is_empty():
+		for part: MeshInstance3D in _pending:
+			_solids.append(_body(part, _pending[part]))
+		_pending.clear()
+		for i in Kit.PETALS:
+			_petals.append(_body(_dish, _petal_shape))
 	state = s
 	var near := player != null and is_instance_valid(player) and player.is_inside_tree() \
 		and player.global_position.distance_to(_mast.global_position) < LIVE
 	_from = _now.duplicate()
 	_to = LOOK[s].duplicate()
-	if s == "lost":
-		_to[MEND] = floorf(_now[MEND])   # nobody mends it as it falls
 	_t = 0.0
 	# (the difficulty button pressed once round comes back to the same pose)
 	_moving = not snap and near and CUES.has(s) and _now != _to
@@ -242,7 +235,6 @@ func _apply() -> void:
 	_hatch_good.scale.y = maxf(_now[MEND], 0.01)
 	_hatch_burnt.visible = _now[MEND] < 1.0
 	_hatch_good.position.z = 0.03 if _hatch_burnt.visible else 0.0   # over the burnt one, not through it
-	_bay_face["proud"] = 0.0 if not up else OPEN_BAY if _now[HATCH] > 0.5 else SHUT_BAY
 	_hatch.rotation = Vector3(deg_to_rad(-119.0) * _now[HATCH], 0, 0.08 * (1.0 - _now[MEND]))
 	_stand.position.y = -(Kit.GANTRY + 0.2) * (1.0 - _now[RISE])
 	for i in 2:
@@ -262,6 +254,14 @@ func _apply() -> void:
 		_roots[i].scale = Vector3(f * f, f, f * f).max(Vector3.ONE * 0.001)
 	_glow.light_energy = 2.6 * _now[GROWTH]
 	_glow.visible = _now[GROWTH] > 0.01
+	for body in _solids:
+		# Hidden scenery must not block the player before capture or after
+		# repair. Keep the burnt panel solid until its replacement is full.
+		var part := body.get_parent() as MeshInstance3D
+		var active: bool = up and (part.visible or part in _tubes) and (part != _hatch_good or _now[MEND] >= 1.0)
+		if part in _roots:
+			active = up and part.scale.y >= 0.999
+		body.collision_layer = 1 if active else 0
 	_sway()
 
 
@@ -279,7 +279,14 @@ func _sway() -> void:
 		var leaf := turn * Basis(Vector3.RIGHT, deg_to_rad(82.0) * (1.0 - bloom)) * Basis.from_scale(Vector3(lerpf(0.34, 1.0, bloom), 1, 1))
 		if i in [1, 2, 5]:
 			leaf *= Basis.from_scale(Vector3.ONE * maxf(_now[MEND], 0.001))
-		_leaves.set_instance_transform(i, Transform3D(leaf, turn.y * Kit.HUB))
+		var pose := Transform3D(leaf, turn.y * Kit.HUB)
+		_leaves.set_instance_transform(i, pose)
+		if _petals.is_empty():
+			continue
+		var active: bool = state != "" and (i not in [1, 2, 5] or _now[MEND] >= 1.0)
+		_petals[i].collision_layer = 1 if active else 0
+		if active:
+			_petals[i].transform = pose
 	_tubes[1].visible = _now[LAMP_R] > 0.3 and _now[REACH] > 0.9
 	if state == "damaged":
 		# the broken half of the mast drops out for a moment now and then
@@ -308,25 +315,47 @@ func _mesh(parent: Node3D, mesh: Mesh, reach: float, shadow := true) -> MeshInst
 	return mi
 
 
+## Static bodies inherit the hinge and mast transforms. Use the actual
+## triangles so the folds, missing corner and gaps between tins stay open.
+func _body(parent: Node3D, shape: Shape3D) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.collision_layer = 0
+	body.set_meta(&"surface", &"metal")
+	var collision := CollisionShape3D.new()
+	collision.shape = shape
+	body.add_child(collision)
+	parent.add_child(body)
+	return body
+
+
+func _solid(part: MeshInstance3D) -> MeshInstance3D:
+	var shape := part.mesh.create_trimesh_shape() as ConcavePolygonShape3D
+	shape.backface_collision = true
+	_pending[part] = shape
+	return part
+
+
 func _aerial(kit: Kit, hull: Transform3D, level: Basis, at: Vector3) -> void:
-	_mesh(_gear, kit.aerial_foot(), 120.0, false).transform = hull.translated_local(at)
+	_solid(_mesh(_gear, kit.aerial_foot(), 120.0, false)).transform = hull.translated_local(at)
 	# The roof leans with the wreck. The mast stands plumb, and still lies
 	# along the roof when it's down.
 	_mast.transform = Transform3D(level, hull * (at + Vector3.UP * 0.44))
 	_gear.add_child(_mast)
-	_mesh(_mast, kit.aerial_lower(), 260.0)
+	_solid(_mesh(_mast, kit.aerial_lower(), 260.0))
 	_mast.add_child(_upper)
-	_mesh(_upper, kit.aerial_upper(), 260.0)
+	_solid(_mesh(_upper, kit.aerial_upper(), 260.0))
 	for tube: Array in [[_mast, kit.mast_tubes([Vector2(3.0, 4.5)], 0.27)], [_upper, kit.mast_tubes([Vector2(0.4, 1.7), Vector2(3.35, 4.7)], 0.19)]]:
 		(tube[1] as Mesh).surface_set_material(0, _lit())
-		_tubes.append(_mesh(tube[0], tube[1], 260.0, false))
+		_tubes.append(_solid(_mesh(tube[0], tube[1], 260.0, false)))
 	_bend_axis = (level.inverse() * Vector3.UP.cross(FALL)).normalized()
 	_dish.position.y = Kit.UPPER + 0.5
 	_upper.add_child(_dish)
-	_mesh(_dish, kit.dish_hub(), 200.0, false)
+	_solid(_mesh(_dish, kit.dish_hub(), 200.0, false))
 	_leaves.transform_format = MultiMesh.TRANSFORM_3D
 	_leaves.mesh = kit.dish_petal()
 	_leaves.instance_count = Kit.PETALS
+	_petal_shape = _leaves.mesh.create_trimesh_shape() as ConcavePolygonShape3D
+	_petal_shape.backface_collision = true
 	_dish.add_child(_batch(_leaves, 260.0, 2.6))
 
 
@@ -341,8 +370,8 @@ func _batch(mm: MultiMesh, reach: float, r: float, shadow := true) -> MultiMeshI
 
 
 func _service_bay(kit: Kit, pose: Transform3D) -> void:
-	_mesh(_gear, kit.bay(), 110.0, false).transform = pose
-	_strips = _mesh(_gear, kit.bay_strips(), 110.0, false)
+	_solid(_mesh(_gear, kit.bay(), 110.0, false)).transform = pose
+	_strips = _solid(_mesh(_gear, kit.bay_strips(), 110.0, false))
 	_strips.transform = pose
 	_strips.mesh.surface_set_material(0, _lit())
 	_hatch.transform = pose * Transform3D(Basis.IDENTITY, Vector3(0, Kit.BAY.y * 0.5 + 0.13, 0.27))
@@ -351,10 +380,10 @@ func _service_bay(kit: Kit, pose: Transform3D) -> void:
 	_hatch.transform = Transform3D.IDENTITY
 	_gear.add_child(pivot)
 	pivot.add_child(_hatch)
-	_hatch_good = _mesh(_hatch, kit.hatch(false), 160.0, false)
+	_hatch_good = _solid(_mesh(_hatch, kit.hatch(false), 160.0, false))
 	var strips := _mesh(_hatch_good, kit.hatch_strips(), 110.0, false)
 	strips.mesh.surface_set_material(0, _lit())
-	_hatch_burnt = _mesh(_hatch, kit.hatch(true), 160.0, false)
+	_hatch_burnt = _solid(_mesh(_hatch, kit.hatch(true), 160.0, false))
 	_bay_light = OmniLight3D.new()
 	_bay_light.light_color = Color(1.0, 0.8, 0.54)
 	_bay_light.omni_range = 7.5
@@ -424,6 +453,8 @@ func _thorn(hull: Transform3D, site: Dictionary, at: Vector3, term: Vector3) -> 
 		var root: Vector3 = path[0]
 		var local := path.map(func(p: Vector3) -> Vector3: return p - root)
 		_root(grow.runner(local, 0.18 if path.size() > 7 else 0.14, 0.07, Vector3(0, 1.0, 0.55)), skin, hull * Transform3D(Basis.IDENTITY, face + root), false)
+		# Runners cover the closed door. Only their fully grown mesh is solid.
+		_solid(_roots.back())
 	for c: Array in site.claws:
 		var turn := Basis(Vector3.UP, deg_to_rad(c[1]))
 		_root(grow.claw(c[2], c[3], c[4], c[4] > 0.45), bright, hull * Transform3D(turn, c[0]))

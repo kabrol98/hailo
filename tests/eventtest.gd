@@ -283,7 +283,8 @@ func _blight() -> void:
 	_check("and they do", absf(ratio - 1.25) < 0.08 or e_c.shield >= e_c.max_shield, "%.1f vs %.1f" % [e_c.shield, e_h.shield])
 	var hive: Node = camp.by_id[CRASH]
 	_check("the Crash Site is dressed, and not before it's taken", camp.dressings.has(CRASH) and camp.dressings.size() == Dressing.SITES.keys().filter(func(id): return not camp.outpost(id).is_empty()).size()
-		and camp.outpost_state(CRASH) == "" and _site().state == "" and not _site()._gear.visible and not _site()._thorns.visible)
+		and camp.outpost_state(CRASH) == "" and _site().state == "" and not _site()._gear.visible and not _site()._thorns.visible
+		and _site().find_children("*", "CollisionObject3D", true, false).is_empty())
 	hive.complete()
 	_check("taking it puts the garrison's gear up, out of the ground", _site().state == "held" and _site()._gear.visible and not _site().settled()
 		and _site()._stand.position.y < -4.9, "%.2f" % _site()._stand.position.y)
@@ -414,7 +415,8 @@ func _looks(want: String, c: Node = null) -> bool:
 			return tip > 4.0 and tip < 8.6 and lamps.size() == 1 and screens and d._hatch_burnt.visible and not d._hatch_good.visible \
 				and not d._thorns.visible
 		"lost":
-			return absf(tip) < 0.6 and lamps.is_empty() and not d._bay_light.visible and not hatch_up and not screens and thorns
+			return absf(tip) < 0.6 and lamps.is_empty() and not d._bay_light.visible and not hatch_up and not screens and thorns \
+				and d._hatch_burnt.visible and not d._hatch_good.visible
 	return false
 
 
@@ -465,12 +467,10 @@ func _second_cycle() -> void:
 		"%d -> %d" % [before, _nodes()])
 
 
-## The dressing is scenery: no colliders, nothing drawn from the game's random
-## stream, and nothing in the way of anyone who can walk under or past it.
+## Check the new solids as well as clearance and random-stream isolation.
 func _dressing_space() -> void:
 	var d := _site()
-	_check("the dressing has no colliders", d.find_children("*", "CollisionObject3D", true, false).is_empty()
-		and d.find_children("*", "CollisionShape3D", true, false).is_empty())
+	_check("the bay and aerial use world collision", not d._solids.is_empty() and not d._petals.is_empty())
 	seed(77)
 	var want := randi()
 	seed(77)
@@ -479,10 +479,14 @@ func _dressing_space() -> void:
 	copy.setup(camp.outpost(CRASH), arena)
 	for s in ["held", "damaged", "lost", "held"]:
 		copy.show_state(s, true)
-	_check("nor any draw on the game's random stream", randi() == want)
-	copy.queue_free()
+	_check("posing the dressing preserves the random stream", randi() == want)
+	copy.free()
 	var foot: Vector3 = d._mast.global_position
 	var q := PhysicsRayQueryParameters3D.create(foot + Vector3.UP * 3.0, foot + Vector3.DOWN * 3.0, 1)
+	var skip: Array[RID] = []
+	for body in d._solids + d._petals:
+		skip.append(body.get_rid())
+	q.exclude = skip
 	var hit: Dictionary = arena.get_world_3d().direct_space_state.intersect_ray(q)
 	_check("the aerial is footed on the wreck's roof", not hit.is_empty() and foot.y - (hit.position as Vector3).y > 0.2
 		and foot.y - (hit.position as Vector3).y < 1.0, str(foot.y - (hit.get("position", Vector3.ZERO) as Vector3).y))
@@ -490,6 +494,7 @@ func _dressing_space() -> void:
 	var posts := [op.at, op.at + Dressing.TERMINAL]
 	for s in ["held", "damaged", "lost"]:
 		d.show_state(s, true)
+		await get_tree().physics_frame
 		_bay_shots(s)
 		var low := _lowest(d)
 		for m in arena.nav_maps.size():
@@ -513,9 +518,7 @@ func _dressing_space() -> void:
 	d.show_state("held", true)
 
 
-## The bay has no collider, so shots stop at the wreck behind it. They have to
-## show on the stores or the shut hatch, whichever is drawn there. The raised
-## hatch is out of it: like the aerial, shots pass through.
+## Compare the physics ray with the visible triangles, including the canopy.
 func _bay_shots(s: String) -> void:
 	var contact: Node = main.soundscape.get("contact")
 	if contact == null:
@@ -523,7 +526,10 @@ func _bay_shots(s: String) -> void:
 	var d := _site()
 	var drawn: Array = []
 	for part: MeshInstance3D in d._gear.find_children("*", "MeshInstance3D", true, false):
-		if part.is_visible_in_tree() and not (d._now[d.HATCH] > 0.5 and d._hatch.is_ancestor_of(part)):
+		if part.is_visible_in_tree():
+			drawn.append([part.mesh.generate_triangle_mesh(), part.global_transform])
+	for part in d._roots:
+		if part.is_visible_in_tree():
 			drawn.append([part.mesh.generate_triangle_mesh(), part.global_transform])
 	var hull: Array = Dressing.SITES[CRASH].hull
 	var bay := Transform3D(Basis.from_euler(hull[1]), hull[0]) * Transform3D(Basis.IDENTITY, Dressing.SITES[CRASH].bay)
@@ -549,14 +555,33 @@ func _bay_shots(s: String) -> void:
 				continue
 			var behind := eye.distance_to(struck.at) - near
 			shots += 1
-			buried += int(behind > 0.12 or struck.id != &"metal")
+			buried += int(behind > 0.025 or struck.id != &"metal")
 			gap = Vector2(minf(gap.x, behind), maxf(gap.y, behind))
-	_check("%s: shots at the bay show on what's there" % s, shots > 400 and buried == 0 and gap.x > -0.7, "%d of %d hidden, %.2f to %.2f m behind" % [buried, shots, gap.x, gap.y])
-	# someone can stand among the stores, with their back to the open air
-	var close := bay * Vector3(0, 0, 0.2)
-	var wall := space.intersect_ray(PhysicsRayQueryParameters3D.create(close, bay * Vector3(0, 0, -0.4), 1, [player.get_rid()]))
-	var mark: Vector3 = contact.strike(close, wall).get("at", close)
-	_check("%s: a shot from inside the bay marks what's ahead" % s, (mark - close).dot(-bay.basis.z) > 0.25, "%.2f m" % (mark - close).dot(-bay.basis.z))
+	_check("%s: shots at the bay show on what's there" % s, shots == 484 and buried == 0 and gap.x > -0.025, "%d of %d hidden, %.2f to %.2f m behind" % [buried, shots, gap.x, gap.y])
+	if s == "held":
+		for part in [d._hatch_good, d._mast.get_child(0), d._upper.get_child(0)]:
+			var mesh := part as MeshInstance3D
+			var faces := mesh.mesh.get_faces()
+			var center := mesh.global_transform * ((faces[0] + faces[1] + faces[2]) / 3.0)
+			var n := mesh.global_basis * Plane(faces[0], faces[1], faces[2]).normal
+			var ray := PhysicsRayQueryParameters3D.create(center + n * 0.1, center - n * 0.1, 1)
+			var stop := space.intersect_ray(ray)
+			if stop.is_empty():
+				stop = space.intersect_ray(PhysicsRayQueryParameters3D.create(ray.to, ray.from, 1))
+			_check("raised part blocks shots " + str(mesh.get_path()), not stop.is_empty() and d.is_ancestor_of(stop.collider))
+			var probe := PhysicsShapeQueryParameters3D.new()
+			probe.shape = player.capsule
+			probe.collision_mask = player.collision_mask
+			var mid := Vector3.DOWN if mesh == d._hatch_good else Vector3.UP * 2.0
+			probe.transform = Transform3D(Basis.IDENTITY, mesh.to_global(mid))
+			# The lit tubes can exhaust the result limit before the mast.
+			var skip: Array[RID] = []
+			for body in d._solids + d._petals:
+				if body.get_parent() != mesh:
+					skip.append(body.get_rid())
+			probe.exclude = skip
+			var overlap := space.intersect_shape(probe)
+			_check("raised part blocks the player capsule", overlap.any(func(h): return h.collider.get_parent() == mesh), str(mesh.get_path()))
 
 
 ## The bake also leaves scraps of navmesh inside solid things.
