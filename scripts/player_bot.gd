@@ -1,17 +1,31 @@
 extends RefCounted
-## The autotest bot (--autotest): fills the player's input intents instead of
-## the keyboard / controller. It turns to the nearest enemy in sight (body or
-## head), strafes, fires when on target, aims at range, melees up close,
-## throws the odd grenade, reloads and swaps away from empty or overheated
-## weapons. With no enemy in sight it shoots a hive growth it can see (campaign
-## zones: hearts, pods, a boss's egg sacs and, once they're burst, the boss
-## itself; all in the "hive_part" group), else walks toward the nearest one,
-## else back toward the middle of the map. In a campaign it walks the navmesh to player.bot_goal (the tracked
-## objective) instead.
+## Drive the same movement and combat intents as the player. In endless mode
+## circle the arena, break contact to recharge and use breaks for resupply.
+## Campaign objectives and restocking routes come from Campaign._drive_bot().
 
 const Weapons = preload("res://scripts/weapons.gd")
+const Pickup = preload("res://scripts/pickup.gd")
+const WeaponPickup = preload("res://scripts/weapon_pickup.gd")
+const PATROL := [Vector3(48, 0, 48), Vector3(-48, 0, 48), Vector3(-48, 0, -48), Vector3(48, 0, -48)]
+const REACTION := 0.20
 
 var player: CharacterBody3D
+var _target: Node3D
+var _tracking := 0.0
+var _recovering := false
+var _escape := 0.0
+var _breather := 0.0
+var _advance := 0.0
+var _heal_delay := 0.0
+var _dodge := 0.0
+var _supply: Node3D
+var _drop: Node3D
+var _scan := 0.0
+var _resupplying := false
+var _corner := 0
+var _restock_wave := 0
+var _heading := 1
+var _quiet := 0.0
 var _strafe := 1.0
 var _strafe_t := 0.0
 ## Campaign wander: time spent pressing on without moving (a wall, a ledge).
@@ -40,11 +54,13 @@ func drive(delta: float) -> void:
 	var p := player
 	var camera: Camera3D = p.camera
 	var head: Node3D = p.head
+	p.in_interact = false
 	p.in_move = Vector2.ZERO
 	p.in_fire = false
 	p.in_fire_just = false
 	p.in_aim = false
 	p.in_jump = false
+	_dodge -= delta
 	p.in_sprint = false
 	p.in_crouch = false
 	p.in_reload = false
@@ -54,18 +70,43 @@ func drive(delta: float) -> void:
 	p.in_melee = false
 	var best: Node3D = null
 	var best_d := 1e9
+	var best_score := INF
 	var best_aim := Vector3.ZERO
+	var waves := p.get_node_or_null("../Waves")
+	# Campaign defenses also enable Waves.auto_start inside their barriers.
+	var wave_mode: bool = waves != null and not p.has_node("../Campaign")
+	var cleanup: bool = wave_mode and waves.remaining() in [1, 2, 3]
+	var bearing := Vector3.ZERO
+	var pressure := Vector3.ZERO
 	var space := p.get_world_3d().direct_space_state
 	for e in p.get_tree().get_nodes_in_group("enemy"):
 		var d := p.global_position.distance_to((e as Node3D).global_position)
-		if d < best_d and d < 70.0:
-			# the body, else the head: an enemy firing over a wall or through a
+		# Stick with a visible target through a burst. Switch for a rush.
+		var score := d * (0.48 if e == _target else 1.0)
+		var offset: Vector3 = e.global_position - p.global_position
+		offset.y = 0.0
+		if wave_mode and offset.length() < 35.0:
+			pressure += offset.normalized()
+		if cleanup and bearing.is_zero_approx():
+			bearing = offset.normalized()
+		# Outside the field of view, turn only for contacts on the 35 m radar.
+		if (-p.global_transform.basis.z).dot((e.global_position - p.global_position).normalized()) < 0.65:
+			if d > 35.0 or (e.aware and e.awareness != "combat"):
+				continue
+		# A cloaked Lancer gives away its position with the charge beam.
+		if e.cloak_alpha() > 0.5 and not (e.beam_root != null and e.beam_root.visible):
+			continue
+		if e.type == "bulwark" and d > 7.0:
+			score *= 1.6
+		if score < best_score and d < 70.0:
+			# the head, else the body: an enemy firing over a wall or through a
 			# window shows only its head, and the bot has to answer it
-			for y in [1.0, float(e.head_y)]:
+			for y in [float(e.head_y), 1.0]:
 				var aim: Vector3 = (e as Node3D).global_position + Vector3.UP * y
 				var q := PhysicsRayQueryParameters3D.create(camera.global_position, aim, 1)
 				if space.intersect_ray(q).is_empty():
 					best = e
+					best_score = score
 					best_d = d
 					best_aim = aim
 					break
@@ -87,45 +128,80 @@ func drive(delta: float) -> void:
 			if d < near_d:
 				near_d = d
 				wander = gp
-			if d < g_d and d < reach:
+			var score := d * (0.7 if g == _target else 1.0)
+			if score < g_d and d < reach:
 				# enemies' layer too: a boss's egg sac behind her body is hidden
 				var q := PhysicsRayQueryParameters3D.create(camera.global_position, gp, 1 | 4, [g.get_rid()])
 				if space.intersect_ray(q).is_empty():
 					g_best = g
-					g_d = d
+					g_d = score
 					best_aim = gp
 		if g_best != null:
 			best = g_best
-			best_d = g_d
+			best_d = p.global_position.distance_to(best_aim)
 	if goal is Vector3:
+		# If a line of fire is ineffective, change the angle along the
+		# objective path. A distant pod should not pin the bot in place.
+		_advance -= delta
+		if _tracking > 7.0 and is_instance_valid(_target) and best == _target and p.hitmarker <= 0.0:
+			_advance = 2.5
+		if _advance > 0.0 and best_d > 6.0:
+			best = null
+		_heal_delay -= delta
+		if p.injectors > 0 and p.health <= p.max_health - 45.0 and _heal_delay <= 0.0:
+			var gadgets := p.get_node_or_null("../Campaign/Gadgets")
+			if gadgets != null:
+				gadgets.use_injector()
+				_heal_delay = 1.0
 		# growths are only targets here: the path decides where it walks
 		# (straight at a pod behind a ridge, it walks into the ridge)
 		wander = _follow(goal, delta)
 	var dry: bool = goal is Vector3 and p.weapons.all(func(st): return Weapons.is_empty(st))
 	if dry and (best == null or p.bot_restock or best.is_in_group("hive_part") or Vector2(goal.x - p.global_position.x, goal.z - p.global_position.z).length() > 20.0):
 		best = null   # dry: walk (campaign.gd points it at an outpost)
+	var circuit := Vector3.ZERO
+	if wave_mode:
+		# The human cache is a fixed landmark on every wave map.
+		if not is_instance_valid(_supply):
+			for cache in p.get_tree().get_nodes_in_group("ammo_cache"):
+				if cache.family == "human":
+					_supply = cache
+					break
+		circuit = _wave_move(waves, pressure, bearing, delta)
+		wander = p.global_position + circuit
+		if _recovering or (_resupplying and Weapons.is_empty(p.weapons[0])):
+			best = null
 	var roaming: bool = not growths.is_empty() or goal is Vector3
 	_strafe_t -= delta
 	if _strafe_t <= 0.0:
 		_strafe_t = randf_range(1.0, 2.5)
 		_strafe = -_strafe
+	if not is_instance_valid(_target) or best != _target:
+		_target = best
+		_tracking = 0.0
+	_tracking += delta
+	_quiet = _quiet + delta if best == null else 0.0
 	if best != null:
-		var tgt := best_aim
-		var to := tgt - camera.global_position
+		# Follow our own strafe with the mouse; leave enemy motion to tracking.
+		var to := best_aim - camera.global_position - Vector3(p.velocity.x, 0, p.velocity.z) * 0.05
 		var yaw := atan2(-to.x, -to.z)
 		var pitch := atan2(to.y, Vector2(to.x, to.z).length())
-		p.rotation.y = lerp_angle(p.rotation.y, yaw, minf(8.0 * delta, 1.0))
-		head.rotation.x = lerpf(head.rotation.x, pitch, minf(8.0 * delta, 1.0))
+		p.rotation.y = rotate_toward(p.rotation.y, yaw, minf(5.5, absf(angle_difference(p.rotation.y, yaw)) * 15.0) * delta)
+		head.rotation.x = lerpf(head.rotation.x, pitch, minf(14.0 * delta, 1.0))
 		var err := absf(angle_difference(p.rotation.y, yaw)) + absf(head.rotation.x - pitch)
-		p.in_fire = err < 0.08
-		p.in_aim = best_d > 20.0
-		p.in_move = Vector2(_strafe, 0.3 if best_d > 15.0 else -0.3)
+		var aligned := err < clampf(0.50 / maxf(best_d, 0.1), 0.018, 0.16)
+		p.in_fire = aligned and _tracking >= REACTION and (p.is_on_floor() or best_d < 10.0)
+		p.in_aim = best_d > (12.0 if wave_mode else 17.0) and p.reloading <= 0.0
+		var retreat: bool = best_d < 9.0 or p.reloading > 0.0 or p.shield < 35.0
+		if _strafe_t < 1.0 and Vector2(p.velocity.x, p.velocity.z).length() < 2.0:
+			_strafe_t = 0.0
+		p.in_move = Vector2(_strafe, 0.85 if retreat else -0.25).normalized()
 		var push: bool = not best.is_in_group("hive_part") and best_d > 12.0
 		if goal is Vector3 and best.is_in_group("hive_part"):
 			# a growth far down a city street: it stood plinking at a pod 50 m
 			# off that it couldn't kill from there
 			push = best_d > 30.0
-		if roaming and push:
+		if roaming and push and (not retreat or p.bot_restock):
 			# keep pushing toward the hive while trading shots at range
 			var to_w := wander - p.global_position
 			var local: Vector3 = p.global_transform.basis.inverse() * Vector3(to_w.x, 0.0, to_w.z).normalized()
@@ -136,22 +212,44 @@ func drive(delta: float) -> void:
 			# and it barely fired, clubbing a 1500 hp heart for minutes. Step
 			# back and shoot it
 			p.in_move = Vector2(_strafe * 0.3, 0.6)
-		if dry:
+		if goal is Vector3 and not growth and p.is_on_floor() and _dodge <= 0.0 and (p.reloading > 0.0 or best_d < 7.0):
+			p.in_jump = true
+			_dodge = 1.8
+		if not circuit.is_zero_approx():
+			var local := p.global_transform.basis.inverse() * circuit.normalized()
+			p.in_move = Vector2(local.x, local.z)
+			if p.is_on_floor() and _dodge <= 0.0 and (p.reloading > 0.0 or best_d < 8.0 or p.shield < p.max_shield):
+				p.in_jump = true
+				_dodge = 1.65
+			if p.in_move.y < -0.4 and best_d < 15.0:
+				p.in_move = Vector2(_strafe, 0.4)
+		if dry or (wave_mode and not _resupplying and p.weapons.all(func(st): return Weapons.is_empty(st))):
 			p.in_move = Vector2(0, -1)   # at its goal (a holdout) and dry: close in and club it
-		if best_d < 2.5 and (dry or not growth):
+		if _tracking >= REACTION and best_d < 2.5 and (dry or not growth):
 			p.in_melee = true
-		if best_d < 22.0 and best_d > 8.0 and randf() < 0.004:
+		if p.in_fire and 13.0 < best_d and best_d < 23.0 and (p.reloading > 0.0 or best.get("type") == "bulwark"):
 			p.in_grenade = true
 	else:
 		var to_c := wander - p.global_position
 		if roaming:
 			to_c.y = 0.0
 		var precise: bool = goal is Vector3 and _tight_turn and _path_i < _path.size() - 1
-		var stop := 0.8 if goal is Vector3 else 4.0
+		var stop := 0.8 if not circuit.is_zero_approx() or goal is Vector3 else 4.0
+		# Sweep for defenders behind the objective, including distant
+		# snipers outside the motion tracker's range.
+		if goal is Vector3 and to_c.length() <= stop:
+			p.rotation.y += 1.8 * delta
 		if to_c.length() > (0.25 if precise else stop):
 			p.rotation.y = lerp_angle(p.rotation.y, atan2(-to_c.x, -to_c.z), minf(4.0 * delta, 1.0))
 			p.in_move = Vector2(0, -1)
-			if roaming:
+			p.in_sprint = not circuit.is_zero_approx()
+			if _recovering and p.is_on_floor() and p.velocity.length() > 7.0 and _dodge <= 0.0:
+				_dodge = 1.25
+				p.in_jump = true
+			if p.in_sprint:
+				var direction := p.global_transform.basis.inverse() * circuit.normalized()
+				p.in_move = Vector2(direction.x, direction.z)
+			if roaming or p.in_sprint:
 				# walking at a hive across rough ground: hop and side-step round
 				# whatever stops it
 				_stall_t = _stall_t + delta if Vector2(p.velocity.x, p.velocity.z).length() < 1.5 else 0.0
@@ -172,15 +270,102 @@ func drive(delta: float) -> void:
 					_detour_t -= delta
 					p.in_move = Vector2(_strafe, -0.4)
 	p.in_fire_just = p.in_fire
+	_weapons(wave_mode)
+
+
+func _weapons(wave_mode: bool) -> void:
+	var p := player
 	var w: Dictionary = p.weapons[p.current]
 	var other: int = 1 - p.current
-	if w.overheated > 0.0 or Weapons.is_empty(w):
+	# Finish a reload before changing guns. A resupply may have filled the
+	# other reserve while this magazine was empty.
+	if not wave_mode and Weapons.uses_mag(w) and w.reserve > 0:
+		if p.reloading > 0.0 or w.ammo == 0:
+			p.in_reload = p.reloading <= 0.0
+			p.in_fire = false
+			p.in_fire_just = false
+			return
+	# A reload blocks sprint. Switch to cancel it and finish it once safe.
+	if _recovering and p.reloading > 0.0 and not p.shield_charging and p.weapons.size() == 2:
+		p.in_switch = true
+	elif wave_mode and p.current == 1 and Weapons.is_empty(w) and is_instance_valid(p.interact_target) \
+			and p.interact_target.state.id in ["repeater", "spitter"]:
+		p.in_interact = true
+	elif p.current == 1 and not Weapons.is_empty(p.weapons[0]) and p.weapons[0].overheated <= 0.0 and (wave_mode or _quiet > 0.4):
+		# Return to the primary after scavenging or visiting an outpost.
+		p.in_switch = true
+	elif w.overheated > 0.0 or Weapons.is_empty(w):
 		if p.weapons.size() > 1 and not Weapons.is_empty(p.weapons[other]) and p.weapons[other].overheated <= 0.0:
 			p.in_switch = true
-	elif Weapons.uses_mag(w) and w.ammo == 0:
-		p.in_reload = true
+	elif Weapons.uses_mag(w) and (w.ammo == 0 or (_quiet > 0.45 and w.ammo < w.mag * 0.75)):
+		p.in_reload = not _recovering or p.shield_charging
 	if w.mode == "beam" and w.charge >= w.charge_time:
 		p.in_fire = false
+
+
+func _visible_drop(low: bool) -> Node3D:
+	var p := player
+	var nearest: Node3D
+	var reach := 24.0
+	if not low and p.health > 70.0:
+		return null
+	var eye: Vector3 = p.camera.global_position
+	for item in p.get_parent().get_children():
+		if not item is Pickup:
+			continue
+		if not ((item.kind == "health" and p.health <= 70.0) or (low and item.kind == "ammo")):
+			continue
+		var at: Vector3 = item.global_position + Vector3.UP * 0.5
+		if eye.distance_to(at) >= reach or not p.camera.is_position_in_frustum(at):
+			continue
+		var q := PhysicsRayQueryParameters3D.create(eye, at, 1)
+		if p.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+			nearest = item
+			reach = eye.distance_to(at)
+	return nearest
+
+
+func _wave_move(waves: Node, pressure: Vector3, bearing: Vector3, delta: float) -> Vector3:
+	var p := player
+	var pos := p.global_position
+	var low: bool = Weapons.fullness(p.weapons[0]) <= p.REFILL_BELOW
+	var wave: int = waves.wave if waves.in_wave else waves.wave + 1
+	if is_instance_valid(_supply) and pos.distance_to(_supply.global_position) < 1.5 and _supply.refills == 0:
+		# Remember the empty cache until the announced restock before a swarm.
+		_restock_wave = wave + WeaponPickup.RESTOCK_EVERY - wave % WeaponPickup.RESTOCK_EVERY
+	var need_ammo: bool = _resupplying or waves.remaining() <= 2 or Weapons.is_empty(p.weapons[0])
+	_resupplying = low and wave >= _restock_wave and is_instance_valid(_supply) and need_ammo
+	# Take a short sprint to open distance before a crowd can surround us.
+	_escape = maxf(0.0, _escape - delta)
+	_breather = maxf(0.0, _breather - delta)
+	if pressure.length() >= 3.0 and _breather <= 0.0:
+		_escape = 2.5
+		_breather = 9.0
+	var was_recovering := _recovering
+	_recovering = _escape > 0.0 or p.shield < 75.0 or (_recovering and p.shield < 98.0)
+	if _recovering and not was_recovering and pressure.dot(pos.direction_to(PATROL[_corner])) > 0.8:
+		_heading *= -1
+		_corner = posmod(_corner + _heading, 4)
+		_path_t = 0.0
+	if pos.distance_to(PATROL[_corner]) < 10.0:
+		_corner = posmod(_corner + _heading, 4)
+		_path_t = 0.0
+	_scan -= delta
+	if _scan <= 0.0:
+		_scan = 0.25
+		_drop = _visible_drop(low)
+	var point: Vector3 = PATROL[_corner]
+	if _resupplying:
+		point = _supply.global_position
+	elif not _recovering and is_instance_valid(_drop):
+		point = _drop.global_position
+	elif not _recovering and not bearing.is_zero_approx() and _quiet > 1.0:
+		point = pos + bearing * 18.0
+	elif _quiet > 8.0 and waves.remaining() > 0 and not _recovering:
+		point = Vector3.ZERO
+	var step := _follow(point, delta) - pos
+	step.y = 0.0
+	return step
 
 
 ## The next point on a navmesh path to `goal`, repathed every second.
