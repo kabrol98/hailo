@@ -158,7 +158,9 @@ func _draw_crosshair() -> void:
 	if player.sprinting:
 		col.a = 0.25
 	var l := 9.0
-	if w.family == "alien" or w.mode != "hitscan":
+	if player.aiming and w.id == "carbine" and player.viewmodel.vk9 != null:
+		pass  # The front post is the reticle. Keep hit and score feedback below.
+	elif w.family == "alien" or w.mode != "hitscan":
 		draw_arc(c, gap + 4.0, 0, TAU, 28, col, 1.5, true)
 		draw_circle(c, 1.8, col)
 	else:

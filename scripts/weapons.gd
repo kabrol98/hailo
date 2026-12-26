@@ -286,6 +286,16 @@ static func animated() -> bool:
 	return ModelKit.enabled or spitter_mesh != null or not thorn_meshes.is_empty()
 
 
+const VK9_PATH := "res://assets/vk9/VK9.scn"
+static var vk9_scene: PackedScene
+
+
+static func has_vk9() -> bool:
+	if vk9_scene == null and ResourceLoader.exists(VK9_PATH):
+		vk9_scene = load(VK9_PATH)
+	return vk9_scene != null
+
+
 ## Model for a weapon, pointing down -Z with the grip near the origin. The
 ## muzzle position is stored in meta "muzzle" (Vector3, model space).
 ## Human weapons use the textured asset-pack guns when available.
@@ -295,6 +305,10 @@ static func model(id: String) -> Node3D:
 	var loose := released(id)
 	if loose:
 		root = _carried(id, loose)
+	elif id == "carbine" and animated() and has_vk9():
+		root = vk9_scene.instantiate()
+		root.get_node("Arms").free()
+		root.get_node("Gun/Magazine").transform = root.get_meta("mag")
 	elif animated() and Arms.available(id):
 		root = Arms.build(id)
 	elif d.family == "human" and ModelKit.enabled and d.has("kit") and ModelKit.gun_available(d.kit[0]):
