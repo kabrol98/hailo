@@ -94,12 +94,36 @@ func in_fire(p: Vector3) -> bool:
 	return false
 
 
+## Physics drops the slab immediately. Until this enemy's map has the pit,
+## the first path point can be directly overhead, beyond the agent's height
+## correction. Walk towards the middle of the ramp, even for late arrivals.
+func _ramp_dir(p: Vector3, map: RID) -> Vector3:
+	if p.y >= 0.0:
+		return Vector3.ZERO
+	for w in floors:
+		var r: Rect2 = w.rect
+		if not w.collapsed or not r.has_point(Vector2(p.x, p.z)):
+			continue
+		var c := _centre(w)
+		var bottom: Vector3 = c - Vector3.UP * arena.WEAK_DEPTH
+		if NavigationServer3D.map_get_closest_point(map, bottom).y < 0.0:
+			return Vector3.ZERO
+		var up: Vector2 = w.ramp
+		var exit := r.get_center() + up * r.size * 0.5
+		return Vector3(exit.x - p.x, 0, exit.y - p.z).normalized()
+	return Vector3.ZERO
+
+
 func _physics_process(delta: float) -> void:
 	_t -= delta
 	if _t > 0.0:
 		return
 	_t = TICK
 	var enemies := get_tree().get_nodes_in_group("enemy")
+	if collapses > 0:
+		for e in enemies:
+			if is_instance_valid(e) and e.alive and e.agent != null:
+				e.ramp_dir = _ramp_dir(e.global_position, e.agent.get_navigation_map())
 	# heavy feet on the weak floors
 	for w in floors:
 		if w.collapsed:

@@ -77,6 +77,8 @@ var headshot_kill := false
 var state := "fight"
 var state_t := 0.0
 var goal := Vector3.ZERO
+## Meridian supplies a direction while a collapsed street is still on the map.
+var ramp_dir := Vector3.ZERO
 var repath_t := 0.0
 var los := false
 var los_t := 0.0
@@ -986,7 +988,9 @@ func _physics_process(delta: float) -> void:
 		agent.target_desired_distance = CORNER_REACH if hidden_close else TARGET_REACH
 		agent.target_position = goal
 	var move_dir := Vector3.ZERO
-	if not agent.is_navigation_finished():
+	if ramp_dir != Vector3.ZERO:
+		move_dir = ramp_dir
+	elif not agent.is_navigation_finished():
 		var nxt := agent.get_next_path_position()
 		# NavigationAgent3D counts a waypoint reached within
 		# path_desired_distance in 3D. A zone's coarse navmesh floats up to

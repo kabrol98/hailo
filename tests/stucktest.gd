@@ -60,13 +60,49 @@ func _run() -> void:
 	_enemies()
 	_new_watch()
 	_stall()
-	if main.Levels.current == "city":
+	if main.campaign != null and main.Zones.current == "meridian":
+		await _meridian_pits()
+	elif main.Levels.current == "city":
 		await _city_corner()
 		await _city_crates()
 	elif main.Levels.current in ["ship", "desert"]:
 		await _blind_turn(main.Levels.current)
 	print("STUCKTEST DONE: %d failure(s)" % fails)
 	main.test_finished(fails)
+
+
+## Hold the street mesh in place as if a previous bake were still running.
+## The nightly lancer had a valid path, but its first point was 3.5 m overhead.
+func _meridian_pits() -> void:
+	main.campaign.director.disable()
+	main.start_game()
+	player.godmode = true
+	player.set_physics_process(false)
+	var arena: Node = main.arena
+	arena._baking = 1
+	for w in arena.weak_floor_list():
+		main.campaign.hazards.city.collapse(w.id)
+		var r: Rect2 = w.rect
+		var up: Vector2 = w.ramp
+		var start := r.get_center() - up * 2.5
+		var target := start + up * 28.0
+		if w.id == "north_gate":
+			start = Vector2(-23.8, -85.4)
+			target = Vector2(-26.0, -112.9)
+		_base = Vector3(target.x, 0, target.y)
+		player.global_position = _base
+		await get_tree().physics_frame
+		var e := _enemy("lancer", Vector3(start.x, 0, start.y) - _base)
+		var on := NavigationServer3D.map_get_closest_point(e.agent.get_navigation_map(), e.global_position)
+		_check("%s: the old road is still overhead" % w.id, on.y - e.global_position.y > 3.0)
+		for f in 10 * Engine.physics_ticks_per_second:
+			e.fire_cd = 99.0
+			await get_tree().physics_frame
+			if e.global_position.y >= -0.1:
+				break
+		_check("%s: lancer climbs out before the rebake" % w.id, e.global_position.y >= -0.1, str(e.global_position))
+		e.queue_free()
+		await get_tree().physics_frame
 
 
 ## A fresh watcher, stepped by hand (see _step).
@@ -121,7 +157,9 @@ func _enemies() -> void:
 	sniper.los = true
 	sniper.goal = sniper.global_position
 	var melee := _enemy("trooper", Vector3(2.5, 0, 0))  # up against the player
-	var walker := _enemy("stalker", Vector3(-25, 0, -25))
+	# Meridian's garage roof rises through the usual flat test circle.
+	var loop_x := 25 if main.campaign != null and main.Zones.current == "meridian" else -25
+	var walker := _enemy("stalker", Vector3(loop_x, 0, -25))
 	var walker0 := walker.global_position
 	var jitter0 := jitter.global_position
 	_step(35.0, func(t: float) -> void:
