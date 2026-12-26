@@ -3,14 +3,20 @@
 
 A runner that calls a broken run green is worse than none, so every way a run
 can go wrong is played through here once."""
+from concurrent.futures import ThreadPoolExecutor
 import os
+from pathlib import Path
+import subprocess
 import stat
 import sys
 import tempfile
+import threading
 import time
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import gpu  # noqa: E402
 import godot  # noqa: E402
 import test as suites  # noqa: E402
 
@@ -31,6 +37,9 @@ class Runner(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.dir.cleanup)
+        env = patch.dict(os.environ, BENCH_GPU_LOCK=os.path.join(self.dir.name, "gpu"))
+        env.start()
+        self.addCleanup(env.stop)
         fake = os.path.join(self.dir.name, "godot")
         with open(fake, "w") as f:
             f.write(FAKE)
@@ -94,6 +103,71 @@ class Runner(unittest.TestCase):
         had = os.path.exists(override)
         self.go("ok", "", home=godot.login_home(), repeatable=True)
         self.assertEqual(os.path.exists(override), had)
+
+
+class GPU(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.lock = Path(folder.name) / "gpu"
+        env = patch.dict(os.environ, BENCH_GPU_LOCK=str(self.lock))
+        env.start()
+        self.addCleanup(env.stop)
+
+    def blocked(self, timing=False):
+        with self.assertRaises(TimeoutError), gpu.acquire(timing, timeout=0):
+            self.fail("unexpected GPU admission")
+
+    def test_picture_capacity_and_exclusion(self):
+        with gpu.acquire(), gpu.acquire(), gpu.acquire():
+            self.blocked()
+            self.blocked(timing=True)
+        with gpu.acquire(timing=True, timeout=5):
+            self.blocked()
+            self.blocked(timing=True)
+
+    def test_waiting_bench_stops_new_readers(self):
+        waiting = threading.Event()
+        join = gpu.join
+
+        def observed(lock, timing):
+            if timing:
+                waiting.set()  # timing owns the gate
+            return join(lock, timing)
+
+        def bench():
+            with gpu.acquire(timing=True, timeout=5):
+                self.blocked()
+
+        with patch.object(gpu, "join", observed), ThreadPoolExecutor(1) as pool:
+            with gpu.acquire():
+                future = pool.submit(bench)
+                self.assertTrue(waiting.wait(5))
+                self.blocked()
+                self.assertFalse(future.done())
+            future.result()
+
+    def test_legacy_and_dead_owner(self):
+        self.lock.mkdir()
+        pid = self.lock / "pid"
+        pid.write_text(str(os.getpid()))
+        self.blocked()
+        self.blocked(timing=True)
+        pid.write_text("99999999")
+        with gpu.acquire(timeout=5):
+            self.assertTrue(self.lock.is_dir())
+
+    def test_render_outlives_launcher(self):
+        with gpu.acquire() as fds:
+            child = subprocess.Popen([sys.executable, "-c", "input()"], stdin=subprocess.PIPE, pass_fds=fds)
+        try:
+            with gpu.acquire(), gpu.acquire():
+                self.blocked()
+                self.blocked(timing=True)
+        finally:
+            child.communicate(b"done\n")
+        with gpu.acquire(timing=True, timeout=5):
+            self.assertTrue(self.lock.is_dir())
 
 
 class Suites(unittest.TestCase):

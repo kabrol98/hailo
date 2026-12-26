@@ -5,6 +5,11 @@ description: Build a campaign zone for Verdant Hold (hailo) end to end, from the
 
 # Add a campaign zone
 
+Start with a playable build and passing tests. Only visual changes need
+pictures. Inspect a few stills or one short `tools/film.py` clip. Keep each
+review folder under 50 MB. Prepare a full evidence package only when Karan
+asks (see CLAUDE.md, Review evidence).
+
 The jungle zone (`scripts/campaign/zones/jungle.gd`) is the worked example.
 The design doc's "World structure", "Objective types" and "Enemies" sections
 set the counts and numbers. A zone is a level script at zone scale with data
@@ -146,9 +151,8 @@ shipped id.
 5. Frame times: `tools/bench.sh` zone routes against the matching wave level
    (.claude/skills/perf-investigation).
    - Build time under 10 s; check the `Zone chunks:` line.
-6. Stills: the zone's views at dawn, day, dusk and night (`--clock=`), plus
-   the map image. Dusk and night fog have come out too heavy on every new
-   level, so check them.
+6. Check fog and visibility with `tools/shots.sh --zone=<id> --zone-clock --only=fps`
+   (day, dusk and night). For motion use `tools/film.py --zone=<id>` instead.
 7. Wave mode unchanged: `tools/bench.sh fp` on all five levels if you touched
    a level script or arena.gd.
 

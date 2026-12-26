@@ -25,6 +25,25 @@ tools/setup_worktree.sh     # ~8 s: clones assets from the main checkout (APFS c
 - After a pull/rebase that adds images or scripts, re-import
   (`$GODOT --headless --import`, ~4 s warm).
 
+## Review evidence
+
+Get the build playable and the tests green first. Report the run command,
+results and any gaps. For visual changes only, inspect a few representative
+stills or one short clip. Pick the camera and lighting that expose the change.
+Keep each review folder under **50 MB** (`du -sh`), in `build/`. Link the
+useful sheet or MP4 directly. Skip galleries, raw frames, edited reels,
+duplicate exports and handoff packages unless Karan explicitly requests a
+full package. This default also applies to older art handoffs.
+
+- `tools/shots.sh jungle --only=fps` gives day, dusk and night in one sheet.
+- `tools/film.py --zone=jungle --fight --ref=origin/main` puts the ref on the
+  left and your working tree on the right. Omit `--fight` for a walk. Use
+  `--final` only when preview quality hides the change or delivery requires it.
+- Pictures through `tools/godot.py` share three slots. Timing through
+  `tools/bench.sh` waits for pictures and runs alone. Don't take a second
+  lock around these tools. For a standalone renderer use
+  `python3 tools/gpu.py picture <command> ...`. Use distinct `--out` paths for concurrent jobs.
+
 ## Testing: use `tools/test.sh`
 
 ```bash
@@ -215,7 +234,7 @@ hold (say so in its description, with the run links):
   `scripts/levels.gd`, `assets/manifest.json` (Poly Haven textures) and
   `scripts/atmosphere.gd` hooks. Append; don't reorder or reformat.
 - Shared-code edits (arena.gd, atmosphere.gd, shaders.gd) can change the
-  existing levels. Re-run `tools/test.sh` on all levels and compare stills.
+  existing levels. Run tests on all levels. Sample an affected view if visuals changed.
 - Dusk fog/colour has come out too heavy or saturated on every new level so
   far; check dusk and night stills, not just day.
 

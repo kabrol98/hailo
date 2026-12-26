@@ -5,6 +5,11 @@ description: Pick and run the right checks for a change to Verdant Hold (hailo),
 
 # Verify a change
 
+Start with a playable build and passing tests. Only visual changes need
+pictures. Inspect a few stills or one short `tools/film.py` clip. Keep each
+review folder under 50 MB. Prepare a full evidence package only when Karan
+asks (see CLAUDE.md, Review evidence).
+
 Everything here runs headless in seconds unless noted. All Godot runs go
 through `tools/test.sh`, `tools/godot.py` or `tools/probe.sh`, which add a
 timeout, a log file and real pass/fail. Don't hand-roll `godot ... | grep` loops.
@@ -28,9 +33,9 @@ change shouldn't touch goes red, compare failure rates:
 |---|---|
 | Weapons, ammo, caches, pickups | `tools/test.sh --only='weapontest|gamerules'`; add a check to `tests/weapontest.gd` for the case you changed (e.g. partial magazines, not only full ones) |
 | Enemy AI, waves, difficulty | `tools/test.sh --only=gamerules` (wave composition and the Difficulty table: when you change a rule on purpose, update `SPEC` in `tests/gamerules.gd` and the README table together), then bot runs at the waves that matter: `tools/godot.py --name=w8 -- --headless --fixed-fps 60 --audio-driver Dummy -- --autotest --godmode --wave=8 --difficulty=nightmare --seconds=300 --level=<id> --seed=1`, then compare `kills=` / `stuck=` / `stalls=` with main (both must be 0). `STUCK` / `STALL` lines name the spot |
-| Level geometry / new props | `tools/test.sh --level=<id>` (leveltest names the box in the way), then `tools/shots.sh <id>` |
-| Shared level code (arena.gd, atmosphere.gd, shaders.gd) | `tools/test.sh full` (every level), plus `tools/shots.sh <id>` for **each** level, compared with main's sheets |
-| Visuals, shaders, lighting, fog | `tools/shots.sh <id> --tod=day,dusk,night`; read the sheet and the L/S/C numbers (see README "Visual QA tools"). The CI `render` job only catches shader compile errors |
+| Level geometry / new props | `tools/test.sh --level=<id>` (leveltest names the box in the way), if visible, `tools/shots.sh <id> --only=fps` |
+| Shared level code (arena.gd, atmosphere.gd, shaders.gd) | `tools/test.sh full` (every level), if visible, sample one affected view or `tools/film.py --level=<id> --ref=origin/main` |
+| Visuals, shaders, lighting, fog | `tools/shots.sh <id> --only=fps --tod=day,dusk,night`; read the sheet and the L/S/C numbers (see README "Visual QA tools"). The CI `render` job only catches shader compile errors |
 | UI, menus, controller | `tools/test.sh --only=padtest`; for the look, a windowed run with `--shots=<dir>` |
 | A refactor or speed-up of game code | `tools/simspeed.py`: `play same` is proof the game didn't change, `work` what it saves; `tools/profile_godot.py` for where the time goes |
 | Performance, hitches, frame time | the perf-investigation skill: `tools/bench.sh views --ref=origin/main` vs `--freeze`, then `tools/bench_compare.py`; fullscreen, never windowed or headless. Build-code refactors: `tools/bench.sh fp` before and after |

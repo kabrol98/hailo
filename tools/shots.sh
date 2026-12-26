@@ -15,7 +15,7 @@
 # Env:
 #   GODOT       Godot binary (default: /Applications/Godot.app/Contents/MacOS/Godot, then godot)
 #   SHOTS_HOME  HOME for the Godot runs, so your settings and scores aren't
-#               touched (default: build/qa-home)
+#               touched (default: isolated per invocation)
 set -uo pipefail
 
 usage() { sed -n '2,/^set -uo/p' "$0" | sed '$d; s/^# \{0,1\}//'; }
@@ -57,7 +57,10 @@ case "$out" in /*) ;; *) out="$PWD/$out" ;; esac
 mkdir -p "$out"
 rm -f "$out"/view_*.png
 [ -d "$repo/build" ] && touch "$repo/build/.gdignore"
-export HOME="${SHOTS_HOME:-$repo/build/qa-home}"
+# godot.py takes a shared picture slot for the render only.
+qa_home=$(mktemp -d) || exit 1
+trap 'rm -rf "$qa_home"' EXIT
+export HOME="${SHOTS_HOME:-$qa_home}"
 mkdir -p "$HOME"
 
 godot_run() { LOG_DIR="$out" GODOT="$GODOT" python3 "$repo/tools/godot.py" --quiet --home="$HOME" "$@"; }

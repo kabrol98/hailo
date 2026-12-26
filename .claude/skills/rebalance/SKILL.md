@@ -5,6 +5,11 @@ description: Rebalance Verdant Hold campaign zones using real-damage Godot bot p
 
 # Rebalance the campaign
 
+Start with a playable build and passing tests. Only visual changes need
+pictures. Inspect a few stills or one short `tools/film.py` clip. Keep each
+review folder under 50 MB. Prepare a full evidence package only when Karan
+asks (see CLAUDE.md, Review evidence).
+
 Run from the repo root. Read AGENTS.md and the campaign and automated test sections in README.md. In a fresh worktree run `tools/setup_worktree.sh`. Keep the editor and the player's saves isolated. The runner uses the repo timeout and error wrapper, a fresh HOME per process, headless fixed physics, and normal damage. Set GODOT if the executable is elsewhere.
 
 ## Establish the baseline
@@ -31,7 +36,7 @@ python3 "$runner" --scenario raid meridian
 2. **Unfair spikes.** Flag repeated deaths at the same location, failed openers and simultaneous attackers. Read the preceding health, shields, ammo, active enemies, alarms and wave transitions. A tracked destination can be far beyond the actual fight. An active objective is context, not proof of the killer. Check patrols, trigger radius, cover, spawn distance, stacked aggro and retreat paths.
 3. **Pacing and feedback.** Check preparation, resupply, persistence after death, readable stakes and boss vulnerability. Distinguish a voluntary beacon defense from an optional territorial raid. Preserve later-zone identity and difficulty differences.
 
-Record a short priority list with evidence and an acceptance check per fix. Reproduce noisy outliers. Use a rendered game check for cover, sightlines or HUD legibility. Automated deaths are diagnostic, not a target for human difficulty.
+Record a short priority list with log references and an acceptance check per fix. Reproduce noisy outliers. For visible cover, sightline or HUD changes try `tools/film.py --zone=<id> --fight`. The staged bot is invulnerable, so keep damage-enabled probes for balance. Automated deaths are diagnostic, not a target for human difficulty.
 
 ## Change and verify
 
