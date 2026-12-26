@@ -1,8 +1,7 @@
 extends RefCounted
 ## What is underfoot and behind a bullet, by place. A level that wants surface
 ## contact makes one, fills it in while it builds and keeps it as `surfaces`.
-## Arctic's is read off the finished level (frozen()). The others have none and
-## keep their old step pair and impact burst.
+## Outside Jungle we read the finished arena, including campaign variants.
 ##
 ## Three things decide a contact, in this order:
 ##   sheet     water or lake ice at one height over an area. It has no
@@ -12,7 +11,7 @@ extends RefCounted
 ##             terrain under them, so they need their bounds and height.
 ##   solids    everything else, from the collider: its "surface" meta, or the
 ##             material of the box it wears.
-## The ground paint is not used. Its channels mean different things per biome.
+## Only city uses the wet channel for lawns.
 
 ## Slack above and below a plate, for the capsule's margin and the terrain.
 const SLACK := 0.1
@@ -20,11 +19,18 @@ const DECK = preload("res://scripts/deck.gdshader")
 ## A film this thin still sounds like the ground under it.
 const WET := 0.02
 
-const FINISHES := {"concrete": &"stone", "stone": &"stone", "rock": &"stone",
+const FINISHES := {"brick": &"stone", "brick_dark": &"stone", "rubble": &"stone", "gabion": &"stone",
+	"plaster_a": &"stone", "plaster_b": &"stone", "plaster_c": &"stone", "plaster_d": &"stone",
+	"auto": &"metal", "grate": &"metal", "corrugated": &"metal", "shutter": &"metal",
+	"solar": &"metal", "hoarding": &"wood", "yellow": &"metal",
+	"sidewalk": &"stone", "plaza": &"stone", "asphalt": &"stone",
+	"chitin": &"deck", "brood": &"deck", "corrode": &"metal", "conduit": &"metal",
+	"concrete": &"stone", "stone": &"stone", "rock": &"stone",
 	"metal": &"metal", "metal_dark": &"metal", "olive": &"metal", "clad": &"metal", "shed": &"metal",
 	"hull": &"metal", "orange": &"metal", "blue": &"metal", "glacier": &"ice",
 	"wood": &"wood", "crate": &"wood", "bark": &"wood", "bark2": &"wood", "sandbag": &"sand"}
 
+var _city: Node
 var sheet := &""
 var sheet_y := -INF
 var sheet_area := Rect2()
@@ -46,21 +52,28 @@ func water(area: Rect2, y: float) -> void:
 	sheet_y = y
 
 
-## Arctic and the Frost zone: snow, with a lake whose ice is drawn a hand above
-## the ground the capsule walks on. The snow comes up through its rim.
-static func frozen(arena: Node) -> RefCounted:
+## Learn the height field separately from the buildings on it. The same
+## biome and terrain channels are shared by a level and its campaign zone.
+static func survey(arena: Node) -> RefCounted:
+	var ground := {"arctic": &"snow", "desert": &"sand", "city": &"stone", "ship": &"deck"}
+	if not ground.has(arena.biome):
+		return null
 	var found := new()
 	found.paint(arena.mats)
+	if arena.biome == "desert":
+		found.plate(arena.dust_grate, Vector3(2.98, 0.06, 2.38), &"metal")
+	if arena.biome == "city":
+		found._city = arena
 	for body: Node in arena.nav_region.get_children():
 		if body is StaticBody3D and body.get_child_count() > 0 and body.get_child(0) is CollisionShape3D and body.get_child(0).shape is HeightMapShape3D:
-			body.set_meta(&"surface", &"snow")
-	var basin: Vector4 = arena.mats.ice.get_shader_parameter("basin")
-	var rim := Vector2(basin.z, basin.w) * 1.08
-	found.sheet = &"ice"
-	found.sheet_y = arena.ICE_Y + 0.01
-	found.sheet_area = Rect2(Vector2(basin.x, basin.y) - rim, rim * 2.0)
-	# Floors laid over the snow without a collider: the station's duty plates
-	# and the campaign's landing pad.
+			body.set_meta(&"surface", ground[arena.biome])
+	if arena.biome == "arctic":
+		var basin: Vector4 = arena.mats.ice.get_shader_parameter("basin")
+		var rim := Vector2(basin.z, basin.w) * 1.08
+		found.sheet = &"ice"
+		found.sheet_y = arena.ICE_Y + 0.01
+		found.sheet_area = Rect2(Vector2(basin.x, basin.y) - rim, rim * 2.0)
+	# Non-solid deck plates, including landing pads.
 	for part: Node in arena.deco.get_children():
 		var laid := (part.get_child(0) if part.get_child_count() == 1 else null) as MeshInstance3D
 		if laid != null and laid.material_override is ShaderMaterial and laid.material_override.shader == DECK:
@@ -107,7 +120,15 @@ func under(foot: Vector3, space: PhysicsDirectSpaceState3D, skip: Array[RID]) ->
 	if id != &"":
 		return id
 	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(foot + Vector3.UP * 0.25, foot + Vector3.DOWN * 0.5, 1, skip))
-	return of(hit.collider) if not hit.is_empty() else &""
+	return _at(hit.collider, hit.position) if not hit.is_empty() else &""
+
+
+func _at(body: Object, at: Vector3) -> StringName:
+	if _city and body is StaticBody3D and body.get_child_count() > 0:
+		var shape := body.get_child(0) as CollisionShape3D
+		if shape and shape.shape is HeightMapShape3D and _city._mask_at(_city.wet_mask, at.x, at.z) > 0.5:
+			return &"earth"
+	return of(body)
 
 
 ## What a collider is made of, or "".
@@ -149,5 +170,5 @@ func struck(from: Vector3, hit: Dictionary) -> Dictionary:
 			# but not in the eyes of someone standing in the cladding
 			off = minf(off, maxf(from.distance_to(end) - 0.3, 0.0))
 			return {"id": f.id, "at": end + back * off, "normal": hit.normal}
-	var id := of(hit.collider)
+	var id := _at(hit.collider, end)
 	return {} if id == &"" else {"id": id, "at": end, "normal": hit.normal}

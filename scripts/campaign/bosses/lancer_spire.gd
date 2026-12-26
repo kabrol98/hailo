@@ -30,6 +30,7 @@ signal provoked
 ## Health crossed a phase marker: 1 = faster beams (60%), 2 = twin beams (30%).
 signal phase_changed(phase: int)
 
+const Contact = preload("res://scripts/contact/contact.gd")
 const Effects = preload("res://scripts/effects.gd")
 const Sfx = preload("res://scripts/sfx.gd")
 const Shaders = preload("res://scripts/shaders.gd")
@@ -598,6 +599,7 @@ func _fire(em: Dictionary) -> void:
 		var c: Object = hit.collider
 		if c != null and c.has_method("take_damage") and c.is_in_group("player"):
 			c.take_damage(BEAM_DAMAGE * dmg_mult, "plasma", global_position, end)
+		end = Contact.impact(self, from, hit)
 		Effects.impact(self, end, hit.normal, Color(1, 0.3, 0.1))
 	Effects.tracer(self, from, end, Color(1.0, 0.35, 0.2), 0.14)
 	Effects.flash(self, from, Color(1, 0.3, 0.2), 6.0, 10.0, 0.25)

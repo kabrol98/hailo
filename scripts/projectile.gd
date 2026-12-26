@@ -2,6 +2,7 @@ extends Node3D
 ## Simple raycast-stepped projectile (plasma bolts, mortar blobs). What it looks
 ## like is scripts/thorn/shot.gd: a bolt, or with gravity a sac and its slime.
 
+const Contact = preload("res://scripts/contact/contact.gd")
 const Effects = preload("res://scripts/effects.gd")
 const Shot = preload("res://scripts/thorn/shot.gd")
 
@@ -106,6 +107,7 @@ func _source() -> Node:
 func _impact(hit: Dictionary) -> void:
 	var pos: Vector3 = hit.position
 	var normal: Vector3 = hit.normal
+	var at := Contact.impact(self, global_position, hit)
 	if sticky:
 		_stick(hit)
 		return
@@ -117,6 +119,7 @@ func _impact(hit: Dictionary) -> void:
 			var res = c.take_damage(damage, kind, source_pos, pos)
 			if from_player and shooter != null and is_instance_valid(shooter) and shooter.has_method("register_hit"):
 				shooter.register_hit(res)
+		pos = at
 		if _human():
 			Shot.splash(self, pos + normal * 0.05, normal, color, 8, 5.0, 0.16, 0.04, 0.0, true)
 		else:

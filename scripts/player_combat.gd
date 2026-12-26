@@ -356,6 +356,7 @@ func _fire(w: Dictionary, charged := false) -> void:
 				var chain := int(w.get("chain", 0)) > 0 and c is Node and (c as Node).is_in_group("enemy")
 				if c != null and c.has_method("take_damage"):
 					player.register_hit(c.take_damage(w.damage, w.kind, player.global_position, end))
+				end = Contact.impact(player, hit.from, hit)
 				Effects.impact(player, end, hit.normal, w.color)
 				if chain:
 					_chain(w, c as Node3D, end)

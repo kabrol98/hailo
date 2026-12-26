@@ -24,6 +24,7 @@ const DESERT_GROUND := {
 }
 
 const STATION_Z := -3.0
+var dust_grate: Vector3
 const RUINS := Vector3(32, 0, -30)
 const WRECK := Vector3(-30, 0, 28)
 
@@ -242,6 +243,8 @@ func _station() -> void:
 	var top := _shell(b)
 	var radio := Vector3(-5.6, 0, STATION_Z + 3.4)
 	var filters := Vector3(-7.0, 0, STATION_Z - 3.8)
+	# Match the two access plates in RelayKit._awning.
+	dust_grate = Vector3(0, 0.025, STATION_Z + hz + 1.67)
 	RelayKit.new().station(deco, b.merged({"radio": radio, "filters": filters}), "desert")
 	_box(Vector3(hx * 2, 0.12, hz * 2), Vector3(0, 0.06, STATION_Z), RelayKit.duty_floor("desert"), Vector3.ZERO, false)
 	# back parapet leaves a gap where the ramp arrives
@@ -436,6 +439,7 @@ func _rocks() -> void:
 			continue
 		var s := rng.randf_range(0.8, 2.6)
 		var body := StaticBody3D.new()
+		body.set_meta(&"surface", &"stone")
 		var cs := CollisionShape3D.new()
 		var sh := SphereShape3D.new()
 		sh.radius = s * 0.85
@@ -479,6 +483,7 @@ func _hoodoos() -> void:
 		var gy := height_at(p.x, p.y)
 		var hgt := rng.randf_range(4.5, 7.5)
 		var body := StaticBody3D.new()
+		body.set_meta(&"surface", &"stone")
 		var cs := CollisionShape3D.new()
 		var sh := CylinderShape3D.new()
 		sh.radius = 1.3
@@ -512,6 +517,7 @@ func _dead_trees() -> void:
 		placed += 1
 		var pos := Vector3(p.x, height_at(p.x, p.y), p.y)
 		var body := StaticBody3D.new()
+		body.set_meta(&"surface", &"wood")
 		var cs := CylinderShape3D.new()
 		var col := CollisionShape3D.new()
 		cs.radius = 0.35
@@ -549,6 +555,7 @@ func _cacti() -> void:
 		placed += 1
 		var hgt := rng.randf_range(1.6, 4.2)
 		var body := StaticBody3D.new()
+		body.set_meta(&"surface", &"wood")
 		var col := CollisionShape3D.new()
 		var cs := CylinderShape3D.new()
 		cs.radius = 0.35

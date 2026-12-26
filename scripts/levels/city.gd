@@ -1258,6 +1258,7 @@ func _bench(p: Vector3, yaw: float) -> void:
 ## Keep the original trunk and draw order in either pack configuration.
 func _park_tree(p: Vector2, ground: float, sc: float) -> void:
 	var body := StaticBody3D.new()
+	body.set_meta(&"surface", &"wood")
 	var cs := CylinderShape3D.new()
 	var col := CollisionShape3D.new()
 	cs.radius = 0.3 * sc
@@ -1455,6 +1456,7 @@ func _crane(base: Vector3) -> void:
 		k += seg
 	# collision for the bottom of the mast
 	var body := StaticBody3D.new()
+	body.set_meta(&"surface", &"stone")
 	var cs := CollisionShape3D.new()
 	var sh := BoxShape3D.new()
 	sh.size = Vector3(2.2, 6.0, 2.2)

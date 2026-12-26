@@ -4,7 +4,7 @@ extends Node
 ##   godot --headless --audio-driver Dummy -- --test=contacttest --level=jungle
 ## --zone=jungle walks the campaign's layout. On arctic (or --zone=frost) it
 ## walks between snow and lake ice instead, and
-## on the other levels it checks that nothing changed.
+## on the other levels it tests the spawn surface and projectile impacts.
 const Contact = preload("res://scripts/contact/contact.gd")
 const Effects = preload("res://scripts/effects.gd")
 const Decals = preload("res://scripts/decals.gd")
@@ -67,6 +67,8 @@ func run() -> void:
 	_clips()
 	if contact.surfaces == null:
 		await _fallback(main.arena.biome)
+	elif main.arena.biome in ["desert", "city", "ship"]:
+		await _survey()
 	elif main.arena.biome == "arctic":
 		await _frost()
 	else:
@@ -82,6 +84,48 @@ func run() -> void:
 		contact.surfaces = null
 		await _fallback("jungle")
 		contact.surfaces = known
+
+
+func _survey() -> void:
+	var biome: String = main.arena.biome
+	if biome == "desert":
+		_place("relay grate", Vector3(0, 0, 5.07), &"metal")
+		_place("beyond the grate", Vector3(0, 0, 5.6), &"sand")
+	var spawn: Vector3 = main.arena.player_spawn
+	var at := Vector2(spawn.x, spawn.z)
+	await _stand(at, at + Vector2.UP)
+	var foot: Vector3 = player.global_position
+	var id := _under(foot)
+	_check("spawn has a footstep family", Contact.STEPS.has(id), str(id))
+	contact._stride = Contact.STRIDE
+	player.velocity = Vector3.FORWARD * 6.0
+	contact.track(player, DT)
+	_check("step on the spawn surface", not steps.is_empty() and steps.back().id == id)
+	var space := player.get_world_3d().direct_space_state
+	var eye := foot + Vector3.UP
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, foot + Vector3.DOWN, 1))
+	hits.clear()
+	seed(174)
+	var expected := randi()
+	seed(174)
+	if not hit.is_empty():
+		Contact.impact(player, eye, hit)
+	_check("single impact uses the same surface without a random draw",
+		hits.size() == 1 and hits[0].id == id and expected == randi(), str(hits))
+	if not hit.is_empty():
+		for friendly in [true, false]:
+			hits.clear()
+			var bolt := preload("res://scripts/projectile.gd").new()
+			bolt.from_player = friendly
+			bolt.color = Color.CYAN if friendly else Color.RED
+			main.world.add_child(bolt)
+			bolt.global_position = eye
+			bolt._impact(hit)
+			_check("bolt lands on " + str(id), hits.size() == 1 and hits[0].id == id)
+	var known: RefCounted = contact.surfaces
+	contact.surfaces = null
+	await _fallback(biome)
+	contact.surfaces = known
 
 
 func _frames(n: int) -> void:

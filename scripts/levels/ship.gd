@@ -957,6 +957,7 @@ func _hatchery(c := HATCH) -> void:
 		placed += 1
 		var s := rng.randf_range(0.8, 1.3)
 		var body := StaticBody3D.new()
+		body.set_meta(&"surface", &"deck")
 		var cs := CollisionShape3D.new()
 		var sh := CylinderShape3D.new()
 		sh.radius = 0.85 * s
@@ -1107,6 +1108,7 @@ func _growths() -> void:
 		placed += 1
 		var s := rng.randf_range(0.8, 2.0)
 		var body := StaticBody3D.new()
+		body.set_meta(&"surface", &"stone")
 		var cs := CollisionShape3D.new()
 		var sh := SphereShape3D.new()
 		sh.radius = s * 0.85

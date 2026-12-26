@@ -149,11 +149,11 @@ recording in **Pause → Campaign Log → Intel**. Closing the log stops replay,
 and resuming the game continues any paused transmission. Muting dialogue
 keeps captions visible.
 
-Boots and bullets sound like what they land on in the Jungle and on Frost:
-loam, steel deck, concrete, timber, shallow and deep water, snow and lake ice.
-Step into the creek and a wave runs out from your boot. Rounds throw dust off
-loam, a spark off steel and a plume out of the water. The other levels use one
-pair of footsteps per biome.
+Boots, bullets, energy bolts and beams respond to the surfaces they hit in
+every level and campaign zone. Sand throws dust, steel sheds sparks, and
+the creek ripples around your boots. The same sounds and debris accompany
+turret and enemy fire. Unregistered surfaces keep the biome's footsteps
+and the original impact effect.
 
 The Timber effects bank includes four alternating shot samples, distinct boss
 calls and paired footsteps per biome. The jungle, desert, arctic, city and ship
@@ -559,8 +559,8 @@ To add a level:
    To give steps and shots their own surfaces, fill in a
    `scripts/contact/surfaces.gd` while you build and keep it as `surfaces`
    (`paint()` for the shared materials, `water()`, and `plate()` for floors
-   with no collider). `jungle.gd` does all three. Without one the level keeps
-   its biome's step pair and the plain impact burst.
+   with no collider). `jungle.gd` does all three. The other levels use `Surfaces.survey()`
+   to register terrain, materials and deck plates after construction.
    Set `cover_color` (what creeps up walls: moss, sand...) and `level_seed`
    in `_init()`. `scripts/levels/desert.gd` is a compact example.
 2. Add an entry to `LEVELS` and its id to `ORDER` in `scripts/levels.gd`. The
@@ -761,7 +761,7 @@ tests/weapontest.gd  weapon-system test (godot --headless -- --weapontest)
 tests/padtest.gd     simulated-controller test (godot --headless -- --padtest)
 tests/gamerules.gd   game rules: waves, difficulty table, cache refills, best scores (godot --headless -- --test=gamerules)
 tests/navtest.gd     navmesh reachability per level (godot --headless -- --navtest --level=<id>)
-tests/contacttest.gd  surfaces per level: every boundary walked both ways, landings, world hits, pools, random draws (godot --headless -- --test=contacttest --level=<id>, or --zone=jungle|frost)
+tests/contacttest.gd  surfaces per level: every boundary walked both ways, landings, world hits, pools, random draws (godot --headless -- --test=contacttest --level=<id>, or --zone=<id>)
 tests/leveltest.gd   registry, layout and enemy clearance per level (godot --headless -- --test=leveltest [--level=<id>])
 scripts/stuck_watch.gd  autotest: reports enemies that stop making progress and waves that stall (STUCK / STALL lines, stuck=N stalls=M)
 tests/stucktest.gd   the stuck detector and live pursuits on city, ship and desert (godot --headless --fixed-fps 60 -- --test=stucktest --level=city)

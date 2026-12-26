@@ -11,6 +11,7 @@ extends StaticBody3D
 ## (group "damageable"). Groups "ally" keep the player's own fire off it.
 
 const ProjectileScript = preload("res://scripts/projectile.gd")
+const Contact = preload("res://scripts/contact/contact.gd")
 const Effects = preload("res://scripts/effects.gd")
 const Sfx = preload("res://scripts/sfx.gd")
 
@@ -228,6 +229,7 @@ func _shoot(aim: Vector3) -> void:
 		var c: Object = hit.collider
 		if c != null and c.has_method("take_damage") and not (c as Node).is_in_group("player"):
 			c.take_damage(DAMAGE, "ballistic", global_position, end)
+		end = Contact.impact(self, from, hit)
 		Effects.impact(self, end, hit.normal, Color(1.0, 0.75, 0.35))
 	Effects.tracer(self, from, end, Color(1.0, 0.8, 0.45), 0.03)
 	Effects.flash(self, from, Color(1.0, 0.75, 0.4), 2.0, 3.0, 0.06)
