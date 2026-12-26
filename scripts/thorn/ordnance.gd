@@ -93,6 +93,7 @@ static func mount(creature: Node3D, id: String) -> MeshInstance3D:
 	var gun := MeshInstance3D.new()
 	gun.name = "Gun"
 	gun.mesh = mesh(id)
+	gun.set_instance_shader_parameter("carried", 1.0)
 	# The mesh's bore is +X and its mouth at "reach". The marker looks down -Z.
 	var mouth := rig.get_bone_global_rest(rig.find_bone(RIG[1])) * muzzle.transform
 	gun.transform = rig.get_bone_global_rest(cradle.bone_idx).affine_inverse() * mouth \

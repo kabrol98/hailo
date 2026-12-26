@@ -12,6 +12,8 @@ uniform vec3 tint : source_color = vec3(1.0, 0.56, 0.12);
 uniform vec3 deep : source_color = vec3(0.62, 0.17, 0.02);
 // what its cell holds: 0.12 dead, 1.6 at rest, 9 about to fire
 instance uniform float energy = 3.25;
+// Only enemy mounts, never a pickup or the first-person gun.
+instance uniform float carried = 0.0;
 // 0..1, and how far the barrel is driven back, in metres of the mesh
 instance uniform float heat = 0.0;
 instance uniform float recoil = 0.0;
@@ -99,6 +101,11 @@ void fragment() {
 	EMISSION += mix(deep, tint, 0.35 * leak) * leak * leak * (0.12 + 0.30 * g.b) * power;
 	// and falls on the rest of the gun, so its outline holds in the dark
 	EMISSION += mix(texture(skin, UV).rgb, vec3(0.16), 0.35) * mix(tint, vec3(1.0), 0.5) * f.a * (0.095 + 0.40 * pow(1.0 - face, 2.5)) * min(power, 1.4) * (1.0 - lit);
+	// Seen down the bore, the cell shrinks to a few pixels. Carry its
+	// colour onto the barrel ribs without bleaching the membrane.
+	float reach = carried * smoothstep(2.0, 10.0, length(VERTEX));
+	EMISSION += tint * reach * power * (1.0 - lit) * f.a
+		* (0.35 * leak + 0.18 * (1.0 - face) + 0.68 * barrel);
 	// iron too hot to fire: it smoulders from its grooves out
 	float ember = smoothstep(0.55, 1.0, heat) * smoothstep(0.1, 0.4, m.g) * smoothstep(0.15, 0.95, barrel);
 	EMISSION += mix(vec3(0.42, 0.025, 0.004), vec3(1.25, 0.30, 0.03), fold) * ember * (0.02 + fold + 0.55 * smoothstep(0.52, 0.78, g.b));

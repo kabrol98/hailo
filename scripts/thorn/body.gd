@@ -22,6 +22,13 @@ uniform float flash = 0.0;
 uniform float glow_amount = 1.0;
 uniform vec3 contact;
 uniform vec3 glow = vec3(0.0);
+// The rigs face +X. Light the flared plates and outboard fins on the
+// posed mesh, leaving the eye, gun and lower limbs in shadow.
+uniform vec3 signal_light = vec3(0.0);
+varying float spread;
+void vertex() {
+	spread = smoothstep(0.24, 0.55, abs(VERTEX.z)) * smoothstep(0.55, 0.86, VERTEX.y);
+}
 void fragment() {
 	vec3 hide = texture(pigment, UV).rgb;
 	vec3 packed = texture(orm, UV).rgb;
@@ -50,7 +57,7 @@ void fragment() {
 	// and shoulders. Scutes mirror it; soft hide only cools, or the hands turn
 	// pale. Flanks and undersides keep the light of the ground, so the edge
 	// never closes into an outline. It picks out a run-in and single bodies in
-	// a crowd, and thins out close up. A crouch or planted feet read no better.
+	// a crowd, and thins out close up. The attack cue is separate.
 	// Zero by day (moon 0), at night (moon 1) and where open_sky is off.
 	float dusk = moon * (1.0 - moon) * open_sky;
 	if (dusk > 0.0) {
@@ -60,6 +67,7 @@ void fragment() {
 			vec3(0.055, 0.095, 0.17) + hide * vec3(0.3, 0.6, 1.0), keratin);
 		EMISSION += 2.22 * dusk * crown * reach * overhead;
 	}
+	EMISSION += signal_light * spread * packed.r * (0.16 + 0.30 * keratin + 0.76 * rim * rim);
 	// Elite scutes carry a gold edge and the hide's creases catch the light.
 	EMISSION += glow * glow_amount * (1.0 + 0.15 * sin(TIME * pulse_speed)) * (keratin * (0.24 + 1.7 * rim * rim)
 		+ 0.8 * smoothstep(0.21, 0.65, 1.0 - packed.r));
