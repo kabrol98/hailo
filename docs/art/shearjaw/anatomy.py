@@ -28,8 +28,8 @@ def trunk(m):
             (-0.326, 0, 0.715, 0.18, 0.168),
             (-0.176, 0, 0.755, 0.129, 0.133),
             (-0.075, 0, 0.78, 0.153, 0.158),
-            (0.055, 0, 0.816, 0.192, 0.222),
-            (0.184, 0, 0.866, 0.208, 0.219),
+            (0.055, 0, 0.816, 0.209, 0.257),
+            (0.184, 0, 0.844, 0.228, 0.265),
             (0.258, 0, 0.871, 0.181, 0.181),
             (0.33, 0, 0.864, 0.145, 0.144),
             (0.445, 0, 0.864, 0.115, 0.114),
@@ -299,14 +299,14 @@ def arm(m, s, side):
         [
             (0.157, s * 0.161, 0.916, 0.073),
             (*shoulder, 0.111, 0.121),
-            (0.144, s * 0.307, 0.747, 0.099, 0.098),
+            (0.144, s * 0.307, 0.747, 0.115, 0.111),
             (0.118, s * 0.365, 0.603, 0.067, 0.073),
             (*elbow, 0.058),
             (0.104, s * 0.4, 0.468, 0.023),
         ],
         n=20,
     )
-    m.oval("Deltoid", p(0.158, 0.265, 0.831), (0.118, 0.108, 0.142), tilt=0.1, n=22)
+    m.oval("Deltoid", p(0.158, 0.265, 0.831), (0.146, 0.127, 0.168), tilt=0.1, n=22)
     m.tube(
         "Biceps",
         [
@@ -341,9 +341,9 @@ def arm(m, s, side):
         "Radius",
         [
             (*elbow, 0.058),
-            (0.173, s * 0.406, 0.463, 0.065, 0.073),
-            (0.246, s * 0.405, 0.402, 0.056, 0.059),
-            (0.377, s * 0.403, 0.304, 0.038, 0.042),
+            (0.173, s * 0.406, 0.463, 0.081, 0.086),
+            (0.246, s * 0.405, 0.402, 0.072, 0.069),
+            (0.377, s * 0.403, 0.304, 0.046, 0.05),
             (*wrist, 0.037),
             (0.481, s * 0.407, 0.219, 0.042),
         ],
@@ -416,9 +416,9 @@ def arm(m, s, side):
         "Palm",
         [
             (0.404, s * 0.406, 0.278, 0.041, 0.034),
-            (*wrist, 0.043, 0.04),
+            (*wrist, 0.051, 0.047),
             (0.467, s * 0.409, 0.219, 0.061, 0.048),
-            (0.482, s * 0.41, 0.181, 0.077, 0.04),
+            (0.482, s * 0.41, 0.181, 0.083, 0.051),
             (0.501, s * 0.414, 0.166, 0.054, 0.024),
         ],
     )
@@ -439,15 +439,19 @@ def arm(m, s, side):
             "Phalanges",
             [
                 (*(base - (mid - base) * 0.39), 0.03),
-                (*base, 0.029),
+                (*base, 0.033),
                 (*base.lerp(mid, 0.5), 0.021),
-                (*mid, 0.024),
+                (*mid, 0.028),
                 (*mid.lerp(tip, 0.52), 0.017),
                 (*tip, 0.022),
             ],
             n=14,
         )
-        m.oval("Knuckle", mid, (0.026, 0.024, 0.025))
+        m.oval("Knuckle", mid, (0.033, 0.029, 0.03))
+        # A raised dorsal pad rides the proximal bone as the hook folds under.
+        if i >= 0:
+            m.oval("Contact callus", mid + V((0.021, 0, 0.003)),
+                   (0.015, 0.024, 0.022), digit, F.SOLE, n=12)
         m.oval("Distal pad", tip + V((-0.007, 0, 0.002)), (0.022, 0.021, 0.022))
         m.tube(
             "Hand tendon",
@@ -496,7 +500,7 @@ def shoulder_shell(m, s, side):
     def section(t, u, face):
         # Vary silhouette on both edges. The interpolation across the
         # sheet stays monotone even at the deepest notch.
-        w = (0.146 - 0.059 * t) * sin(pi * t) ** 1.14 + 0.0018
+        w = (0.171 - 0.069 * t) * sin(pi * t) ** 1.14 + 0.0018
 
         def notch(a, d, b):
             return d * max(0, 1 - abs(t - a - 0.009 * s) / b)
@@ -523,17 +527,17 @@ def shoulder_shell(m, s, side):
         edge = abs(u) ** 10
         vein = (1 - abs(u - 0.14 * sin(t * 5)) * 0.92) ** 4
         arc = sin(pi * t)
-        x = 0.28 - 0.647 * t + 0.63 * w * v + 0.026 * sin(t * 5) - 0.034 * arc
+        x = 0.256 - 0.448 * t + 0.63 * w * v + 0.026 * sin(t * 5) - 0.034 * arc
         y = s * (
-            0.226
-            + 0.372 * t
-            + 0.043 * arc
+            0.266
+            + 0.183 * t
+            + 0.037 * arc
             + (0.042 * vein + 0.024 * (1 - v * v) - 0.075 * v + 0.004 * sin(26 * t - 7 * v)) * arc
             + face * (0.0021 + 0.014 * arc * (1 - edge))
         )
         z = (
             0.84
-            + 0.385 * t
+            + 0.362 * t
             + 1.08 * w * v
             + 0.019 * arc
             - 0.016 * vein * arc
@@ -541,7 +545,13 @@ def shoulder_shell(m, s, side):
         )
         return (x, y, z), (t, v, max(edge, t**31, scar * edge))
 
-    m.shell("Scapular blade" + side, 86, 17, section, joint, flip=s > 0)
+    # The shorter lower blade grows from the same mobile shoulder root.
+    def underblade(t, u, face):
+        (x, y, z), uv = section(t, u * 0.79, face)
+        return (x + 0.059 * t, y + s * 0.028 * t, z - 0.122 * t - 0.012), uv
+
+    m.shell("Scapular blade" + side, 72, 15, section, joint, flip=s > 0)
+    m.shell("Lower blade" + side, 38, 9, underblade, joint, flip=s > 0)
     # A broken seam of amber shows through the leading edge at low light.
     # Follow the actual folded shell rather than bridging across chipped edges.
     for i, (a, b, r) in enumerate(
