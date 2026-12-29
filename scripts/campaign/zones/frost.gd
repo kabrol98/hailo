@@ -478,8 +478,8 @@ func _raw_height(x: float, z: float) -> Array:
 		var cy := _field_at(_cut_y, _cn, CUT_CELL, x, z) + rough * 0.1 * smoothstep(0.0, 1.0, dr)
 		cy += maxf(cd, 0.0) * (_cut_k_at(x, z) + crack * 1.4)
 		h = minf(h, cy)
-		# the ways up onto the ledges are banked up out of the floor too
-		if _cut_k_at(x, z) < 2.4:
+		# and banked up where the ground falls away beside them
+		if cd < 12.0:
 			h = maxf(h, _field_at(_cut_y, _cn, CUT_CELL, x, z) - maxf(cd + 0.5, 0.0) * 1.3)
 	var wet := 0.0
 	# the frozen lake: a flat sheet with a scoured shore
@@ -501,60 +501,45 @@ func _raw_height(x: float, z: float) -> Array:
 	return [h, clampf(path, 0.0, 1.0), clampf(wet, 0.0, 1.0)]
 
 
-## Bank up the hollows in the rock that you could fall into and not walk out
-## of: every place must have a way back down to the valley floor. Each hollow
-## gets a snow slope down from the lowest point of its lip.
+## Fill the hollows in the rock with snow to the level they would spill at.
+## You can drop off a ledge into any of them, so from every place on the rock
+## the way must lead down, never up, to the valley or one of the cuts.
 func _settle_terrain() -> bool:
-	const STEP := 0.9     # metres up per metre that can still be walked
-	const BANK := 0.62    # how steep the slopes lie
+	const FINE := 4.0     # buckets per metre of height
 	var n := grid_half * 2 + 1
-	var edge := grid_half - int(half) + 2
-	for turn in 10:
-		var out := PackedByteArray()   # 1: from here you can get to the start
-		out.resize(n * n)
-		var first := (int(START.z) + grid_half) * n + int(START.x) + grid_half
-		out[first] = 1
-		var todo := PackedInt32Array([first])
-		var at := 0
-		while at < todo.size():
-			var i := todo[at]
-			at += 1
-			var x := i % n
-			for j: int in [i - 1 if x > 0 else -1, i + 1 if x < n - 1 else -1, i - n, i + n]:
-				if j >= 0 and j < n * n and out[j] == 0 and heights[i] - heights[j] <= STEP:
-					out[j] = 1
-					todo.append(j)
-		var banked := 0
-		for iz in range(edge, n - edge):
-			for ix in range(edge, n - edge):
-				if out[iz * n + ix] != 0:
-					continue
-				var pit := PackedInt32Array([iz * n + ix])
-				out[pit[0]] = 2
-				var lip := -1
-				at = 0
-				while at < pit.size():
-					var i := pit[at]
-					at += 1
-					var x := i % n
-					var z := i / n
-					if x < edge or z < edge or x >= n - edge or z >= n - edge:
-						continue   # the map's walls
-					for j: int in [i - 1, i + 1, i - n, i + n]:
-						if out[j] == 0:
-							out[j] = 2
-							pit.append(j)
-						elif out[j] == 1 and (lip < 0 or heights[j] < heights[lip]):
-							lip = j
-				if lip < 0:
-					continue
-				banked += pit.size()
-				var c := Vector2(lip % n, lip / n)
-				for i in pit:
-					heights[i] = maxf(heights[i], heights[lip] - BANK * c.distance_to(Vector2(i % n, i / n)))
-		if banked == 0:
-			return turn > 0
-	return true
+	var lips: Array[PackedInt32Array] = []
+	lips.resize(int(260 * FINE))
+	var done := PackedByteArray()
+	done.resize(n * n)
+	for iz in n:
+		for ix in n:
+			var x := float(ix - grid_half)
+			var z := float(iz - grid_half)
+			if _field_at(_walls, _n, CELL, x, z) < 0.5 or _field_at(_cut_d, _cn, CUT_CELL, x, z) < 0.5:
+				var i := iz * n + ix
+				done[i] = 1
+				lips[clampi(int(heights[i] * FINE), 0, lips.size() - 1)].append(i)
+	# outward from the floors, always over the lowest lip there is
+	var changed := false
+	var low := 0
+	while low < lips.size():
+		if lips[low].is_empty():
+			low += 1
+			continue
+		var i := lips[low][-1]
+		lips[low].remove_at(lips[low].size() - 1)
+		var x := i % n
+		for j: int in [i - 1 if x > 0 else -1, i + 1 if x < n - 1 else -1, i - n, i + n]:
+			if j < 0 or j >= n * n or done[j] == 1:
+				continue
+			done[j] = 1
+			if heights[j] < heights[i] + 0.04:
+				heights[j] = heights[i] + 0.04
+				changed = true
+			var b := clampi(int(heights[j] * FINE), 0, lips.size() - 1)
+			lips[b].append(j)
+			low = mini(low, b)
+	return changed
 
 
 func _cut_k_at(x: float, z: float) -> float:

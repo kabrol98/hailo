@@ -14,7 +14,7 @@ extends RefCounted
 ##   {id, home: Vector3, leash: float, tier: int,
 ##    members: [{type, post: Vector3, yaw: float, route: [Vector3, ...],
 ##               elite: "<modifier>" (optional: forces one)}]}
-## A post's y is ignored: members stand on the ground there. Types include
+## A post's y picks the storey (arena.floor_at()); 0 is the ground there. Types include
 ## the campaign's howler and (stationary) sentry.
 ##
 ## Elites (design doc "Elites"): each roster entry carries "elite" (a
