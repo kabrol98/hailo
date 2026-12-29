@@ -800,7 +800,7 @@ func _forest() -> void:
 			continue
 		if p.length() < 48.0 and h > -4.0:
 			continue   # the rock is cleared: the outpost looks out over everything
-		if _crowded(p, 6.5):
+		if _crowded(p, 6.5) or _under_a_crossing(p):
 			continue
 		_tree(Vector3(p.x, h, p.y), rng.randf_range(0.8, 1.3))
 		_occupy(p, Vector2(1.2, 1.2))
@@ -814,7 +814,7 @@ func _forest() -> void:
 	while placed < _count(420) and tries < 9000:
 		tries += 1
 		var p := Vector2(rng.randf_range(-far, far), rng.randf_range(-far, far))
-		if wall_dist(p.x, p.y) < 3.0 or _slope(p) > 1.5 or not _is_free(p, 1.0) or _screens_view(p):
+		if wall_dist(p.x, p.y) < 3.0 or _slope(p) > 1.5 or not _is_free(p, 1.0) or _screens_view(p) or _under_a_crossing(p):
 			continue
 		_kit_add("CommonTree_%d" % rng.randi_range(1, 5) if rng.randf() < 0.65 else "TwistedTree_%d" % rng.randi_range(1, 5),
 			_ground_xf(p, rng.randf_range(2.0, 3.1), 0.4) if rng.randf() < 0.65 else _ground_xf(p, rng.randf_range(2.2, 2.9), 0.4), "tree")
@@ -890,6 +890,15 @@ func _crowded(p: Vector2, apart: float) -> bool:
 			return true
 	for t: Vector2 in great_trees:
 		if t.distance_squared_to(p) < 64.0:
+			return true
+	return false
+
+
+## A crown coming up through a bridge's deck hides the way over it.
+func _under_a_crossing(p: Vector2) -> bool:
+	for q: Array in [[Vector2(0, 102), Vector2(0, 46), 8.0], [Vector2(4, -42), Vector2(7, -81), 8.0], [Vector2(42, -22), Vector2(80, -42), 8.0],
+			[Vector2(-87, -30), Vector2(-35, -23), 9.0], [Vector2(11, 119), Vector2(34, 117), 5.5], [Vector2(42, 119), Vector2(56, 123), 5.5], [Vector2(64, 126), Vector2(73, 128), 5.5]]:
+		if Geometry2D.get_closest_point_to_segment(p, q[0], q[1]).distance_to(p) < q[2]:
 			return true
 	return false
 

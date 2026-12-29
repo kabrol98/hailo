@@ -172,9 +172,11 @@ func fallen_tree(foot: Vector3, tip: Vector3, r: float) -> void:
 		var c := foot + axis * length * t - up * rad * 0.95
 		var d := (side * s + up * rng.randf_range(-0.7, 0.05) + axis * rng.randf_range(0.2, 0.7)).normalized()
 		var reach := rng.randf_range(1.8, 5.5)
-		_limb([_ring(c + d * rad * 0.7, 0.55), _ring(c + d * (rad + reach * 0.4), 0.36), _ring(c + d * (rad + reach) + up * 0.6, 0.12 if i % 3 else 0.2)], 8)
 		if i % 3 == 0:
-			_parasol(c + d * (rad + reach) + up * 0.7, 0, 0.9)
+			reach = maxf(reach, 3.8)   # its leaves clear of the way along the top
+		_limb([_ring(c + d * rad * 0.7, 0.55), _ring(c + d * (rad + reach * 0.4), 0.36), _ring(c + d * (rad + reach) + up * (0.6 if i % 3 else -0.8), 0.12 if i % 3 else 0.2)], 8)
+		if i % 3 == 0:
+			_parasol(c + d * (rad + reach) - up * 0.9, 0, 0.7)
 	for i in 5:
 		var d := (axis + side * rng.randf_range(-0.8, 0.8) + up * rng.randf_range(-0.35, 0.2)).normalized()
 		var c := tip + axis * 3.5 - up * r * 0.66
