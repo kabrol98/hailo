@@ -84,9 +84,9 @@ func _cloud(p: CPUParticles3D, size: float, tint: Color) -> void:
 	p.gravity = Vector3(0, 0.12, 0)
 
 
-func puff(at: Vector3, size: float, count: int) -> void:
+func puff(at: Vector3, size: float, count: int, tint := Color(0.55, 0.46, 0.34)) -> void:
 	var p := _emit(at, count, LIFE)
-	_cloud(p, size, Color(0.55, 0.46, 0.34))
+	_cloud(p, size, tint)
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	p.emission_sphere_radius = size * 0.28
 	p.direction = Vector3.UP
@@ -96,9 +96,9 @@ func puff(at: Vector3, size: float, count: int) -> void:
 
 
 ## A ring of dust driven outward along the ground.
-func wave(at: Vector3, speed: float, count: int) -> void:
+func wave(at: Vector3, speed: float, count: int, tint := Color(0.58, 0.5, 0.38, 0.75)) -> void:
 	var p := _emit(at, count, LIFE * 0.8)
-	_cloud(p, 1.9, Color(0.58, 0.5, 0.38, 0.75))
+	_cloud(p, 1.9, tint)
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
 	p.emission_ring_axis = Vector3.UP
 	p.emission_ring_radius = 1.6
@@ -109,6 +109,23 @@ func wave(at: Vector3, speed: float, count: int) -> void:
 	p.flatness = 0.96
 	p.initial_velocity_min = speed * 0.55
 	p.initial_velocity_max = speed
+
+
+## Breath out in the cold: a jet along `way` for `secs`, slowing into a cloud.
+func breath(at: Vector3, way: Vector3, size: float, count: int, secs: float, speed: float, tint := Color(0.42, 0.5, 0.6, 0.55)) -> void:
+	var p := _emit(at, count, secs + 2.6)
+	_cloud(p, size, tint)
+	(p.material_override as StandardMaterial3D).shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	p.explosiveness = 1.0 - secs / (secs + 2.6)
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = size * 0.15
+	p.direction = way.normalized()
+	p.spread = 13.0
+	p.initial_velocity_min = speed * 0.6
+	p.initial_velocity_max = speed
+	p.damping_min = speed * 0.34
+	p.damping_max = speed * 0.5
+	p.gravity = Vector3(0, 0.35, 0)
 
 
 func clods(at: Vector3, count: int) -> void:

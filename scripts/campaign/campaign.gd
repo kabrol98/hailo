@@ -662,7 +662,7 @@ func will_play(id: String) -> bool:
 
 
 ## How each zone begins, the first time the campaign gets there.
-const OPENINGS := {"jungle": "kestrel_falls", "meridian": "last_flights", "hulk": "against_orders"}
+const OPENINGS := {"jungle": "kestrel_falls", "frost": "whiteout", "meridian": "last_flights", "hulk": "against_orders"}
 var _opening := false
 
 

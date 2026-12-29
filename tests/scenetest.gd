@@ -131,6 +131,15 @@ func _opening() -> void:
 	await _watch(id, true)
 
 
+func _frost() -> void:
+	var apex: Node = camp.by_id["frost.apex.rime"]
+	_check("Rime is under its hill", not apex.boss.visible and not apex._den.broken)
+	var at: Vector3 = apex.center + Vector3(-15.0, 0, -15.0)
+	player.global_position = Vector3(at.x, main.arena.height_at(at.x, at.z) + 0.2, at.z)
+	await _watch("rime_breathes")
+	_check("Rime is out of it", apex.boss.visible and apex._den.broken and apex.fighting())
+
+
 func _meridian() -> void:
 	var apex: Node = camp.by_id["meridian.apex.spine"]
 	player.global_position = apex.center + Vector3(0, 1.0, 30)
@@ -168,7 +177,7 @@ func _run() -> void:
 	player.godmode = true
 	var energy: float = main.atmosphere.sun.light_energy
 	main.start_game()
-	if only != "" and not only in ["brood_wakes", "what_she_guarded"]:
+	if only != "" and not only in ["brood_wakes", "what_she_guarded", "rime_breathes"]:
 		if _playing() and not camp.cutscene.get_script().resource_path.ends_with(only + ".gd"):
 			camp.cutscene.end()   # the zone's own opening
 			await _frames(3)
@@ -181,6 +190,7 @@ func _run() -> void:
 		await _opening()
 		match main.Zones.current:
 			"meridian": await _meridian()
+			"frost": await _frost()
 			"hulk": await _hulk()
 		if main.Zones.current != "jungle":
 			_done()
@@ -188,6 +198,10 @@ func _run() -> void:
 	elif _playing():   # the opening, not the one asked for
 		camp.cutscene.end()
 		await _frames(3)
+	if only == "rime_breathes":
+		await _frost()
+		_done()
+		return
 	var apex: Node = camp.by_id["jungle.apex.brood"]
 	var boss: Node3D = apex.boss
 	var c: Vector3 = apex.center
