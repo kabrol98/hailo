@@ -348,7 +348,7 @@ func _build_outposts() -> void:
 	if arena.has_method("outposts"):
 		for spec in arena.outposts():
 			outposts.append({"id": spec.id, "name": spec.name, "at": _ground(spec.at), "captured": true, "from": "",
-				"pad": bool(spec.get("pad", false)), "said": spec.get("said", spec.name)})
+				"pad": bool(spec.get("pad", false))})
 	for o in objectives:
 		if not o.outpost.is_empty():
 			outposts.append({"id": o.id, "name": o.outpost.name, "at": _ground(o.outpost.at), "captured": false, "from": o.id,

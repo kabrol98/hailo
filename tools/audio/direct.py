@@ -1,4 +1,4 @@
-"""Act out cutscene lines with Qwen3-TTS VoiceDesign and keep the best takes.
+"""Act out the campaign's lines with Qwen3-TTS VoiceDesign and keep the best takes.
 
 Each character is a description and each line has its own direction. The model
 invents a slightly different person for every take, so this renders several,
@@ -29,6 +29,19 @@ PEOPLE = {
     "LT. ABARA": "A formal young police lieutenant, a woman in her late twenties, clear mid voice, Nigerian accent, trying hard to be brave.",
     "PARAMEDIC LIN": "A gentle paramedic in their thirties, soft light voice, slight Chinese accent, unhurried and kind.",
     "DR. SANTOS": "A worn-out agronomist, a man in his sixties, thin hoarse voice, Brazilian Portuguese accent.",
+    "CPL. VANCE": "A young corporal, a man in his early twenties, plain light voice, Welsh accent, conscientious and a bit nervous.",
+    "SCOUT REYES": "A scout, a woman in her late twenties, low quick voice, Filipino American accent, used to whispering outdoors.",
+    "LT. HASSAN": "A precise army lieutenant, a man in his thirties, warm clear baritone, Egyptian accent, methodical.",
+    "DR. OYELARAN": "A field geologist, a woman in her forties, rich mid voice, Nigerian British accent, interested in everything.",
+    "ENG. PARK": "A water engineer, a man in his fifties, soft dry voice, Korean American accent, wry.",
+    "DR. HALVORSEN": "A station chief, a woman in her fifties, clear firm voice, Norwegian accent, stubborn.",
+    "FOREMAN OYELARAN": "A depot foreman, a man in his fifties, big rough voice, Nigerian accent, good-humoured.",
+    "TECH WIRTH": "A radio technician, a young man, thin careful voice, German accent, does not like attention.",
+    "CAPT. MOREAU": "A ship's captain, a woman in her sixties, deep weathered voice, French accent, unhurried.",
+    "FOREMAN DIAS": "A crane operator, a man in his forties, warm hoarse voice, Portuguese accent, talkative because he is alone.",
+    "DR. OKONJO": "A seismologist, a woman in her thirties, crisp low voice, Nigerian accent, very controlled.",
+    "HERON": "A cargo pilot, a woman in her thirties, husky flat voice, Scottish accent, in pain and ignoring it.",
+    "MAGPIE": "A cargo pilot, a man in his forties, light tense voice, Irish accent, on a headset.",
 }
 # The first line of each character sets the voice the others are matched to.
 DIRECTIONS = {
@@ -90,8 +103,81 @@ DIRECTIONS = {
     "OKAFOR: What do we tell them?": "He is exhausted and gentle, after everything, almost a whisper.",
     "CPT. HALE: Everything.": "She says it quietly and finally, one word, after a long breath.",
     "PARAMEDIC LIN: Nineteen of us walked out. I counted them twice. It's a good number to say out loud.": "They are exhausted and tender, close to tears, smiling.",
+    "CPT. HALE: It's over. They've stopped. All of them, everywhere.": "She is hushed and hollow, hardly believing it, a breath between the sentences.",
+    "OKAFOR: Come on, then. Let's go home.": "He is worn out and gentle, a hand on a friend's shoulder.",
+    "ENG. VARGA: My switch is at its foot, and it is still live. Hold it, and the heart starts to burn.": "He is gruff and urgent, proud of his machine.",
+    "DR. OSEI: It isn't guarding the heart. It's part of it.": "She is awed and afraid, understanding it as she says it.",
+    "OKAFOR: Sandstorm, coming over the ridge. We won't see much in it. Nor will they.": "He is wary, raising his voice over a growing wind, dry at the end.",
 }
+# Everything outside the cutscenes, by where it is said: one direction a line.
+PLACES = {
+    "jungle.landing": ["She is warm and a little rueful, as if visiting a patient.", "She is informative and unhurried, sorry about the ship but not dwelling on it.", "She is kind and coaxing, a small smile at the end.", "She adds it lightly, an afterthought that matters."],
+    "jungle.ruins": ["He mutters into a recorder at night, uneasy.", "He is puzzled, working it out as he talks, low.", "He is suspicious and dry.", "He is grim and practical, already packing."],
+    "jungle.crash": ["He is hurt and winded, trying to stay cheerful and not managing.", "He whispers, bewildered, listening to something in the next room.", "He is ashamed and urgent, close to the microphone."],
+    "jungle.relay": ["He reads out a log, then forgets to be formal because it is strange.", "He is certain and a little proud of working it out.", "He is hurt, repeating an order he does not understand."],
+    "jungle.spring": ["She whispers, amused, watching through grass.", "She whispers, slower, puzzled by what she has found.", "She whispers with respect, almost fond."],
+    "desert.landing": ["She breathes out, really relieved, warm.", "She is grave and gentle, explaining a hard thing.", "She is reassuring, giving a friend instructions.", "She is brisk and light."],
+    "desert.relay": ["He dictates a log, dry and exact.", "He reads his evidence out slowly, troubled, a pause before the last sentence.", "He is tired and businesslike, with a little hope at the end."],
+    "desert.ruins": ["She is fascinated, describing it to colleagues, wind around her.", "She is brisk and practical.", "She drops her voice, confiding something that disturbs her."],
+    "desert.wreck": ["She is in pain and puzzled, stating facts.", "She talks through her teeth, irritated.", "She is exhausted and finished with it, bitter at the last words."],
+    "desert.pumps": ["He is dry and curious, telling a small mystery.", "He is flat, reading a number he does not like.", "He is wistful, then ashamed, very quiet at the end."],
+    "frost.landing": ["She is worried and personal, asking a favour.", "She is practical and light.", "She is motherly, a real concern.", "She is delicate and careful, warning them about a friend."],
+    "frost.array": ["She is formal and proud, frightened underneath.", "She is appalled, keeping it steady.", "She is defiant, shivering, with a bleak joke in it."],
+    "frost.depot": ["He is friendly and rough, giving advice to strangers.", "He is quiet and let down.", "He is low and wary, looking over his shoulder."],
+    "frost.masts": ["He is methodical, a bit embarrassed by his mistake.", "He is hushed and slow, reliving it.", "He says it very quietly, after a silence."],
+    "frost.seed": ["He is tender and guilty, remembering.", "He reads a list with growing shame, a long pause before the end.", "He is worn out and almost admiring, whispering."],
+    "frost.ship": ["She states it for the record, disapproving of herself.", "She is calm, measuring each word, unsettled.", "She is hospitable, then very serious."],
+    "meridian.landing": ["She is moved, looking at a city she loves.", "She is measured, choosing her words.", "She is persuasive and sincere, and leaves something out.", "She is light and polite."],
+    "meridian.precinct": ["She is formal and exhausted, her voice catching near the end.", "She is awed, speaking carefully.", "She is prim, then almost laughs."],
+    "meridian.site": ["He is chatty and hoarse, keeping himself company.", "He is observant and pleased to be useful.", "He is generous and lonely, trying to sound cheerful."],
+    "meridian.square": ["They are gentle and tired, noticing flowers.", "They are astonished and very soft.", "They have made up their mind, quiet and kind."],
+    "meridian.crater": ["She is exact and controlled.", "She is absorbed, and slowly more frightened.", "She is urgent, insisting on being understood.", "She is flat and bitter."],
+    "hulk.landing": ["She murmurs it close to the microphone, dry.", "She is steady and certain, tired.", "She states a terrible number plainly.", "She is brisk, with affection in it."],
+    "hulk.base": ["She is dry in the dark, half smiling.", "She is matter of fact, planning.", "She is quiet and wry, and it hurts."],
+    "hulk.hatchery": ["She is fascinated, whispering.", "She is quick, then slows down as she hears what she is saying.", "She is very quiet, personal, ashamed.", "She is suddenly brisk again."],
+    "hulk.dropship": ["He is tense and professional over engines.", "He is baffled and frightened, half laughing.", "He speaks fast and low, hopeful, before the signal goes."],
+    "hulk.bulkhead": ["He is gruffly proud.", "He is flat and practical.", "He is annoyed, as if it were a personal insult.", "He is giving a grudging tip."],
+    "hulk.gate": ["She is quiet, at the end of a long road.", "She is grave and clear.", "She is honest, and it costs her.", "She says it softly and finally."],
+    "start": ["He is easy and helpful, showing a friend round.", "He is relaxed, giving a tip."],
+    "spotted": ["He mutters, tense, watching something.", "He is low and steady, coaching."],
+    "salvage": ["He is dry and pleased.", "He is teasing, a warning underneath."],
+    "terminal": ["He is relaxed and practical."],
+    "upgrade": ["He is approving and gruff."],
+    "outpost": ["He is satisfied, breathing out after a fight.", "He is wary, thinking ahead."],
+    "brood_mother.0": "He shouts advice over noise, urgent.",
+    "brood_mother.1": "He shouts a warning, quick and hard.",
+    "brood_mother.2": "He shouts, alarmed, with exasperation.",
+    "lancer_spire.0": "He calls it out loud and clear over a wind.",
+    "lancer_spire.1": "He warns, urgent, low.",
+    "lancer_spire.2": "He shouts, alarmed.",
+    "rime.0": "He calls out over wind, awed and practical.",
+    "rime.1": "He shouts, the last word a bark.",
+    "rime.2": "He shouts a warning, hoarse.",
+    "spine.0": "He calls up from below, breathing hard.",
+    "spine.1": "He is awed and pleased, over noise.",
+    "spine.2": "He shouts a warning.",
+    "colossus.1": "She calls out fast, urgent, thinking aloud.",
+    "charges": "He is brisk and tense.",
+    "ambush": "He snaps it, alert.",
+    "cold": "He speaks through chattering teeth, firm.",
+    "blizzard": "He is grim, then dryly amused.",
+    "spores": "He is muffled and dry.",
+    "acid": "She is quick and dry, stopping a friend.",
+    "fire": "He is grim and approving.",
+    "hollow": "He warns, stepping carefully.",
+    "dusk": "He is quiet and watchful.",
+}
+# Spoken in passing, over the noise of what is going on.
+LOOSE = "They speak over a radio in the middle of a fight, urgent but clear."
 TAKES = 5
+
+
+def direction(line, place):
+    if line in DIRECTIONS:
+        return DIRECTIONS[line]
+    name, i = place.rsplit("#", 1)
+    note = PLACES.get(name, LOOSE)
+    return note if isinstance(note, str) else note[int(i)]
 
 
 def words(text):
@@ -106,15 +192,21 @@ def main(design, base, only, new, takes):
     actor = load_model(str(design))
     judge = load_model(str(base))
     ears = load_ears("mlx-community/parakeet-tdt-0.6b-v3")
-    sources = {f"{k}": (text, tx) for k, _, text, tx in dialogue.script()}
     anchors = {}
-    for line, direction in DIRECTIONS.items():
-        who, text = line.split(": ", 1)
+    # what is recorded first, then the cutscenes: they set the voices
+    script = sorted(
+        dialogue.script(),
+        key=lambda item: (
+            not (new and (dialogue.DRY / f"{item[0]}.ogg").exists()),
+            bool(item[2].place.strip("#0123456789")) or item[2].line not in DIRECTIONS,
+        ),
+    )
+    for key, text, tx in script:
+        line = tx.line
+        who = line.split(": ", 1)[0]
         if only and who not in only:
             continue
-        key = dialogue.hashlib.md5(line.encode()).hexdigest()
-        _, tx = sources[key]
-        clip = dialogue.OUT / f"{key}.ogg"
+        clip = dialogue.DRY / f"{key}.ogg"
         if new and clip.exists():
             if who not in anchors:
                 old, rate = dialogue.sf.read(clip)
@@ -132,7 +224,7 @@ def main(design, base, only, new, takes):
                     np.array(r.audio).flatten()
                     for r in actor.generate_voice_design(
                         text=dialogue.spoken(text),
-                        instruct=f"{PEOPLE[who]} {direction}",
+                        instruct=f"{PEOPLE[who]} {direction(line, tx.place)}",
                         language="english",
                         temperature=0.8,
                         max_tokens=200,

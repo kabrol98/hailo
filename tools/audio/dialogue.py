@@ -1,6 +1,10 @@
-"""Bake campaign speech from the actual scripts. Use Qwen3-TTS Base and the approved studio takes."""
+"""Every spoken line in the campaign, and what the radio does to it.
 
-import argparse
+    python tools/audio/dialogue.py
+
+puts the takes in cast/dry/ on the air again. direct.py acts new ones.
+"""
+
 import hashlib
 from pathlib import Path
 from typing import NamedTuple
@@ -11,35 +15,8 @@ import pyloudnorm as loud
 import scipy.signal as sig
 import soundfile as sf
 
-# Each role uses one original synthetic performance. The stem is the
-# six-character prefix of the line that doubles as the reference take.
-REFERENCES = Path(__file__).with_name("cast")
-DRY = REFERENCES / "dry"
-CAST = {
-    "COMMAND": "f160fc",
-    "CPT. HALE": "eaaeaa",
-    "DR. OSEI": "e68a90",
-    "ENG. VARGA": "439452",
-    "RELAY": "b5dfc6",
-    "SGT. OKAFOR": "7ebb24",
-    "OKAFOR": "7ebb24",
-    "KESTREL": "7cc3ef",
-    "CPL. VANCE": "951444",
-    "SCOUT REYES": "755194",
-    "LT. HASSAN": "3147fd",
-    "DR. OYELARAN": "354edb",
-    "ENG. PARK": "35b691",
-    "DR. HALVORSEN": "578c88",
-    "FOREMAN OYELARAN": "9a9439",
-    "TECH WIRTH": "2ae586",
-    "DR. SANTOS": "8477db",
-    "CAPT. MOREAU": "4b57b2",
-    "LT. ABARA": "1eb2b7",
-    "FOREMAN DIAS": "fe8e73",
-    "PARAMEDIC LIN": "00adf2",
-    "DR. OKONJO": "71b254",
-}
-PILOTS = {"jungle": "7cc3ef", "desert": "c02607", "hulk": "8b48af"}
+# The takes as they were acted (direct.py), before any radio.
+DRY = Path(__file__).with_name("cast") / "dry"
 ROOT = Path("scripts/campaign")
 SCENES = Path("scripts/cutscene")
 # In a cutscene these people stand next to you. Everyone else is on the radio.
@@ -51,48 +28,39 @@ class Transmission(NamedTuple):
     channel: str
     opening: bool
     closing: bool
+    place: str = ""
+    line: str = ""
 
 
 def script():
-    zones = sorted((ROOT / "zones").glob("*.gd"))
-    places = {z.stem.capitalize() + " landing zone" for z in zones}
-    for z in zones:
-        places.update(
-            re.findall(
-                r'(?:outpost": \{|"id": "(?:home|landing)", )"name": "([^"]+)"',
-                z.read_text(),
-            )
-        )
-    for path in zones + [
-        ROOT / f"{name}.gd" for name in ("tutorial", "hazards", "finale", "callouts")
+    for path in [
+        ROOT / f"{name}.gd"
+        for name in ("recordings", "tutorial", "hazards", "finale", "callouts")
     ] + sorted(SCENES.glob("*.gd")):
         # A push-to-talk burst spans consecutive lines from the same speaker
-        # inside one scripted exchange. Location variants share its boundaries.
-        groups = re.findall(r'\[((?:\s*"[^"]+"\s*,?)+)\s*\]', path.read_text())
-        for group in groups:
+        # inside one scripted exchange.
+        groups = re.findall(
+            r'(?:"([a-z_.0-9]+)": )?\[((?:\s*"[^"]+"\s*,?)+)\s*\]', path.read_text()
+        )
+        for place, group in groups:
             lines = re.findall(r'"([A-Z. ]+): ([^"]+)"', group)
             for i, (actor, text) in enumerate(lines):
-                if actor not in CAST and actor != "PILOT":
-                    continue
-                voice = PILOTS[path.stem] if actor == "PILOT" else CAST[actor]
                 channel = "log"
                 if path.parent == SCENES and actor in BESIDE:
                     channel = "room"
-                elif actor in ("PILOT", "KESTREL") or path.stem == "hazards":
+                elif actor in ("KESTREL", "HERON", "MAGPIE"):
                     channel = "distress"
-                elif actor == "COMMAND" or (
-                    path.parent == SCENES or path.stem in ("finale", "callouts")
-                ):
+                elif path.stem != "recordings" or place.endswith(".landing"):
                     channel = "radio"
                 tx = Transmission(
                     channel,
                     i == 0 or lines[i - 1][0] != actor,
                     i == len(lines) - 1 or lines[i + 1][0] != actor,
+                    f"{place}#{i}",
+                    f"{actor}: {text}",
                 )
-                for place in sorted(places) if "{where}" in text else [""]:
-                    line = text.replace("{where}", place)
-                    key = hashlib.md5(f"{actor}: {line}".encode()).hexdigest()
-                    yield key, voice, line, tx
+                key = hashlib.md5(f"{actor}: {text}".encode()).hexdigest()
+                yield key, text, tx
 
 
 def spoken(line):
@@ -192,80 +160,9 @@ def transmit(key, dry, sr, tx):
 
 def remix():
     OUT.mkdir(parents=True, exist_ok=True)
-    for key, _, _, tx in script():
+    for key, _, tx in script():
         transmit(key, *sf.read(DRY / (key + ".ogg")), tx)
 
 
-def render(model_dir, missing=False, only=(), seed=0):
-    from mlx_audio.tts.utils import load_model
-    import mlx.core as mx
-
-    lines = list(script())
-    OUT.mkdir(parents=True, exist_ok=True)
-    DRY.mkdir(parents=True, exist_ok=True)
-    mx.set_cache_limit(256 * 1024**2)
-    model = load_model(str(model_dir))
-    for ref in [*CAST.values(), *PILOTS.values()]:
-        role = [item for item in lines if item[1] == ref]
-        transcript = (REFERENCES / (ref + ".txt")).read_text().strip()
-        path = REFERENCES / (ref + ".wav")
-        todo = []
-        for item in role:
-            key, _, text, source = item
-            if only and not key.startswith(tuple(only)):
-                continue
-            if missing and (OUT / (key + ".ogg")).exists():
-                continue
-            if text == transcript and not seed:
-                master(key, *sf.read(path), source)
-            else:
-                todo.append(item)
-        for start in range(0, len(todo), 4):
-            batch = todo[start : start + 4]
-            mx.random.seed(int(batch[0][0][:7], 16) + seed)
-            results = model.batch_generate(
-                texts=[spoken(line[2]) for line in batch],
-                ref_audio=str(path),
-                ref_text=transcript,
-                lang_code="english",
-                temperature=0.68,
-                max_tokens=180,
-            )
-            seen = set()
-            for result in results:
-                index = result.sequence_idx
-                key, _, text, source = batch[index]
-                master(
-                    key, np.array(result.audio).flatten(), result.sample_rate, source
-                )
-                print(
-                    key,
-                    ref,
-                    round(len(result.audio) / result.sample_rate, 2),
-                    text,
-                    flush=True,
-                )
-                seen.add(index)
-                mx.clear_cache()
-            if len(seen) != len(batch):
-                raise RuntimeError("Incomplete dialogue batch")
-
-
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("model_dir", type=Path, nargs="?")
-    parser.add_argument(
-        "--remix", action="store_true", help="Process the existing dry takes"
-    )
-    parser.add_argument("--missing", action="store_true")
-    parser.add_argument("--only", nargs="+", default=[])
-    parser.add_argument("--seed", type=int, default=0)
-    args = parser.parse_args()
-    if args.remix:
-        if args.model_dir or args.missing or args.only or args.seed:
-            parser.error("--remix processes all dry takes and takes no other arguments")
-        remix()
-    elif args.model_dir:
-        render(args.model_dir, args.missing, args.only, args.seed)
-    else:
-        parser.error("Supply model_dir or --remix")
+    remix()
