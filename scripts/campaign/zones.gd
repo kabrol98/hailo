@@ -17,6 +17,7 @@ const ZONES := {
 		"name": "Jungle",
 		"tier": 1,
 		"level": "jungle",
+		"brief": "The last position we hold. Nobody past the creek has answered the radio since the Thorn came out of the trees.",
 		"script": "res://scripts/campaign/zones/jungle.gd",
 		# QA / bench cameras: [name, camera, look target(, fov)], heights
 		# measured from the ground under each point
@@ -34,6 +35,7 @@ const ZONES := {
 		"name": "Desert",
 		"tier": 2,
 		"level": "desert",
+		"brief": "Canyon country. The relay in the middle of it still reaches the outside, whenever the thing on the north-east mesa lets it.",
 		"script": "res://scripts/campaign/zones/desert.gd",
 		"views": [
 			["relay", Vector3(-20, 3.0, 40), Vector3(0, 3.0, -3)],
@@ -58,6 +60,7 @@ const ZONES := {
 		"name": "Frost",
 		"tier": 3,
 		"level": "arctic",
+		"brief": "The array went quiet four days ago. The last thing it sent was a weather report.",
 		"script": "res://scripts/campaign/zones/frost.gd",
 		"views": [
 			["array", Vector3(12, 2.0, 46), Vector3(0, 3.0, 2)],
@@ -76,6 +79,7 @@ const ZONES := {
 		"name": "Meridian",
 		"tier": 4,
 		"level": "city",
+		"brief": "The city emptied in a single night. Something has grown up through the middle of it since.",
 		"script": "res://scripts/campaign/zones/meridian.gd",
 		# the wave city's smog is tuned for 120 m; thinner over 400 m of streets
 		# (and its dusk, which fills a frame of sky and long streets here, less orange)
@@ -101,6 +105,7 @@ const ZONES := {
 		"name": "The Hulk",
 		"tier": 5,
 		"level": "ship",
+		"brief": "The ship they came in. It has been lying here with its heart still beating, and everything out there answers to it.",
 		"script": "res://scripts/campaign/zones/hulk.gd",
 		"views": [
 			["landing", Vector3(0, 2.0, 186), Vector3(0, 3.0, 90)],

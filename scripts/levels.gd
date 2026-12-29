@@ -183,6 +183,14 @@ static func info(id: String = "") -> Dictionary:
 	return LEVELS.get(id, LEVELS.jungle)
 
 
+## The loading screen's picture: the campaign zone set in this biome, from its
+## best side (1920 x 1080 stills off tools/shots.sh, see README "Loading
+## screens").
+static func wide_texture(id: String) -> Texture2D:
+	var path := "res://assets/levels/%s_wide.jpg" % id
+	return load(path) if ResourceLoader.exists(path) else card_texture(id)
+
+
 static func card_texture(id: String) -> Texture2D:
 	var path: String = info(id).card
 	if ResourceLoader.exists(path):

@@ -12,6 +12,11 @@ var tab := "loadout"
 var draft := {}
 var actions := {}
 var notice := ""
+## The slot whose choices are open ("slot0", "mod1", "gadget", "grenade"), or
+## "" for the loadout itself.
+var picking := ""
+## Per slot: {title, id, items, none, change}.
+var slots := {}
 var catalogue: VBoxContainer
 
 
@@ -21,11 +26,16 @@ func open() -> void:
 	if campaign.events.can_volunteer():
 		tab = "defense"
 	notice = ""
+	picking = ""
 	_layout()
 
 
 func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree() or event.is_echo():
+		return
+	if picking != "" and (event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause")):
+		_show("loadout", picking)
+		get_viewport().set_input_as_handled()
 		return
 	var step := int(event.is_action_pressed("tab_next")) - int(event.is_action_pressed("tab_prev"))
 	if step != 0:
@@ -33,7 +43,8 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-func _show(next: String, focus := "", message := "") -> void:
+func _show(next: String, focus := "", message := "", pick := "") -> void:
+	picking = pick
 	var top := 0
 	if tab == "upgrades" and next == tab and is_instance_valid(catalogue):
 		top = (catalogue.get_parent() as ScrollContainer).scroll_vertical
@@ -75,7 +86,12 @@ func _build() -> void:
 	_label(frame, campaign.clock.text(), 863, 42, 295, 36, 16, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
 	_box(frame, 332, 142, 828, 1, LINE)
 	match tab:
-		"loadout": _loadout()
+		"loadout":
+			if picking != "":
+				_loadout_slots()
+				_picker()
+			else:
+				_loadout()
 		"upgrades": _upgrades()
 		"defense": _defense()
 		"wait": _wait_options()
@@ -96,55 +112,130 @@ static func _name_of(id: String) -> String:
 	return str(Progression.ITEMS[id].name) if Progression.ITEMS.has(id) else "None"
 
 
-func _choice(key: String, title: String, id: String, choices: Array, change: Callable,
-		x: int, y: int, h: int, empty: String) -> Button:
-	var locked := choices.is_empty() or (choices.size() == 1 and choices.has(id))
-	var button := _button(frame, "", func():
-		change.call(choices[(choices.find(id) + 1) % choices.size()])
-		_show("loadout", key), 404, h, false, locked)
+## What each slot holds and could hold.
+func _loadout_slots() -> void:
+	slots.clear()
+	var ws: Array = draft.weapons
+	while ws.size() < 2:
+		ws.append("")
+	for i in 2:
+		var slot := i
+		slots["slot%d" % i] = {"title": "Primary weapon" if i == 0 else "Secondary weapon", "id": str(ws[i]), "none": false,
+			"items": Progression.ITEMS.keys().filter(func(id): return Progression.Weapons.DEFS.has(id)),
+			"change": _hold_in.bind(slot)}
+		var gun := str(ws[i])
+		slots["mod%d" % i] = {"title": "%s mod" % _name_of(gun), "id": str(draft.mods.get(gun, "")), "none": true,
+			"items": Progression.ITEMS.keys().filter(func(id): return Progression.ITEMS[id].type == "mod" and Progression.mod_fits(id, gun)),
+			"change": func(id): draft.mods[gun] = id}
+	for type in ["gadget", "grenade"]:
+		slots[type] = {"title": type.capitalize(), "id": str(draft.get(type, "")), "none": type == "gadget",
+			"items": Progression.ITEMS.keys().filter(func(id): return Progression.ITEMS[id].type == type),
+			"change": func(id): draft[type] = id}
+
+
+## Put `id` in weapon slot `slot`. If the other one has it, they swap.
+func _hold_in(id: String, slot: int) -> void:
+	var ws: Array = draft.weapons
+	if ws[1 - slot] == id:
+		ws[1 - slot] = ws[slot]
+	ws[slot] = id
+
+
+## A slot on the loadout tab: what's in it; pressing it lays out everything
+## that could be.
+func _slot(key: String, heading: String, x: int, y: int, h: int, empty: String) -> Button:
+	var s: Dictionary = slots[key]
+	var button := _button(frame, "", func(): _show("loadout", "pick_" + s.id, "", key), 404, h, false, s.items.is_empty())
 	button.position = Vector2(x, y) * u
 	actions[key] = button
-	_label(button, title, 21, 13, 266, 23, 14, MUTED)
-	var current := _name_of(id) if id != "" else empty
-	_label(button, current, 20, 37, 360, 37, 22 if id != "" else 17, TEXT if id != "" else MUTED)
-	if not locked:
-		_label(button, "Change  ›", 277, 11, 106, 26, 15, CYAN, HORIZONTAL_ALIGNMENT_RIGHT)
+	_label(button, heading, 21, 13, 266, 23, 14, MUTED)
+	_label(button, _name_of(s.id) if s.id != "" else empty, 20, 37, 360, 37, 22 if s.id != "" else 17, TEXT if s.id != "" else MUTED)
+	if not s.items.is_empty():
+		_label(button, "Choose  ›", 277, 11, 106, 26, 15, CYAN, HORIZONTAL_ALIGNMENT_RIGHT)
 	return button
 
 
+func _art(parent: Control, id: String, x: float, y: float, w: float, h: float) -> TextureRect:
+	var art := TextureRect.new()
+	art.texture = Icons.icon(id)
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.mouse_filter = MOUSE_FILTER_IGNORE
+	parent.add_child(art)
+	_place(art, x, y, w, h)
+	return art
+
+
+## Everything that fits the open slot, side by side: what's in it now, what
+## could be, and what's still to earn.
+func _picker() -> void:
+	var s: Dictionary = slots[picking]
+	var key := picking
+	_label(frame, s.title, 332, 90, 560, 40, 22, CYAN)
+	var back := _button(frame, "‹  Loadout", func(): _show("loadout", key), 160, 40)
+	back.position = Vector2(1000, 88) * u
+	actions["back"] = back
+	var rows := _scroll(332, 157, 839, 575)
+	var grid := GridContainer.new()
+	grid.columns = 3
+	for sep in ["h_separation", "v_separation"]:
+		grid.add_theme_constant_override(sep, roundi(u * 12))
+	rows.add_child(grid)
+	var guns := key.begins_with("slot")
+	var items: Array = s.items.duplicate()
+	# what you own first, in the catalogue's order
+	var owned := items.filter(func(id): return Progression.level(campaign.unlocks, id) > 0)
+	items = ([""] if s.none else []) + owned + items.filter(func(id): return not owned.has(id))
+	for item in items:
+		var id := str(item)
+		var have := id == "" or owned.has(id)
+		var now: bool = id == s.id
+		var tile := _button(grid, "", func():
+			s.change.call(id)
+			_show("loadout", key), 264, 172 if guns else 118, false, not have)
+		tile.focus_mode = FOCUS_ALL   # the pad scrolls through the locked ones too
+		actions["pick_" + id] = tile
+		if now:
+			tile.add_theme_stylebox_override("normal", _style(Color("173a44"), CYAN))
+		var y := 12
+		if guns:
+			_art(tile, id, 14, 12, 236, 78).modulate.a = 1.0 if have else 0.3
+			y = 92
+		_label(tile, _name_of(id), 16, y, 232, 28, 18, TEXT if have else MUTED)
+		var line: String = _numbers(id) if guns else ("Leave it empty" if id == "" else str(Progression.ITEMS[id].desc))
+		var note := _label(tile, line, 16, y + 27, 234, 24 if guns else 44, 13, MUTED)
+		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var tag := "Equipped" if now else ""
+		if guns and not now and draft.weapons.has(id):
+			tag = "In your other slot   ·   swap"
+		if not have:
+			tag = Progression.buy_block(campaign, id)
+			if tag == "" or tag.begins_with("Need "):
+				tag = "Buy it in Upgrades"
+		_label(tile, tag, 16, y + 50 if guns else 88, 234, 24, 13, CYAN if now else GOLD)
+
+
+## A weapon in three figures.
+static func _numbers(id: String) -> String:
+	var d: Dictionary = Progression.Weapons.DEFS[id]
+	var hit := "%d dmg" % int(d.damage)
+	if d.has("pellets"):
+		hit = "%d x %d dmg" % [d.pellets, int(d.damage)]
+	return "%s   ·   %d rpm   ·   %s" % [hit, roundi(60.0 / float(d.rate)), "%d rounds" % d.mag if d.has("mag") else "battery"]
+
+
 func _loadout() -> void:
-	var stash: Array = Progression.stash(campaign.unlocks)
-	_note("Select a slot to cycle through unlocked items. Equip to apply your choices and refill supplies.")
+	_loadout_slots()
+	_note("Pick what you carry out of here. Equip applies it and refills your supplies.")
 	for i in 2:
-		var slot := i
-		var ws: Array = draft.weapons
-		var cur := str(ws[i]) if ws.size() > i else ""
-		var other := str(ws[1-i]) if ws.size() > 1-i else ""
 		var x := 332 + i * 424
-		var card := _choice("slot%d" % i, "PRIMARY" if i == 0 else "SECONDARY", cur,
-			stash.filter(func(id): return id != other), func(id):
-				while ws.size() <= slot:
-					ws.append("")
-				ws[slot] = id, x, 165, 223, "Empty slot")
-		var icon := Icons.icon(cur)
-		if icon != null:
-			var art := TextureRect.new()
-			art.texture = icon
-			art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			art.mouse_filter = MOUSE_FILTER_IGNORE
-			card.add_child(art)
-			_place(art, 35, 83, 334, 118)
-		var mods := [""] + Progression.owned_of_type(campaign.unlocks, "mod").filter(func(m): return Progression.mod_fits(m, cur))
-		_choice("mod%d" % i, "MOD", draft.mods.get(cur, ""), mods, func(id): draft.mods[cur] = id,
-			x, 397, 87, "No compatible mods unlocked" if mods.size() == 1 else "No mod selected")
-	var gadgets := [""] + Progression.owned_of_type(campaign.unlocks, "gadget")
-	_choice("gadget", "GADGET", draft.get("gadget", ""), gadgets, func(id): draft.gadget = id,
-		332, 505, 94, "Unlock a gadget in Upgrades" if gadgets.size() == 1 else "No gadget selected")
-	_choice("grenade", "GRENADE", draft.get("grenade", "frag"), Progression.owned_of_type(campaign.unlocks, "grenade"),
-		func(id): draft.grenade = id, 756, 505, 94, "None")
+		var card := _slot("slot%d" % i, "PRIMARY" if i == 0 else "SECONDARY", x, 165, 223, "Empty slot")
+		_art(card, slots["slot%d" % i].id, 35, 83, 334, 118)
+		_slot("mod%d" % i, "MOD", x, 397, 87, "No mod")
+	_slot("gadget", "GADGET", 332, 505, 94, "No gadget")
+	_slot("grenade", "GRENADE", 756, 505, 94, "None")
 	_box(frame, 332, 630, 828, 1, LINE)
-	_label(frame, "%d in stash" % stash.size(), 332, 658, 370, 30, 18)
+	_label(frame, "%d in stash" % Progression.stash(campaign.unlocks).size(), 332, 658, 370, 30, 18)
 	var pending: bool = draft != campaign.loadout
 	_label(frame, "Changes pending" if pending else "Current loadout", 332, 689, 490, 30, 15, GOLD if pending else MUTED)
 	var equip := _button(frame, "Equip & refill", func():

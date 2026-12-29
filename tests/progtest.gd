@@ -97,7 +97,22 @@ func _start_state(player: Node) -> void:
 	_check("starting stats: 100 shield, 4.5 s delay, 3 grenades, no injectors", player.max_shield == 100.0
 		and absf(player.shield_delay_base - 4.5) < 0.01 and player.max_grenades == 3 and player.max_injectors == 0)
 	_check("the jungle is reached", camp.zones_reached.has("jungle"))
-	_check("the armory rack is gone (the terminal is the stash)", get_tree().get_nodes_in_group("weapon_rack").is_empty())
+	_check("waves don't restock the armory", get_tree().get_nodes_in_group("weapon_rack").is_empty())
+	var hung := func(): return camp._racks.filter(func(r): return r.is_in_group("weapon_pickup")).map(func(r): return r.rack_id)
+	_check("the armory holds the stash, outlines for the rest", camp._racks.size() == Weapons.RACK.size()
+		and hung.call() == ["carbine", "sidearm"], str(hung.call()))
+	camp.unlock("marksman")
+	_check("an unlocked weapon goes up on the wall", hung.call() == ["marksman", "carbine", "sidearm"], str(hung.call()))
+	var slot: Node = camp._racks.filter(func(r): return r.rack_id == "marksman")[0]
+	var kept: Dictionary = camp.loadout.duplicate(true)
+	player.combat.take(slot)
+	_check("taking it arms you and leaves the loadout alone", player.combat.slot_of("marksman") >= 0 and camp.loadout == kept
+		and not hung.call().has("marksman"))
+	camp.stock_racks()
+	_check("the next visit hangs another", hung.call().has("marksman"))
+	camp.unlocks.erase("marksman")
+	camp.stock_racks()
+	camp.Progression.equip(camp, player)
 
 
 func _buying(player: Node) -> void:

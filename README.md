@@ -486,7 +486,8 @@ finale.
   holdout and its boss) after the rest. N / D-pad down picks another; M / View
   opens the map.
 - **Outposts.** Cleared hives and held holdouts become outposts: ammo, a
-  terminal (hold E / X) for the stash and upgrades, and fast travel. You
+  terminal (hold E / X) for the stash and upgrades, and fast travel. The main
+  base's armory wall holds the weapons you've unlocked, and outlines of the rest. You
   respawn at the nearest one. Salvage you carry is banked at an outpost; die
   and you drop it in a case.
 - **Moving on.** Beating a zone's boss gives its key. Dropships at a landing
@@ -592,6 +593,16 @@ To add a level:
 7. Look at it by day, dusk and night: `tools/shots.sh <id> --only=fps` (see
    [Visual QA tools](#visual-qa-tools)). Add a `"views"` list to the entry
    for hand-placed QA cameras; without one you get four orbit views.
+
+### Loading screens
+
+`assets/levels/<level>_wide.jpg` (1920 x 1080) fills the loading screen, for the
+wave map and for the campaign zone in the same biome. The line under the
+name is a level's `blurb` or a zone's `brief` (`scripts/campaign/zones.gd`).
+Retake one with `tools/shots.sh --zone=frost --size=1920x1080 --preset=ultra
+--tod=day --view=a:-84,9,118,-168,5,130,60`, then `sips -s format jpeg -s
+formatOptions 82 <png> --out assets/levels/arctic_wide.jpg` and re-import.
+`fieldtest` with `--field-shots=<dir>` captures all five as the game shows them.
 
 ### The map: Jungle Outpost
 
