@@ -29,6 +29,7 @@ const Growth = preload("res://scripts/environment/growth.gd")
 const Overhang = preload("res://scripts/environment/overhang.gd")
 const Crossings = preload("res://scripts/environment/crossings.gd")
 const Cascade = preload("res://scripts/environment/cascade.gd")
+const Planting = preload("res://scripts/environment/planting.gd")
 const Temple = preload("res://scripts/environment/temple.gd")
 const Wreck = preload("res://scripts/environment/kestrel_through.gd")
 
@@ -238,6 +239,7 @@ func _layout() -> void:
 	_wreck()
 	_uplink_masts()
 	_objective_sites()
+	_plantings()
 	_relay_yard()
 	_apex_arena()
 	_river()
@@ -970,6 +972,20 @@ func _objective_sites() -> void:
 		for m: Dictionary in squad.members:
 			_occupy(Vector2(m.post.x, m.post.z), Vector2(1.6, 1.6))
 	_occupy(Vector2(RELAY.x, RELAY.z), Vector2(HOLDOUT_R + 2.0, HOLDOUT_R + 2.0))
+
+
+## What the recorders at the temple and the spring talk about: garden rows behind
+## the shrine that something big has lain on, and our own digger by fresh holes.
+func _plantings() -> void:
+	var plot := Vector3(-117, 14, -147.6)
+	_occupy(Vector2(plot.x, plot.z), Vector2(8.5, 2.2))
+	Planting.new().bed(self, plot, 0.0, 16, 4, Vector2(1.0, 1.05), 0.7, Vector3(1.5, 0.0, 2.6))
+	var fresh := Vector3(-7, 0, -127.5)
+	_occupy(Vector2(fresh.x, fresh.z), Vector2(5, 4))
+	Planting.new().bed(self, fresh, 0.2, 8, 5, Vector2(1.05, 1.1), 0.0)
+	var stands := Vector3(-6.5, height_at(-6.5, -134.5), -134.5)
+	_occupy(Vector2(stands.x, stands.z), Vector2(2, 2.6))
+	Planting.new().digger(self, stands, 0.25)
 
 
 ## Two hard flanks and staggered firing positions facing the northern ridge.
