@@ -153,5 +153,5 @@ def beats(path):
         if line.startswith("CUTSCENE "):
             name = line.split()[1]
         elif line.startswith("BEATS "):
-            out[name] = json.loads(line[6:])
+            out.setdefault(name, []).append(json.loads(line[6:]))
     return out

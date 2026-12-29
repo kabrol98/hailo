@@ -427,7 +427,9 @@ def the_choice(b):
 
 
 def after(b):
-    s = Scene("after", b, 2.2, 19)
+    # when nobody found Lin: no answer to the tune, and a dark place to end in
+    dark = b.get("dark")
+    s = Scene("lost" if dark else "after", b, 2.2, 19)
     drop, ask, asked, hale, haled, new, lin, lined, end = (b[k] for k in ("drop", "ask", "asked", "hale", "haled", "cut", "lin", "lined", "end"))
     s.bed("wind_soft", [(0, 0), (3, 0.5), (drop, 0.5), (drop + 7, 0.95), (haled, 0.8), (new - 1, 0), (new + 1, 0), (new + 3, 0.22), (end, 0.2), (s.length, 0)], 0.9, 0, 38, 1.0, 150, 4600)
     # all of it breathing together, and coming
@@ -443,7 +445,7 @@ def after(b):
     s.hit(drop, "quake", 0.4, 0, 0, 5, 0.5, 26, 260, SWELL)
     s.bed("static", [(hale - 0.3, 0), (hale - 0.28, 0.16), (haled + 0.2, 0.16), (haled + 0.22, 0), (s.length, 0)], 0.4, 0, 11, 1.0, 500, 4200, 0.2)
     # a morning
-    s.bed("crowd", [(new, 0), (new + 3, 0.05), (end - 1, 0.05), (end, 0)], 0.35, 8, 22, 0.8, 200, 1200, 0.5)
+    s.bed("crowd", [(new, 0), (new + 3, 0.05), ((dark or end) - 1, 0.05), (dark or end, 0)], 0.35, 8, 22, 0.8, 200, 1200, 0.5)
     for t in (1.8, 3.9, 6.2):
         s.hit(new + t, "cave_in", 0.08, 0.3, 1.0, 1.5, 1.2, 400, 4500, SWELL)
     s.drone([(0, 0), (3, 0.5), (drop, 0.8), (drop + 4.5, 0.0), (s.length, 0)], 36.7, 0.3)
@@ -455,6 +457,15 @@ def after(b):
     s.held(haled + 0.2, new - haled - 0.4, (45, 52, 57, 61), 0.05, STRINGS, ((0, 0), (0.4, 1), (1, 0)))
     # the same four notes, and this time they arrive
     tune(s, new + 1.2, 1.15, 0.16, PIANO, 12, HOME)
+    if dark:
+        s.held(new + 1.0, dark - new - 1.5, (50, 57, 62, 66), 0.05, STRINGS, ((0, 0), (0.3, 1), (1, 0)))
+        s.bed("wind_soft", [(0, 0), (dark, 0), (dark + 2, 0.35), (end - 1.5, 0.35), (s.length, 0)], 0.7, 5, 20, 0.7, 60, 700)
+        for t in (1.2, 4.7, 8.9):
+            s.hit(dark + t, "cave_in", 0.10, -0.4, 1.0, 1.8, 0.8, 150, 2200, SWELL)
+        s.held(dark + 0.6, end - dark - 1.0, (38, 45, 52), 0.05, STRINGS, ((0, 0), (0.4, 1), (1, 0)))
+        s.note(lined + 1.2, 81, 3.5, 0.07)
+        s.note(lined + 2.6, 74, 3.5, 0.06)
+        return s, dict(music=-22.5, sound=-25.0, place=(1.8, 0.2))
     s.held(new + 1.0, lin - new + 3, (50, 57, 62, 66), 0.05, STRINGS, ((0, 0), (0.3, 1), (1, 0.4)))
     s.held(lin + 3.6, lined - lin - 1.0, (43, 50, 59, 62), 0.045)
     tune(s, lined + 0.5, 1.2, 0.17, PIANO, 0, HOME)
@@ -641,5 +652,7 @@ if __name__ == "__main__":
     args = [a for a in args if a != "--preview"]
     found = beats(args[0])
     for name in args[1:] or [n for n in found if n in globals()]:
-        scene, how = globals()[name](found[name])
-        scene.finish(preview=preview / f"{name}.wav" if preview else None, **how)
+        # one scene can end two ways (after): its beats say which
+        for b in found[name]:
+            scene, how = globals()[name](b)
+            scene.finish(preview=preview / f"{scene.name}.wav" if preview else None, **how)

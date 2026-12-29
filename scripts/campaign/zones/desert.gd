@@ -910,34 +910,16 @@ func sabotages() -> Array:
 func sites() -> Array:
 	return [
 		{"id": "landing", "kind": "intel", "title": "Landing Zone Recorder", "center": INTEL_LZ, "revealed": true,
-			"reveals": ["pod.crater"], "text": [
-				"COMMAND: Verdant Hold, you're down in the canyons. The jungle's behind you; this is the Desert Relay's ground now.",
-				"COMMAND: The relay in the middle is the one that matters. Hold it and we get the dropship routes back.",
-				"COMMAND: Get the uplinks up, west and east, and watch the sky: the sandstorms here blind everyone, them included.",
-				"COMMAND: Something came down in the crater south of you last night. Burn it before it takes."]},
+			"reveals": ["pod.crater"]},
 		{"id": "crater", "kind": "pod", "title": "Crater Seed Pod", "center": POD_W, "squads": ["pod_guard"]},
 		{"id": "north", "kind": "nest", "title": "Riverbed Lancer Nest", "center": NEST_N, "squads": ["nest_north"]},
 		{"id": "south", "kind": "nest", "title": "South Lancer Nest", "center": NEST_S, "squads": ["nest_south"]},
 		{"id": "west", "kind": "cache", "title": "Canyon Supply Cache", "center": CACHE_W},
 		{"id": "east", "kind": "cache", "title": "East Supply Cache", "center": CACHE_E},
-		{"id": "relay", "kind": "intel", "title": "Relay Logbook", "center": INTEL_RELAY, "reveals": ["cache.east"], "text": [
-			"LT. HASSAN: Relay log, day twelve. The Thorn built a tower on the north-east mesa. It doesn't move. It doesn't have to.",
-			"LT. HASSAN: Anything that walks into the open up there gets a beam through it. We lost the whole survey team.",
-			"LT. HASSAN: We're sealing the relay and pulling out. If you can hold it, the dish still talks to the jungle."]},
-		{"id": "ruins", "kind": "intel", "title": "Survey Recorder", "center": INTEL_RUINS, "reveals": ["sabotage.roots"],
-			"text": [
-				"DR. OYELARAN: Survey team, sandstone ruins. The growth on the mesa is fed through roots, there, west of it.",
-				"DR. OYELARAN: Three conduits, like arteries. Blow them and whatever lives in that tower goes hungry.",
-				"DR. OYELARAN: The pylons round it are a shield. Break those and it has to open up to breathe. We call it the Spire."]},
-		{"id": "wreck", "kind": "intel", "title": "Dropship Flight Recorder", "center": INTEL_WRECK, "reveals": ["sabotage.hatchery", "apex.spire"],
-			"text": [
-				"PILOT: Heron to Relay, we're hit, setting down in the east pocket. The beam came off the mesa. Nothing on the scope.",
-				"PILOT: They're nesting in the hull. There's a hatchery up north of us feeding them, pods stacked like eggs.",
-				"PILOT: Take out the hatchery first and the hive can't call for more. Heron out."]},
-		{"id": "pumps", "kind": "intel", "title": "Pump Station Log", "center": INTEL_PUMPS, "text": [
-			"ENG. PARK: Pumps are dry. The Thorn drank the aquifer in a week and grew a hive on the wellhead.",
-			"ENG. PARK: The Spire on the mesa is what's calling them in from the dunes. Kill it and the canyons go quiet.",
-			"ENG. PARK: Command says its key opens the route north. Frost, they said. Bring a coat."]},
+		{"id": "relay", "kind": "intel", "title": "Relay Logbook", "center": INTEL_RELAY, "reveals": ["cache.east"]},
+		{"id": "ruins", "kind": "intel", "title": "Survey Recorder", "center": INTEL_RUINS, "reveals": ["sabotage.roots"]},
+		{"id": "wreck", "kind": "intel", "title": "Dropship Flight Recorder", "center": INTEL_WRECK, "reveals": ["sabotage.hatchery", "apex.spire"]},
+		{"id": "pumps", "kind": "intel", "title": "Pump Station Log", "center": INTEL_PUMPS},
 	]
 
 
