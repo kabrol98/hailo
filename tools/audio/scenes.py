@@ -215,6 +215,254 @@ def against_orders(b):
     return s, dict(music=-23.0, sound=-22.0, place=(0.7, 0.16))
 
 
+def scream(s, at, dur, gain, pan=0.0):
+    """Something the size of a tower: a tiger and a bellow, slowed until they are neither."""
+    s.hit(at, "tiger_roars", gain, pan, 6.0, 6.0 + dur * 0.55, 0.55, 60, 3200, ((0, 0), (0.15, 0.8), (0.8, 1), (1, 0)), 0.1)
+    s.hit(at + 0.2, "tiger_low", 0.8 * gain, -pan, 14.0, 14.0 + dur * 0.4, 0.4, 30, 900, SWELL, 0.2)
+
+
+def footfall(s, at, gain, pan=0.0):
+    s.hit(at, "bfh1_hit_07", 0.9 * gain, pan, rate=0.42)
+    s.hit(at, "quake", 0.8 * gain, pan, 0, 1.8, 0.8, 28, 500, ((0, 1), (0.3, 0.5), (1, 0)))
+    s.hit(at + 0.05, "cave_in", 0.35 * gain, pan, 0, 1.6, 0.8, 150, 3800, ((0, 1), (1, 0)))
+    s.drum(at, 0.7 * gain, "taiko", 28)
+
+
+def tracer(s, at, n, gain, pan):
+    """A heavy gun some streets away."""
+    for i in range(n):
+        s.hit(at + 0.11 * i, "musket", gain * s.rng.uniform(0.8, 1), pan, 0, 0.7, 0.75, 60, 1300)
+
+
+def shot_down(b):
+    s = Scene("shot_down", b, 1.8, 14)
+    line, said, call, hit, torn, down, wake, up, seen, end = (b[k] for k in ("line", "said", "call", "hit", "torn", "down", "wake", "up", "seen", "end"))
+    cabin(s, [(0, 0), (1.5, 0.8), (hit - 0.1, 0.85), (hit, 1.1), (torn, 1.0), (torn + 0.1, 0.4), (down, 0), (s.length, 0)])
+    # the shot: a tearing light, then half the ship is not there and the air is
+    s.hit(hit - 0.02, "blast", 1.0, 0.1, rate=1.0)
+    s.hit(hit, "burst", 0.8, 0, 0, 1.2, 1.3, 400, 7000, ((0, 1), (1, 0)))
+    s.hit(torn - 0.1, "metal_slam_01", 1.0, -0.2, rate=0.45, high=2600)
+    s.hit(torn, "metal_sheet_05", 0.6, 0.3, rate=0.5, high=3600)
+    s.hit(torn + 0.1, "bfh1_hit_07", 1.0, 0, rate=0.5)
+    s.bed("jet", [(torn - 0.05, 0), (torn + 0.1, 1.5), (down - 0.2, 1.7), (down, 0)], 1.5, 0, 10, 0.9, 200, 5200)
+    s.bed("wind_soft", [(torn, 0), (torn + 0.2, 1.6), (down, 1.8), (down + 0.02, 0), (wake, 0), (wake + 1.5, 0.7), (end, 0.8), (s.length, 0)], 1.3, 0, 38, 1.0, 150, 5000)
+    for t in np.arange(torn + 0.3, down - 0.2, 0.37):
+        s.hit(t, "creak", 0.35, s.rng.uniform(-0.6, 0.6), 1, 2.4, 0.6, 60, 2400, SWELL)
+        s.hit(t + 0.1, "metal_slam_01", 0.25, s.rng.uniform(-0.6, 0.6), rate=0.4, high=1600)
+    explosion(s, down, 1.0)
+    # sand, a small fire, a hull that ticks as it cools
+    s.bed("flames", [(wake, 0), (wake + 1.5, 0.5), (end, 0.4), (s.length, 0)], 0.5, 0, 3.5, 0.8, 90, 4000, 0.5)
+    for t in (1.0, 2.3, 4.1, 6.4, 8.8):
+        s.hit(wake + t, "metal_sheet_05", 0.05, 0.4, rate=1.2, low=500, high=4000)
+    steps(s, "desert", up + 0.4, 5, 0.6, 0.22)
+    # it turns: stone and gristle a long way off
+    s.hit(seen + 0.6, "cave_in", 0.35, 0.1, 0, 4, 0.5, 50, 1100, SWELL)
+    s.hit(seen + 1.0, "tiger_low", 0.5, 0.1, 14.3, 17.0, 0.4, 28, 600, SWELL, 0.3)
+    s.drone([(0, 0), (3, 0.3), (hit, 0.9), (down, 1), (down + 0.05, 0), (wake + 2, 0), (seen, 0.4), (end, 1.0), (s.length, 0)])
+    s.held(0.8, line + 3, (50, 57, 65), 0.05)
+    tune(s, 1.4, 1.15, 0.12, CELLO, -12)
+    s.held(said, hit - said, (62, 63), 0.035, TREMOLO, ((0, 0), (1, 1)))
+    s.brass(hit, (26, 33, 38, 39), 1.4, 0.9, 0.03)
+    for i, t in enumerate(np.arange(torn + 0.3, down - 0.1, 0.29)):
+        s.drum(t, 0.45 + 0.05 * i, "taiko", 34 + 4 * (i % 2))
+    s.held(torn, down - torn, (62, 63, 68, 74, 75), 0.08, TREMOLO, ((0, 0.4), (1, 1)), 1.5)
+    s.drum(down, 1.2, "taiko", 28)
+    s.held(wake + 1.0, seen - wake, (81,), 0.02, STRINGS, ((0, 0), (0.4, 1), (1, 0.6)))
+    tune(s, up + 0.2, 1.0, 0.11, PIANO, 12, TUNE[:3])
+    s.held(seen, end - seen + 1.0, (38, 45, 50, 51), 0.09, STRINGS, ((0, 0), (0.6, 1), (1, 0)))
+    s.brass(seen + 2.4, (26, 33, 38), 2.8, 0.6, 0.6)
+    return s, dict(music=-23.0, sound=-20.0, place=(1.0, 0.15), dull=[(down + 0.1, 0), (down + 0.3, 0.8), (wake + 2.5, 0.4), (up + 1.5, 0)])
+
+
+def last_flights(b):
+    s = Scene("last_flights", b, 1.6, 15)
+    ask, asked, reply, replied, up, end = (b[k] for k in ("ask", "asked", "reply", "replied", "up", "end"))
+    s.bed("wind_soft", [(0, 0), (2, 0.6), (end, 0.5), (s.length, 0)], 0.8, 2, 38, 1.0, 150, 4000)
+    engine(s, [(0, 0), (2, 0.18), (4.5, 0.34), (ask, 0.26), (up - 0.3, 0.3), (up + 0.6, 0.9), (up + 2.5, 0.8), (end - 1, 0.2), (end, 0.08), (s.length, 0)], 1.0, 1.0, 0.3)
+    s.bed("crowd", [(0, 0), (2, 0.10), (5, 0.24), (ask, 0.16), (up, 0.14), (up + 2, 0.03), (s.length, 0)], 0.8, 0, 26, 0.9, 200, 2600, 0.2)
+    s.bed("flames", [(0, 0), (2, 0.3), (end, 0.3), (s.length, 0)], 0.35, 0, 3.5, 0.6, 60, 900)
+    for t, n, g, p in ((0.8, 13, 0.24, -0.5), (3.9, 10, 0.18, 0.5), (6.6, 14, 0.22, -0.4), (9.6, 9, 0.14, 0.4), (replied + 0.6, 12, 0.2, -0.5), (up + 4.2, 14, 0.24, 0.1)):
+        tracer(s, t, n, g, p)
+    for t, g, p in ((1.7, 0.5, 0.3), (4.4, 0.35, 0.2), (asked - 1.1, 0.6, 0.6), (reply + 1.4, 0.4, -0.6), (up + 6.0, 0.6, 0.2)):
+        s.hit(t, "blast_far", g, p, rate=0.8, high=1800)
+        s.hit(t + 0.1, "quake", 0.3 * g, p, 0, 3, 0.7, 28, 300, SWELL)
+    steps(s, "city", 1.2, 13, 0.56, 0.2)
+    steps(s, "city", ask - 2.0, 4, 0.5, 0.14, 0.4, 0.1)
+    s.hit(up + 0.1, "motor", 0.3, 0.2, 0, 1.6, 0.7, 60, 1500, SWELL)
+    s.hit(up + 1.7, "metal_slam_01", 0.4, 0.2, rate=0.7, high=2200)
+    s.drone([(0, 0), (3, 0.35), (ask, 0.3), (up, 0.5), (end, 0.6), (s.length, 0)], 36.7, 0.3)
+    s.held(1.0, ask - 2.0, (50, 57, 62, 65), 0.055)
+    tune(s, 2.4, 1.2, 0.13)
+    tune(s, 5.2, 1.2, 0.12, CELLO, -12)      # the girl looks round
+    s.held(ask - 0.6, reply - ask, (46, 53, 58), 0.045)
+    s.note(replied + 0.3, 62, 3.0, 0.12)
+    s.note(replied + 0.9, 65, 3.0, 0.10)
+    s.held(up, end - up, (50, 57, 62, 69), 0.085, STRINGS, ((0, 0), (0.45, 1), (0.8, 0.8), (1, 0)))
+    s.brass(up + 0.6, (38, 45, 50), 3.6, 0.35, 1.2)
+    tune(s, up + 0.8, 1.2, 0.13, HORN, 0)
+    return s, dict(music=-23.0, sound=-21.0, place=(1.0, 0.12))
+
+
+def hulk_falls(b):
+    s = Scene("hulk_falls", b, 1.8, 16)
+    limp, ask, asked, hale, haled, go, inside, shout, shouted, hit, renn, renned, end = (
+        b[k] for k in ("limp", "ask", "asked", "hale", "haled", "go", "in", "shout", "shouted", "hit", "renn", "renned", "end"))
+    # it dies screaming, and then the whole city is quiet
+    for t in np.arange(-0.6, limp - 0.2, 2.6):
+        tracer(s, max(0, t), 12, 0.24, -0.4)
+        tracer(s, max(0, t) + 1.2, 9, 0.2, 0.3)
+    scream(s, 0.6, limp - 0.4, 0.9, 0.1)
+    for t in (0.9, 1.8, 2.9, 3.8):
+        crack(s, t, 0.2, 0.1, 0.4, 3)
+    for i, t in enumerate((0.9, 1.4, 1.8, 2.3)):
+        s.hit(limp + t, "bfh1_hit_07", 0.5 - 0.05 * i, 0.2 - 0.1 * i, rate=0.4, high=900)
+        s.hit(limp + t + 0.1, "cave_in", 0.3, 0.1, i, 2 + i, 0.6, 80, 2000, SWELL)
+    s.bed("wind_soft", [(0, 0), (2, 0.4), (limp + 2, 0.7), (go, 0.7), (inside, 1.0), (hit, 1.0), (end, 0.8), (s.length, 0)], 0.9, 1, 38, 1.0, 150, 4200)
+    s.bed("flames", [(0, 0), (2, 0.3), (inside, 0.2), (s.length, 0)], 0.35, 0, 3.5, 0.6, 60, 900)
+    engine(s, [(0, 0), (2, 0.16), (go, 0.2), (go + 2, 0.5), (inside, 0.75), (inside + 2.0, 1.0), (hit, 0.75), (end - 1, 0.45), (end + 0.4, 0)], 1.0, 1.0, 0.2)
+    # the ship in the cloud: a hull the length of a street, giving
+    s.bed("rumble", [(ask - 2.6, 0), (hale, 0.5), (inside, 0.8), (hit - 0.1, 1.6), (hit + 0.6, 1.8), (hit + 5, 0.3), (s.length, 0)], 1.1, 0, 3.4, 0.45, 24, 380)
+    for t in np.arange(ask - 1.8, hit, 2.3):
+        g = 0.2 + 0.5 * (t - ask) / (hit - ask)
+        s.hit(t, "creak", max(0.12, g), s.rng.uniform(-0.6, 0.6), 0.5, 5.5, 0.4, 35, 900, SWELL)
+        s.hit(t + 0.9, "tiger_low", 0.6 * max(0.1, g), s.rng.uniform(-0.4, 0.4), 8.4, 10.2, 0.32, 28, 500, SWELL, 0.3)
+    steps(s, "city", go + 0.4, 9, 0.29, 0.34)
+    steps(s, "city", go - 0.5, 8, 0.28, 0.2, 0.2, 0.4)
+    s.hit(inside - 0.02, "bfh1_hit_02", 0.7, 0, rate=0.7)
+    s.hit(inside, "metal_slam_01", 0.6, 0, rate=0.7, high=2600)
+    s.hit(inside + 0.1, "effects/vk9_seat", 0.4, 0.2)
+    s.bed("crowd", [(inside - 0.4, 0), (inside + 0.2, 0.3), (shout - 0.2, 0.22), (shouted, 0.14), (shouted + 3, 0.05), (hit + 1.2, 0.22), (hit + 3, 0.02), (s.length, 0)], 0.6, 3, 24, 0.9, 200, 2200)
+    # light first, and then the sound of it
+    s.hit(hit + 0.9, "blast", 1.4, -0.1, rate=0.55)
+    s.hit(hit + 0.95, "quake", 1.4, 0, 0, 5.3, 0.55, 24, 500, ((0, 1), (0.3, 0.8), (1, 0)))
+    s.hit(hit + 1.0, "thunder", 1.1, 0.1, 0.3, 9, 0.7, 30, 2600)
+    for i in range(9):
+        s.hit(hit + 1.3 + 0.55 * i, "cave_in", 0.7 - 0.06 * i, s.rng.uniform(-0.7, 0.7), 0, 4, 0.5, 50, 2200, SWELL)
+        s.hit(hit + 1.5 + 0.55 * i, "blast_far", 0.6 - 0.05 * i, s.rng.uniform(-0.7, 0.7), rate=0.6)
+    # the streets go out, one after another, up to hers
+    for i, t in enumerate(np.arange(hit + 0.5, hit + 4.2, 0.62)):
+        s.hit(t, "bfh1_hit_02", 0.16 + 0.03 * i, -0.6 + 0.1 * i, rate=0.5, high=1000)
+    s.drone([(0, 0.4), (limp, 1.0), (limp + 0.3, 0), (ask - 1, 0.2), (go, 0.7), (hit, 1.1), (hit + 5, 0.5), (end, 0.3), (s.length, 0)], 36.7, 0.42)
+    s.held(0.1, limp - 0.1, (62, 63, 68, 74, 75), 0.07, TREMOLO, ((0, 0.4), (1, 1)), 1.0)
+    s.brass(limp - 0.9, (29, 36, 41, 42), 1.0, 0.7, 0.3)
+    s.held(limp + 2.2, ask - limp, (57, 62, 66), 0.045, STRINGS, ((0, 0), (0.4, 1), (1, 0.4)))   # nearly the end of it
+    tune(s, limp + 2.6, 1.1, 0.11, PIANO, 12, TUNE[:3])
+    s.held(asked + 0.2, go - asked, (38, 45, 50, 51, 57), 0.09, STRINGS, ((0, 0), (1, 1)), -1.0)
+    s.brass(asked + 0.7, (26, 33, 38, 39), 3.2, 0.7, 0.9)
+    for i, t in enumerate(np.arange(go, inside - 0.05, 0.27)):
+        s.drum(t, 0.45 + 0.035 * i, "taiko", 34 + 4 * (i % 2))
+    s.drum(inside, 0.9, "taiko", 30)
+    s.held(shout, hit - shout, (50, 57, 62, 65, 69), 0.10, STRINGS, ((0, 0), (0.5, 0.8), (1, 1)))
+    tune(s, shouted + 0.4, 1.5, 0.17, HORN, 0)
+    s.held(shouted + 2, hit - shouted - 1.6, (69, 74, 77), 0.05, CHOIR, ((0, 0), (1, 1)))
+    s.brass(hit + 0.9, (26, 33, 38, 41), 3.0, 1.0, 0.05)
+    s.drum(hit + 0.9, 1.2, "taiko", 28)
+    s.drum(hit + 0.9, 0.9, "timpani", 33)
+    tune(s, hit + 4.6, 1.25, 0.13, CELLO, -12)
+    s.held(hit + 4.4, renn - hit, (38, 45, 53), 0.05)
+    s.held(renned + 0.3, end - renned, (50, 51), 0.035, STRINGS, ((0, 0), (0.4, 1), (1, 0)))
+    return s, dict(music=-22.0, sound=-19.0, place=(1.6, 0.16))
+
+
+def it_walks(b):
+    s = Scene("it_walks", b, 1.5, 17)
+    stir, rise, roar, varga, end = (b[k] for k in ("stir", "rise", "roar", "varga", "end"))
+    pulse(s, 0.4, end, 1.6, [(0, 0.7), (stir, 0.6), (roar, 0.4), (end, 0.5)])
+    s.bed("rumble", [(0, 0), (1, 0.35), (stir, 0.4), (rise, 0.7), (roar, 1.0), (end, 0.4), (s.length, 0)], 0.8, 0, 3.4, 0.45, 24, 420)
+    steps(s, "ship", 0.5, 7, 0.6, 0.18)
+    for t, g in ((stir - 0.1, 0.35), (stir + 1.0, 0.3), (rise, 0.6), (rise + 1.3, 0.6), (rise + 2.4, 0.5)):
+        s.hit(t, "creak", g, -0.3, 0.6, 4.0, 0.45, 40, 1500, SWELL)
+        s.hit(t + 0.2, "cave_in", 0.5 * g, -0.3, 0, 3, 0.7, 120, 3000, SWELL)
+        crack(s, t + 0.3, 0.35 * g, -0.3, 0.4, 4)
+    for i in range(1, 5):
+        footfall(s, b[f"step{i}"], 0.8 + 0.1 * i, (-0.1, -0.5, 0.0, -0.4)[i - 1])
+        s.hit(b[f"step{i}"] - 0.9, "tiger_low", 0.2, -0.3, 9.0, 9.6, 0.45, 40, 800, SWELL, 0.1)
+    growl(s, stir + 0.8, 0.45, -0.3, 8.6, 1.6, 0.42)
+    scream(s, roar - 0.15, 2.4, 1.3, -0.1)
+    s.drone([(0, 0), (2, 0.4), (rise, 0.7), (roar, 1.1), (roar + 2.4, 0.3), (end, 0.6), (s.length, 0)], 36.7, 0.36)
+    s.held(0.6, stir - 0.4, (50, 51), 0.035, STRINGS, ((0, 0), (1, 1)))
+    s.held(rise, roar - rise, (38, 45, 50, 51, 56), 0.10, STRINGS, ((0, 0), (1, 1)), 1.0)
+    for i, t in enumerate(np.arange(rise + 0.3, roar - 0.1, 0.42)):
+        s.drum(t, 0.25 + 0.06 * i, "taiko", 34)
+    s.brass(roar, (26, 33, 38, 39), 2.2, 1.0, 0.05)
+    s.brass(varga + 1.3, (26, 33, 38), 1.6, 0.6, 0.1)
+    return s, dict(music=-22.5, sound=-19.5, place=(1.6, 0.2))
+
+
+def the_choice(b):
+    s = Scene("the_choice", b, 1.8, 18)
+    show, renn, renned, hale, haled, last, throw, burn, end = (b[k] for k in ("show", "renn", "renned", "hale", "haled", "end2", "throw", "burn", "end"))
+    s.bed("rumble", [(0, 0), (1.5, 0.35), (burn, 0.5), (burn + 0.3, 1.0), (end, 0.7), (s.length, 0)], 0.7, 0, 3.4, 0.45, 24, 420)
+    pulse(s, 0.6, show, 1.35, [(0, 0.5), (show, 0.6)])
+    t, every = show + 0.2, 1.35      # quicker, the longer you hold them
+    while t < throw:
+        s.hit(t, "heart", 0.5 + 0.5 * (t - show) / (throw - show), 0, 0, 1.2, 0.85, 40, 900)
+        t += every
+        every = max(0.55, every * 0.955)
+    s.bed("static", [(renn - 0.3, 0), (renn - 0.28, 0.2), (last + 0.2, 0.2), (last + 0.22, 0), (s.length, 0)], 0.5, 0, 11, 1.0, 500, 4200, 0.2)
+    steps(s, "ship", 0.5, 8, 0.58, 0.2)
+    s.hit(show + 0.2, "effects/vk9_grip", 0.2, 0, high=3000)
+    for t in np.arange(show + 2.0, throw - 0.4, 1.7):
+        s.hit(t, "creak", 0.10 + 0.012 * t, 0, 2, 3.4, 0.8, 90, 1800, SWELL)
+    s.hit(throw - 0.05, "effects/vk9_grip", 0.4, 0, high=3500)
+    s.hit(throw, "cave_in", 0.2, 0, 0.5, 1.2, 1.2, 300, 3500, SWELL)
+    s.hit(burn, "burst", 1.1, 0, rate=0.7, high=3600)
+    s.hit(burn, "blast", 0.8, 0, rate=0.7)
+    scream(s, burn + 0.1, 2.6, 0.8)
+    s.bed("flames", [(burn, 0), (burn + 0.2, 1.4), (end, 1.0), (s.length, 0)], 1.0, 0, 3.5, 0.75, 70, 5000)
+    for i in range(6):
+        crack(s, burn + 0.6 + 0.7 * i, 0.25, s.rng.uniform(-0.5, 0.5), 0.5, 3)
+    s.drone([(0, 0), (3, 0.4), (throw, 0.8), (throw + 0.1, 0), (burn, 1.0), (end, 0.7), (s.length, 0)], 36.7, 0.34)
+    s.held(0.8, show + 1, (50, 57, 63), 0.05)
+    s.held(renn, renned - renn + 0.4, (57, 62, 66, 69), 0.055, CHOIR, ((0, 0), (0.5, 1), (1, 0.3)))     # how sweet it sounds
+    s.held(hale - 0.3, haled - hale + 1.4, (45, 52, 53), 0.05)
+    s.held(haled + 0.8, last - haled, (57, 61, 62, 68), 0.055, CHOIR, ((0, 0), (0.6, 1), (1, 0)))
+    s.held(last + 0.2, throw - last - 0.3, (50, 51, 57, 58, 62, 63), 0.09, STRINGS, ((0, 0), (1, 1)), 1.0)
+    s.held(last + 1.0, throw - last - 1.1, (80, 81, 86), 0.05, TREMOLO, ((0, 0), (1, 1)))
+    s.brass(burn, (26, 38, 45, 50, 54), 3.4, 0.9, 0.04)     # for the first time, major
+    s.drum(burn, 1.1, "taiko", 28)
+    tune(s, burn + 0.9, 1.1, 0.2, HORN, 0, HOME)
+    s.held(burn + 0.4, end - burn, (50, 57, 62, 66), 0.09)
+    return s, dict(music=-22.5, sound=-21.0, place=(1.5, 0.16))
+
+
+def after(b):
+    s = Scene("after", b, 2.2, 19)
+    drop, ask, asked, hale, haled, new, lin, lined, end = (b[k] for k in ("drop", "ask", "asked", "hale", "haled", "cut", "lin", "lined", "end"))
+    s.bed("wind_soft", [(0, 0), (3, 0.5), (drop, 0.5), (drop + 7, 0.95), (haled, 0.8), (new - 1, 0), (new + 1, 0), (new + 3, 0.22), (end, 0.2), (s.length, 0)], 0.9, 0, 38, 1.0, 150, 4600)
+    # all of it breathing together, and coming
+    s.bed("crickets", [(0, 0), (3, 0.16), (drop, 0.2), (drop + 5, 0.0), (s.length, 0)], 0.35, 0, 11.4, 0.45, 500, 3500)
+    for t in np.arange(1.0, drop + 2.2, 0.9):
+        growl(s, t, 0.13, s.rng.uniform(-0.7, 0.7), (8.6, 9.1, 14.3, 15.6)[int(t * 3) % 4], 1.1, 0.7)
+        s.hit(t + 0.4, "cave_in", 0.07, s.rng.uniform(-0.6, 0.6), 1, 2, 1.0, 300, 3500, SWELL)
+    # they fall over, the far ones first
+    for i, u in enumerate(np.linspace(0, 1, 12)):
+        t = drop + 1.4 + 3.6 * u
+        s.hit(t + 0.55, "bfh1_hit_02", 0.12 + 0.35 * u * u, s.rng.uniform(-0.6, 0.6), rate=0.6, high=1500)
+        s.hit(t + 0.5, "cave_in", 0.06 + 0.12 * u, s.rng.uniform(-0.6, 0.6), 0.5, 1.6, 1.1, 300, 3800, SWELL)
+    s.hit(drop, "quake", 0.4, 0, 0, 5, 0.5, 26, 260, SWELL)
+    s.bed("static", [(hale - 0.3, 0), (hale - 0.28, 0.16), (haled + 0.2, 0.16), (haled + 0.22, 0), (s.length, 0)], 0.4, 0, 11, 1.0, 500, 4200, 0.2)
+    # a morning
+    s.bed("crowd", [(new, 0), (new + 3, 0.05), (end - 1, 0.05), (end, 0)], 0.35, 8, 22, 0.8, 200, 1200, 0.5)
+    for t in (1.8, 3.9, 6.2):
+        s.hit(new + t, "cave_in", 0.08, 0.3, 1.0, 1.5, 1.2, 400, 4500, SWELL)
+    s.drone([(0, 0), (3, 0.5), (drop, 0.8), (drop + 4.5, 0.0), (s.length, 0)], 36.7, 0.3)
+    s.held(1.0, drop - 0.8, (50, 51, 57), 0.05, STRINGS, ((0, 0), (1, 1)))
+    s.held(drop, 5.5, (62, 66, 69, 74), 0.05, CHOIR, ((0, 0), (0.5, 1), (1, 0)))
+    tune(s, drop + 5.8, 1.35, 0.15, CELLO, -12)
+    s.held(drop + 5.6, ask - drop - 4.4, (50, 57, 62), 0.05)
+    s.held(asked + 0.4, hale - asked + 1.0, (46, 53, 58, 62), 0.045)
+    s.held(haled + 0.2, new - haled - 0.4, (45, 52, 57, 61), 0.05, STRINGS, ((0, 0), (0.4, 1), (1, 0)))
+    # the same four notes, and this time they arrive
+    tune(s, new + 1.2, 1.15, 0.16, PIANO, 12, HOME)
+    s.held(new + 1.0, lin - new + 3, (50, 57, 62, 66), 0.05, STRINGS, ((0, 0), (0.3, 1), (1, 0.4)))
+    s.held(lin + 3.6, lined - lin - 1.0, (43, 50, 59, 62), 0.045)
+    tune(s, lined + 0.5, 1.2, 0.17, PIANO, 0, HOME)
+    s.held(lined + 0.3, end - lined + 1.0, (38, 50, 57, 62, 66, 69), 0.075, STRINGS, ((0, 0), (0.45, 1), (0.75, 0.9), (1, 0)))
+    s.note(lined + 5.6, 86, 3.5, 0.08)
+    return s, dict(music=-22.5, sound=-25.0, place=(1.8, 0.2))
+
+
 if __name__ == "__main__":
     args = sys.argv[1:]
     preview = Path(args.pop(args.index("--preview") + 1)) if "--preview" in args else None

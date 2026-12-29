@@ -155,7 +155,7 @@ func act(t: float) -> void:
 		var u: float = t - float(f[1])
 		var e := 0.0 if u < 0.0 else exp(-u * 2.4) * (0.75 + 0.25 * sin(u * 40.0))
 		var c: Color = f[2]
-		(f[0].material_override as StandardMaterial3D).albedo_color = c * 3.0 * e
+		(f[0].material_override as StandardMaterial3D).albedo_color = c * 1.9 * e
 		f[0].visible = e > 0.004
 		f[3].light_energy = 9.0 * e
 	for g: Array in _glow:

@@ -12,6 +12,8 @@ const Keys = preload("res://scripts/cutscene/keys.gd")
 const Dropship = preload("res://scripts/cutscene/dropship.gd")
 
 var keys: Node3D
+## The Colossus, down (finale.gd): out of the picture when it lies in the way.
+var boss: Node3D
 var core := Vector3.ZERO
 var _show := 0.0
 var _throw := 0.0
@@ -43,6 +45,9 @@ func _stage() -> void:
 	grade(main.atmosphere.env, "background_energy_multiplier", 0.06)
 	grade(main.atmosphere.sun, "light_energy", main.atmosphere.sun.light_energy * 0.06)
 	mood([[0.0, 1.0], [length - 0.9, 1.0], [length, 0.0]])
+	if boss != null and boss.global_position.distance_to(_at(HEART + Vector3(-2.0, 0, 15))) < 14.0:
+		boss.hide()
+		finished.connect(boss.show)
 	keys = Keys.bundle(cam)
 	keys.position = Vector3(0, -1.2, -0.5)
 	var eye := Vector3(0, 1.62, 0)

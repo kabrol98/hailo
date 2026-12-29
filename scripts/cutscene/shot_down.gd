@@ -56,6 +56,7 @@ func _stage() -> void:
 	_glare.position = Vector3(-0.2, 1.1, 1.7)
 	ship.add_child(_glare)
 
+	grade(main.atmosphere.sun, "light_energy", 0.0)   # it would come in through the plates
 	grade(main.atmosphere.env, "ambient_light_energy", main.atmosphere.env.ambient_light_energy * 0.4)
 
 	score("shot_down_music", &"Music", 0.0)

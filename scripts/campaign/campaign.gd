@@ -205,6 +205,7 @@ func setup() -> void:
 	if loaded:
 		_load(d)
 	if not zones_reached.has(zone):
+		_opening = true
 		zones_reached.append(zone)
 	for k in Progression.START_UNLOCKS:
 		unlocks[k] = maxi(int(unlocks.get(k, 0)), 1)
@@ -217,7 +218,6 @@ func setup() -> void:
 		player.grenades = player.max_grenades
 		player.injectors = player.max_injectors
 		flags["created"] = Time.get_datetime_string_from_system()
-		_opening = zone == "jungle"
 		save()   # a new campaign starts its save at once
 	Difficulty.level = difficulty
 	for o in outposts:
@@ -643,7 +643,7 @@ var cutscene: Node
 ## Returns it (await its `finished`), or null when it doesn't play: bot runs,
 ## tests, or already seen.
 func play_scene(id: String, props := {}) -> Node:
-	if flags.has("scene_" + id) or main.state != "playing" or not CutsceneScript.allowed(main):
+	if not will_play(id):
 		return null
 	flags["scene_" + id] = true
 	cutscene = load("res://scripts/cutscene/%s.gd" % id).new()
@@ -653,14 +653,21 @@ func play_scene(id: String, props := {}) -> Node:
 	return cutscene
 
 
-## A new campaign begins with the Kestrel. One loaded from a save doesn't.
+## Whether play_scene(id) would play it now.
+func will_play(id: String) -> bool:
+	return not flags.has("scene_" + id) and main.state == "playing" and CutsceneScript.allowed(main)
+
+
+## How each zone begins, the first time the campaign gets there.
+const OPENINGS := {"jungle": "kestrel_falls", "meridian": "last_flights", "hulk": "against_orders"}
 var _opening := false
 
 
 func play_opening() -> void:
 	if _opening:
 		_opening = false
-		play_scene("kestrel_falls")
+		if OPENINGS.has(zone):
+			play_scene(OPENINGS[zone])
 
 
 func play_intel(site: Node) -> void:

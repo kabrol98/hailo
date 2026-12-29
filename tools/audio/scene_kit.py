@@ -136,7 +136,10 @@ class Scene:
             x *= 10 ** ((level - loud.Meter(R).integrated_loudness(x)) / 20)
             x = np.tanh(x) if np.abs(x).max() > 0.95 else x
             x *= min(1, 0.93 / np.abs(x).max())
-            sf.write(OUT / f"{self.name}_{name}.ogg", x.astype(np.float32), R, format="OGG", subtype="VORBIS")
+            # a second at a time: libsndfile's Vorbis encoder runs out of stack on a long one
+            with sf.SoundFile(OUT / f"{self.name}_{name}.ogg", "w", R, 2, "VORBIS", format="OGG") as f:
+                for i in range(0, len(x), R):
+                    f.write(x[i : i + R].astype(np.float32))
             print(f"{self.name} {name} {len(x) / R:.1f} s, peak {np.abs(x).max():.2f}, {loud.Meter(R).integrated_loudness(x):.1f} LUFS")
             done.append(x)
         if preview:

@@ -153,8 +153,8 @@ def suite_jobs(tree):
                    ("eventtest", "--clock=0.495")],   # from just before the first dusk
         "desert": ["desertsystems"],                  # sandstorms, sabotage, the Lancer Spire
         "frost": ["frosttest", "shottest"],           # the escort, the cold and blizzards, Rime; frost on his lake
-        "hulk": ["colossustest", "gatetest", "shottest"],   # the finale; membrane gates and acid pools; acid under it
-        "meridian": ["spinetest", "meridiantest", "stucktest"],    # the Spine; weak floors and fires
+        "hulk": ["colossustest", "gatetest", "shottest", "scenetest"],   # the finale; membrane gates and acid pools; acid under it
+        "meridian": ["spinetest", "meridiantest", "stucktest", "scenetest"],    # the Spine; weak floors and fires
     }
     # game seconds the bot needs, at most: a tier-3 capstone is five waves from
     # wave 7, and Frost has 22 objectives

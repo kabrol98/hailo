@@ -494,9 +494,11 @@ finale.
   pad fly to any zone whose route is open: the Desert and Frost need the
   jungle key, Meridian the Desert and Frost capstones (their main holdouts),
   and the Hulk all four keys.
-- **Cutscenes.** The Brood Mother's fight opens with one, seen through your own
-  eyes. The game waits while they play, and each plays once a
-  campaign. Hold E / X to skip, or press Esc / Start.
+- **Cutscenes.** Seen through your own eyes, in the engine: a new campaign and
+  the first landing in Meridian and the Hulk open with one, the Brood Mother's
+  fight has one on either side, the Spine's fall ends in one, and the finale
+  has three. The game waits while they play, and each plays once a campaign.
+  Hold E / X to skip, or press Esc / Start.
 - **Difficulty** is chosen when the campaign starts and can be changed at a
   terminal. The table above applies, plus salvage (1.25x on Easy), the chance
   of a night raid (15/25/35/45% times the fraction of hives left), whether an
@@ -844,7 +846,7 @@ tests/savetest.gd    campaign save round trip, the v1 fixture (tests/fixtures/),
 tests/progtest.gd    catalogue, buying, upgrades on and off, mods, gadgets, every Phase 3 item, rewards, salvage case, economy save
 tests/apextest.gd    apex hunt: start, leash and death resets, weak points, brood, phases, payout, save; sticky spores
 tests/charactertest.gd  the cutscenes' marine (docs/art/okafor): bones, clips and lengths, triangles and materials, no foot slide, hands on the gun, loops that close (godot --headless --fixed-fps 60 -- --test=charactertest)
-tests/scenetest.gd   every cutscene played through and one skipped: when it starts, its voices, that nothing moves meanwhile and all of it comes back (godot --headless --fixed-fps 60 -- --test=scenetest --zone=jungle --at=landing; SCENE_SHOTS=<dir> saves stills)
+tests/scenetest.gd   every cutscene a zone plays, the opening also skipped: when it starts, its voices, that nothing moves meanwhile and all of it comes back (godot --headless --fixed-fps 60 -- --test=scenetest --zone=jungle --at=landing; SCENE_SHOTS=<dir> saves stills)
 tests/elitetest.gd   elite modifiers, howlers and alarm spores, sentries, elite chance by tier (godot --headless --fixed-fps 60 -- --test=elitetest --zone=<id> --at=landing)
 tests/frosttest.gd   Frost: escorts, cold and blizzards, Rime (godot --headless --fixed-fps 60 -- --test=frosttest --zone=frost --at=landing)
 tests/spinetest.gd   the Spine: reveal, tower navmesh, roots and core, lashes, lancers, resets, phases, payout (--zone=meridian --at=landing)

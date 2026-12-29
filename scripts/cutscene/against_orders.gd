@@ -35,6 +35,7 @@ func _stage() -> void:
 	ship.far.set_shader_parameter("speed", 0.004)
 	ship.outside()
 	grade(main.atmosphere.env, "ambient_light_energy", main.atmosphere.env.ambient_light_energy * 0.3)
+	grade(main.atmosphere.sun, "light_energy", 0.0)   # it would come in through the plates
 	mood([[0.0, 1.0]])
 	_ahead()
 	var place: Array = ship.seat(1.0, 0.1)
