@@ -1223,15 +1223,8 @@ func uplinks() -> Array:
 func sites() -> Array:
 	return [
 		{"id": "landing", "kind": "intel", "leg": 1, "title": "Command's Recorder", "center": INTEL_LZ, "revealed": true,
-			"reveals": ["escort.convoy", "pod.field", "cache.se"], "text": [
-				"COMMAND: Verdant Hold, Command. The Frost Array went quiet four days ago. Last thing they sent was a weather report.",
-				"COMMAND: The Thorn followed the cold down off the glacier. They're dug in at the depot, the mast field and that seed in the ice.",
-				"COMMAND: There's a snowcat on the pad loaded with heater cores for the array. Walk it up the road; it won't drive into a fight alone.",
-				"COMMAND: Get the uplinks talking and take the array back. And stay near a fire after dark: your shields hate this cold."]},
-		{"id": "array", "kind": "intel", "leg": 6, "title": "Array Logbook", "center": INTEL_ARRAY, "text": [
-				"DR. HALVORSEN: Generator two is down. We're burning drums in the yard to keep the shield packs charging.",
-				"DR. HALVORSEN: Night four. They come out of the blizzards. You can't see them, and they can see you fine.",
-				"DR. HALVORSEN: We're taking the second snowcat west, to the uplink. If the dish is up, someone will hear us."]},
+			"reveals": ["escort.convoy", "pod.field", "cache.se"]},
+		{"id": "array", "kind": "intel", "leg": 6, "title": "Array Logbook", "center": INTEL_ARRAY},
 		{"id": "field", "kind": "pod", "leg": 1, "title": "Field Seed Pod", "center": POD_FIELD, "squads": ["pod_guard"]},
 		{"id": "pass", "kind": "nest", "leg": 4, "title": "Mast Road Lancer Nest", "center": NEST_PASS, "squads": ["nest_pass"]},
 		{"id": "east", "kind": "nest", "leg": 5, "title": "Upper Lancer Nest", "center": NEST_E, "squads": ["nest_east"]},
@@ -1239,22 +1232,10 @@ func sites() -> Array:
 		{"id": "se", "kind": "cache", "leg": 1, "title": "Ice Cave Supply Cache", "center": CACHE_SE},
 		{"id": "nw", "kind": "cache", "leg": 5, "title": "Gully Supply Cache", "center": CACHE_NW},
 		{"id": "ship", "kind": "cache", "leg": 3, "title": "Icebreaker Stores", "center": CACHE_SHIP},
-		{"id": "depot", "kind": "intel", "leg": 2, "title": "Depot Foreman's Log", "center": INTEL_DEPOT, "reveals": ["nest.west", "escort.ridge"], "text": [
-				"FOREMAN OYELARAN: We set the old snowcats burning so the crews could warm up between runs. Funny how that worked.",
-				"FOREMAN OYELARAN: Then the Thorn got into the fuel. The tanks hum now. Something's growing in the hangar.",
-				"FOREMAN OYELARAN: If you're cold and you're stuck out here, find a wreck that's still burning. Stay by it."]},
-		{"id": "masts", "kind": "intel", "leg": 4, "title": "Mast Field Recorder", "center": INTEL_MASTS, "reveals": ["hive.seed", "nest.pass"], "text": [
-				"TECH WIRTH: The masts are picking up something under the ice to the north-west. A pulse, like a heartbeat.",
-				"TECH WIRTH: It's the seed. The one the glaciologists were studying. It's awake, and everything out here answers it.",
-				"TECH WIRTH: Something big went past the masts last night, heading for the lake. The ground shook."]},
-		{"id": "seed", "kind": "intel", "leg": 3, "title": "Glaciologist's Recorder", "center": INTEL_SEED, "reveals": ["apex.rime", "cache.ship"], "text": [
-				"DR. SANTOS: Core sample twelve. The seed is feeding something out on the frozen lake, by the icebreaker.",
-				"DR. SANTOS: The crews call it Rime. A bulwark, but grown huge, plated in ice-hard chitin. It shakes the ice when it walks.",
-				"DR. SANTOS: Its plates crack under sustained fire. When it slams the ice, jump. And when it starts lobbing, keep moving."]},
-		{"id": "ship", "kind": "intel", "leg": 3, "title": "Icebreaker Captain's Log", "center": INTEL_SHIP, "reveals": ["cache.ship"], "text": [
-				"CAPT. MOREAU: The Aurora's been frozen in since October. We moved the stores to the hold and the crew to the array.",
-				"CAPT. MOREAU: There's a creature out on the ice that won't leave the ship alone. It circles, it slams, the hull rings like a bell.",
-				"CAPT. MOREAU: Whoever reads this: the stores are yours. Just don't go out on the ice alone."]},
+		{"id": "depot", "kind": "intel", "leg": 2, "title": "Depot Foreman's Log", "center": INTEL_DEPOT, "reveals": ["nest.west", "escort.ridge"]},
+		{"id": "masts", "kind": "intel", "leg": 4, "title": "Mast Field Recorder", "center": INTEL_MASTS, "reveals": ["hive.seed", "nest.pass"]},
+		{"id": "seed", "kind": "intel", "leg": 3, "title": "Glaciologist's Recorder", "center": INTEL_SEED, "reveals": ["apex.rime", "cache.ship"]},
+		{"id": "ship", "kind": "intel", "leg": 3, "title": "Icebreaker Captain's Log", "center": INTEL_SHIP, "reveals": ["cache.ship"]},
 	]
 
 

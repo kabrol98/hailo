@@ -1567,35 +1567,12 @@ func uplinks() -> Array:
 func sites() -> Array:
 	return [
 		{"id": "landing", "kind": "intel", "leg": 1, "title": "Landing Zone Recorder", "center": INTEL_LZ, "revealed": true,
-			"reveals": ["holdout.base", "intel.base"], "text": [
-				"COMMAND: That's the Hulk. Every hive you've burned grew from something that came out of this ship.",
-				"COMMAND: The heart of it is still beating. Its reactor feeds every Thorn on the planet.",
-				"COMMAND: Captain Hale's forward base is in the middle of the deck. We lost contact two days ago.",
-				"COMMAND: Get the uplinks back up, take the base back, and find us a way to that reactor."]},
-		{"id": "base", "kind": "intel", "leg": 4, "title": "Forward Base Log", "center": INTEL_BASE, "reveals": ["intel.gate"], "text": [
-				"CPT. HALE: Forward base, day thirty. The ribs groan at night like the whole ship is breathing.",
-				"CPT. HALE: There's a corridor north to the reactor. A membrane closed it the day we got here.",
-				"CPT. HALE: The three hives feed that membrane. Burn them, and Osei thinks it starves open.",
-				"CPT. HALE: If you're hearing this, we didn't hold. Don't make the same mistake. Hold it."]},
-		{"id": "hatchery", "kind": "intel", "leg": 3, "title": "Dr. Osei's Notes", "center": INTEL_HATCH, "text": [
-				"DR. OSEI: The hatchery pools are warm. The eggs aren't laid here, they're grown, straight out of the deck.",
-				"DR. OSEI: Everything here is one organism. The ship, the hives, the soldiers. The reactor is its heart.",
-				"DR. OSEI: The pylons by the gates are glands. Kill one and the membrane it feeds goes slack.",
-				"DR. OSEI: Mind the green pools. That isn't water. It took the skin off Private Danjuma's hands."]},
-		{"id": "dropship", "kind": "intel", "leg": 1, "title": "Magpie Flight Recorder", "center": INTEL_DROP, "text": [
-				"PILOT: Magpie, inbound with the last load. Something's moving under the ribs. Something big.",
-				"PILOT: It's standing up. It's walking round the reactor like it's guarding it.",
-				"PILOT: Pulling up, I can't, it's... Magpie going down short of the pad. Tell Hale. Tell Hale it's a Colossus."]},
-		{"id": "bulkhead", "kind": "intel", "leg": 6, "title": "Engineer's Recorder", "center": INTEL_BULK, "text": [
-				"ENG. VARGA: The Colossus never leaves the chamber. It walks the same circle, round and round.",
-				"ENG. VARGA: Its knees glow when it steps. Joints like that are weak points, on anything that walks.",
-				"ENG. VARGA: Put it on the deck and the shield pylons in the chamber light up to cover it while it heals.",
-				"ENG. VARGA: The reactor can be overloaded from the beacon at its foot. It'd take a while. You'd have to hold."]},
-		{"id": "gate", "kind": "intel", "leg": 7, "title": "Hale's Last Recorder", "center": INTEL_GATE, "text": [
-				"CPT. HALE: This is the Heart Gate. It only opens when the hives are dead and the uplinks can see the chamber.",
-				"CPT. HALE: Past it, three gates, a corridor, and the Colossus. Then the heart.",
-				"CPT. HALE: Okafor, Reyes, Vance, everyone who held a jungle or a desert or a city so we could get here.",
-				"CPT. HALE: Finish it. Overload the heart, and every Thorn on this world goes dark with it."]},
+			"reveals": ["holdout.base", "intel.base"]},
+		{"id": "base", "kind": "intel", "leg": 4, "title": "Forward Base Log", "center": INTEL_BASE, "reveals": ["intel.gate"]},
+		{"id": "hatchery", "kind": "intel", "leg": 3, "title": "Dr. Osei's Notes", "center": INTEL_HATCH},
+		{"id": "dropship", "kind": "intel", "leg": 1, "title": "Magpie Flight Recorder", "center": INTEL_DROP},
+		{"id": "bulkhead", "kind": "intel", "leg": 6, "title": "Engineer's Recorder", "center": INTEL_BULK},
+		{"id": "gate", "kind": "intel", "leg": 7, "title": "Hale's Last Recorder", "center": INTEL_GATE},
 		{"id": "drift", "kind": "pod", "leg": 2, "title": "Drift Seed Pod", "center": POD_DRIFT, "squads": ["drift_guard"]},
 		{"id": "vent", "kind": "pod", "leg": 6, "title": "Vent Seed Pod", "center": POD_VENT, "squads": ["vent_guard"]},
 		{"id": "gantry", "kind": "nest", "leg": 2, "title": "Gantry Lancer Nest", "center": NEST_G, "squads": ["nest_gantry"]},
@@ -1656,3 +1633,8 @@ func blight_pockets() -> Array:
 ## Acid pools (campaign/membranes.gd): [centre, radius].
 func acid_pools() -> Array:
 	return acid
+
+
+## The room at the bottom where the people it took are (campaign/survivors.gd).
+func survivors() -> Dictionary:
+	return {"at": SURVIVORS, "yaw": SURVIVORS_YAW}

@@ -19,7 +19,8 @@ static func build(parent: Node, count := 4) -> Node3D:
 	return k
 
 
-## The four strapped together, to be carried: no tray.
+## The four strapped together at the root to be held up, points fanned out and
+## the light in each one facing whoever holds them: no tray.
 static func bundle(parent: Node) -> Node3D:
 	var k: Node3D = load("res://scripts/cutscene/keys.gd").new()
 	k.name = "Keys"
@@ -51,25 +52,26 @@ func _make(count: int, tied := false) -> void:
 		n.position = Vector3(0.0, 0.115, (i - (count - 1) * 0.5) * 0.18)
 		n.rotation = Vector3(0, [0.08, -0.05, 0.1, -0.1][i % 4] + (PI if i % 2 else 0.0), [0.4, 1.9, 3.3, 5.0][i % 4] * 0.0)
 		if tied:
-			n.position = Vector3(0.02 * (i - 1.5), 0.036 if i < 2 else -0.030, 0.040 if i % 2 else -0.040)
-			n.rotation = Vector3(0, 0.05 * (i - 1.5) + (PI if i % 2 else 0.0), 0.03 * (i - 1.5))
+			var fan := (i - 1.5) * -0.30
+			var up := Vector3(-sin(fan), cos(fan), 0)
+			n.basis = Basis(Vector3.BACK, PI / 2 + fan) * Basis(Vector3.RIGHT, 1.25)
+			n.position = Vector3(0.026 * (i - 1.5), -0.10, 0.012 * (i % 2)) + up * 0.23
 		_spine(n, i)
 		spines.append(n)
 		_rest.append(n.transform)
 	if tied:
-		for x: float in [-0.075, 0.075]:
+		for y: float in [-0.055, -0.02]:
 			var band := MeshInstance3D.new()
 			var ring := TorusMesh.new()
-			ring.inner_radius = 0.078
-			ring.outer_radius = 0.092
+			ring.inner_radius = 0.066
+			ring.outer_radius = 0.08
 			band.mesh = ring
 			var web := StandardMaterial3D.new()
 			web.albedo_color = Color(0.09, 0.085, 0.07)
 			web.roughness = 0.9
 			band.material_override = web
-			band.position.x = x
-			band.rotation.z = PI / 2
-			band.scale = Vector3(1, 1.6, 1)
+			band.position.y = y
+			band.scale = Vector3(1, 1.6, 0.72)
 			add_child(band)
 	_light = OmniLight3D.new()
 	_light.position = Vector3(0, 0.42, 0)

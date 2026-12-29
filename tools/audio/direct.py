@@ -137,6 +137,7 @@ PLACES = {
     "hulk.hatchery": ["She is fascinated, whispering.", "She is quick, then slows down as she hears what she is saying.", "She is very quiet, personal, ashamed.", "She is suddenly brisk again."],
     "hulk.dropship": ["He is tense and professional over engines.", "He is baffled and frightened, half laughing.", "He speaks fast and low, hopeful, before the signal goes."],
     "hulk.bulkhead": ["He is gruffly proud.", "He is flat and practical.", "He is annoyed, as if it were a personal insult.", "He is giving a grudging tip."],
+    "hulk.survivors": ["They are hoarse and frightened, then flooded with relief.", "They are bewildered, speaking low so the others don't hear, a chill at the end.", "They are exhausted and quietly sure of themselves, giving someone else courage."],
     "hulk.gate": ["She is quiet, at the end of a long road.", "She is grave and clear.", "She is honest, and it costs her.", "She says it softly and finally."],
     "start": ["He is easy and helpful, showing a friend round.", "He is relaxed, giving a tip."],
     "spotted": ["He mutters, tense, watching something.", "He is low and steady, coaching."],

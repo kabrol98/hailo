@@ -301,7 +301,7 @@ func _draw_radio() -> void:
 	var top := bottom - 40.0 - 24.0 * rows.size()
 	draw_rect(Rect2(size.x * 0.5 - w * 0.5, top, w, bottom - top), Color(0.012, 0.044, 0.065, 0.6 * a))
 	if str(line[0]) != "":
-		_text(Vector2(0, top + 26), "RADIO  ·  " + str(line[0]).to_upper(), 14, Color(C_ACCENT.r, C_ACCENT.g, C_ACCENT.b, a), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+		_text(Vector2(0, top + 26), str(line[0]).to_upper(), 14, Color(C_ACCENT.r, C_ACCENT.g, C_ACCENT.b, a), HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	for i in rows.size():
 		_text(Vector2(0, top + 50 + 24 * i), rows[i], 19, Color(C_TEXT.r, C_TEXT.g, C_TEXT.b, a), HORIZONTAL_ALIGNMENT_CENTER, size.x)
 

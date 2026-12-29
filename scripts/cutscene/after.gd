@@ -1,7 +1,8 @@
 extends "res://scripts/cutscene/eyes.gd"
 ## The heart has burned out. From the hole in its side you can see how far the
 ## seed got, and then you can see it stop. Months later, something small that
-## nobody sent.
+## nobody sent. If you found Lin in the ship, Lin has the last word. If you
+## didn't, so does the recorder Lin was carrying, still down there.
 
 const LINES := [
 	"OKAFOR: What do we tell them?",
@@ -11,11 +12,20 @@ const LINES := [
 const Beast = preload("res://scripts/cutscene/beast.gd")
 const Civilian = preload("res://scripts/cutscene/civilian.gd")
 const Kit = preload("res://scripts/field_kit.gd")
+const Recordings = preload("res://scripts/campaign/recordings.gd")
 
 const UP := Vector3(0, 560, 0)
 ## How far over the crop the hole is.
 const LEDGE := 3.4
 const BED := Vector3(0, 600, 900)
+const DEEP := Vector3(0, 600, 1500)
+
+## Lin and the others were found, and got out.
+var saved := false
+var _deep := Node3D.new()
+var _dark := 1e9
+var _lamp: OmniLight3D
+var _light: StandardMaterial3D
 
 var _crop: Array[ShaderMaterial] = []
 ## [beast, how far off, whether it has fallen]
@@ -31,8 +41,9 @@ var _env: Environment
 
 func _stage() -> void:
 	enter = 0.0
-	score("after_music", &"Music", 0.0)
-	score("after_sound", &"Effects", 3.0)
+	saved = campaign.flags.has("found_lin")
+	score("after_music" if saved else "lost_music", &"Music", 0.0)
+	score("after_sound" if saved else "lost_sound", &"Effects", 3.0)
 	fade_to(1.0, 0.0, 0.02)
 	fade_to(0.0, 1.0, 3.6)
 	_drop = 8.6
@@ -44,7 +55,13 @@ func _stage() -> void:
 	fade_to(1.0, h + 2.4, _cut - 0.8)
 	fade_to(0.0, _cut + 0.4, _cut + 3.0)
 	var lin := _cut + 5.0
-	var l := say(lin, LINES[2])
+	if not saved:
+		_dark = _cut + 9.2
+		fade_to(1.0, _dark - 1.9, _dark - 0.3)
+		fade_to(0.0, _dark + 0.6, _dark + 2.6)
+		at(_dark, _below)
+		lin = _dark + 3.0
+	var l := say(lin, LINES[2] if saved else str(Recordings.LINES["meridian.square"][2]))
 	length = l + 7.0
 	fade_to(1.0, l + 3.2, length - 0.4)
 
@@ -53,6 +70,10 @@ func _stage() -> void:
 	_weather()
 	stage.add_child(_field)
 	stage.add_child(_garden)
+	stage.add_child(_deep)
+	_deep.position = DEEP
+	if not saved:
+		_wreck()
 	_field.position = UP
 	_garden.position = BED
 	_ledge()
@@ -73,8 +94,99 @@ func _stage() -> void:
 	look = [[0.0, UP + Vector3(3, 4.6, -40), 62.0], [4.0, UP + Vector3(1.5, 2.6, -24), 48.0], [_drop + 1.2, UP + Vector3(1.5, 2.4, -26), 48.0], [_drop + 6.0, UP + Vector3(2, 6, -160), 56.0],
 		[ask - 0.5, func() -> Vector3: return (ok.bone("Head") as Vector3) + Vector3(0.35, 0, 0), 52.0], [a + 1.6, UP + Vector3(4, 8, -160), 56.0], [_cut - 0.02, UP + Vector3(4, 8, -160), 56.0], [_cut, BED + Vector3(-0.35, 0.10, -0.55), 40.0], [_cut + 4.0, BED + Vector3(0.35, 0.10, -0.6), 40.0]]
 	carry = [[0.0, 1.0], [ask, 1.0], [ask + 1.0, 2.0], [length, 2.0]]
+	if not saved:
+		var floor_at := DEEP + Vector3(-0.03, 0.16, 0)
+		path.pop_back()
+		look.pop_back()
+		path += [[_dark - 0.01, low + Vector3(0.1, 0.0, 0.47)], [_dark, floor_at + Vector3(0.62, 0.42, 1.35)], [length, floor_at + Vector3(0.36, 0.13, 0.74)]]
+		look += [[_dark - 0.01, BED + Vector3(0.35, 0.10, -0.6), 40.0], [_dark, floor_at, 42.0], [length, floor_at, 40.0]]
 	at(_cut, _dawn)
 	beats = {"drop": _drop, "ask": ask, "asked": a, "hale": hale, "haled": h, "cut": _cut, "lin": lin, "lined": l, "end": length}
+	if not saved:
+		beats["dark"] = _dark
+
+
+# ---------------------------------------------------------------- what stayed down there
+
+## A paramedic's recorder on the deck, where somebody put it down with care.
+func _wreck() -> void:
+	var skin := Color("2a2024")
+	var f := Kit.new()
+	for i in 7:
+		for k in 6:
+			f.frame = Transform3D(Basis(Vector3.UP, 0.12 * sin(i * 2.3 + k)) * Basis(Vector3.RIGHT, -PI / 2 + 0.05 * sin(i * 1.7 + k * 2.0)), Vector3((i - 3) * 0.95, -0.09 + 0.03 * sin(i * 3.1 + k * 1.3), 1.4 - k * 0.95))
+			f._plate(Vector3.ZERO, Vector3(1.05, 1.1, 0.16), skin.lightened(0.05 * float((i * 5 + k * 3) % 4)), 0.16, 0, true)
+	# the walls grew in after
+	for s: float in [-1, 1]:
+		for j in 8:
+			var a := 0.2 * j
+			for k in 3:
+				f.frame = Transform3D(Basis(Vector3.BACK, s * a), Vector3(s * (1.7 - 1.2 * (1.0 - cos(a))), 0.1 + 2.6 * sin(a), -0.5 - k * 0.8))
+				f._plate(Vector3.ZERO, Vector3(0.26 - 0.02 * j, 0.62, 0.3), skin.darkened(0.1), 0.07, 0, true)
+	# the recorder: a grille, two spools under glass, keys, a stub of aerial
+	f.frame = Transform3D(Basis(Vector3.UP, 0.35), Vector3(0, 0.15, 0))
+	f._plate(Vector3(0, 0, -0.03), Vector3(0.27, 0.15, 0.06), Color("4c5449"), 0.02, 0, true)
+	f._plate(Vector3(0, 0, 0.03), Vector3(0.25, 0.13, 0.008), Color("2a2f2a"), 0.016)
+	for k in 6:
+		f._plate(Vector3(-0.055, -0.045 + 0.018 * k, 0.038), Vector3(0.11, 0.007, 0.004), Color("7d8474"))
+	f._plate(Vector3(0.06, -0.008, 0.038), Vector3(0.1, 0.05, 0.003), Color("0e1110"), 0.01)
+	for x: float in [0.036, 0.084]:
+		f._plate(Vector3(x, -0.008, 0.041), Vector3(0.034, 0.034, 0.002), Color("9a9484"), 0.012)
+	for k in 4:
+		f._plate(Vector3(0.024 + 0.024 * k, -0.05, 0.036), Vector3(0.018, 0.014, 0.012), Color("8d8c7c") if k != 1 else Color("a2492c"), 0.003)
+	f._plate(Vector3(0, 0.075, -0.012), Vector3(0.15, 0.016, 0.022), Color("1f221f"), 0.005, 0, true)
+	f._plate(Vector3(-0.118, 0.15, -0.005), Vector3(0.007, 0.16, 0.007), Color("1f221f"), 0.002, 0, true)
+	# and the bag beside it, open
+	f.frame = Transform3D(Basis(Vector3.UP, -0.35), Vector3(-0.42, 0.2, -0.32))
+	f._plate(Vector3.ZERO, Vector3(0.46, 0.26, 0.2), Color("33261c"), 0.07, 0, true)
+	f._plate(Vector3(0, 0.055, 0.2), Vector3(0.40, 0.12, 0.012), Color("261c15"), 0.03, 0, true)
+	for x: float in [-0.12, 0.12]:
+		f._plate(Vector3(x, 0.01, 0.206), Vector3(0.022, 0.2, 0.01), Color("5b4a36"), 0.003)
+	var things := MeshInstance3D.new()
+	things.mesh = f._finish()
+	_deep.add_child(things)
+	var bulb := MeshInstance3D.new()
+	var ball := SphereMesh.new()
+	ball.radius = 0.007
+	ball.height = 0.014
+	bulb.mesh = ball
+	_light = StandardMaterial3D.new()
+	_light.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bulb.material_override = _light
+	var turn := Basis(Vector3.UP, 0.35)
+	bulb.position = Vector3(0, 0.15, 0) + turn * Vector3(0.1, 0.045, 0.042)
+	_deep.add_child(bulb)
+	_lamp = OmniLight3D.new()
+	_lamp.light_color = Color(1.0, 0.62, 0.26)
+	_lamp.omni_range = 3.2
+	_lamp.position = bulb.position + turn * Vector3(0.05, 0.12, 0.3)
+	_deep.add_child(_lamp)
+	# what light there is comes down the way it came in
+	var shaft := SpotLight3D.new()
+	shaft.position = Vector3(-1.6, 4.2, -1.8)
+	shaft.look_at_from_position(shaft.position, Vector3(0.1, 0, 0.1))
+	shaft.light_color = Color(0.55, 0.68, 0.85)
+	shaft.light_energy = 2.2
+	shaft.spot_range = 9.0
+	shaft.spot_angle = 24.0
+	shaft.shadow_enabled = true
+	_deep.add_child(shaft)
+	_deep.visible = false
+
+
+func _below() -> void:
+	_garden.visible = false
+	_deep.visible = true
+	for c in people:
+		c.visible = false
+	_sun.light_energy = 0.0
+	_env.background_mode = Environment.BG_COLOR
+	_env.background_color = Color(0.004, 0.005, 0.007)
+	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	_env.ambient_light_color = Color(0.4, 0.5, 0.65)
+	_env.ambient_light_energy = 0.05
+	_env.fog_enabled = false
+	cam.attributes = null
 
 
 # ---------------------------------------------------------------- the light
@@ -392,7 +504,7 @@ func _plant() -> void:
 	var things := MeshInstance3D.new()
 	things.mesh = f._finish()
 	_garden.add_child(things)
-	for p: Array in [["paramedic", Vector3(1.0, -0.05, -3.4), "crouch", -0.5], ["girl", Vector3(-0.35, -0.05, -4.1), "stand", 0.35], ["elder", Vector3(-1.9, -0.05, -5.0), "stand", 0.5]]:
+	for p: Array in ([["paramedic", Vector3(1.0, -0.05, -3.4), "crouch", -0.5], ["girl", Vector3(-0.35, -0.05, -4.1), "stand", 0.35], ["elder", Vector3(-1.9, -0.05, -5.0), "stand", 0.5]].slice(0 if saved else 1)):
 		var c := Civilian.build(_garden, p[0])
 		c.position = p[1]
 		c.rotation.y = PI + float(p[3])
@@ -437,6 +549,11 @@ func _sprout(st: SurfaceTool, at_foot: Vector3, high: float) -> void:
 
 func _step(dt: float) -> void:
 	super(dt)
+	if t >= _dark:
+		# it's been running a long time
+		var on := 0.75 + 0.25 * sin(t * 5.1) * sin(t * 1.7)
+		_lamp.light_energy = 0.5 * on
+		_light.albedo_color = Color(1.0, 0.62, 0.26) * 3.0 * on
 	if t < _cut + 0.2:
 		# in from the horizon, slower as it comes
 		var u := clampf((t - _drop) / 6.4, 0.0, 1.0)
