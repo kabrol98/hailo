@@ -685,8 +685,14 @@ func _crossings() -> void:
 	crossings.vault_roots(wet.slice(int(wet.size() * 0.2), int(wet.size() * 0.3)), CUTS[4][0], ROOFS[1][1], 77)
 	for t: float in [0.3, 0.55]:
 		var s: Array = line[int(t * (line.size() - 1))]
-		_light(Vector3(s[0], float(s[2]) + 2.6, s[1]), Color(0.45, 1.0, 0.7), 0.8, 9.0)
-	_light(Vector3(104, -8.4, 4), Color(0.6, 0.85, 1.0), 0.9, 12.0)
+		_glow(Vector3(s[0], float(s[2]) + 2.6, s[1]), Color(0.45, 1.0, 0.7), 0.8, 9.0)
+	_glow(Vector3(104, -8.4, 4), Color(0.6, 0.85, 1.0), 0.9, 12.0)
+
+
+## Light with no lamp in it: what gets down a passage.
+func _glow(pos: Vector3, color: Color, energy: float, reach: float) -> void:
+	_light(pos, color, energy, reach)
+	deco.get_child(-1).free()
 
 
 func _temple() -> void:
