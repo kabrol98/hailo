@@ -92,7 +92,7 @@ const ZONES := {
 		# the wave city's smog is tuned for 120 m; thinner over 400 m of streets
 		# (and its dusk, which fills a frame of sky and long streets here, less orange)
 		"atmosphere": {"day": {"fog_density": 0.0022},
-			"dusk": {"fog_density": 0.0018, "sun_color": Color(1.0, 0.66, 0.46), "horizon": Color(0.78, 0.55, 0.42),
+			"dusk": {"fog_density": 0.0018, "sun_scatter": 0.05, "sun_color": Color(1.0, 0.66, 0.46), "horizon": Color(0.78, 0.55, 0.42),
 				"cloud": Color(0.72, 0.56, 0.5), "fog": Color(0.46, 0.42, 0.42), "vfog_albedo": Color(0.82, 0.74, 0.7),
 				"ambient": Color(0.42, 0.44, 0.54)},
 			"night": {"fog_density": 0.0035}},

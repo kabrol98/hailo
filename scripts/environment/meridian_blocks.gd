@@ -746,6 +746,17 @@ func metro(r: Rect2, y0: float, mouths: Array) -> void:
 		_seat(b, Vector3(-hx + 9.0 + i * 11.0, 0, 5.4), 0.0)
 	b.rubble(Vector3(hx - 5.0, 0, 0), 6.0, 40, 0.9)
 	b.finish()
+	# the tiles mirror the hall, not the sky over the city
+	var probe := ReflectionProbe.new()
+	probe.position = Vector3(c.x, y0 + top * 0.5, c.y)
+	probe.size = Vector3(hx * 2, top + 0.4, hz * 2)
+	probe.interior = true
+	probe.box_projection = true
+	probe.max_distance = 60.0
+	probe.ambient_mode = ReflectionProbe.AMBIENT_COLOR
+	probe.ambient_color = Color(0.5, 0.58, 0.62)
+	probe.ambient_color_energy = 0.42
+	arena.add_child(probe)
 	# two trains that never left, along the south wall
 	carriage(Vector3(c.x - 17.0, y0, r.end.y - 3.0), PI / 2)
 	carriage(Vector3(c.x - 3.4, y0, r.end.y - 3.0), PI / 2)
