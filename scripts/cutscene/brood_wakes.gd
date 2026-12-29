@@ -60,6 +60,8 @@ var _fill := SpotLight3D.new()
 var _rim := SpotLight3D.new()
 ## What light there is on her face, from over the player's left shoulder.
 var _key := SpotLight3D.new()
+## What little day gets down to the trees behind her: they stand in the cliff's shade.
+var _glade: Array[OmniLight3D] = []
 ## Lightning: [beat, seconds after it, strength]. The thunder is in the sound.
 const STRIKES := [["roar", 0.1, 1.0], ["rear", 0.22, 1.3]]
 
@@ -198,6 +200,17 @@ func _mood() -> void:
 	_key.light_volumetric_fog_energy = 0.0
 	_key.light_specular = 0.35
 	stage.add_child(_key)
+	for y: float in [-30.0, -11.0, 9.0, 29.0]:
+		var l := OmniLight3D.new()
+		l.light_color = Color(0.66, 0.86, 0.72)
+		l.omni_range = 27.0
+		l.omni_attenuation = 0.8
+		l.light_specular = 0.0
+		l.light_volumetric_fog_energy = 0.0
+		l.light_energy = 0.0
+		stage.add_child(l)
+		l.position = spot(-25.0 + absf(y) * 0.25, y, 8.5)
+		_glade.append(l)
 	_rim.look_at_from_position(spot(-14.0, 11.0, 13.0), spot(5.0, 0.0, 1.5))
 	_env.adjustment_enabled = true
 	_dust.mist(spot(3.5, 0.0, 0.25), 15.0, 90)
@@ -210,7 +223,7 @@ func _weather() -> void:
 	_env.background_energy_multiplier = lerpf(_day.sky, _day.sky * 0.42, k)
 	_env.adjustment_saturation = lerpf(_day.sat, _day.sat * 0.8, k)
 	_env.adjustment_contrast = lerpf(_day.con, _day.con * 1.1, k)
-	_env.volumetric_fog_density = lerpf(_day.fog, _day.fog * 2.6 + 0.01, k)
+	_env.volumetric_fog_density = lerpf(_day.fog, _day.fog * 1.7 + 0.003, k)
 	_env.fog_light_color = _day.haze.lerp(_day.haze * Color(0.4, 0.5, 0.55), k)
 	_env.volumetric_fog_albedo = _day.mist.lerp(_day.mist * Color(0.5, 0.6, 0.64), k)
 	_sky(k)
@@ -219,6 +232,8 @@ func _weather() -> void:
 	_key.look_at_from_position(face + (spot(7.0, -4.5, 5.0) - spot(0.0, 0.0, 0.0)), face)
 	_key.light_energy = 5.0 * k
 	_rim.light_energy = 16.0 * k + 60.0 * _flash()
+	for l in _glade:
+		l.light_energy = 6.5 * k + 9.0 * _flash()
 	_env.background_energy_multiplier += _flash() * 1.6
 
 

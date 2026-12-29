@@ -910,7 +910,8 @@ func _crowded(p: Vector2, apart: float) -> bool:
 ## A crown coming up through a bridge's deck hides the way over it.
 func _under_a_crossing(p: Vector2) -> bool:
 	for q: Array in [[Vector2(0, 102), Vector2(0, 46), 8.0], [Vector2(4, -42), Vector2(7, -81), 8.0], [Vector2(42, -22), Vector2(80, -42), 8.0],
-			[Vector2(-87, -30), Vector2(-35, -23), 9.0], [Vector2(11, 119), Vector2(34, 117), 5.5], [Vector2(42, 119), Vector2(56, 123), 5.5], [Vector2(64, 126), Vector2(73, 128), 5.5]]:
+			[Vector2(-87, -30), Vector2(-35, -23), 9.0], [Vector2(11, 119), Vector2(34, 117), 5.5], [Vector2(42, 119), Vector2(56, 123), 5.5], [Vector2(64, 126), Vector2(73, 128), 5.5],
+			[Vector2(-72, -92), Vector2(-56, -90), 4.0], [Vector2(-52, -90), Vector2(-34, -86), 4.0]]:
 		if Geometry2D.get_closest_point_to_segment(p, q[0], q[1]).distance_to(p) < q[2]:
 			return true
 	return false
@@ -1114,7 +1115,8 @@ func _lair_trees() -> void:
 			continue
 		# the nest keeps a square clear; past its circle, the corners are ours
 		var corner := absf(at.x - c.x) < APEX_R + 7.0 and absf(at.z - c.z) < APEX_R + 7.0
-		if not corner and not _is_free(Vector2(at.x, at.z), 2.0):
+		# under the cliff the ground is nobody's: trees stand right up to it
+		if not corner and not _is_free(Vector2(at.x, at.z), 2.0) and (cos(a) > 0.2 or _slope(Vector2(at.x, at.z)) > 1.3):
 			continue
 		at.y = height_at(at.x, at.z)
 		var r := lr.randf_range(0.7, 1.05)
