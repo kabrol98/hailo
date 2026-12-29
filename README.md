@@ -834,6 +834,7 @@ scripts/campaign/sabotage.gd  sabotage: charge three Thorn structures, hold 45 s
 scripts/campaign/zones/desert.gd  the Desert zone (tier 2): one forked canyon, relay capstone, three hives, the Lancer Spire, sandstorms
 scripts/campaign/spire_watch.gd  the Spire shooting down the canyon at whoever crosses open ground
 scripts/nav.gd  places on a navmesh with cliffs and floors above floors: trimming unreachable scraps, landing spots, footholds
+scripts/environment/carcass.gd the Hulk's body in the campaign: skin overhead, ribs, the flank with the wound, the plain outside
 scripts/campaign/membranes.gd the Hulk's hazards: membrane gates (their pylons open them; navmesh links across) and acid pools
 scripts/campaign/finale.gd    the Hulk's finale: locked until its main objectives are done; heart gates, the Thorn Colossus, the last stand, the ending
 scripts/campaign/bosses/colossus.gd  the Thorn Colossus: walks a circle round the heart; knees, topple, shield pylons, regeneration
@@ -1455,10 +1456,27 @@ ground). It adds:
 `frosttest-frost` (`tools/test.sh`) runs the scripted cases for all three.
 
 The Hulk (`--zone=hulk`, tier 5) is the last zone: the inside of the crashed
-Thorn ship at zone scale (400 m), bulkhead walls splitting it into a southern
-deck (the landing zone, the Hatchery Hive, a dropship wreck), the middle deck
-(the forward base, both uplinks) and the north (the Bulkhead and Spine hives),
-with the corridor to the reactor heart between them. Its hazards
+Thorn ship, a descent of 38 m along its spine. You land on the burning plain
+beside it and go in by the wound in its flank, at 38 m: the wound hall with
+the wrecked dropship, a ledge that looks down on the hatchery, and the shaft,
+whose ledge winds down past a broken span to the middle landing. At 30 m are
+the east uplink, the gantry and the gallery over the hold; at 22 m the
+hatchery (the Hatchery Hive), the hold with the forward base in it, and the
+fallen deck, from which a bridge crosses the cleft. At 10 m the Bulkhead and
+Spine hives lie either side of that cleft, with the Heart Gate past the
+bridge, and the throat goes down to the reactor chamber at 0 m.
+`scripts/campaign/zones/hulk.gd` has the rooms (`CHAMBERS`), what joins them
+(`ways`) and the ship's own height field for the roof (`_lid()`);
+`scripts/environment/carcass.gd` draws the skin, the ribs, the flank and the
+plain from it. A place on a slab over the floor goes in `upper_pois()`. Light doesn't follow the hour in
+there (`indoors` in `zones.gd`). Each place has its own, with a reason for it:
+daylight down the wound and the tears in the skin (`holes`), green off the
+hatchery's pools, the company's blue-white lamps and flares along the way they
+went, pale growth in the cleft, violet round the spine; red is kept for the
+heart and the way down to it. `PLACES` colours the seams and veins, `AIRS` the
+air and ambient light by where the camera is, `_lights()` the rest, `FLARES`
+marks the mouth of each way on. A dead-end room off the vent pocket
+(`SURVIVORS`) is kept flat, clear and shut to enemies for the cutscenes. Its hazards
 (`scripts/campaign/membranes.gd`): acid pools burn the player (12 a second);
 membrane gates block a pass or the corridor (movement, shots and the navmesh)
 until the pylons feeding them fall, then open for good (saved; links carry

@@ -4,6 +4,8 @@ shader_type spatial;
 uniform sampler2D cuticle : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float socket;
 uniform float pulse_speed = 1.91;
+uniform vec3 living = vec3(0.873,0.014,0.289);
+uniform vec3 node = vec3(1.0,0.096,0.591);
 varying vec2 tissue;
 
 float strands(vec2 q) {
@@ -47,5 +49,5 @@ void fragment() {
 	NORMAL_MAP = vec3(0.5+0.439*(skin.gr-0.5)+0.178*(fine.gr-0.5),1.0);
 	float exposed = (0.047+0.17*(1.0-rib)+0.285*glow+0.386*spark)*shade;
 	float shine = mix(exposed,0.026+0.207*clasp,smoothstep(0.1,0.918,join));
-	EMISSION = vec3(0.873,0.014,0.289)*shine*pulse + vec3(1.0,0.096,0.591)*(0.398*lock+gland*1.98)*pulse;
+	EMISSION = living*shine*pulse + node*(0.398*lock+gland*1.98)*pulse;
 }
