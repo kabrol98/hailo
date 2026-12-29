@@ -163,6 +163,8 @@ func _frost() -> void:
 	player.global_position = main.arena.STATION + Vector3(8.0, main.arena.FLOORS[2] - main.arena.STATION.y + 0.1, -6.0)
 	await _frames(40)
 	camp.by_id["frost.holdout.array"].complete()
+	await _frames(30)
+	camp.transmission.clear()   # Command has something to say first
 	await _watch("what_they_did")
 
 
