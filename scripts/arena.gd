@@ -461,11 +461,43 @@ func height_at(x: float, z: float) -> float:
 	return lerpf(lerpf(h00, h10, tx), lerpf(h01, h11, tx), tz)
 
 
+## Floors above the terrain (zones): upper storeys, balconies, bridges. Each is
+## [centre with the floor's height, half size, yaw]; _deck() adds one. They
+## only tell the campaign where to stand things: the geometry is the level's.
+var decks: Array = []
+
+
+func _deck(top: Vector3, size: Vector2, yaw := 0.0) -> void:
+	decks.append([top, size * 0.5, yaw])
+
+
+## The floor at `p`: the highest deck there no more than a step above p.y, or
+## the terrain. So a spot written with y = 0 stands on the ground, under any
+## bridge, and one written with a storey's height stands on that storey.
+func floor_at(p: Vector3) -> float:
+	var y := height_at(p.x, p.z)
+	for d: Array in decks:
+		var top: Vector3 = d[0]
+		if top.y <= y or top.y > p.y + 1.0:
+			continue
+		var q := Vector2(p.x - top.x, p.z - top.z).rotated(d[2])
+		var ext: Vector2 = d[1]
+		if absf(q.x) <= ext.x and absf(q.y) <= ext.y:
+			y = top.y
+	return y
+
+
 func _mask_at(arr: PackedFloat32Array, x: float, z: float) -> float:
 	var n := grid_half * 2 + 1
 	var ix := clampi(int(round(x + grid_half)), 0, n - 1)
 	var iz := clampi(int(round(z + grid_half)), 0, n - 1)
 	return arr[iz * n + ix]
+
+
+## A level's last word on its height field, before it is built. True if it
+## changed any of it.
+func _settle_terrain() -> bool:
+	return false
 
 
 func _terrain() -> void:
@@ -477,7 +509,7 @@ func _terrain() -> void:
 	var key := BuildCache.terrain_key(get_script(), [biome, level_seed, grid_half]) if BuildCache.enabled() else ""
 	var known = BuildCache.read(key) if key != "" else null
 	if known is Array and _terrain_matches(known, n):
-		heights = known[0]
+		heights = known[3] if known.size() > 3 else known[0]
 		path_mask = known[1]
 		wet_mask = known[2]
 	else:
@@ -488,8 +520,12 @@ func _terrain() -> void:
 				heights[i] = r[0]
 				path_mask[i] = r[1]
 				wet_mask[i] = r[2]
+		var raw := heights.duplicate()
+		var entry := [raw, path_mask, wet_mask]
+		if _settle_terrain():
+			entry.append(heights)
 		if key != "":
-			BuildCache.write(key, [heights, path_mask, wet_mask])
+			BuildCache.write(key, entry)
 	var mat := _terrain_material()
 	# one mesh for a wave level; one per cell for a zone, so cells off-screen
 	# are culled
@@ -603,18 +639,18 @@ func _bounds() -> void:
 # ---------------------------------------------------------------- shared outpost props
 
 ## Weapon rack against a wall whose inner face is at z = `wall_z`. Taken
-## weapons restock every few waves.
-func _armory(wall_z: float) -> void:
-	_box(Vector3(8.0, 1.5, 0.08), Vector3(0, 1.45, wall_z + 0.05), mats.metal_dark, Vector3.ZERO, false)
-	_box(Vector3(8.0, 0.06, 0.25), Vector3(0, 0.72, wall_z + 0.14), mats.metal, Vector3.ZERO, false)
-	_light(Vector3(0, 2.6, wall_z + 0.8), Color(1.0, 0.9, 0.75), 0.9, 5.0)
-	FieldKit.new()._stencil(nav_region, Vector3(0, 2.08, wall_z + 0.096), "ARMORY", 0.14)
+## weapons restock every few waves. `at` moves it along the wall and up a storey.
+func _armory(wall_z: float, at := Vector3.ZERO) -> void:
+	_box(Vector3(8.0, 1.5, 0.08), at + Vector3(0, 1.45, wall_z + 0.05), mats.metal_dark, Vector3.ZERO, false)
+	_box(Vector3(8.0, 0.06, 0.25), at + Vector3(0, 0.72, wall_z + 0.14), mats.metal, Vector3.ZERO, false)
+	_light(at + Vector3(0, 2.6, wall_z + 0.8), Color(1.0, 0.9, 0.75), 0.9, 5.0)
+	FieldKit.new()._stencil(nav_region, at + Vector3(0, 2.08, wall_z + 0.096), "ARMORY", 0.14)
 	for i in Weapons.RACK.size():
 		var p := WeaponPickup.new()
 		p.state = Weapons.new_state(Weapons.RACK[i])
 		p.rack = true
 		nav_region.add_child(p)
-		p.position = Vector3(Weapons.rack_x(i), 1.45, wall_z + 0.22)
+		p.position = at + Vector3(Weapons.rack_x(i), 1.45, wall_z + 0.22)
 
 
 ## A limited ammo cache: "human" (magazines, Arc Caster, frags) or "alien"
@@ -751,7 +787,7 @@ func _tower(base: Vector3, ramp_dir: Vector3, trim: FieldKit = null) -> void:
 	_box(Vector3(s * 2 + 0.8, 0.25, s * 2 + 0.8), base + Vector3(0, 8.5, 0), mats.metal_dark)
 	var run := 11.0
 	var start: Vector3 = base - ramp_side * (s + run)
-	_ramp(Vector3(start.x, 0, start.z), ramp_side, run, top, 2.4, mats.wood)
+	_ramp(start, ramp_side, run, top, 2.4, mats.wood)
 	var mid: Vector3 = base - ramp_side * (s + run * 0.5)
 	_occupy(Vector2(mid.x, mid.z), Vector2(2.5 + absf(ramp_side.x) * run * 0.5, 2.5 + absf(ramp_side.z) * run * 0.5))
 	# floodlight (only lit at dusk/night)
@@ -766,7 +802,7 @@ func _tower(base: Vector3, ramp_dir: Vector3, trim: FieldKit = null) -> void:
 	sl.position = base + Vector3(0, 8.2, 0)
 	sl.add_to_group("flood")
 	deco.add_child(sl)
-	sl.look_at(Vector3(0, 0, 0), Vector3.UP)
+	sl.look_at(Vector3(0, base.y, 0), Vector3.UP)
 	_deco_mesh(m_sph, mats.lamp, sl.position, Vector3.ONE * 0.18, Vector3.ZERO, null, false)
 	_light(base + Vector3(0, top + 1.8, 0), Color(1.0, 0.75, 0.45), 0.8, 6.0)
 	_sandbag_arc(base, 5.0, 0.0, TAU * 0.35, 6)
@@ -975,10 +1011,10 @@ func _awning(b: Dictionary, cloth: Material, lamp: Color, energy: float) -> void
 
 ## A steel desk on the ground centred on (x, z), with three screens tilted up
 ## along its +z edge.
-func _comms_desk(x: float, z: float, screen: Material) -> void:
-	_box(Vector3(3.2, 0.85, 0.9), Vector3(x, 0.43, z), mats.metal_dark)
+func _comms_desk(x: float, z: float, screen: Material, y0 := 0.0) -> void:
+	_box(Vector3(3.2, 0.85, 0.9), Vector3(x, y0 + 0.43, z), mats.metal_dark)
 	for i in 3:
-		_deco_mesh(m_box, screen, Vector3(x - 1.0 + i * 1.0, 1.15, z + 0.3), Vector3(0.8, 0.5, 0.05), Vector3(-0.2, 0, 0), null, false)
+		_deco_mesh(m_box, screen, Vector3(x - 1.0 + i * 1.0, y0 + 1.15, z + 0.3), Vector3(0.8, 0.5, 0.05), Vector3(-0.2, 0, 0), null, false)
 
 
 # ---------------------------------------------------------------- batching

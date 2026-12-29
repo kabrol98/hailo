@@ -124,6 +124,15 @@ shipped id.
   Territorial raids run separately from holdout waves.
 - `outposts()`: held from the start, normally just the landing zone.
   - Give it `"pad": true` so dropship flights leave from it.
+  - The start needn't be one. Frost starts on foot and has its only pad at the
+    capstone, usable once taken.
+- Height: terrain is a height field, so storeys, bridges and cave roofs are
+  geometry with colliders on top. Register every floor something stands on with
+  `_deck(top, size)`, and give specs that storey's height as their y (0 is the
+  ground). Frost (`zones/frost.gd`, `scripts/environment/ice_station.gd`) does
+  all of it. Give objectives a `leg` to make the tracker follow a route.
+- Rock walls need no pits behind them: a player who drops into one is stuck
+  for good. `_settle_terrain()` in frost.gd banks them up.
 - Optional: an outpost can show held, damaged and lost from across a clearing.
   Add its id to `SITES` in `scripts/campaign/outposts/dressing.gd`; the header
   there explains the fields. eventtest checks the Crash Site's: footing on the

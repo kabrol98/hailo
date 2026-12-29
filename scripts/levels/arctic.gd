@@ -33,6 +33,8 @@ const DEPOT := Vector3(36, 0, 15)
 const MASTS := Vector3(33, 0, -34)
 const ICE_Y := -0.4
 
+## Height of the lake ice (the Frost zone's lake lies up its valley).
+var ice_y := ICE_Y
 var drift_noise := FastNoiseLite.new()
 var cliff_noise := FastNoiseLite.new()
 var m_cone: CylinderMesh
@@ -96,11 +98,11 @@ func _terrain_material() -> Material:
 		spans.append(Vector2(a.distance_to(b), length_m))
 		length_m += a.distance_to(b)
 		last = b
-	assert(axes.size() <= 12)
+	assert(axes.size() <= 28)
 	if not axes.is_empty():
 		mat.set_shader_parameter("road_count", axes.size())
-		axes.resize(12)
-		spans.resize(12)
+		axes.resize(28)
+		spans.resize(28)
 		mat.set_shader_parameter("road", axes)
 		mat.set_shader_parameter("span", spans)
 	return mat
@@ -571,7 +573,7 @@ func _lake(c := LAKE, r := LAKE_R, ship := SHIP, ship_yaw := SHIP_YAW) -> void:
 	snow_cover.set_shader_parameter("basin", basin)
 	mats.ice.set_shader_parameter("basin", basin)
 	mats.ice.set_shader_parameter("mask_tex", snow_cover.get_shader_parameter("mask_tex"))
-	_deco_mesh(m_cyl, mats.ice, Vector3(c.x, ICE_Y, c.y), Vector3(r.x * 1.08, 0.02, r.y * 1.08), Vector3.ZERO, null, false)
+	_deco_mesh(m_cyl, mats.ice, Vector3(c.x, ice_y, c.y), Vector3(r.x * 1.08, 0.02, r.y * 1.08), Vector3.ZERO, null, false)
 	# pressure ridges: slabs of lake ice pushed up along a few cracks
 	for k in 26:
 		var a := rng.randf() * TAU
@@ -582,7 +584,7 @@ func _lake(c := LAKE, r := LAKE_R, ship := SHIP, ship_yaw := SHIP_YAW) -> void:
 			continue
 		var s := Vector3(rng.randf_range(0.5, 1.2), rng.randf_range(0.2, 0.45), rng.randf_range(0.4, 0.9))
 		Drift.stamp(scour_mask, p, s.x + s.z * 0.59, 0.92)
-		_deco_mesh(shards[k % 3], mats.glacier, Vector3(p.x, ICE_Y + 0.05, p.y), s,
+		_deco_mesh(shards[k % 3], mats.glacier, Vector3(p.x, ice_y + 0.05, p.y), s,
 			Vector3(rng.randf_range(-0.5, 0.5), rng.randf() * TAU, rng.randf_range(-0.5, 0.5)))
 
 
@@ -1047,7 +1049,7 @@ func _snowfall() -> void:
 	q.size = Vector2(0.064, 0.064)
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://scripts/environment/snowfall.gdshader")
-	m.set_shader_parameter("ceiling", Vector3(0, shelter.end.y, shelter.get_center().z))
+	m.set_shader_parameter("ceiling", Vector3(shelter.get_center().x, shelter.end.y, shelter.get_center().z))
 	m.set_shader_parameter("radius", Vector2(shelter.size.x, shelter.size.z) * 0.5)
 	q.material = m
 	snow.mesh = q
