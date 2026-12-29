@@ -463,6 +463,94 @@ def after(b):
     return s, dict(music=-22.5, sound=-25.0, place=(1.8, 0.2))
 
 
+def whiteout(b):
+    s = Scene("whiteout", b, 1.8, 21)
+    lost, found, drop, back, end = (b[k] for k in ("lost", "found", "drop", "back", "end"))
+    # you can't hear your own boots, until all at once you can
+    s.bed("wind_soft", [(0, 0), (1.6, 1.0), (lost, 1.25), (found, 1.35), (drop, 1.2), (drop + 2.2, 0.28), (back, 0.22), (end, 0.7), (s.length, 0)], 1.5, 0, 38, 1.25, 110, 5200)
+    s.bed("wind_soft", [(0, 0), (1.6, 0.8), (found, 1.2), (drop, 1.0), (drop + 1.6, 0.05), (end, 0.4), (s.length, 0)], 0.9, 6, 34, 0.6, 40, 900)
+    steps(s, "arctic", 0.7, int((found + 0.5 - 0.7) / 0.66), 0.66, 0.42)
+    steps(s, "arctic", drop + 1.0, 4, 0.72, 0.2)
+    s.bed("static", [(0, 0), (2.2, 0), (2.22, 0.14), (b["lined"] + 0.2, 0.2), (b["lined"] + 0.25, 0), (s.length, 0)], 0.45, 0, 11, 1.0, 500, 4200, 0.2)
+    for t, g in ((found - 0.2, 0.25), (drop + 1.4, 0.5), (drop + 2.4, 0.3)):
+        s.hit(t, "creak", g, 0.2, 0.6, 4.0, 0.5, 40, 1600, SWELL)
+    s.hit(drop + 0.6, "quake", 0.35, 0, 0, 5, 0.5, 26, 260, SWELL)
+    s.drone([(0, 0), (2, 0.4), (lost, 0.5), (drop, 0.2), (drop + 1.4, 0.8), (end, 0.5), (s.length, 0)], 36.7, 0.3)
+    s.held(1.0, lost - 0.4, (74, 75), 0.03, TREMOLO, ((0, 0), (1, 1)))
+    s.held(lost, found - lost + 0.6, (62, 63, 74), 0.045, STRINGS, ((0, 0), (1, 1)))
+    s.held(drop + 0.9, 6.4, (38, 45, 52, 57), 0.09, STRINGS, ((0, 0), (0.3, 1), (1, 0.2)))
+    s.held(drop + 1.2, 5.8, (64, 69, 76), 0.045, CHOIR, ((0, 0), (0.4, 1), (1, 0)))
+    s.drum(drop + 1.2, 0.8, "taiko", 28)
+    tune(s, drop + 2.0, 1.3, 0.13, HORN, 0)
+    return s, dict(music=-23.0, sound=-20.0, place=(1.2, 0.1))
+
+
+def rime_breathes(b):
+    s = Scene("rime_breathes", b, 1.6, 22)
+    ask, breath, breath2, crk, burst, up, slam, end = (b[k] for k in ("ask", "breath", "breath2", "crack", "burst", "up", "slam", "end"))
+    s.bed("wind_soft", [(0, 0), (1.5, 0.45), (burst, 0.4), (end, 0.5), (s.length, 0)], 0.8, 3, 36, 0.9, 120, 3600)
+    steps(s, "arctic", 0.4, 5, 0.7, 0.3)
+    for t, g in ((breath, 1.6), (breath2, 2.3)):      # in, and out
+        s.hit(t - 0.9, "tiger_low", 0.28 * g, 0, 9.0, 10.0, 0.42, 30, 500, SWELL, 0.15)
+        s.hit(t, "burst", 0.12 * g, 0, 0.3, 2.2, 0.5, 200, 2600, SWELL, 0.2)
+        growl(s, t + 0.1, 0.65 * g, 0, 8.6, 1.7, 0.4)
+        s.hit(t - 0.4, "creak", 0.3 * g, 0.1, 0.6, 3.6, 0.42, 40, 1300, SWELL)
+        s.hit(t + 0.5, "cave_in", 0.10 * g, 0, 1, 2.5, 1.1, 400, 4200, SWELL)
+    for i in range(6):
+        crack(s, crk + 0.18 * i, 0.22 + 0.06 * i, 0.12 * (i - 3), 0.5, 3)
+    explosion(s, burst, 0.75)
+    s.hit(burst + 0.1, "cave_in", 1.0, 0, 0, 4, 0.8, 90, 5000, ((0, 1), (0.4, 0.8), (1, 0)))
+    scream(s, up, 1.9, 1.25)
+    footfall(s, up + 0.7, 0.7, -0.2)
+    footfall(s, slam, 1.25, 0)
+    s.hit(slam, "quake", 0.9, 0, 0, 4, 0.7, 26, 500, ((0, 1), (0.3, 0.6), (1, 0)))
+    crack(s, slam + 0.1, 0.4, 0, 0.5, 5)
+    s.drone([(0, 0), (2, 0.5), (breath2, 0.8), (burst, 1.0), (burst + 0.1, 0.5), (end, 0.9), (s.length, 0)], 36.7, 0.34)
+    s.held(0.8, ask - 0.4, (50, 51), 0.035, STRINGS, ((0, 0), (1, 1)))
+    s.held(breath2 - 0.3, burst - breath2 + 0.3, (38, 45, 50, 51, 56), 0.10, STRINGS, ((0, 0), (1, 1)), 1.0)
+    s.brass(burst, (26, 33, 38, 39), 2.0, 0.8, 0.05)
+    s.brass(slam, (26, 33, 38, 44), 1.8, 1.0, 0.05)
+    s.drum(slam, 1.1, "taiko", 28)
+    s.drum(slam, 0.8, "timpani", 33)
+    return s, dict(music=-22.5, sound=-19.5, place=(1.3, 0.14))
+
+
+def what_they_did(b):
+    s = Scene("what_they_did", b, 2.0, 23)
+    one, twod, beat, every, answer, ask, renn, rennd, up, end = (b[k] for k in ("one", "twod", "pulse", "every", "answer", "ask", "renn", "rennd", "up", "end"))
+    s.bed("wind_soft", [(0, 0), (2, 0.3), (up, 0.3), (up + 4.5, 0.6), (end, 0.5), (s.length, 0)], 0.7, 5, 36, 0.8, 100, 2600)
+    steps(s, "ship", 0.5, 9, 0.68, 0.16)
+    steps(s, "ship", up + 0.4, 7, 0.68, 0.16)
+    # his recording: wind over an open field, on a small speaker
+    s.bed("wind_soft", [(0, 0), (one - 1.6, 0), (one - 0.6, 0.5), (beat - 0.5, 0.5), (beat - 0.1, 0), (s.length, 0)], 0.7, 11, 30, 1.5, 700, 3400, 0.15)
+    s.bed("static", [(0, 0), (one - 1.6, 0.0), (one - 1.5, 0.10), (beat - 0.6, 0.10), (beat - 0.3, 0.5), (beat, 0), (s.length, 0)], 0.5, 0, 11, 1.0, 700, 4200, 0.15)
+    # what the Array sends, and what comes back
+    t, i = beat + 0.76, 0
+    while t < up + 0.5:
+        s.hit(t, "heart", 0.5 if t < ask - 1 else 0.3, 0.1, 0, 0.9, 1.25, 60, 1800)
+        t += every
+    t = answer + 0.3
+    while t < end - 1.0:
+        far = t > up
+        s.hit(t, "heart", 0.9 if not far else 1.1, -0.1, 0, 1.4, 0.55, 24, 500)
+        s.hit(t - 0.1, "tiger_low", 0.10, -0.1, 9.0, 9.6, 0.4, 40, 600, SWELL, 0.1)
+        t += every
+    s.bed("static", [(0, 0), (renn - 0.3, 0), (renn - 0.28, 0.16), (rennd + 0.2, 0.16), (rennd + 0.22, 0), (s.length, 0)], 0.4, 0, 11, 1.0, 500, 4200, 0.2)
+    s.drone([(0, 0), (3, 0.3), (beat, 0.3), (answer, 0.8), (ask, 0.4), (rennd, 0.4), (end - 2, 1.0), (s.length, 0)], 36.7, 0.3)
+    # a good memory, and it is one
+    tune(s, one - 0.4, 1.5, 0.13, PIANO, 0)
+    s.held(one, 6.5, (50, 57, 62, 65), 0.045, STRINGS, ((0, 0), (0.4, 1), (1, 0.4)))
+    s.held(b["two"], twod - b["two"], (46, 53, 58, 62), 0.045, STRINGS, ((0, 0), (0.4, 1), (1, 0)))
+    s.held(answer + 0.2, ask - answer - 1.0, (50, 51, 57, 63), 0.06, STRINGS, ((0, 0), (0.3, 1), (1, 0)), 0.5)
+    s.held(answer + 0.2, 4.0, (74, 75), 0.04, CHOIR, ((0, 0), (0.4, 1), (1, 0)))
+    s.held(renn, rennd - renn + 1.4, (45, 52, 57), 0.05, STRINGS, ((0, 0), (0.6, 1), (1, 0)))
+    tune(s, rennd + 0.6, 1.3, 0.12, CELLO, -12)
+    s.held(up + 1.2, end - up - 1.2, (50, 57, 62, 64, 69), 0.09, STRINGS, ((0, 0), (0.85, 1), (1, 0.4)))
+    s.held(up + 4.6, end - up - 4.8, (69, 70, 76), 0.055, CHOIR, ((0, 0), (0.8, 1), (1, 0)))
+    tune(s, up + 5.0, 1.3, 0.12, PIANO, 12)
+    return s, dict(music=-22.5, sound=-23.0, place=(1.5, 0.16))
+
+
 if __name__ == "__main__":
     args = sys.argv[1:]
     preview = Path(args.pop(args.index("--preview") + 1)) if "--preview" in args else None

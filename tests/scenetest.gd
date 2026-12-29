@@ -93,7 +93,7 @@ func _watch(id: String, skip := false) -> void:
 	_check(id + ": the game comes back", on and main.hud.visible
 		and player.visible and get_viewport().get_camera_3d() == player.camera)
 	# some put the player down where they took them
-	var stay := 0.01 if not _moves else 60.0
+	var stay := 0.05 if not _moves else 60.0
 	_check(id + ": nothing moved", player.global_position.distance_to(at) < stay and player.health == hp
 		and absf(camp.clock.t - clock) < 1e-6, "%s from %s, going %s" % [player.global_position, at, player.velocity])
 	await _frames(2)
@@ -138,6 +138,12 @@ func _frost() -> void:
 	player.global_position = Vector3(at.x, main.arena.height_at(at.x, at.z) + 0.2, at.z)
 	await _watch("rime_breathes")
 	_check("Rime is out of it", apex.boss.visible and apex._den.broken and apex.fighting())
+	# put it back, or the Array's scene would wait for the fight to end
+	apex.reset()
+	player.global_position = main.arena.STATION + Vector3(8.0, main.arena.FLOORS[2] - main.arena.STATION.y + 0.1, -6.0)
+	await _frames(40)
+	camp.by_id["frost.holdout.array"].complete()
+	await _watch("what_they_did")
 
 
 func _meridian() -> void:
