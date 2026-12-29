@@ -125,7 +125,7 @@ func update(delta: float) -> void:
 				var before: float = w.charge
 				w.charge += delta
 				if before < 0.2 and w.charge >= 0.2:
-					Sfx.play_ui(player, "shield_charge", -8.0, 1.6)
+					Sfx.play_ui(player, "repeater_ready", -6.0, 1.15)
 			elif w.get("charging", false):
 				if w.charge >= w.charge_time and w.overheated <= 0.0 and _has_shot(w):
 					_fire(w, true)

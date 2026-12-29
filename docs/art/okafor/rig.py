@@ -13,7 +13,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 OUT = ROOT / "build" / "okafor"
-sys.path.insert(0, str(HERE.parent / "vk9"))
+sys.path.append(str(HERE.parent / "vk9"))    # after this folder: both have an armour.py
 import anatomy as A  # noqa: E402
 from sdf import frame, rot  # noqa: E402
 

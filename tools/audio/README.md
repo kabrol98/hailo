@@ -18,7 +18,8 @@ uv pip install numpy==2.5.5 scipy==1.18.1 soundfile==0.14.0 pyloudnorm==0.2.0 im
 uv pip install --no-deps tinysoundfont==0.3.7 pretty_midi==0.2.11.post0
 python tools/audio/effects.py
 python tools/audio/contact.py
-python tools/audio/thorn.py
+python tools/audio/bosses.py
+python tools/audio/creatures.py
 python tools/audio/ambience.py
 for track in snowfall first_light summit vanguard; do
     python tools/audio/score.py "$track"
@@ -43,17 +44,12 @@ numbers can change file hashes even when the decoded samples are identical.
   Pitch randomness in the existing gameplay calls is preserved in headless
   simulations. Additional cosmetic variation should use a separate sequence.
 
-- `thorn.py` defines vocal resonances and movement contacts per species.
-  Regular Thorn have move, idle, pain, alert and ready cues. Bosses keep
-  their scripted attack calls and add move, idle and pain layers. The
-  Colossus emits a contact signal for each foot. Run the renderer from the
-  root and import the new WAVs before running the tests.
-
-- `uv run --script tools/audio/thorn_foley.py` renders five new action
-  sounds and three shared physical impacts to `assets/audio/thorn/`.
-  The clips are mono. Import them with looping off. Steps come from foot
-  contacts. Crowded waves limit concurrent voices by cue. The scripted
-  telegraphs still use `thorn.py` and the encounter's own audio.
+- `creatures.py` cuts every Thorn's voice, footfall and death from real
+  animals, one per species, and `bosses.py` the bosses'. Nothing that is alive is
+  synthesized: the oscillators these replaced scored as "Boing" and worse with
+  an AudioSet tagger. Score a new cue with one before you keep it. Clips are
+  mono, looping off. Steps come from foot contacts, the Colossus signals
+  each foot, and crowded waves limit concurrent voices by cue.
 
 ## Campaign score
 
@@ -72,57 +68,68 @@ done
 
 ## Campaign voices
 
-The game plays pre-rendered mono Ogg files. It runs offline and needs no model
-or speech service. Each of the 23 synthetic voices has a dry 24 kHz reference
-take in `cast/` and a matching transcript. The references were created with
-Qwen3-TTS VoiceDesign. The three pilots use distinct voices. Keep each pair
-together, even if the game script changes. Godot skips this source directory.
+Every line is acted by `direct.py`: Qwen3-TTS VoiceDesign, run locally, gets a
+description of the person (`PEOPLE`) and a direction for the line (`DIRECTIONS`
+for the cutscenes, `PLACES` for everything else). It renders five takes and keeps
+the one with the right words in the voice closest to that person's first line.
 
-The selected performances live in `cast/dry/`. Run
-`python tools/audio/dialogue.py --remix` to rebuild the in-game mix from them
-without generating new speech. This needs NumPy, SciPy, SoundFile and pyloudnorm.
-The dialogue renderer applies a headset filter to Command and live exchanges,
-a less stable link to pilots and storm warnings, and a wider frequency range
-to personal logs. Consecutive lines by the same speaker in one script array
-share a single opening and closing click. Remix after regrouping lines.
-
-To generate new takes on Apple silicon, download the
-[Qwen3-TTS Base MLX weights](https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-Base-4bit)
-including the speech tokenizer outside the project. Use the Python environment
-above with MLX Audio installed.
+The words are in `scripts/campaign/recordings.gd`, `tutorial.gd`, `hazards.gd`,
+`finale.gd`, `callouts.gd` and `scripts/cutscene/`. A new line needs a direction
+and a take, and audiotest fails until it has one. A changed line is a new line:
+delete the take of the old one.
 
 ```sh
 uv pip install mlx-audio==0.6.12
-python tools/audio/dialogue.py /path/to/Base --missing
+python tools/audio/direct.py /path/to/VoiceDesign /path/to/Base --new
 ```
 
-Cutscene lines (`scripts/cutscene/`) are acted instead: `direct.py` gives
-Qwen3-TTS VoiceDesign a description of each character and a direction for each
-line, renders five takes, and keeps the one with the right words in the most
-consistent voice. Add a line's direction to `DIRECTIONS` when you write it.
-Don't use `--missing` for these: it would clone them without direction. People
-standing next to the player have no headset filter (`BESIDE` in `dialogue.py`).
+`--only OKAFOR` acts one person's lines again and `--takes 8` tries harder. The
+[weights](https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-VoiceDesign-8bit)
+go outside the project; Base is only used to compare voices.
 
-```sh
-python tools/audio/direct.py /path/to/VoiceDesign /path/to/Base --only OKAFOR
-```
-
-`--new` renders only the lines that have no clip yet, and `--takes 8` tries harder.
+The takes live in `cast/dry/`. `python tools/audio/dialogue.py` puts them on the
+air again: a headset for Command and anyone on the radio, a failing link for
+pilots, a wider one for recordings, and nothing for people standing next to the
+player (`BESIDE`). Consecutive lines by one speaker in one array share a single
+opening and closing click, so run it after regrouping lines.
 
 `brood_wakes.py` writes the score and the sound of the Brood Mother's waking to
 the beats of her performance (`docs/art/thorn/README.md`). Everything she and
 the ground do is cut from recordings in `field/`, slowed to her size; nothing is
 synthesized. `field_cuts.py` made those cuts from the files below, all CC0 or public domain.
-`brood_mother.py` cuts her four cues in the fight the same way.
+`bosses.py` cuts her four cues in the fight the same way.
 
 | In `field/` | From |
 |---|---|
 | `tiger_low`, `tiger_roars` | Wikimedia Commons, `439280 schots angry-tiger.wav` (CC0) |
 | `gator_long`, `gator_short`, `gator_deep` | Wikimedia Commons, `Alligatorbellow1.ogg` and `27alligator2bellow.ogg` (public domain) |
+| `bison`, `bison_far`, `elk_*`, `eagle`, `raven`, `fox` | National Park Service, Yellowstone sound library (public domain; they ask for the credit) |
 | `beast` | OpenGameArt, "Big scary troll sounds" by darsycho (CC0) |
 | `thunder` | OpenGameArt, "Rain, long thunder" by wuxiascrub (CC0) |
 | `cave_in`, `quake` | OpenGameArt, "Cave in" by starninjas, "Earthquake and open sesame" by mieki256 (CC0) |
 | `wood_*`, `metal_*`, `bfh1_*` | OpenGameArt, "100 CC0 metal and wood SFX" and "75 CC0 breaking, falling, hit SFX" by rubberduck |
+
+`scenes.py` does the same for every other cutscene, with the instruments and
+helpers in `scene_kit.py`. It reads each scene's beats, which the game prints as
+it plays (`BEATS {...}` after `CUTSCENE <name>` in the log), so a scene that is
+retimed is scored again from its own log:
+
+```sh
+python tools/audio/scenes.py beats.txt after hulk_falls --preview /tmp/scenes
+```
+
+Its recordings, all CC0:
+
+| Sound | From |
+|---|---|
+| gunfire, near and far | OpenGameArt, "Gunshots" by kurt |
+| explosions | OpenGameArt, "Chunky Explosion" by Joth, "Muffled Distant Explosion" by NenadSimic |
+| engines, wind | OpenGameArt, "Rocket engine" by theMinesAreShakin, "Mild wind background noise" by Bashar3A |
+| radio | OpenGameArt, "Radio noise" by Kresiek The Furry |
+| crowd, heartbeat | OpenGameArt, "Crowd shouting" by StarNinjas, "Heartbeat" by bart |
+| glass, timber, fire | OpenGameArt, "Ice shatters" by IgnasD, "Tree creaking" by AntumDeluge, "Fire crackling", "100 CC0 SFX #2" by rubberduck |
+| field, morning | OpenGameArt, "Crickets" by Wolfgang_ |
+| heart monitor | Wikimedia Commons, "Heart Monitor Beep" by samfk360 |
 
 `arsenal.py` makes the guns the same way: the human ones from close recordings of real firearms, their reloads from
 recordings of actions and magazines, the Thorn's from flesh, bone, beasts and fire. It also makes the general explosion. `arsenal_cuts.py` made its cuts.

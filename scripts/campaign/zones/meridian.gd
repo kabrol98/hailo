@@ -1256,7 +1256,7 @@ func sites() -> Array:
 ## the Crater Survey plays.
 func apex() -> Dictionary:
 	return {"id": "spine", "title": "The Spine", "center": SPINE, "radius": APEX_R, "boss": "spine", "yaw": 0.0,
-		"unlock": "grapple", "cores": 12}
+		"unlock": "grapple", "cores": 12, "scenes": {"end": "hulk_falls"}}
 
 
 func outposts() -> Array:

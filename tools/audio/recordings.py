@@ -25,7 +25,8 @@ def unit(x):
 
 @functools.cache
 def field(name):
-    x, rate = sf.read(FIELD / f"{name}.ogg")
+    """One from field/, or with a folder in its name one of the game's own."""
+    x, rate = sf.read(Path("assets/audio") / f"{name}.wav" if "/" in name else FIELD / f"{name}.ogg")
     x = x if x.ndim == 1 else x.mean(1)
     return sig.resample_poly(x, R, rate) if rate != R else x
 

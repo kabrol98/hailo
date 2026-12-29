@@ -231,8 +231,8 @@ func _unlock() -> void:
 		campaign.track(self)   # nothing else on the tracker: this is what's left
 	if campaign != null and not told:
 		campaign.flags["finale_unlocked"] = true
-		_say(["CPT. HALE: Hives are down, the uplinks are ours, and the base held. That's everything.",
-			"CPT. HALE: The heart gate's pylons just lost their shields. Break them, go down the corridor, and end this."])
+		_say(["CPT. HALE: Nests are out, we've got eyes, and the base held. That's everything it had.",
+			"CPT. HALE: The gate's pylons are bare. Break them, get down there, and end this."])
 		campaign.save()
 	changed.emit(self)
 
@@ -259,11 +259,14 @@ func _engage() -> void:
 	set_state("active")
 	stage = "legs"
 	_move_marker(heart)
+	var scene: Node = campaign.play_scene("it_walks", {"boss": boss}) if campaign != null else null
+	if scene != null:
+		await scene.finished
 	boss.engage()
 	_drop_supply(heart + Vector3(0, 0, SUPPLY_D))
 	print("FINALE %s FIGHT STARTS" % id)
 	_banner(str(boss.boss_name), "", 4.0)
-	_say(["DR. OSEI: It grew out of the reactor. It IS the reactor now.", "CPT. HALE: Then take its legs out from under it."])
+	_say(["DR. OSEI: It isn't guarding the heart. It's part of it.", "CPT. HALE: Then take its legs out from under it."])
 
 
 func _on_toppled() -> void:
@@ -286,8 +289,8 @@ func _on_exposed() -> void:
 	_move_marker(at)
 	_build_switch(center)
 	print("FINALE %s: exposed, overload switch" % id)
-	_say(["ENG. VARGA: The overload switch is still live. Hold it and the heart starts to burn.",
-		"ENG. VARGA: It'll take a while, and everything in here will come for you."])
+	_say(["ENG. VARGA: My switch is at its foot, and it is still live. Hold it, and the heart starts to burn.",
+		"ENG. VARGA: It will take a while. And everything in here will come for you."])
 	changed.emit(self)
 
 
@@ -296,7 +299,7 @@ func _physics_process(delta: float) -> void:
 		_switch_hold = 0.0
 		return
 	var near := flat_dist(player.global_position) < 3.0
-	if hold_interact(delta, near, SWITCH_HOLD, "HOLD E / X · Overload the heart: %d waves, no way out" % wave_count):
+	if hold_interact(delta, near, SWITCH_HOLD, "HOLD E / X · Put the keys in the heart"):
 		start_holdout()
 
 
@@ -305,6 +308,9 @@ func start_holdout() -> void:
 	if stage != "overload":
 		return
 	stage = "holdout"
+	var scene: Node = campaign.play_scene("the_choice", {"boss": boss}) if campaign != null else null
+	if scene != null:
+		await scene.finished
 	var h := HoldoutScript.new()
 	h.waves = campaign.waves if campaign != null else null
 	h.player = player
@@ -536,10 +542,22 @@ func _on_complete(loading: bool) -> void:
 	print("FINALE %s COMPLETE: the Hulk has fallen" % id)
 	if campaign != null:
 		campaign.pay(0, 10, "The Colossus down")
-		_banner("THE HEART IS DARK", "", 5.0)
 		campaign.transmission.clear()
-		_say(["CPT. HALE: ...It's over. Every Thorn on the planet just went quiet.", "COMMAND: Verdant Hold, this is Command. Come home."])
+		if campaign.will_play("after"):
+			# once it has burned
+			get_tree().create_timer(5.0, false).timeout.connect(_after)
+			return
+		_banner("THE HEART IS DARK", "", 5.0)
+		_say(["CPT. HALE: It's over. They've stopped. All of them, everywhere.", "OKAFOR: Come on, then. Let's go home."])
 		if campaign.main.autotest:
 			campaign.finish()   # now: the run ends on zone_done, before the delay
 		else:
 			campaign.transmission.drained.connect(campaign.finish, CONNECT_ONE_SHOT)
+
+
+## The last cutscene, then the ending.
+func _after() -> void:
+	var scene: Node = campaign.play_scene("after")
+	if scene != null:
+		await scene.finished
+	campaign.finish()

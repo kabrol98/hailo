@@ -205,6 +205,7 @@ func setup() -> void:
 	if loaded:
 		_load(d)
 	if not zones_reached.has(zone):
+		_opening = true
 		zones_reached.append(zone)
 	for k in Progression.START_UNLOCKS:
 		unlocks[k] = maxi(int(unlocks.get(k, 0)), 1)
@@ -347,7 +348,7 @@ func _build_outposts() -> void:
 	if arena.has_method("outposts"):
 		for spec in arena.outposts():
 			outposts.append({"id": spec.id, "name": spec.name, "at": _ground(spec.at), "captured": true, "from": "",
-				"pad": bool(spec.get("pad", false)), "said": spec.get("said", spec.name)})
+				"pad": bool(spec.get("pad", false))})
 	for o in objectives:
 		if not o.outpost.is_empty():
 			outposts.append({"id": o.id, "name": o.outpost.name, "at": _ground(o.outpost.at), "captured": false, "from": o.id,
@@ -565,6 +566,8 @@ func _on_objective_completed(o: Node) -> void:
 		tracked = null
 		_auto_track()
 	save()
+	if AFTER.has(o.id):
+		_play_when_quiet(AFTER[o.id])
 
 
 ## Revealed, unfinished objectives, nearest first.
@@ -645,7 +648,7 @@ var cutscene: Node
 ## Returns it (await its `finished`), or null when it doesn't play: bot runs,
 ## tests, or already seen.
 func play_scene(id: String, props := {}) -> Node:
-	if flags.has("scene_" + id) or main.state != "playing" or not CutsceneScript.allowed(main):
+	if not will_play(id):
 		return null
 	flags["scene_" + id] = true
 	cutscene = load("res://scripts/cutscene/%s.gd" % id).new()
@@ -653,6 +656,38 @@ func play_scene(id: String, props := {}) -> Node:
 		cutscene.set(k, props[k])
 	cutscene.play(self)
 	return cutscene
+
+
+## Whether play_scene(id) would play it now.
+func will_play(id: String) -> bool:
+	return not flags.has("scene_" + id) and main.state == "playing" and CutsceneScript.allowed(main)
+
+
+## How each zone begins, the first time the campaign gets there.
+const OPENINGS := {"jungle": "kestrel_falls", "desert": "shot_down", "frost": "whiteout", "meridian": "last_flights", "hulk": "against_orders"}
+## And what follows an objective, once the shooting and the radio stop.
+const AFTER := {"desert.intel.wreck": "other_voice", "frost.holdout.array": "what_they_did"}
+var _opening := false
+
+
+func _play_when_quiet(id: String) -> void:
+	var calm := 0.0
+	while calm < 3.0:
+		await get_tree().create_timer(0.5, false).timeout
+		if flags.has("scene_" + id) or not CutsceneScript.allowed(main):
+			return
+		var pp := player.global_position
+		var fought := get_tree().get_nodes_in_group("enemy").any(func(e): return e.alive and (not e.aware or e.awareness == "combat") and e.global_position.distance_to(pp) < 45.0)
+		var busy: bool = fought or not transmission.lines.is_empty() or not player.is_alive() or cutscene != null and is_instance_valid(cutscene)
+		calm = 0.0 if busy else calm + 0.5
+	play_scene(id)
+
+
+func play_opening() -> void:
+	if _opening:
+		_opening = false
+		if OPENINGS.has(zone):
+			play_scene(OPENINGS[zone])
 
 
 func play_intel(site: Node) -> void:

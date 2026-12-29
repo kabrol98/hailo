@@ -1,13 +1,13 @@
 extends Node
-## Cutscenes (scripts/cutscene/): the Brood Mother's waking, played through and
-## skipped, from where the game starts it.
-##   tools/test.sh --only='^scenetest-jungle$'
+## Cutscenes (scripts/cutscene/), each from where the game starts it: a zone's
+## opening, its boss's, and on the Hulk the last three.
+##   tools/test.sh --only='^scenetest'
 ## Checks: each plays when it should and once only; the world, her and the clock
 ## stand still meanwhile; the game gets back its camera, HUD, player, light,
 ## crate and boss; holding interact skips.
 ##
 ## To see them: SCENE_SHOTS=<dir> saves a still a second (needs --embedded, as
-## in tools/shots.sh).
+## in tools/shots.sh). SCENE_ONLY=<name> plays that one alone and stops.
 
 const Cutscene = preload("res://scripts/cutscene/scene.gd")
 
@@ -54,6 +54,8 @@ func _watch(id: String, skip := false) -> void:
 	if not _playing():
 		return
 	var scene: Node = camp.cutscene
+	print("SCENE AT %d %.2f" % [Engine.get_process_frames(), scene.t])   # where to cut a film of it
+	_moves = "lands" in scene and scene.lands != Vector3.INF or id == "brood_wakes"
 	_check(id + ": the world waits", get_tree().paused and not main.hud.visible and not player.visible
 		and get_viewport().get_camera_3d() == scene.cam)
 	var lines: Array = scene.LINES
@@ -67,7 +69,7 @@ func _watch(id: String, skip := false) -> void:
 	var length: float = scene.length
 	var seen := 0.0
 	var every := float(OS.get_environment("SCENE_EVERY")) if OS.get_environment("SCENE_EVERY") != "" else 1.0
-	var next := 0.5
+	var next := maxf(0.5, float(OS.get_environment("SCENE_FROM")))   # stills from there on
 	var spoken := {}
 	if skip:
 		Input.action_press("interact")
@@ -88,14 +90,19 @@ func _watch(id: String, skip := false) -> void:
 	else:
 		_check(id + ": plays to its end", seen > length - 0.3, "%.1f of %.1f s" % [seen, length])
 		_check(id + ": every line is heard", spoken.size() == lines.size(), str(spoken.size()))
-	_check(id + ": the game comes back", main.state == "playing" and not get_tree().paused and main.hud.visible
+	var on: bool = main.state == "ending" if id == "after" and only == "" else main.state == "playing" and not get_tree().paused
+	_check(id + ": the game comes back", on and main.hud.visible
 		and player.visible and get_viewport().get_camera_3d() == player.camera)
-	# the waking puts the player down where it threw them
-	var stay := 30.0 if id == "brood_wakes" else 0.01
+	# some put the player down where they took them
+	var stay := 0.05 if not _moves else 60.0
 	_check(id + ": nothing moved", player.global_position.distance_to(at) < stay and player.health == hp
-		and absf(camp.clock.t - clock) < 1e-6)
+		and absf(camp.clock.t - clock) < 1e-6, "%s from %s, going %s" % [player.global_position, at, player.velocity])
 	await _frames(2)
 	_check(id + ": the stage is struck", main.world.get_node_or_null("Stage") == null and main.get_node_or_null("Cutscene") == null)
+
+
+var _moves := false
+var only := OS.get_environment("SCENE_ONLY")
 
 
 ## Her charge at the crate goes past it, not through it.
@@ -114,6 +121,79 @@ func _steers_round(boss: Node3D) -> void:
 	boss.global_transform = was
 
 
+## The first time in a zone, and only then.
+func _opening() -> void:
+	var id: String = camp.OPENINGS[main.Zones.current]
+	await _watch(id)
+	camp.play_opening()
+	_check("the opening plays once", not _playing())
+	camp.flags.erase("scene_" + id)
+	camp.play_scene(id)
+	await _watch(id, true)
+
+
+func _desert() -> void:
+	var wreck: Node = camp.by_id["desert.intel.wreck"]
+	player.global_position = wreck.center + Vector3(0, 0.3, 0)
+	await _frames(40)
+	_check("nobody has heard of the Spire", not camp.by_id["desert.apex.spire"].revealed)
+	camp.play_intel(wreck)
+	wreck.complete()
+	await _frames(30)
+	_check("Hale waits for the recording to end", not _playing() and not camp.transmission.lines.is_empty())
+	camp.transmission.clear()
+	await _watch("other_voice")
+	var apex: Node = camp.by_id["desert.apex.spire"]
+	_check("then the Spire is on the map", apex.revealed)
+	var at: Vector3 = apex.center + Vector3(9.0, 0, 21.0)
+	player.global_position = Vector3(at.x, main.arena.height_at(at.x, at.z) + 0.2, at.z)
+	await _frames(40)
+	apex.complete()
+	await _watch("sky_opens")
+
+
+func _frost() -> void:
+	var apex: Node = camp.by_id["frost.apex.rime"]
+	_check("Rime is under its hill", not apex.boss.visible and not apex._den.broken)
+	var at: Vector3 = apex.center + Vector3(-15.0, 0, -15.0)
+	player.global_position = Vector3(at.x, main.arena.height_at(at.x, at.z) + 0.2, at.z)
+	await _watch("rime_breathes")
+	_check("Rime is out of it", apex.boss.visible and apex._den.broken and apex.fighting())
+	# put it back, or the Array's scene would wait for the fight to end
+	apex.reset()
+	player.global_position = main.arena.STATION + Vector3(8.0, main.arena.FLOORS[2] - main.arena.STATION.y + 0.1, -6.0)
+	await _frames(40)
+	camp.by_id["frost.holdout.array"].complete()
+	await _frames(30)
+	camp.transmission.clear()   # Command has something to say first
+	await _watch("what_they_did")
+
+
+func _meridian() -> void:
+	var apex: Node = camp.by_id["meridian.apex.spine"]
+	player.global_position = apex.center + Vector3(0, 1.0, 30)
+	apex.complete()
+	await _watch("hulk_falls")
+
+
+## The Hulk's last three, from the finale's own steps.
+func _hulk() -> void:
+	var fin: Node = camp.by_id["hulk.apex.colossus"]
+	player.global_position = Vector3(fin.heart.x, main.arena.height_at(fin.heart.x, fin.heart.z + 44.0) + 0.2, fin.heart.z + 44.0)
+	await _frames(40)   # on its feet
+	fin.stage = "approach"
+	await _watch("it_walks")
+	_check("then it fights", fin.boss.fighting and fin.fighting())
+	fin.stage = "overload"
+	fin.start_holdout()
+	_check("the last stand waits for the keys", fin.holdout == null)
+	await _watch("the_choice")
+	_check("then it starts", fin.holdout != null and fin.holdout.state == "active" and fin.boss.visible)
+	fin._on_holdout_done(fin.holdout)
+	await _watch("after")
+	_check("then the campaign is over", main.state == "ending" and camp.flags.has("finished"))
+
+
 func _run() -> void:
 	camp = main.campaign
 	player = main.player
@@ -126,12 +206,48 @@ func _run() -> void:
 	player.godmode = true
 	var energy: float = main.atmosphere.sun.light_energy
 	main.start_game()
+	if only != "" and not only in ["brood_wakes", "what_she_guarded", "rime_breathes"]:
+		if _playing() and not camp.cutscene.get_script().resource_path.ends_with(only + ".gd"):
+			camp.cutscene.end()   # the zone's own opening
+			await _frames(60)   # on their feet
+			camp.transmission.clear()
+		if not _playing():
+			camp.play_scene(only)
+		await _watch(only)
+		_done()
+		return
+	if only == "":
+		await _opening()
+		match main.Zones.current:
+			"meridian": await _meridian()
+			"desert": await _desert()
+			"frost": await _frost()
+			"hulk": await _hulk()
+		if main.Zones.current != "jungle":
+			_done()
+			return
+	elif _playing():   # the opening, not the one asked for
+		camp.cutscene.end()
+		await _frames(3)
+	if only == "rime_breathes":
+		await _frost()
+		_done()
+		return
 	var apex: Node = camp.by_id["jungle.apex.brood"]
 	var boss: Node3D = apex.boss
 	var c: Vector3 = apex.center
 	player.global_position = Vector3(c.x + 22.7, c.y + 0.5, c.z - 7.8)
 	player.look_at(Vector3(c.x, player.global_position.y, c.z))
+	if only == "what_she_guarded":
+		boss.process_mode = Node.PROCESS_MODE_DISABLED
+		camp.play_scene(only, {"boss": boss}.merged(apex._spec.scene_props))
+		await _watch(only)
+		_done()
+		return
 	await _watch("brood_wakes")
+	if only != "":
+		_done()
+		return
 	_check("it leaves the light as it was", absf(main.atmosphere.sun.light_energy - energy) < 0.02)
 	_check("it plays once", camp.play_scene("brood_wakes") == null)
 	await _frames(30)
@@ -152,4 +268,5 @@ func _run() -> void:
 		await get_tree().physics_frame
 		boss.take_damage(1e7, "explosive", boss.global_position)
 	_check("she is dead", not boss.alive and apex.is_complete())
+	await _watch("what_she_guarded")
 	_done()

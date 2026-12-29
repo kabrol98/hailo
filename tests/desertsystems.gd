@@ -295,10 +295,14 @@ func _reveal() -> void:
 	_check("the Spire starts hidden", not apex.revealed and apex.state == "dormant")
 	var sab: Node = camp.by_id.get("desert.sabotage.roots")
 	_check("the root-conduit sabotage starts hidden", sab != null and not sab.revealed)
+	var heron: Node = camp.by_id["desert.intel.wreck"]
+	await _teleport(heron.center + Vector3(0, 0, 1.5))
+	await _hold_interact(1.3)
+	_check("the Heron's recorder reveals the Spire, not its roots", heron.is_complete() and apex.revealed and not sab.revealed)
 	var rec: Node = camp.by_id["desert.intel.ruins"]
 	await _teleport(rec.center + Vector3(0, 0, 1.5))
 	await _hold_interact(1.3)
-	_check("the Ruins log reveals both", rec.is_complete() and apex.revealed and sab.revealed)
+	_check("the Ruins log reveals the roots", rec.is_complete() and sab.revealed)
 	var b := _boss()
 	_check("three pylons, full health, shielded", b.pylons_left() == 3 and b.health == b.max_health and b.armoured())
 	_check("each pylon has a guard squad", apex.squads.size() == 3)

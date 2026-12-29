@@ -751,7 +751,7 @@ func _animate(delta: float) -> void:
 	_body.rotation.z = lerpf(_body.rotation.z, roll, minf(2.0 * delta, 1.0))
 	_body.rotation.x = lerpf(_body.rotation.x, pitch, minf(2.0 * delta, 1.0))
 	_cs.position.y = _body.position.y + 0.6
-	var down := _body.position.y < 6.0
+	var high := lerpf(1.2, 4.5, smoothstep(4.6, 7.4, _body.position.y))
 	for i in 4:
 		var hip: Vector3 = _body.global_transform * ((HIPS[i] as Vector3) + Vector3(0, -0.6, 0))
 		var foot: Vector3 = _feet[i]
@@ -759,7 +759,7 @@ func _animate(delta: float) -> void:
 		out.y = 0.0
 		out = out.normalized() if out.length_squared() > 0.01 else global_transform.basis.x
 		# spider knees ride high over the hip; lying down they fold low
-		var knee := hip.lerp(foot, 0.38) + out * 1.2 + Vector3.UP * (1.2 if down else 4.5)
+		var knee := hip.lerp(foot, 0.38) + out * 1.2 + Vector3.UP * high
 		if _broken[i]:
 			knee += Vector3.DOWN * 2.0
 		if _art:

@@ -84,9 +84,9 @@ func _cloud(p: CPUParticles3D, size: float, tint: Color) -> void:
 	p.gravity = Vector3(0, 0.12, 0)
 
 
-func puff(at: Vector3, size: float, count: int) -> void:
+func puff(at: Vector3, size: float, count: int, tint := Color(0.55, 0.46, 0.34)) -> void:
 	var p := _emit(at, count, LIFE)
-	_cloud(p, size, Color(0.55, 0.46, 0.34))
+	_cloud(p, size, tint)
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	p.emission_sphere_radius = size * 0.28
 	p.direction = Vector3.UP
@@ -96,9 +96,9 @@ func puff(at: Vector3, size: float, count: int) -> void:
 
 
 ## A ring of dust driven outward along the ground.
-func wave(at: Vector3, speed: float, count: int) -> void:
+func wave(at: Vector3, speed: float, count: int, tint := Color(0.58, 0.5, 0.38, 0.75)) -> void:
 	var p := _emit(at, count, LIFE * 0.8)
-	_cloud(p, 1.9, Color(0.58, 0.5, 0.38, 0.75))
+	_cloud(p, 1.9, tint)
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
 	p.emission_ring_axis = Vector3.UP
 	p.emission_ring_radius = 1.6
@@ -109,6 +109,23 @@ func wave(at: Vector3, speed: float, count: int) -> void:
 	p.flatness = 0.96
 	p.initial_velocity_min = speed * 0.55
 	p.initial_velocity_max = speed
+
+
+## Breath out in the cold: a jet along `way` for `secs`, slowing into a cloud.
+func breath(at: Vector3, way: Vector3, size: float, count: int, secs: float, speed: float, tint := Color(0.42, 0.5, 0.6, 0.55)) -> void:
+	var p := _emit(at, count, secs + 2.6)
+	_cloud(p, size, tint)
+	(p.material_override as StandardMaterial3D).shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	p.explosiveness = 1.0 - secs / (secs + 2.6)
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = size * 0.15
+	p.direction = way.normalized()
+	p.spread = 13.0
+	p.initial_velocity_min = speed * 0.6
+	p.initial_velocity_max = speed
+	p.damping_min = speed * 0.34
+	p.damping_max = speed * 0.5
+	p.gravity = Vector3(0, 0.35, 0)
 
 
 func clods(at: Vector3, count: int) -> void:
@@ -148,3 +165,48 @@ func mist(at: Vector3, reach: float, count: int) -> void:
 	p.damping_min = 0.0
 	p.damping_max = 0.0
 	p.gravity = Vector3.ZERO
+
+
+## A column of smoke that keeps rising, lit from below if `hot`.
+func smoke(at: Vector3, size: float, count: int, tint := Color(0.09, 0.08, 0.08, 0.8), rise := 7.0) -> CPUParticles3D:
+	var p := _emit(at, count, 7.0)
+	_cloud(p, size, tint)
+	p.one_shot = false
+	p.explosiveness = 0.0
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = size * 0.35
+	p.direction = Vector3(0.25, 1, 0)
+	p.spread = 14.0
+	p.initial_velocity_min = rise * 0.7
+	p.initial_velocity_max = rise
+	p.damping_min = 0.3
+	p.damping_max = 0.6
+	p.gravity = Vector3(0.6, 0.5, 0)
+	return p
+
+
+## Flames: hot at the foot, going out as they rise. One go, or burning on.
+func fire(at: Vector3, size: float, count: int, life: float, speed: float, on := false) -> CPUParticles3D:
+	var p := _emit(at, count, life)
+	_cloud(p, size, Color(1, 1, 1, 1))
+	var m: StandardMaterial3D = p.material_override
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.albedo_color = Color(1, 1, 1, 1)
+	m.disable_fog = true
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.1, 0.3, 0.6, 1.0])
+	g.colors = PackedColorArray([Color(5.0, 3.4, 1.7, 0.0), Color(5.0, 2.7, 0.9, 1.0), Color(2.6, 0.9, 0.18, 0.9), Color(0.7, 0.13, 0.02, 0.6), Color(0.05, 0.01, 0.0, 0.0)])
+	p.color_ramp = g
+	p.one_shot = not on
+	p.explosiveness = 0.0 if on else 0.94
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = size * 0.4
+	p.direction = Vector3.UP
+	p.spread = 24.0 if on else 80.0
+	p.initial_velocity_min = speed * 0.35
+	p.initial_velocity_max = speed
+	p.damping_min = speed * 0.3
+	p.damping_max = speed * 0.6
+	p.gravity = Vector3(0, 2.5, 0)
+	return p

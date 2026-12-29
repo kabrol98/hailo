@@ -1,15 +1,16 @@
 extends Node
 ## Sergeant Okafor, the cutscenes' marine (docs/art/okafor): his bones, his clips
 ## and their lengths, what he costs to draw, that a planted foot stays where it is
-## and that a hand on the gun stays on it. Nothing in the game loads him yet.
+## and that a hand on the gun stays on it.
 const SCENE := "res://assets/characters/okafor.scn"
 const LENGTHS := {
 	"Idle": 4.0, "Creep": 0.96, "Hold": 3.0, "Look": 3.0, "Fire": 1.14, "Backpedal": 0.76,
 	"Thrown": 2.2, "Hurt": 3.6, "Help": 2.4,
+	"Walk": 1.06, "Run": 0.68, "Examine": 9.0, "Radio": 4.0, "Wave": 1.5, "Sit": 6.0, "Reach": 3.2,
 }
-const LOOPS := ["Idle", "Creep", "Fire", "Backpedal", "Hurt"]
+const LOOPS := ["Idle", "Creep", "Fire", "Backpedal", "Hurt", "Walk", "Run", "Radio", "Wave", "Sit"]
 ## Metres a second along his -Z. The floor has to pass under him at exactly this.
-const SPEEDS := {"Creep": 1.4, "Backpedal": -1.8}
+const SPEEDS := {"Creep": 1.4, "Backpedal": -1.8, "Walk": 1.35, "Run": 4.2}
 const STEP := 1.0 / 60.0
 
 var main: Node
@@ -91,7 +92,7 @@ func _clips() -> void:
 	names.sort()
 	var want := LENGTHS.keys()
 	want.sort()
-	_check("the nine clips", names == want)
+	_check("the sixteen clips", names == want)
 	for clip: String in LENGTHS:
 		var a := player.get_animation(clip)
 		_check("%s lasts %.2f s and %s" % [clip, LENGTHS[clip], "loops" if clip in LOOPS else "ends"],
@@ -153,7 +154,7 @@ func _hands(clip: String) -> void:
 		_check("%s: the hands stay on the gun (%.1f mm over %d hand frames)" % [clip, worst * 1000.0, frames], worst < 0.004)
 	elif clip != "Hurt":
 		_check("%s has a hand on the gun" % clip, false)
-	if clip in ["Idle", "Creep", "Fire", "Backpedal"]:
+	if clip in ["Idle", "Creep", "Fire", "Backpedal", "Walk", "Run", "Sit"]:
 		_check("%s: both hands, all the time" % clip, frames >= int(2 * float(LENGTHS[clip]) / STEP))
 
 
@@ -161,6 +162,7 @@ func _hands(clip: String) -> void:
 func _joins() -> void:
 	for clip: String in LOOPS:
 		_check("%s closes" % clip, _apart(clip, 0.0, clip, LENGTHS[clip]) < 0.002)
+	_check("Reach starts and ends as Sit does", _apart("Sit", 0.0, "Reach", 0.0) < 0.002 and _apart("Sit", 0.0, "Reach", LENGTHS["Reach"]) < 0.03)
 	_check("Look carries on from Hold", _apart("Hold", LENGTHS["Hold"], "Look", 0.0) < 0.002)
 	_pose("Thrown", LENGTHS["Thrown"])
 	var rest := _at("Root").origin

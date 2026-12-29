@@ -44,18 +44,6 @@ def sound(key):
             x += tone(f, d, 4, dt) + 0.24 * tone(f * 2.01, d * 0.7, 0, dt)
         if key == "kill":
             x += air(500, 3100, 0.021)
-    elif key in ("roar", "enemy_die", "screech"):
-        f = (
-            dict(roar=72, enemy_die=131, screech=267)[key]
-            * r
-            / 146
-            * (1 + 0.34 * np.sin(5 * t) + 0.09 * np.sin(91 * t))
-        )
-        ph = 2 * pi * np.cumsum(f) / R
-        y = np.tanh(4 * np.sin(ph) + 2 * np.sin(2.03 * ph) + noise(t, 70, 800) * 0.63)
-        x = (
-            filt(y, [260, 1200], "bandpass") + y * 0.32 + noise(t, 900, 3200) * 0.12
-        ) * np.exp(-(((t - 0.13) / (0.4 if key == "roar" else 0.14)) ** 2))
     elif key == "rifle":
         x = (
             tone(0.52 * r, 0.069, 185, grit=2)
@@ -118,8 +106,6 @@ def sound(key):
 
 
 def save(n, x, g):
-    if n == "brood_mother":
-        return  # recorded: brood_mother.py
     if n.startswith("rifle") or n in ("explosion", "mortar", "enemy_bolt", "lancer_fire", "lancer_charge", "reload", "switch", "empty", "overheat"):
         return  # recorded: arsenal.py
     x = norm(filt(x, 35, "highpass")) * g
@@ -140,9 +126,6 @@ for n, g in dict(
     explosion=0.64,
     wave=0.24,
     pickup=0.32,
-    roar=0.32,
-    enemy_die=0.31,
-    screech=0.25,
     reload=0.62,
 ).items():
     for i in range(4 if n == "rifle" else 1):
@@ -217,46 +200,6 @@ def extra(n, d, g):
             x += hit(136 if i == 3 else 210, 0.074, 66, 0.016) + 0.3 * hit(
                 612, 0.13, 0, 0.01
             )
-    if n.startswith("voice"):
-        i = int(n[5:])
-        n = [
-            "howl",
-            "brood_mother",
-            "lancer_spire",
-            "rime",
-            "spine",
-            "colossus",
-            "die_stalker",
-            "die_bulwark",
-            "die_lancer",
-            "die_sentry",
-            "die_howler",
-        ][i]
-        u = t / d
-        f = [162, 119, 312, 245, 146, 108, 241, 79, 197, 345, 180][i]
-        pitch = (
-            f
-            * (1 + 0.43 * np.sin(u * pi * 1.38) + 0.072 * np.sin((47 + i * 4) * t))
-            * (1 - 0.68 * u if i >= 6 else 1)
-        )
-        ph = np.cumsum(pitch) * 2 * pi / R
-        x = np.tanh(
-            2 * np.sin(ph)
-            + np.sin(
-                [1.5, 2.02, 1.41, 1.51, 2.7, 1.06, 1.33, 2.1, 1.41, 3.12, 1.5][i] * ph
-            )
-            + 0.39 * noise(t, 120, 940)
-        )
-        x = (
-            (x + 0.65 * filt(x, [550, 2200], "bandpass"))
-            * (0.66 + 0.34 * np.cos((9 + i * 4) * t))
-            * np.minimum(t * 45, 1)
-            * (1 - u) ** 0.8
-        )
-        if i in (2, 3, 8, 9):
-            x += 0.37 * hit(f * 3, 0.29, f * 2)
-        if i in (1, 4, 5, 7):
-            x += 0.62 * air(70, 330, 0.41)
     save(n, x, g)
 
 
@@ -274,8 +217,6 @@ for n, d, g in [
     ("overheat", 0.83, 0.53),
 ]:
     extra(n, d, g)
-for i in range(11):
-    extra("voice" + str(i), 1.28 if i < 6 else 0.54, 0.28 if i < 6 else 0.34)
 for n in ["jungle", "desert", "arctic", "city", "ship"]:
     for j in range(2):
         extra("step_" + n + "_" + str(j), 0.36, 0.44)
