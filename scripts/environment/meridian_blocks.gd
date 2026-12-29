@@ -288,6 +288,13 @@ func garage(c: Vector3, half: Vector2) -> void:
 	_plant(b, Vector3(12.5, r, 16.5), Vector3(4.4, 1.7, 2.8))
 	b.m.box("concrete", Vector3(16.0, r + 1.7, -14.5), Vector3(5.0, 3.4, 4.6), Basis.IDENTITY, true, 0.06)
 	b.m.box("metal_dark", Vector3(13.45, r + 1.15, -14.5), Vector3(0.08, 2.3, 1.4), Basis.IDENTITY, false, 0.02)
+	# the roof under the bridge, where you land if you slide off it: ducts to
+	# climb back over the fourth deck's parapet from (1.7 m is too high to jump)
+	b.m.part(&"stone")
+	for z: float in [14.2, 18.8]:
+		b.m.box("metal", Vector3(-half.x - 1.1, 21.73, z), Vector3(1.7, 0.95, 4.4), Basis.IDENTITY, true, 0.07)
+		for i in 3:
+			b.m.box("metal_dark", Vector3(-half.x - 1.1, 21.73, z - 1.5 + i * 1.5), Vector3(1.76, 1.0, 0.09), Basis.IDENTITY, false, 0.02)
 	b.finish()
 	_sign(c + Vector3(0, 4.5, -half.y - 0.27), PI, "PARKING", 0.62)
 

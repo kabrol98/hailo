@@ -126,6 +126,7 @@ func _run() -> void:
 	await _fire()
 	_arcade()
 	await _recorder()
+	await _under_the_bridge()
 	print("MERIDIANTEST DONE: %d failure(s)" % fails)
 	main.test_finished(fails)
 
@@ -275,3 +276,17 @@ func _recorder() -> void:
 	var elapsed := await _until(recorder.is_complete, 15.0)
 	player.autobot = false
 	_check("the bot reaches the Square Recorder from the metro", elapsed >= 0.0, "at %s" % player.global_position)
+
+
+## Off the side of the garage's bridge you land on a roof beside its fourth
+## deck, 1.7 m under the parapet: the bot stood there for the rest of a run.
+func _under_the_bridge() -> void:
+	var cache: Node = camp.by_id["meridian.cache.garage"]
+	cache.reveal()
+	camp.track(cache)
+	player.global_position = Vector3(36.0, 21.6, 155.5)
+	player.velocity = Vector3.ZERO
+	player.autobot = true
+	var elapsed := await _until(func() -> bool: return player.global_position.x > 41.0 and player.is_on_floor(), 25.0)
+	player.autobot = false
+	_check("the roof under the garage's bridge has a way back up", elapsed >= 0.0, "at %s" % player.global_position)
