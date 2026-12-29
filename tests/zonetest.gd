@@ -11,7 +11,7 @@ const EnemyScript = preload("res://scripts/enemy.gd")
 ## A post can snap inside a new heart on the sidewalk, to a roof above
 ## solid cover in the desert, or to a disconnected ridge in Frost.
 const SEED_SITES := {
-	"meridian": Vector3(45.6, 0, 59.25),
+	"meridian": Vector3(-90, 0, 41),
 	"desert": Vector3(10.59966, 0, 96.2113),
 	"frost": Vector3(20, 0, -122),
 }

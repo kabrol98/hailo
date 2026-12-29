@@ -68,7 +68,7 @@ func tick(dt: float) -> void:
 	if state == "complete" or player == null or not is_instance_valid(player):
 		return
 	enemies = enemies.filter(func(e): return is_instance_valid(e) and e.alive)
-	var inside: bool = player.is_alive() and flat_dist(player.global_position) <= RADIUS
+	var inside: bool = player.is_alive() and flat_dist(player.global_position) <= RADIUS and _level(player.global_position)
 	if inside:
 		if state == "dormant":
 			set_state("active")
@@ -89,8 +89,13 @@ func tick(dt: float) -> void:
 
 func _process(_delta: float) -> void:
 	if state == "active" and campaign != null and player != null and is_instance_valid(player) \
-			and flat_dist(player.global_position) <= RADIUS + 4.0:
+			and flat_dist(player.global_position) <= RADIUS + 4.0 and _level(player.global_position):
 		campaign.set_prompt("UPLINKING  %d%%  ·  stay inside the ring" % int(progress * 100.0), progress)
+
+
+## On the ring's floor, not a storey under or over it.
+func _level(p: Vector3) -> bool:
+	return absf(p.y - center.y) < 4.0
 
 
 func _send_wave(i: int) -> void:

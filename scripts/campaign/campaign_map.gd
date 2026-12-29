@@ -67,6 +67,9 @@ static func _xz(p: Vector3) -> Vector2:
 
 func _footprints(arena: Node, city: bool) -> void:
 	structures.clear()
+	if city and arena.get("footprints") != null:   # blocks that aren't squared to the map
+		structures.assign(arena.footprints)
+		return
 	if city:
 		for r: Rect2 in arena.solid_rects:
 			structures.append(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]))

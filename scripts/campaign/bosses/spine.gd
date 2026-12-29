@@ -142,7 +142,7 @@ func _ready() -> void:
 
 ## The tower's base under its centre.
 func base() -> Vector3:
-	return Vector3(home.x, 0.0, home.z)
+	return home
 
 
 func is_alive() -> bool:

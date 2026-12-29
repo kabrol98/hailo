@@ -16,6 +16,7 @@ const BLUE := Color(0.42, 0.55, 0.85)
 const HOVER := 1.05
 
 var roof: Node3D
+var real: Node3D
 var ship: Node3D
 var fight: Node3D
 var _up := 0.0
@@ -28,7 +29,10 @@ func _stage() -> void:
 	grade(env, "ambient_light_energy", env.ambient_light_energy * 0.9)
 	grade(main.atmosphere.sun, "light_energy", main.atmosphere.sun.light_energy * 0.6)
 	mood([[0.0, 1.0]])
-	roof = Roof.build(stage, AT)
+	real = main.arena.get("evac_roof")   # the zone's own roof stands aside for the stage's
+	if real != null:
+		real.visible = false
+	roof = Roof.build(stage, AT, main.arena.ROOF_GAPS if real != null else [])
 	ship = Dropship.build(stage, false, true)
 	ship.ramp(HOVER)
 	ship.position = AT + Vector3(8.0, HOVER, 0)
@@ -159,5 +163,7 @@ func _step(dt: float) -> void:
 
 func _restore() -> void:
 	super()
+	if is_instance_valid(real):
+		real.visible = true
 	main.atmosphere._clock_key = ""
 	main.atmosphere.apply_clock(campaign.clock.t)

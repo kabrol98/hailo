@@ -1,130 +1,208 @@
 extends "res://scripts/levels/city.gd"
-## Campaign zone: Meridian, 400 m of city, built from Meridian Block's own
-## pieces. The street grid repeats the wave map's (centre lines every 44 m,
-## 10 m roads, 3 m sidewalks), out to the streets at +-154 m; past them a ring
-## of tall blocks is the zone's edge.
+## Campaign zone: Meridian, the last evening of a city, stacked on itself. You
+## land on the roof the last flights leave from and work your way down and in:
 ##
-## Pockets. Rows of blocks with their cross streets built over split the city
-## into five pockets: the centre (Precinct 14, the capstone holdout, in the
-## middle block), north (Meridian Square), south (the landing zone, Mercer
-## Park, a parking garage), west (the construction site, a rubble hill, the
-## tram depot) and east (the pod's crater, the Halvorsen tower where the Spine
-## grows, a raised terrace). The centre opens to each outer pocket through two
-## streets (GATES), the north one also through a burning arcade, and each outer
-## pocket to its neighbours through one more at the corners.
+##   +36  the evacuation roof (AT), a bridge off either side of it
+##   +27  Mercer Park, a garden on a roof; the Galleria's roof; the garage's
+##    +5..+22  the Galleria's five floors round their atrium, the garage's
+##         decks, the offices broken open over the wound, the unfinished frame,
+##         the precinct, the galleries round Meridian Square
+##   +11  the elevated line, from the Galleria past the depot to the frame
+##     0  the streets: narrow, bent, none of them parallel
+##    -9  the metro hall and the flooded underpass, and the wound: the hole
+##         the Spine tore in the middle of the city, with the seed's crater in
+##         its far end. A tower lies across two streets, its foot in the road
+##         and its head against the offices: it is a way up.
 ##
-## Rooftops. The low buildings the lancers hold (nests, the hives' lookouts)
-## and the uplinks' high ground are raised terrain (ROOFS): their tops are on
-## the heightmap, so posts, objectives and the navmesh sit on them like on the
-## ground. Walls stand over every drop (_cliff_walls()), and each has a ramp.
+## The ground is a heightfield (streets, the wound, and the solid roofs the
+## campaign fights on); everything else between them is geometry, with
+## arena.gd decks telling the campaign where the floors are:
+## environment/meridian_blocks.gd builds the places, environment/
+## city_fabric.gd fills what is left between the open polygons (OPEN below)
+## with blocks that follow them.
+##
+## The nearer the Spine, the darker: lived_in() puts the lamps out and lets the
+## Thorn's roots in.
 ##
 ## Hazards (campaign/city_hazards.gd): weak street sections over the metro
 ## (WEAK) cave in under a bulwark or a blast; burning buildings (FIRES) burn
 ## whoever walks through.
 
 const Spine = preload("res://scripts/campaign/bosses/spine.gd")
+const Blocks = preload("res://scripts/environment/meridian_blocks.gd")
+const Fabric = preload("res://scripts/environment/city_fabric.gd")
+const Overgrowth = preload("res://scripts/environment/overgrowth.gd")
+const Roof = preload("res://scripts/cutscene/roof.gd")
+const Evacuation = preload("res://scripts/environment/evacuation.gd")
 
 const ZONE_HALF := 200.0
 const ZONE_GRID_HALF := 240
-## Street centre lines (both axes), and the block pitch.
-const LINES := [-154.0, -110.0, -66.0, -22.0, 22.0, 66.0, 110.0, 154.0]
-const PITCH := 44.0
-## Past this (max of |x|, |z|) the outer ring of blocks begins.
-const OUTER := 162.0
-## Street segments (by their midpoint) left open through the pocket walls.
-const GATES := [Vector2i(-22, -88), Vector2i(66, -88), Vector2i(22, 88), Vector2i(-66, 88),
-	Vector2i(88, -22), Vector2i(88, 66), Vector2i(88, -154), Vector2i(88, 154),
-	Vector2i(-88, 22), Vector2i(-88, -66), Vector2i(-88, -110), Vector2i(-88, 110)]
+const STOREY := 5.5
+## The floor of the wound, the metro and the underpass.
+const LOW := -9.0
 
-## Where the wave map's set pieces go: offsets from their wave positions.
-const PLAZA_O := Vector3(0, 0, -88)
-const SITE_O := Vector3(-88, 0, 0)
-const CRASH_O := Vector3(88, 0, 0)
-const PARK_O := Vector3(44, 0, 88)
+# ---- named places (cutscenes stage here: keep the names)
+## The evacuation roof (cutscene/last_flights.gd, hulk_falls.gd use the same
+## point): 42 x 34 m, its long side east-west.
+const AT := Vector3(0, 36, 150)
+const LANDING := Vector3(-1, 36, 151)
+## Gaps in its parapet, local to AT: [side (-1 west, 1 east), z, width].
+const ROOF_GAPS := [[-1.0, -2.0, 5.4], [1.0, 13.2, 5.4]]
 
-const LANDING := Vector3(0, 0, 176)
-## The capstone: Precinct 14's yard (the precinct stands where it does in
-## the wave map).
-const HOLDOUT := Vector3(0, 0, 3)
+## Buildings you go into: [centre, half size].
+const GALLERIA := Vector3(-64, 0, 82.5)
+const GALLERIA_HALF := Vector2(22, 22)
+const GARAGE := Vector3(62, 0, 135)
+const GARAGE_HALF := Vector2(22, 22)
+const OFFICES := Vector3(22, 0, 63)
+const OFFICES_HALF := Vector2(20, 21)
+## How far north each of its floors still reaches (local z), ground to roof.
+const OFFICES_LIP := [-20.6, -9.0, -12.0, -16.0, -15.5]
+## Where the fallen tower meets the third floor (local z), and the bridge the garage roof.
+const OFFICE_DOOR := -8.5
+const GARAGE_GAP := 15.5
+const FALLEN_FOOT := Vector3(-50, 0, 38)
+const FALLEN_HEAD := Vector3(2.4, 16.5, 54.5)
+const PRECINCT := Vector3(-20, 0, -3)
+const PRECINCT_HALF := Vector2(13, 9)
+const FRAME := Vector3(-128, 0, -24)
+const FRAME_HALF := Vector2(14, 16)
+const SQUARE_N := Vector3(0, 0, -147)
+const SQUARE_N_HALF := Vector2(28, 9)
+## The metro hall (x, z): its floor at LOW, a street and houses on its roof.
+const HALL := Rect2(-40, -56, 66, 20)
+
+## The capstone: Precinct 14's yard.
+const HOLDOUT := Vector3(-20, 0, 1)
 const HOLDOUT_R := 25.0
-## The construction site's hive (id "ruins"): heart under the frame's slab.
-const SITE_C := Vector3(-128, 0, 0)
-const SITE_HEART := Vector3(-135.4, 0, -9.4)
-const SITE_PODS := [Vector3(-121, 0, 4.5), Vector3(-130, 0, 12.5), Vector3(-139, 0, -1)]
-const SITE_ALARMS := [Vector3(-125, 0, 1), Vector3(-131.5, 0, -15.5)]
-## Meridian Square's hive: heart behind the fountain.
-const SQUARE := Vector3(0, 0, -128)
-const SQUARE_HEART := Vector3(0, 0, -137.5)
-const SQUARE_PODS := [Vector3(-14, 0, -121), Vector3(15, 0, -121), Vector3(8, 0, -139)]
-const SQUARE_ALARMS := [Vector3(-13, 0, -128), Vector3(13, 0, -133)]
-## The pod's crater, east.
-const CRATER := Vector3(126, 0, 0)
-const CRATER_HEART := Vector3(134, 0, -11)
-const CRATER_PODS := [Vector3(119, 0, -13), Vector3(126, 0, 12), Vector3(137, 0, 11)]
-const CRATER_ALARMS := [Vector3(131, 0, 13), Vector3(124, 0, -14)]
-## Uplinks: a rubble hill (west) and the Heights terrace (east).
-const UPLINK_W := Vector3(-132, 0, 132)
-const UPLINK_E := Vector3(132, 0, 136)
-const MOUND_H := 4.0
+## Mercer Park, on its roof.
+const PARK_HOLD := Vector3(-65, 27.5, 141)
+## The frame's hive (id "ruins"): the heart at the foot of its shaft.
+const SITE_C := Vector3(-126, 0, -24)
+const SITE_HEART := Vector3(-128, 0, -24)
+const SITE_PODS := [Vector3(-108, 0, -22), Vector3(-131, 5.5, -36), Vector3(-126, 11, -11.5)]
+const SITE_ALARMS := [Vector3(-109, 0, -42), Vector3(-124, 5.5, -11)]
+## Meridian Square's hive: heart before the north galleries.
+const SQUARE := Vector3(0, 0, -118)
+const SQUARE_HEART := Vector3(1, 0, -131)
+const SQUARE_PODS := [Vector3(-23, 5.5, -124), Vector3(17, 0, -127), Vector3(9, 11, -141)]
+const SQUARE_ALARMS := [Vector3(-15, 0, -106), Vector3(15, 0, -113)]
+## The seed's crater, at the wound's far end.
+const CRATER := Vector3(114, -9, -28)
+const CRASH_O := Vector3(84, 0, -29)
+const CRATER_HEART := Vector3(108, -9, -41)
+const CRATER_PODS := [Vector3(112, -9, -11), Vector3(94, -9, -33), Vector3(127, -9, -45)]
+const CRATER_ALARMS := [Vector3(101, -9, -18), Vector3(119, -9, -50)]
+## Uplinks: the depot's upper yard (west), the offices' roof (east).
+const UPLINK_W := Vector3(-140, 16.5, 110)
+const UPLINK_E := Vector3(24, 22, 64)
 ## Minor sites.
-const NEST_GARAGE := Vector3(-44, 0, 138)
-const NEST_DEPOT := Vector3(-132, 0, -137)
-const POD_STREET := Vector3(0, 0, 110)
-## Mercer Park: a minor holdout in the south pocket (the wave map's park).
-const PARK_HOLD := Vector3(44, 0, 127.5)
-const CACHE_GARAGE := Vector3(-55, 0, 143)
-const CACHE_DEPOT := Vector3(-143, 0, -143)
-const INTEL_LZ := Vector3(11, 0, 171)
-const INTEL_PRECINCT := Vector3(3, 0, 12.5)
-const INTEL_SITE := Vector3(-120, 0, 7)
-const INTEL_CRATER := Vector3(116.5, 0, -12)
-const INTEL_SQUARE := Vector3(-14, 0, -118)
+const NEST_GARAGE := Vector3(56, 27.5, 128)
+const NEST_DEPOT := Vector3(-130, 11, 84)
+const POD_STREET := Vector3(114, 0, 91)
+const CACHE_GARAGE := Vector3(76, 27.5, 141)
+const CACHE_DEPOT := Vector3(-147, 11, 75)
+const INTEL_LZ := Vector3(-13, 36, 157)
+const INTEL_PRECINCT := Vector3(-10, 0, 17)
+const INTEL_SITE := Vector3(-130.5, 11, -36)
+const INTEL_CRATER := Vector3(100, -9, -42)
+const INTEL_SQUARE := Vector3(-16, 0, -120)
 ## The Spine: a Thorn growth up the gutted Halvorsen tower (campaign/bosses/
 ## spine.gd builds the growth; the tower is the zone's, so the navmesh has it).
-const SPINE := Vector3(132, 0, -132)
+const SPINE := Vector3(62, -9, 8)
 const APEX_R := 18.0
-## The burning arcade through the north wall, between the centre and the square.
-const ARCADE := Vector3(44, 0, -88)
+## The burning arcade between the precinct's street and the underpass.
+const ARCADE := Vector3(-72, 0, -16.5)
 
-## Raised terrain: [roof rects (x, z), height, ramp rect, ramp ascent dir].
-## The ramp's high end meets a roof rect. Rects are inclusive grid spans.
-const ROOFS := [
-	# the parking garage (south): the lancer nest and a cache on top
-	[[Rect2(-58, 125, 27, 21), Rect2(-58, 118, 8, 6)], 6.0, Rect2(-50, 118, 19, 6), Vector2(-1, 0)],
-	# the tram depot (west)
-	[[Rect2(-146, -146, 28, 20), Rect2(-146, -125, 6, 5)], 5.0, Rect2(-140, -125, 22, 5), Vector2(-1, 0)],
-	# the Heights terrace (east): the east uplink
-	[[Rect2(119, 125, 26, 20), Rect2(137, 119, 8, 5)], 4.5, Rect2(121, 119, 16, 5), Vector2(1, 0)],
-	# shops behind Meridian Square: the hive's lancer lookout. Every ramp
-	# climbs under 0.45 m a metre, or _cliff_walls() walls off each step.
-	[[Rect2(-14, -146, 18, 5)], 4.5, Rect2(4, -146, 12, 4), Vector2(-1, 0)],
-	# the site office roof, west of the construction site
-	[[Rect2(-145, -14, 4, 10)], 4.5, Rect2(-145, -4, 4, 12), Vector2(0, -1)],
+## The streets: [half width, points]. The road is what is left inside a 3 m
+## pavement each side.
+const STREETS := [
+	[7.5, [Vector2(-84, 112), Vector2(-36, 112), Vector2(-8, 112), Vector2(16, 105), Vector2(44, 103), Vector2(70, 104), Vector2(94, 99), Vector2(114, 92)]],
+	[7.5, [Vector2(-8, 112), Vector2(-15, 92), Vector2(-12, 74), Vector2(-15, 57)]],
+	[7.5, [Vector2(-38, 53), Vector2(-62, 53), Vector2(-86, 45), Vector2(-105, 28), Vector2(-116, 8), Vector2(-117, -8)]],
+	[7.0, [Vector2(-40, 1), Vector2(-62, 6), Vector2(-84, 4), Vector2(-106, -9)]],
+	[7.5, [Vector2(-114, -48), Vector2(-114, -88), Vector2(-97, -106), Vector2(-66, -113), Vector2(-24, -108)]],
+	[7.5, [Vector2(-12, -20), Vector2(-12, -98)]],
+	[7.5, [Vector2(24, -108), Vector2(62, -108), Vector2(86, -98), Vector2(101, -80)]],
+	[7.5, [Vector2(114, 92), Vector2(130, 76), Vector2(136, 60), Vector2(136, 34)]],
+	[6.5, [Vector2(-102, -30), Vector2(-86, -34), Vector2(-71, -39)]],
+	[5.0, [Vector2(30, 104), Vector2(28, 83)]],
 ]
+const WALKWAY := 3.0
+## Open ground beside the streets: [name, paving, outline].
+const PLACES := [
+	["fall", "rough", [Vector2(-57, 61), Vector2(-58, 45), Vector2(-46, 30), Vector2(-30, 26), Vector2(-9, 25.5), Vector2(3, 29), Vector2(3, 62), Vector2(-24, 63)]],
+	["yard", "plaza", [Vector2(-46, -24), Vector2(-20, -29), Vector2(3, -26), Vector2(8, -8), Vector2(6, 27), Vector2(-9, 28), Vector2(-42, 26), Vector2(-49, 6)]],
+	["site", "dirt", [Vector2(-152, -48), Vector2(-130, -60), Vector2(-104, -58), Vector2(-97, -34), Vector2(-99, -6), Vector2(-108, 8), Vector2(-126, 12), Vector2(-150, 2)]],
+	["square", "plaza", [Vector2(-28, -139), Vector2(28, -139), Vector2(28, -94), Vector2(6, -91), Vector2(-28, -96)]],
+	["wings", "plaza", [Vector2(-28.2, -156.2), Vector2(28.2, -156.2), Vector2(28.2, -137), Vector2(-28.2, -137)]],
+	["forecourt", "plaza", [Vector2(-7, -88), Vector2(11, -88), Vector2(11, -75), Vector2(-7, -74)]],
+	["pod", "rough", [Vector2(101, 101), Vector2(116, 106), Vector2(128, 96), Vector2(125, 81), Vector2(108, 82)]],
+	["galleria", "plaza", [Vector2(-86.2, 58), Vector2(-41.8, 58), Vector2(-41.8, 106), Vector2(-86.2, 106)]],
+	["garage", "plaza", [Vector2(39.8, 109), Vector2(84.2, 109), Vector2(84.2, 157.2), Vector2(39.8, 157.2)]],
+	["offices", "plaza", [Vector2(1.8, 41.5), Vector2(42.2, 41.5), Vector2(42.2, 84.2), Vector2(1.8, 84.2)]],
+	["arcade", "rough", [Vector2(-78.6, -36), Vector2(-65.4, -40), Vector2(-65.4, 2), Vector2(-78.6, 2)]],
+	["viaduct", "rough", [Vector2(-137, 70.5), Vector2(-125, 70.5), Vector2(-131, 46), Vector2(-130, 33), Vector2(-112, 34), Vector2(-106, 20), Vector2(-122, 21), Vector2(-124, 6), Vector2(-138, 4), Vector2(-144, 46)]],
+]
+## The wound's outline, at LOW.
+const WOUND := [Vector2(20, -20), Vector2(12, -4), Vector2(14, 14), Vector2(20, 30), Vector2(24, 41.5), Vector2(42.2, 41.5), Vector2(58, 45), Vector2(78, 42),
+	Vector2(92, 32), Vector2(99, 16), Vector2(112, 6), Vector2(138, 6), Vector2(139, -54), Vector2(122, -59), Vector2(101, -59), Vector2(88, -44), Vector2(78, -36),
+	Vector2(62, -36), Vector2(46, -52), Vector2(26, -55), Vector2(26, -37)]
+## Ways down: [half width, top (x, z), bottom (x, z), top height, bottom height].
+const DESCENTS := [
+	[5.5, Vector2(-70, -39), Vector2(-39, -46.5), 0.0, LOW],
+	[3.4, Vector2(2.5, -77), Vector2(2.5, -55), 0.0, LOW],
+	[7.0, Vector2(100, -81), Vector2(113, -55), 0.0, LOW],
+	[7.0, Vector2(136, 35), Vector2(130, 4), 0.0, LOW],
+	# up to the depot from Mercer Street
+	[7.0, Vector2(-83, 112), Vector2(-111, 112), 0.0, 11.0],
+]
+## Solid roofs and yards the campaign fights on: [name, height, outline].
+const HEIGHTS := [
+	["evacuation", 35.97, [Vector2(-21.4, 132.6), Vector2(21.4, 132.6), Vector2(21.4, 167.4), Vector2(-21.4, 167.4)]],
+	["park", 27.5, [Vector2(-88, 119.5), Vector2(-42, 119.5), Vector2(-42, 163), Vector2(-88, 163)]],
+	["depot", 11.0, [Vector2(-154, 70), Vector2(-110, 70), Vector2(-110, 121), Vector2(-154, 121)]],
+	["uplink", 16.5, [Vector2(-154, 98), Vector2(-126, 98), Vector2(-126, 121), Vector2(-154, 121)]],
+]
+## The ramp up to the depot's upper yard (x falls as it climbs).
+const YARD_RAMP := Rect2(-126, 99, 13, 6)
+## Bridges off the evacuation roof, and between the garden and the Galleria.
+const BRIDGES := [
+	[Vector3(-21.6, 36, 148), Vector3(-42, 27.5, 146.5), 5.0],
+	[Vector3(21.6, 36, 163.2), Vector3(40, 27.5, 150.5), 5.0],
+	[Vector3(-76, 27.5, 119.4), Vector3(-76, 27.5, 104.6), 5.0],
+]
+const LINE := [Vector2(-131, 71), Vector2(-138, 46), Vector2(-131, 10), Vector2(-130.5, -8.4)]
+const LINE_LINK := [Vector2(-85.6, 82.5), Vector2(-110.4, 82.5)]
+
 ## Weak street sections over the metro: [id, road rect (x, z), ramp side].
 ## The pit under each is DEPTH m deep with a rubble ramp up at one end.
 const WEAK := [
-	["north_gate", Rect2(-26, -93, 8, 10), Vector2(0, -1)],
-	["east_street", Rect2(106, -49, 8, 10), Vector2(0, 1)],
-	["west_street", Rect2(-114, 39, 8, 10), Vector2(0, -1)],
-	["square_street", Rect2(39, -114, 10, 8), Vector2(1, 0)],
-	["park_street", Rect2(18, 127, 8, 10), Vector2(0, 1)],
+	["north_gate", Rect2(-15, -72, 6, 10), Vector2(0, -1)],
+	["east_street", Rect2(133, 43, 6, 10), Vector2(0, 1)],
+	["west_street", Rect2(-117, -80, 6, 10), Vector2(0, -1)],
+	["square_street", Rect2(38, -111, 10, 6), Vector2(1, 0)],
+	["park_street", Rect2(-32, 109, 10, 6), Vector2(1, 0)],
 ]
 const WEAK_DEPTH := 3.0
 const WEAK_RAMP := 6
 ## Burning buildings and wrecks: [centre, radius].
 const FIRES := [
-	[Vector3(44, 0, -93), 3.2], [Vector3(44, 0, -82), 3.2],
-	[Vector3(-157, 0, -44), 3.0], [Vector3(131, 0, 4.5), 2.2],
+	[Vector3(-72, 0, -21.5), 3.2], [Vector3(-72, 0, -10.5), 3.2],
+	[Vector3(-145, 0, -42), 3.0], [Vector3(127, 0, -24.5), 2.2],
 ]
 
-## Vector2i(i, j) block index -> kind ("built" when absent).
-var block_kind := {}
-## Street segments built over, keyed by their midpoint (Vector2i).
-var closed := {}
-## Grid cells inside a ROOFS rect or ramp (the only ones _cliff_walls() walls).
-var g_roof := PackedByteArray()
-var _cover_cells := {}
+## What the map draws (campaign_map.gd): its range of heights, metres out of
+## the open ground on a 4 m grid, and the blocks' outlines.
+const CELL := 4
+var relief_range := Vector2(-9, 36)
+var beyond := PackedFloat32Array()
+var footprints: Array = []
+var _n := 0
+## The roof the last flights leave from; the cutscenes hide it for their own.
+var evac_roof: Node3D
+var fabric: Fabric
+var blocks: Blocks
 ## Weak floors: id -> {rect, top, body (StaticBody3D, not under nav_region),
 ## faces (PackedVector3Array), collapsed}
 var weak_floors := {}
@@ -134,6 +212,11 @@ var _baking := 0
 var _bake_again := false
 ## Rebakes finished since load (tests).
 var rebakes := 0
+## Metres to the nearest street's centre line less its road's half width.
+var _kerb := PackedFloat32Array()
+var _street_polys: Array = []
+var _road_polys: Array = []
+var _asphalt: Material
 
 
 func _init() -> void:
@@ -141,98 +224,214 @@ func _init() -> void:
 	half = ZONE_HALF
 	grid_half = ZONE_GRID_HALF
 	chunk_size = 64.0
-	nav_y = Vector2(-6.0, 34.0)
+	nav_y = Vector2(-14.0, 44.0)
 	grass_scale = 0.5
-	fires_left = 10
-	player_spawn = LANDING + Vector3(0, 0.5, -4)
-	block_kind = {
-		Vector2i(0, 0): "precinct", Vector2i(0, -3): "square", Vector2i(-3, 0): "site", Vector2i(3, 0): "crater",
-		Vector2i(1, 3): "park", Vector2i(-1, 3): "garage", Vector2i(-3, 3): "mound", Vector2i(3, 3): "terrace",
-		Vector2i(-3, -3): "depot", Vector2i(3, -3): "spine", Vector2i(1, -2): "arcade", Vector2i(1, -1): "ruin",
-	}
+	fires_left = 8
+	player_spawn = LANDING + Vector3(0, 0.5 - 36.0, 0)
 
 
 func _layout() -> void:
-	_plan_streets()
+	_plan()
 	_define_ground()
 	_terrain()
 	_bounds()
-	_pavements()
+	_pave()
 	_markings()
-	_landing_pad()
 	_weak_floors()
-	_city()
-	_precinct()
-	_plaza(PLAZA_O)
-	_park(PARK_O)
-	_site(SITE_O)
+	blocks = Blocks.new(self)
+	fabric.build(_part(WOUND))
+	_yards()
+	_evacuation_roof()
+	_garden()
+	blocks.galleria(GALLERIA, GALLERIA_HALF)
+	blocks.garage(GARAGE, GARAGE_HALF)
+	blocks.offices(OFFICES, OFFICES_HALF, OFFICES_LIP)
+	blocks.fallen(FALLEN_FOOT, FALLEN_HEAD, 12.0)
+	for i in BRIDGES.size():
+		blocks.bridge(BRIDGES[i][0], BRIDGES[i][1], BRIDGES[i][2], 5901 + i, i != 1)
+	blocks.viaduct(LINE_LINK, 11.0, 9.5, false)
+	blocks.viaduct(LINE, 11.0, 9.5)
+	blocks.precinct(PRECINCT, PRECINCT_HALF)
+	blocks.skeleton(FRAME, FRAME_HALF, Rect2(-5, -6, 10, 12), LINE[-1].x - FRAME.x)
+	blocks.galleries(SQUARE_N, SQUARE_N_HALF, 34.0, 20.0)
+	blocks.metro(HALL, LOW, [[3, -52.0, -40.5], [0, -1.0, 6.0], [1, -56.0, -36.0]])
+	_depot()
+	_site_yard()
+	_plaza(Vector3(0, 0, -76))
 	_crash(CRASH_O)
-	_ruin()
-	_cliff_walls()
 	_arcade()
 	_spine_tower()
 	_uplink_masts()
 	_fire_sites()
+	_yard_defences()
+	_fall_debris()
 	_objective_sites()
+	_underpass()
 	_streets()
 	_streetlights()
 	_barrels()
 	_debris()
+	Overgrowth.new().build(self, SPINE, WOUND)
 	_flush_batches()
 
 
-# ---------------------------------------------------------------- street plan
-
-static func _centres() -> Array:
-	return [-132.0, -88.0, -44.0, 0.0, 44.0, 88.0, 132.0]
-
-
-func _kind(i: int, j: int) -> String:
-	return str(block_kind.get(Vector2i(i, j), "built"))
-
-
-## Which street segments are built over: every one crossing a pocket wall
-## (x = +-88, and z = +-88 between them) except the GATES, and the stubs out
-## to the edge.
-func _plan_streets() -> void:
-	for line in LINES:
-		for mid in _centres() + [-176.0, 176.0]:
-			# vertical segment (x = line) and horizontal one (z = line)
-			for seg in [Vector2i(int(line), int(mid)), Vector2i(int(mid), int(line))]:
-				var vertical: bool = seg.x == int(line)
-				var along: int = seg.y if vertical else seg.x
-				var across: int = seg.x if vertical else seg.y
-				var shut := absi(along) == 176
-				if not vertical and absi(along) == 88:
-					shut = true   # the east and west walls
-				if vertical and absi(along) == 88 and absi(across) < 88:
-					shut = true   # the north and south walls
-				if shut and not GATES.has(seg):
-					closed[seg] = true
-
-
-func is_closed(seg: Vector2i) -> bool:
-	return closed.has(seg)
-
-
-## A street intersection with all four segments built over.
-func _dead_junction(x: int, z: int) -> bool:
-	return is_closed(Vector2i(x, z - 22)) and is_closed(Vector2i(x, z + 22)) \
-		and is_closed(Vector2i(x - 22, z)) and is_closed(Vector2i(x + 22, z))
+func _make_materials() -> void:
+	super()
+	var c := cover_color
+	var hd := Shaders.use_hd
+	var make := func(key: String, tex: String, sc: float, tint: Color, rough: float, metal: float, a: Color, b: Color) -> void:
+		mats[key] = Shaders.hd_structure_material(tex, sc, tint, 0.12, rough, metal, 0.35, 1.0, c) if hd \
+			else Shaders.structure_material(a, b, 0.12, 0.3, 0.85 * rough, metal * 0.5, 0.07, 3.0, c)
+	make.call("lining", "painted_plaster_wall", 0.5, Color(0.78, 0.8, 0.78), 1.0, 0.0, Color(0.5, 0.52, 0.5), Color(0.62, 0.63, 0.6))
+	make.call("marble", "concrete_pavement", 0.42, Color(1.12, 1.08, 1.0), 0.6, 0.0, Color(0.46, 0.44, 0.4), Color(0.58, 0.55, 0.5))
+	make.call("tile", "slate_floor_02", 0.45, Color(0.85, 0.88, 0.92), 0.6, 0.0, Color(0.32, 0.34, 0.36), Color(0.44, 0.45, 0.47))
+	make.call("glaze", "painted_plaster_wall", 0.6, Color(0.72, 0.84, 0.8), 0.4, 0.0, Color(0.42, 0.52, 0.49), Color(0.52, 0.6, 0.57))
+	make.call("carpet", "painted_plaster_wall", 0.8, Color(0.24, 0.27, 0.32), 1.2, 0.0, Color(0.13, 0.15, 0.18), Color(0.2, 0.22, 0.26))
+	make.call("roofing", "asphalt_02", 0.35, Color(0.8, 0.8, 0.82), 1.0, 0.0, Color(0.13, 0.13, 0.14), Color(0.22, 0.22, 0.23))
+	make.call("rust", "rusty_metal_04", 0.6, Color(0.8, 0.7, 0.65), 1.0, 0.7, Color(0.24, 0.13, 0.08), Color(0.36, 0.2, 0.12))
+	make.call("grating", "metal_grate_rusty", 0.8, Color(0.75, 0.75, 0.75), 1.0, 0.8, Color(0.2, 0.18, 0.16), Color(0.32, 0.28, 0.24))
+	make.call("livery", "green_metal_rust", 0.4, Color(0.55, 0.95, 1.35), 0.8, 0.4, Color(0.12, 0.24, 0.32), Color(0.18, 0.32, 0.42))
+	# guard rails: the city's dark green
+	make.call("orange", "green_metal_rust", 0.6, Color(0.55, 0.7, 0.6), 0.8, 0.7, Color(0.12, 0.17, 0.14), Color(0.19, 0.25, 0.21))
+	make.call("earth", "mud_forest", 0.5, Color(0.6, 0.55, 0.5), 1.0, 0.0, Color(0.12, 0.09, 0.06), Color(0.2, 0.15, 0.1))
+	_std("dead", Color(0.23, 0.2, 0.11), 1.0)
+	_std("signal", Color(0.33, 0.08, 0.06), 0.7)
+	_std("line", Color(0.55, 0.54, 0.48), 0.9)
+	_std("fabric_dark", Color(0.06, 0.065, 0.075), 0.95)
+	_std("dish", Color(0.7, 0.71, 0.72), 0.4, 0.4).cull_mode = BaseMaterial3D.CULL_DISABLED
+	var strip := StandardMaterial3D.new()
+	strip.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	strip.albedo_color = Color(1.5, 1.4, 1.2)
+	mats["strip"] = strip
+	var beacon := StandardMaterial3D.new()
+	beacon.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	beacon.albedo_color = Color(4.0, 0.4, 0.2)
+	mats["beacon"] = beacon
 
 
-## The open street segments: [a, b] centre-line end points (intersection
-## centres), for markings, lights and cars.
+# ---------------------------------------------------------------- the plan
+
+static func _part(pts: Array) -> Dictionary:
+	var p := PackedVector2Array(pts)
+	return {"poly": p, "box": Fabric.box_of(p)}
+
+
+static func _strip_poly(a: Vector2, b: Vector2, w: float) -> PackedVector2Array:
+	var s := (b - a).normalized().orthogonal() * w
+	return PackedVector2Array([a + s, b + s, b - s, a - s])
+
+
+## Everything open, then the blocks between.
+func _plan() -> void:
+	var open: Array = []
+	for s: Array in STREETS:
+		var line := PackedVector2Array(s[1])
+		var poly: PackedVector2Array = Geometry2D.offset_polyline(line, s[0], Geometry2D.JOIN_MITER, Geometry2D.END_BUTT)[0]
+		var road: PackedVector2Array = Geometry2D.offset_polyline(line, s[0] - WALKWAY, Geometry2D.JOIN_MITER, Geometry2D.END_BUTT)[0]
+		_street_polys.append({"poly": poly, "box": Fabric.box_of(poly)})
+		_road_polys.append({"poly": road, "box": Fabric.box_of(road)})
+	open.append_array(_street_polys)
+	for p: Array in PLACES:
+		open.append(_part(p[2]))
+	open.append(_part(WOUND))
+	for d: Array in DESCENTS:
+		var p := _strip_poly(d[1], d[2], d[0])
+		open.append({"poly": p, "box": Fabric.box_of(p)})
+	for h: Array in HEIGHTS:
+		open.append(_part(h[2]))
+	var wing := Rect2(-28.2, -140, 10.2, 36.2)
+	open.append(_rect_part(wing))
+	open.append(_rect_part(Rect2(18, -140, 10.2, 22.2)))
+	var caps: Array = []
+	for b: Array in BRIDGES.slice(0, 2):
+		caps.append(_part(_strip_poly(Vector2(b[0].x, b[0].z), Vector2(b[1].x, b[1].z), 5.0)).merged({"h": 24.0}))
+	caps.append(_rect_part(Rect2(-110, 75.5, 24, 14)).merged({"h": 9.4}))
+	_open = open
+	_survey()
+	fabric = Fabric.new(self)
+	fabric.plan(open, caps, [_rect_part(HALL).merged({"y": -0.6})])
+	for l: Dictionary in fabric.lots:
+		if near_open(l.box.get_center(), 24.0):
+			footprints.append(l.poly)
+
+
+var _open: Array = []
+
+
+static func _rect_part(r: Rect2) -> Dictionary:
+	return _part([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
+
+
+## `beyond`: metres from each 4 m cell to the open ground.
+func _survey() -> void:
+	_n = grid_half * 2 / CELL + 1
+	beyond.resize(_n * _n)
+	beyond.fill(99.0)
+	for o: Dictionary in _open:
+		var r: Rect2 = o.box
+		for iz in range(maxi(ceili((r.position.y + grid_half) / CELL), 0), mini(floori((r.end.y + grid_half) / CELL), _n - 1) + 1):
+			for ix in range(maxi(ceili((r.position.x + grid_half) / CELL), 0), mini(floori((r.end.x + grid_half) / CELL), _n - 1) + 1):
+				if Geometry2D.is_point_in_polygon(Vector2(ix * CELL - grid_half, iz * CELL - grid_half), o.poly):
+					beyond[iz * _n + ix] = 0.0
+	for back in 2:   # two sweeps of a chamfer transform
+		for k in _n * _n:
+			var i := k if back == 0 else _n * _n - 1 - k
+			var x := i % _n
+			var z := i / _n
+			var s := -1 if back == 0 else 1
+			var d := beyond[i]
+			if x + s >= 0 and x + s < _n:
+				d = minf(d, beyond[i + s] + CELL)
+			if z + s >= 0 and z + s < _n:
+				d = minf(d, beyond[i + s * _n] + CELL)
+				for t: int in [-1, 1]:
+					if x + t >= 0 and x + t < _n:
+						d = minf(d, beyond[i + s * _n + t] + CELL * 1.414)
+			beyond[i] = d
+
+
+func near_open(p: Vector2, r: float) -> bool:
+	var x := clampi(roundi((p.x + grid_half) / CELL), 0, _n - 1)
+	var z := clampi(roundi((p.y + grid_half) / CELL), 0, _n - 1)
+	return beyond[z * _n + x] < r
+
+
+## 1 where people were this morning, 0 where the Thorn has it.
+func lived_in(p: Vector2) -> float:
+	return clampf((p.distance_to(Vector2(SPINE.x, SPINE.z)) - 45.0) / 90.0, 0.0, 1.0)
+
+
+## How tall a block at `p` is. Low where the evacuation roof looks north to the
+## Spine and west over the river side; canyon walls everywhere else.
+func lot_height(p: Vector2, k: float) -> float:
+	var h := 19.0 + 17.0 * k
+	var out := maxf(absf(p.x), absf(p.y))
+	if out > 150.0:
+		h = 28.0 + 24.0 * k
+	var from := p - Vector2(AT.x, AT.z)
+	if from.y < 0.0 and p.y > -40.0 and p.x > -45.0 and p.x < 100.0:
+		h = 13.0 + 9.0 * k     # toward the Spine
+	elif from.x < -20.0 and absf(from.y) < 34.0 - from.x * 0.25:
+		h = 14.0 + 11.0 * k    # toward the west
+	if p.x < -100.0 and p.x > -165.0 and p.y > 60.0 and p.y < 130.0:
+		h = 17.0 + 7.0 * k     # over the depot's yards
+	if p.distance_to(Vector2(20, 150)) < 45.0:
+		h = 15.0 + 8.0 * k
+	return h
+
+
+## The street centre lines as segments: markings, lamps, the ground's wear and
+## the cutscenes' lamplight follow them.
 func open_segments() -> Array:
 	var out: Array = []
-	for line in LINES:
-		for mid in _centres():
-			var v := Vector2i(int(line), int(mid))
-			if not is_closed(v):
-				out.append([Vector2(line, mid - 22.0), Vector2(line, mid + 22.0)])
-			var h := Vector2i(int(mid), int(line))
-			if not is_closed(h):
-				out.append([Vector2(mid - 22.0, line), Vector2(mid + 22.0, line)])
+	for s: Array in STREETS:
+		var pts: Array = s[1]
+		for i in pts.size() - 1:
+			var a: Vector2 = pts[i]
+			var b: Vector2 = pts[i + 1]
+			var n := maxi(roundi(a.distance_to(b) / 40.0), 1)
+			for k in n:
+				out.append([a.lerp(b, float(k) / n), a.lerp(b, float(k + 1) / n)])
 	return out
 
 
@@ -246,13 +445,20 @@ func _in_grid(x: int, z: int) -> bool:
 	return absi(x) <= grid_half and absi(z) <= grid_half
 
 
-func _strips(c: Vector2, skip := "") -> void:
-	if skip != "n":
-		slabs.append([Rect2(c.x - 17, c.y - 17, 34, 3), mats.sidewalk])
-	if skip != "s":
-		slabs.append([Rect2(c.x - 17, c.y + 14, 34, 3), mats.sidewalk])
-	slabs.append([Rect2(c.x - 17, c.y - 14, 3, 28), mats.sidewalk])
-	slabs.append([Rect2(c.x + 14, c.y - 14, 3, 28), mats.sidewalk])
+## Calls f(x, z, index) for every grid point inside `poly`.
+func _each(poly: PackedVector2Array, f: Callable) -> void:
+	var r := Fabric.box_of(poly)
+	for z in range(maxi(ceili(r.position.y), -grid_half), mini(floori(r.end.y), grid_half) + 1):
+		for x in range(maxi(ceili(r.position.x), -grid_half), mini(floori(r.end.x), grid_half) + 1):
+			if Geometry2D.is_point_in_polygon(Vector2(x, z), poly):
+				f.call(x, z, _gi(x, z))
+
+
+static func _edge_dist(p: Vector2, poly: PackedVector2Array) -> float:
+	var d := 1e9
+	for i in poly.size():
+		d = minf(d, Geometry2D.get_closest_point_to_segment(p, poly[i], poly[(i + 1) % poly.size()]).distance_to(p))
+	return d
 
 
 func _define_ground() -> void:
@@ -260,150 +466,131 @@ func _define_ground() -> void:
 	g_h.resize(n * n)
 	g_rub.resize(n * n)
 	g_lawn.resize(n * n)
+	_kerb.resize(n * n)
 	g_h.fill(0.0)
 	g_rub.fill(0.0)
 	g_lawn.fill(0.0)
-	g_roof.resize(n * n)
-	g_roof.fill(0)
-	# sidewalks round every block, with the wave map's landmark paving
-	for i in range(-3, 4):
-		for j in range(-3, 4):
-			var c := Vector2(i * PITCH, j * PITCH)
-			match _kind(i, j):
-				"precinct":
-					_strips(c)
-					slabs.append([Rect2(-12.5, -10, 22, 20), mats.plaza])
-				"square":
-					slabs.append([Rect2(-17, -140, 34, 25), mats.plaza])
-					slabs.append([Rect2(-17, -149, 34, 3), mats.sidewalk])
-					slabs.append([Rect2(-17, -146, 3, 6), mats.sidewalk])
-					slabs.append([Rect2(14, -146, 3, 6), mats.sidewalk])
-				"spine":
-					slabs.append([Rect2(c.x - 17, c.y - 17, 34, 34), mats.plaza])
-				_:
-					_strips(c)
-	# the outer streets' far sidewalks, and across the mouths of built-over
-	# streets
-	for s in [-1.0, 1.0]:
-		slabs.append([Rect2(-OUTER, s * 160.5 - 1.5, OUTER * 2, 3), mats.sidewalk])
-		slabs.append([Rect2(s * 160.5 - 1.5, -159, 3, 318), mats.sidewalk])
-	for seg in closed:
-		var sg: Vector2i = seg
-		if absi(sg.x) == 176 or absi(sg.y) == 176:
-			continue
-		var vertical := LINES.has(float(sg.x))
-		for e in [-1.0, 1.0]:
-			if vertical:
-				var z: float = sg.y + e * 22.0
-				if not _dead_junction(sg.x, int(z)):
-					slabs.append([Rect2(sg.x - 8, z - e * 5.0 - (3.0 if e > 0 else 0.0), 16, 3), mats.sidewalk])
-			else:
-				var x: float = sg.x + e * 22.0
-				if not _dead_junction(int(x), sg.y):
-					slabs.append([Rect2(x - e * 5.0 - (3.0 if e > 0 else 0.0), sg.y - 8, 3, 16), mats.sidewalk])
-	for sl in slabs:
-		var r: Rect2 = sl[0]
-		for z in range(int(ceil(r.position.y)), int(floor(r.end.y)) + 1):
-			for x in range(int(ceil(r.position.x)), int(floor(r.end.x)) + 1):
-				if not _in_grid(x, z):
-					continue
-				var d := minf(minf(x - r.position.x, r.end.x - x), minf(z - r.position.y, r.end.y - z))
-				var i := _gi(x, z)
-				g_h[i] = maxf(g_h[i], FLOOR_Y * clampf(d, 0.0, 1.0))
-	# the wave map's craters and rubble (moved with their set pieces), the
-	# pod's street crater, and the rubble hill the west uplink stands on
+	_kerb.fill(99.0)
+	var noise := FastNoiseLite.new()
+	noise.seed = 13
+	noise.frequency = 0.3
+	var broad := FastNoiseLite.new()
+	broad.seed = 29
+	broad.frequency = 0.07
+	for s: Array in STREETS:
+		var road: float = s[0] - WALKWAY
+		var pts: Array = s[1]
+		for i in pts.size() - 1:
+			_line_stamp(_kerb, pts[i], pts[i + 1], s[0] + 3.0, road)
+	for i in _street_polys.size():
+		_each(_street_polys[i].poly, func(_x: int, _z: int, k: int) -> void:
+			g_h[k] = FLOOR_Y * clampf(_kerb[k], 0.0, 1.0))
+	for p: Array in PLACES:
+		var paving: String = p[1]
+		_each(PackedVector2Array(p[2]), func(x: int, z: int, k: int) -> void:
+			if paving == "plaza":
+				g_h[k] = FLOOR_Y
+			elif paving == "dirt":
+				g_h[k] = 0.0
+				g_rub[k] = maxf(g_rub[k], 0.62 + noise.get_noise_2d(x * 0.5, z * 0.5) * 0.4)
+			elif paving == "rough":
+				if _kerb[k] > 0.0:
+					g_h[k] = 0.0
+				g_rub[k] = maxf(g_rub[k], 0.25 + 0.5 * broad.get_noise_2d(x, z)))
+	# the wound: a flat floor (the Spine's fight needs one) with banks of what
+	# came down along its walls, but not in its mouths
+	var wound := PackedVector2Array(WOUND)
+	_each(wound, func(x: int, z: int, k: int) -> void:
+		var q := Vector2(x, z)
+		var d := _edge_dist(q, wound)
+		var bank := 0.0
+		if d < 9.0:
+			bank = (1.0 - d / 9.0) * (2.6 + 2.2 * broad.get_noise_2d(x, z))
+			for m: Array in [[Vector2(26, -46), 14.0], [Vector2(113, -56), 13.0], [Vector2(130, 5), 13.0]]:
+				bank *= smoothstep(m[1] * 0.75, m[1] * 1.25, q.distance_to(m[0]))
+		g_h[k] = LOW + maxf(bank, 0.0) + 0.1 * noise.get_noise_2d(x * 0.7, z * 0.7) * smoothstep(12.0, 18.0, q.distance_to(Vector2(SPINE.x, SPINE.z)))
+		g_rub[k] = clampf(0.5 + 0.5 * broad.get_noise_2d(x * 1.3, z * 1.3) + 0.4 * (1.0 - d / 9.0), 0.0, 1.0))
+	_each(_rect_part(HALL).poly, func(_x: int, _z: int, k: int) -> void:
+		g_h[k] = LOW
+		g_rub[k] = 0.15)
+	for h: Array in HEIGHTS:
+		var y: float = h[1]
+		_each(PackedVector2Array(h[2]), func(_x: int, _z: int, k: int) -> void:
+			g_h[k] = y
+			g_rub[k] = 0.0)
+	for d: Array in DESCENTS:
+		var a: Vector2 = d[1]
+		var b: Vector2 = d[2]
+		var length := a.distance_to(b)
+		_each(_strip_poly(a - (b - a).normalized(), b, d[0]), func(x: int, z: int, k: int) -> void:
+			var t := clampf((Vector2(x, z) - a).dot(b - a) / length / length, 0.0, 1.0)
+			var y := lerpf(d[3], d[4], t)
+			g_h[k] = y if d[4] > 0.0 or g_h[k] > y or t < 0.98 else g_h[k]
+			g_rub[k] = maxf(g_rub[k], 0.3 if d[4] < 0.0 else 0.0))
+	for z in range(int(YARD_RAMP.position.y), int(YARD_RAMP.end.y) + 1):
+		for x in range(int(YARD_RAMP.position.x), int(YARD_RAMP.end.x) + 1):
+			g_h[_gi(x, z)] = lerpf(16.5, 11.0, (x - YARD_RAMP.position.x) / YARD_RAMP.size.x)
+	# the seed's crater, the pod's, and holes in the roads
 	craters = [[Vector2(CRASH.x + CRASH_O.x, CRASH.z + CRASH_O.z), 6.5, 1.7], [Vector2(POD_STREET.x, POD_STREET.z), 3.2, 0.6],
-		[Vector2(-66, 30), 3.0, 0.6], [Vector2(22, -40), 3.0, 0.7], [Vector2(-110, -100), 3.2, 0.7], [Vector2(154, 60), 3.0, 0.6]]
-	mounds = [[Vector2(38, -38), 8.5, 2.4], [Vector2(33, -29), 3.5, 0.8], [Vector2(-131, 10), 2.6, 1.1], [Vector2(139, -5), 3.5, 1.3]]
-	for c in craters:
+		[Vector2(-15, 80), 2.6, 0.5], [Vector2(-88, 43), 2.8, 0.55], [Vector2(76, -102), 2.8, 0.55]]
+	mounds = [[Vector2(-52, 48), 4.5, 1.1], [Vector2(-31, 32), 4.0, 0.9], [Vector2(-3, 38), 4.0, 1.0], [Vector2(-146, -14), 5.0, 1.8], [Vector2(-103, -52), 3.4, 1.0]]
+	for c: Array in craters:
 		var ctr: Vector2 = c[0]
 		var r: float = c[1]
-		var dep: float = c[2]
 		for z in range(int(ctr.y - r * 1.6), int(ctr.y + r * 1.6) + 2):
 			for x in range(int(ctr.x - r * 1.6), int(ctr.x + r * 1.6) + 2):
 				var d := Vector2(x, z).distance_to(ctr)
 				var i := _gi(x, z)
-				var bowl := -dep * (1.0 - pow(minf(d / r, 1.0), 2.0))
-				var rim := dep * 0.3 * exp(-pow((d - r) / (r * 0.3), 2.0))
-				g_h[i] += bowl + rim
+				g_h[i] += -float(c[2]) * (1.0 - pow(minf(d / r, 1.0), 2.0)) + float(c[2]) * 0.3 * exp(-pow((d - r) / (r * 0.3), 2.0))
 				g_rub[i] = maxf(g_rub[i], 1.0 - smoothstep(r * 0.7, r * 1.5, d))
-	var mn := FastNoiseLite.new()
-	mn.seed = 13
-	mn.frequency = 0.3
-	for m in mounds:
+	for m: Array in mounds:
 		var ctr: Vector2 = m[0]
 		var r: float = m[1]
-		var ht: float = m[2]
 		for z in range(int(ctr.y - r), int(ctr.y + r) + 2):
 			for x in range(int(ctr.x - r), int(ctr.x + r) + 2):
 				var d := Vector2(x, z).distance_to(ctr)
-				if d > r:
-					continue
-				var i := _gi(x, z)
-				var k := 0.5 + 0.5 * cos(PI * d / r)
-				g_h[i] += ht * k * (1.0 + mn.get_noise_2d(x, z) * 0.35)
-				g_rub[i] = maxf(g_rub[i], 1.0 - smoothstep(r * 0.75, r * 1.05, d))
-	# the rubble hill: a flat top 8 m across the uplink ring, sides at 27 deg
-	var hc := Vector2(UPLINK_W.x, UPLINK_W.z)
-	for z in range(int(hc.y) - 17, int(hc.y) + 18):
-		for x in range(int(hc.x) - 17, int(hc.x) + 18):
-			var d := Vector2(x, z).distance_to(hc)
-			var ht := MOUND_H * (1.0 - smoothstep(8.5, 16.0, d) * 0.0 - clampf((d - 8.5) / 7.5, 0.0, 1.0))
-			if ht <= 0.0:
-				continue
-			var i := _gi(x, z)
-			g_h[i] = maxf(g_h[i], ht + mn.get_noise_2d(x * 2.0, z * 2.0) * 0.08)
-			g_rub[i] = maxf(g_rub[i], 0.85)
-	# park lawn, cut by its paths (the wave map's, moved)
-	var pc := Vector2(PARK.x + PARK_O.x, PARK.z + PARK_O.z)
-	for z in range(int(30 + PARK_O.z), int(EDGE + PARK_O.z) + 1):
-		for x in range(int(-14 + PARK_O.x), int(14 + PARK_O.x) + 1):
-			var p := Vector2(x, z)
-			var path := minf(absf(x - pc.x), absf(z - pc.y))
-			path = minf(path, absf(p.distance_to(pc) - 7.5))
-			g_lawn[_gi(x, z)] = smoothstep(1.0, 2.2, path)
-	# grit in the construction site
-	for z in range(-14, 15):
-		for x in range(-50 + int(SITE_O.x), -29 + int(SITE_O.x)):
-			var i := _gi(x, z)
-			g_rub[i] = maxf(g_rub[i], 0.55 + mn.get_noise_2d(x * 0.5, z * 0.5) * 0.4)
-	_raster_roofs()
+				if d <= r:
+					var i := _gi(x, z)
+					g_h[i] += float(m[2]) * (0.5 + 0.5 * cos(PI * d / r)) * (1.0 + noise.get_noise_2d(x, z) * 0.35)
+					g_rub[i] = maxf(g_rub[i], 1.0 - smoothstep(r * 0.75, r * 1.05, d))
+	# Mercer Park's lawn, cut by its paths
+	var pc := Vector2(PARK_HOLD.x, PARK_HOLD.z)
+	_each(PackedVector2Array(HEIGHTS[1][2]), func(x: int, z: int, k: int) -> void:
+		var p := Vector2(x, z)
+		var path := minf(absf(x - pc.x), absf(z - pc.y - 4.0))
+		path = minf(path, absf(p.distance_to(pc) - 9.0))
+		path = minf(path, _edge_dist(p, PackedVector2Array(HEIGHTS[1][2])) - 1.0)
+		g_lawn[k] = smoothstep(1.2, 2.4, path))
+	_undercut()
 	_raster_pits()
-	# a few far street ends for wave spawns in tests
-	for p in [Vector3(0, 0, -154), Vector3(154, 0, 0), Vector3(-154, 0, 0), Vector3(0, 0, 154)]:
+	for p in [Vector3(-114, 0, -70), Vector3(40, 0, -108), Vector3(136, 0, 60), Vector3(-15, 0, 90)]:
 		spawn_points.append(p)
 
 
-## ROOFS onto the heightmap: tops flat, ramps rising to them.
-func _raster_roofs() -> void:
-	for rf in ROOFS:
-		var h: float = rf[1]
-		for r in rf[0]:
-			var rr: Rect2 = r
-			for z in range(int(rr.position.y), int(rr.end.y) + 1):
-				for x in range(int(rr.position.x), int(rr.end.x) + 1):
-					var i := _gi(x, z)
-					g_h[i] = h
-					g_rub[i] = 0.0
-					g_roof[i] = 1
-		var ramp: Rect2 = rf[2]
-		var up: Vector2 = rf[3]
-		var run := ramp.size.x if up.x != 0.0 else ramp.size.y
-		for z in range(int(ramp.position.y), int(ramp.end.y) + 1):
-			for x in range(int(ramp.position.x), int(ramp.end.x) + 1):
-				var t := 0.0
-				if up.x > 0.0:
-					t = (x - ramp.position.x) / run
-				elif up.x < 0.0:
-					t = (ramp.end.x - x) / run
-				elif up.y > 0.0:
-					t = (z - ramp.position.y) / run
-				else:
-					t = (ramp.end.y - z) / run
+## Ground under a block's edge goes down with what is beside it: the grid
+## would otherwise slope up to the street inside the last metre and poke out of
+## the block's foundation in teeth.
+func _undercut() -> void:
+	var was := g_h.duplicate()
+	var n := grid_half * 2 + 1
+	for l: Dictionary in fabric.lots:
+		if l.bottom > -5.0:
+			continue
+		var r: Rect2 = l.box
+		for z in range(maxi(ceili(r.position.y), 1 - grid_half), mini(floori(r.end.y), grid_half - 1) + 1):
+			for x in range(maxi(ceili(r.position.x), 1 - grid_half), mini(floori(r.end.x), grid_half - 1) + 1):
+				if not Geometry2D.is_point_in_polygon(Vector2(x, z), l.poly):
+					continue
 				var i := _gi(x, z)
-				g_h[i] = h * clampf(t, 0.0, 1.0)
-				g_rub[i] = 0.0
-				g_roof[i] = 1
+				for k: int in [-n - 1, -n, -n + 1, -1, 1, n - 1, n, n + 1]:
+					g_h[i] = minf(g_h[i], was[i + k])
+
+
+func _line_stamp(to: PackedFloat32Array, a: Vector2, b: Vector2, r: float, less: float) -> void:
+	for z in range(maxi(int(minf(a.y, b.y) - r), -grid_half), mini(int(maxf(a.y, b.y) + r) + 1, grid_half) + 1):
+		for x in range(maxi(int(minf(a.x, b.x) - r), -grid_half), mini(int(maxf(a.x, b.x) + r) + 1, grid_half) + 1):
+			var i := _gi(x, z)
+			to[i] = minf(to[i], _seg_dist(Vector2(x, z), a, b) - less)
 
 
 ## The pits under the weak floors: DEPTH deep with a ramp at one end.
@@ -428,221 +615,349 @@ func _raster_pits() -> void:
 				g_rub[i] = 1.0
 
 
-# ---------------------------------------------------------------- the city
+func _terrain_material() -> Material:
+	var ground := CITY_GROUND.duplicate(true)
+	ground.hd_layers.dirt = "rocks_ground_08"   # what lies in the wound is soil as much as masonry
+	_asphalt = roads.asphalt(self, ground)
+	# the wave map's gutters and wheel tracks run on its grid; no street here does
+	_asphalt.set_shader_parameter("block", 20000.0)
+	return _asphalt
+
 
 func _near_lot(ctr: Vector2) -> bool:
 	return maxf(absf(ctr.x), absf(ctr.y)) < 168.0
 
 
-func _unseen_wall(fc: Vector3, n: Vector3) -> bool:
-	return Vector2(fc.x, fc.z).dot(Vector2(n.x, n.z)) > 196.0
+## A flat sheet of `mat` over `poly` at y, no collider.
+func _sheet(poly: PackedVector2Array, y: float, mat: Material) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var idx := Geometry2D.triangulate_polygon(poly)
+	for k in range(0, idx.size(), 3):
+		st.set_color(Color.BLACK)
+		var a := Vector3(poly[idx[k]].x, y, poly[idx[k]].y)
+		var b := Vector3(poly[idx[k + 1]].x, y, poly[idx[k + 1]].y)
+		var c := Vector3(poly[idx[k + 2]].x, y, poly[idx[k + 2]].y)
+		Fabric._tri(st, a, b, c, Vector3.UP)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	deco.add_child(mi)
 
 
-## solid_rects bucketed by 16 m cell (the zone has hundreds of lots).
-func _covered(p: Vector2) -> bool:
-	for r in _cover_cells.get(Vector2i(floori(p.x / 16.0), floori(p.y / 16.0)), []):
-		if (r as Rect2).has_point(p):
-			return true
-	return false
+## Pavements either side of every road, kerbed, and the squares' paving.
+func _pave() -> void:
+	var over: Array = _road_polys.duplicate()
+	var below: Array = [_part(WOUND)]
+	for d: Array in DESCENTS:
+		var p := _strip_poly(d[1], d[2], d[0])
+		below.append({"poly": p, "box": Fabric.box_of(p)})
+	for w: Array in WEAK:
+		below.append(_rect_part((w[1] as Rect2).grow(1.0)))
+	for p: Array in PLACES:
+		if p[1] != "plaza":
+			over.append(_part(p[2]))
+	for p: Array in PLACES:
+		if p[1] == "plaza":
+			for q: PackedVector2Array in Fabric.less(PackedVector2Array(p[2]), below + _street_polys):
+				_slab(q, mats.plaza)
+			over.append(_part(p[2]))
+	for s: Dictionary in _street_polys:
+		for q: PackedVector2Array in Fabric.less(s.poly, over + below):
+			_slab(q, mats.sidewalk)
+		over.append(s)
+	# the street on the metro's roof
+	for s: Dictionary in _street_polys:
+		for q: PackedVector2Array in Geometry2D.intersect_polygons(s.poly, _rect_part(HALL).poly):
+			_sheet(q, 0.004, _asphalt)
 
 
-func _solid(r: Rect2) -> void:
-	solid_rects.append(r)
-	for cz in range(floori(r.position.y / 16.0), floori(r.end.y / 16.0) + 1):
-		for cx in range(floori(r.position.x / 16.0), floori(r.end.x / 16.0) + 1):
-			var key := Vector2i(cx, cz)
-			if not _cover_cells.has(key):
-				_cover_cells[key] = []
-			_cover_cells[key].append(r)
-
-
-## Lots: every built block, the special blocks' leftovers, every built-over
-## street and the outer ring. Then a building on each.
-func _city() -> void:
-	var lots: Array = []   # [Rect2, hmin, hmax, collide]
-	for i in range(-3, 4):
-		for j in range(-3, 4):
-			var c := Vector2(i * PITCH, j * PITCH)
-			match _kind(i, j):
-				"built":
-					lots.append([Rect2(c.x - 14, c.y - 14, 28, 28), 12.0, 28.0, true])
-				"crater":
-					# the tower the pod's spine went into, and its neighbour
-					lots.append([Rect2(140, -14, 6, 19), 24.0, 26.0, true])
-					lots.append([Rect2(140, 5, 6, 9), 12.0, 18.0, true])
-				"park":
-					lots.append([Rect2(30, 140, 28, 6), 12.0, 20.0, true])
-				"arcade":
-					lots.append([Rect2(30, -102, 8, 28), 14.0, 22.0, true])
-					lots.append([Rect2(50, -102, 8, 28), 14.0, 22.0, true])
-				"ruin":
-					for r in [Rect2(30, -58, 16, 12), Rect2(46, -58, 12, 12), Rect2(46, -46, 12, 16)]:
-						lots.append([r, 12.0, 26.0, true])
-	# built-over streets, and junctions with every way built over
-	for seg in closed:
-		var sg: Vector2i = seg
-		if absi(sg.x) == 176 or absi(sg.y) == 176:
+func _slab(raw: PackedVector2Array, mat: Material) -> void:
+	var p := Fabric.tidy(raw)
+	if p.size() < 3 or absf(Fabric.area_of(p)) < 0.6:
+		return
+	_sheet(p, PAVE, mat)
+	for i in p.size():
+		var a := p[i]
+		var b := p[(i + 1) % p.size()]
+		var length := a.distance_to(b)
+		if length < 0.3:
 			continue
-		var vertical := LINES.has(float(sg.x))
-		var r := Rect2(sg.x - 8, sg.y - 14, 16, 28) if vertical else Rect2(sg.x - 14, sg.y - 8, 28, 16)
-		lots.append([r, 14.0, 28.0, true])
-		for e in [-1, 1]:
-			var jx: int = sg.x if vertical else sg.x + e * 22
-			var jz: int = sg.y + e * 22 if vertical else sg.y
-			if _dead_junction(jx, jz):
-				lots.append([Rect2(jx - 8, jz - 8, 16, 16), 14.0, 28.0, true])
-	# the outer ring past the outer streets' far sidewalks: an inner row the
-	# player can touch, an outer one for the skyline; the landing zone's bay
-	# is open to the south street
-	var far := float(grid_half)
-	var bay := 17.0
-	var back := 198.0
-	for s in [-1.0, 1.0]:
-		# north / south rows (full width)
-		if s > 0.0:
-			lots.append_array(_strip_lots(Rect2(-far, OUTER, far - bay, back - OUTER), true, true))
-			lots.append_array(_strip_lots(Rect2(bay, OUTER, far - bay, back - OUTER), true, true))
-			lots.append([Rect2(-bay, 193, bay * 2.0, back - 193), 18.0, 30.0, true])
-			lots.append_array(_strip_lots(Rect2(-far, back, far * 2.0, far - back), true, false))
-		else:
-			lots.append_array(_strip_lots(Rect2(-far, -back, far * 2.0, back - OUTER), true, true))
-			lots.append_array(_strip_lots(Rect2(-far, -far, far * 2.0, far - back), true, false))
-		# west / east rows (between the north and south ones)
-		var x0 := OUTER if s > 0.0 else -back
-		lots.append_array(_strip_lots(Rect2(x0, -OUTER, back - OUTER, OUTER * 2.0), false, true))
-		lots.append_array(_strip_lots(Rect2(minf(s * back, s * far), -OUTER, far - back, OUTER * 2.0), false, false))
-	for l in lots:
-		_solid(l[0])
-	for l in lots:
-		var r: Rect2 = l[0]
-		var h := rng.randf_range(l[1], l[2])
-		if _min_norm(r) >= OUTER - 1.0:
-			h = rng.randf_range(20.0, 36.0) if _min_norm(r) < back - 1.0 else rng.randf_range(24.0, 46.0)
-		_building(r, h, facade_mats[rng.randi() % facade_mats.size()], l[3])
-
-
-## Lots along a band of the outer ring, cut across its length.
-func _strip_lots(r: Rect2, along_x: bool, collide: bool) -> Array:
-	var out: Array = []
-	var a := r.position.x if along_x else r.position.y
-	var b := r.end.x if along_x else r.end.y
-	var u := a
-	while b - u > 0.5:
-		var v := minf(u + rng.randf_range(10.0, 17.0), b)
-		if b - v < 7.0:
-			v = b
-		out.append([Rect2(u, r.position.y, v - u, r.size.y) if along_x else Rect2(r.position.x, u, r.size.x, v - u), 20.0, 36.0, collide])
-		u = v
-	return out
-
-
-## Nearest distance (max-norm) from the centre to a rect.
-func _min_norm(r: Rect2) -> float:
-	var dx := 0.0 if r.position.x <= 0.0 and r.end.x >= 0.0 else minf(absf(r.position.x), absf(r.end.x))
-	var dz := 0.0 if r.position.y <= 0.0 and r.end.y >= 0.0 else minf(absf(r.position.y), absf(r.end.y))
-	return maxf(dx, dz)
-
-
-## Walls over every drop off the raised terrain (roof edges, ramp sides), as
-## parapets 0.9 m over the higher side, with window rows on the long ones.
-func _cliff_walls() -> void:
-	var n := grid_half * 2 + 1
-	var style := {"lit": 0.15, "broken": 0.1, "ribbon": false, "ww": 1.3, "wh": 1.7, "pitch": 3.0, "escape": false, "burning": false}
-	for rf in ROOFS:
-		var h: float = rf[1]
-		var rects: Array = rf[0].duplicate()
-		rects.append(rf[2])
-		var x0 := 1e9
-		var x1 := -1e9
-		var z0 := 1e9
-		var z1 := -1e9
-		for r in rects:
-			x0 = minf(x0, r.position.x)
-			x1 = maxf(x1, r.end.x)
-			z0 = minf(z0, r.position.y)
-			z1 = maxf(z1, r.end.y)
-		# edges between grid columns x and x + 1, then rows z and z + 1
-		for axis in [0, 1]:
-			var runs := {}
-			for z in range(int(z0) - 1, int(z1) + 2):
-				for x in range(int(x0) - 1, int(x1) + 2):
-					var a := _gi(x, z)
-					var b := _gi(x + 1, z) if axis == 0 else _gi(x, z + 1)
-					if a < 0 or b >= n * n or (g_roof[a] == 0 and g_roof[b] == 0):
-						continue
-					var ha := g_h[a]
-					var hb := g_h[b]
-					if absf(ha - hb) < 0.45:
-						continue
-					var top := maxf(ha, hb)
-					var lo := minf(ha, hb)
-					# a wall cell: centre between the grid points
-					var c := Vector3(x + 0.5, 0, z) if axis == 0 else Vector3(x, 0, z + 0.5)
-					var key := "%d|%d|%.2f" % [axis, (x if axis == 0 else z), top]
-					if not runs.has(key):
-						runs[key] = []
-					runs[key].append([c, lo, top, ha > hb])
-			for key in runs:
-				_wall_runs(runs[key], axis, h, style)
-
-
-## Merge wall cells (one per metre along a line) into boxes.
-func _wall_runs(cells: Array, axis: int, roof_h: float, style: Dictionary) -> void:
-	cells.sort_custom(func(p, q): return (p[0].z < q[0].z) if axis == 0 else (p[0].x < q[0].x))
-	var i := 0
-	while i < cells.size():
-		var j := i
-		while j + 1 < cells.size():
-			var d: float = (cells[j + 1][0].z - cells[j][0].z) if axis == 0 else (cells[j + 1][0].x - cells[j][0].x)
-			if d > 1.01:
-				break
-			j += 1
-		var a: Vector3 = cells[i][0]
-		var b: Vector3 = cells[j][0]
-		var top: float = cells[i][2]
-		var lo := 1e9
-		for k in range(i, j + 1):
-			lo = minf(lo, float(cells[k][1]))
-		var length := (b.z - a.z if axis == 0 else b.x - a.x) + 1.0
+		var n := Fabric.outward(p, i)
 		var mid := (a + b) * 0.5
-		var hgt := top + 0.9 - lo + 0.3
-		var size := Vector3(1.0, hgt, length) if axis == 0 else Vector3(length, hgt, 1.0)
-		var mat: Material = mats.brick if top >= roof_h - 0.01 else mats.concrete
-		_box(size, Vector3(mid.x, lo - 0.3 + hgt * 0.5, mid.z), mat)
-		_batch(m_box, mats.concrete, _bxf(size + Vector3(0.2, 0.0, 0.2) * (Vector3(1, 0, 0) if axis == 0 else Vector3(0, 0, 1)) - Vector3(0, hgt - 0.25, 0), Vector3(mid.x, top + 0.9 + 0.1, mid.z)))
-		# windows on a roof's long faces, toward its lower side
-		if top >= roof_h - 0.01 and length > 6.0 and roof_h > 4.0:
-			var high_first: bool = cells[i][3]
-			var nrm := Vector3(1, 0, 0) if axis == 0 else Vector3(0, 0, 1)
-			if high_first:
-				pass
-			else:
-				nrm = -nrm
-			var fc := Vector3(mid.x, lo, mid.z) + nrm * 0.5
-			_facade(fc, nrm, length, roof_h + 0.9, style, false)
-		i = j + 1
+		var out := Vector3(n.x, 0, n.y)
+		var q := mid + n * 0.5
+		if _kerb[_gi(roundi(q.x), roundi(q.y))] < 0.6:
+			_batch(m_box, mats.curb, _fxf(Vector3(length, PAVE + 0.02, 0.22), Vector3(mid.x, (PAVE + 0.02) * 0.5, mid.y) - out * 0.11, Vector3.UP.cross(out), out), Color.WHITE, false)
+
+
+## Walls round the solid roofs and yards: up from whatever is beside them to a
+## parapet, with gaps where a bridge, a ramp or the line arrives.
+func _yards() -> void:
+	var doors := [Vector2(-42, 146.5), Vector2(-76, 119.5), Vector2(-110, 112), Vector2(-110, 82.5), Vector2(-131, 70), Vector2(-126, 102)]
+	var gap := [6.0, 6.0, 14.0, 9.6, 9.6, 6.2]
+	for h: Array in HEIGHTS:
+		var poly := PackedVector2Array(h[2])
+		var top: float = h[1]
+		if h[0] == "evacuation":
+			_tower_walls(poly, top)
+			continue
+		for i in poly.size():
+			var a := poly[i]
+			var b := poly[(i + 1) % poly.size()]
+			var n := Fabric.outward(poly, i)
+			var length := a.distance_to(b)
+			var d := (b - a) / length
+			var cuts: Array = []
+			for k in doors.size():
+				var at: Vector2 = doors[k]
+				var u := (at - a).dot(d)
+				if absf((at - a).dot(n)) < 1.0 and u > 0.0 and u < length:
+					cuts.append([u - float(gap[k]) * 0.5, u + float(gap[k]) * 0.5])
+			cuts.sort_custom(func(p: Array, q: Array) -> bool: return p[0] < q[0])
+			cuts.append([length, length])
+			var from := 0.0
+			for g: Array in cuts:
+				# in pieces, so that each reaches down to what it stands beside
+				var steps := maxi(ceili((g[0] - from) / 8.0), 1)
+				for k in steps:
+					var u0 := lerpf(from, g[0], float(k) / steps)
+					var u1 := lerpf(from, g[0], float(k + 1) / steps)
+					if u1 - u0 > 0.05:
+						_yard_wall(a + d * u0, a + d * u1, n, top, 1.1)
+				if g[1] > g[0]:
+					_yard_wall(a + d * g[0], a + d * g[1], n, top - 0.02, 0.0)
+				from = g[1]
+
+
+func _yard_wall(a: Vector2, b: Vector2, n: Vector2, top: float, rail: float) -> void:
+	var mid := (a + b) * 0.5
+	var beside := mid + n * 2.0
+	var ground := height_at(beside.x, beside.y)
+	var lot := fabric.lot_at(beside)
+	var low := minf(ground, top) - 0.4
+	if lot >= 0:
+		low = minf(fabric.lots[lot].h, top) - 0.5
+	# (nothing across the head of a ramp)
+	if top + rail - low < 0.6 or ground > top - (0.3 if rail > 0.0 else 2.5) and lot < 0:
+		return
+	var out := Vector3(n.x, 0, n.y)
+	var length := a.distance_to(b)
+	var h := top + rail - low
+	# the terrain falls away over a metre: the wall is thick enough to hold it,
+	# except where a lot does
+	var thick := 1.3 if lot < 0 else 0.4
+	var b0 := _box(Vector3(length, h, thick), Vector3(mid.x, low + h * 0.5, mid.y) + out * (thick * 0.5 - 0.02 if lot < 0 else -0.2), mats.brick)
+	b0.rotation.y = atan2(out.x, out.z)
+	if rail > 0.0:
+		_batch(m_box, mats.concrete, _fxf(Vector3(length + 0.1, 0.16, thick + 0.25), Vector3(mid.x, top + rail + 0.06, mid.y) + out * (thick * 0.5 - 0.02 if lot < 0 else -0.2), Vector3.UP.cross(out), out))
+	if lot < 0 and top - low > 6.0 and length > 3.0:
+		var style := {"lit": 0.2, "broken": 0.12, "ribbon": false, "ww": 1.4, "wh": 1.8, "pitch": 3.1, "escape": false, "burning": false}
+		_facade(Vector3(mid.x, low + 0.4, mid.y) + out * (thick + 0.0), out, length, top - low, style, ground < 1.0)
+
+
+## The tower the roof stands on: a slab of offices 36 m high.
+func _tower_walls(poly: PackedVector2Array, top: float) -> void:
+	for i in poly.size():
+		var a := poly[i]
+		var b := poly[(i + 1) % poly.size()]
+		var n := Fabric.outward(poly, i)
+		var out := Vector3(n.x, 0, n.y)
+		var mid := (a + b) * 0.5
+		var length := a.distance_to(b) + 2.2
+		var w := _box(Vector3(length, top + 0.4, 1.1), Vector3(mid.x, top * 0.5 - 0.35, mid.y) + out * 0.55, mats.plaster_b)
+		w.rotation.y = atan2(out.x, out.z)
+		_facade(Vector3(mid.x, 0, mid.y) + out * 1.1, out, length, top - 0.6, {"lit": 0.5, "broken": 0.05, "ribbon": true, "ww": 1.4, "wh": 1.8, "pitch": 3.0, "escape": false, "burning": false}, false)
+
+
+# ---------------------------------------------------------------- the roofs
+
+## The evacuation roof itself is the cutscenes' (cutscene/roof.gd), with
+## colliders on what stands on it and the bridges' gaps in its parapet.
+func _evacuation_roof() -> void:
+	evac_roof = Roof.build(self, AT, ROOF_GAPS)
+	for l: SpotLight3D in evac_roof.floods:
+		l.set_meta("base_energy", l.light_energy)
+		l.add_to_group("lamp")
+	for side: float in [-1.0, 1.0]:
+		var from := -17.4
+		for g: Array in ROOF_GAPS + [[side, 17.4 + 100.0, 200.0]]:
+			if g[0] != side:
+				continue
+			var to := minf(g[1] - g[2] * 0.5, 17.4)
+			_solid_box(Vector3(0.6, 1.5, to - from), AT + Vector3(side * 21.2, 0.35, (from + to) * 0.5))
+			from = g[1] + g[2] * 0.5
+		_solid_box(Vector3(43.0, 1.5, 0.6), AT + Vector3(0, 0.35, side * 17.2))
+	# hut, plant, tank, ducts, sandbags
+	for b: Array in [[-16.5, -11.5, 5.0, 3.2, 4.2], [13.5, -12.5, 2.8, 2.0, 2.2], [17.1, -9.1, 2.8, 2.0, 2.2], [13.5, -5.7, 2.8, 2.0, 2.2], [17.0, -2.5, 0.7, 1.1, 9.0],
+			[18.6, 10.0, 1.6, 1.0, 1.6], [-15.0, 11.0, 3.0, 6.2, 3.0], [-9.0, 14.6, 3.4, 0.7, 0.5], [4.0, 15.4, 3.9, 0.7, 0.5], [19.0, 4.0, 0.5, 0.7, 3.4]]:
+		_solid_box(Vector3(b[2], b[3], b[4]), AT + Vector3(b[0], b[3] * 0.5, b[1]))
+	Evacuation.build(evac_roof, self)
+
+
+func _solid_box(size: Vector3, at: Vector3) -> void:
+	var body := StaticBody3D.new()
+	body.set_meta(&"surface", &"concrete")
+	var cs := CollisionShape3D.new()
+	var sh := BoxShape3D.new()
+	sh.size = size
+	cs.shape = sh
+	body.add_child(cs)
+	body.position = at
+	nav_region.add_child(body)
+
+
+## Mercer Park: lawns, trees and a bandstand on a roof nine floors up.
+func _garden() -> void:
+	var y: float = HEIGHTS[1][1]
+	var c := PARK_HOLD
+	_solid(Rect2(-88, 119.5, 46, 43.5))
+	var paths: Array = [[Vector2(-65, 121), Vector2(-65, 161), 1.3], [Vector2(-87, 145), Vector2(-43, 145), 1.3]]
+	for p: Array in paths:
+		_sheet(_strip_poly(p[0], p[1], p[2]), y + 0.02, mats.plaza)
+	var ring := PackedVector2Array()
+	for i in 24:
+		ring.append(Vector2(c.x, c.z) + Vector2.from_angle(TAU * i / 24.0) * 10.2)
+	for i in 24:
+		var a := Vector2.from_angle(TAU * i / 24.0)
+		var b := Vector2.from_angle(TAU * (i + 1) / 24.0)
+		var o := Vector2(c.x, c.z)
+		_sheet(PackedVector2Array([o + a * 7.8, o + b * 7.8, o + b * 10.2, o + a * 10.2]), y + 0.03, mats.plaza)
+	# the bandstand, off the middle so the holdout's beacon stands in the open
+	var bs := Vector3(-77, y, 152)
+	var stage := CylinderMesh.new()
+	stage.top_radius = 4.0
+	stage.bottom_radius = 4.0
+	stage.height = 0.22
+	stage.radial_segments = 8
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var sh := CylinderShape3D.new()
+	sh.radius = 4.0
+	sh.height = 0.22
+	cs.shape = sh
+	body.add_child(cs)
+	body.position = bs + Vector3.UP * 0.11
+	nav_region.add_child(body)
+	_deco_mesh(stage, mats.stone, Vector3.ZERO, Vector3.ONE, Vector3.ZERO, body)
+	for k in 8:
+		var a := TAU * (k + 0.5) / 8.0
+		_cyl(0.1, 3.2, bs + Vector3(sin(a) * 3.7, 1.8, cos(a) * 3.7), mats.pole, k in [2, 3, 6])
+	var cap := CylinderMesh.new()
+	cap.top_radius = 0.3
+	cap.bottom_radius = 4.6
+	cap.height = 1.6
+	cap.radial_segments = 8
+	_deco_mesh(cap, mats.olive, bs + Vector3.UP * 4.2, Vector3.ONE)
+	_light(bs + Vector3.UP * 3.0, Color(1.0, 0.85, 0.6), 0.9, 9.0)
+	_occupy(Vector2(bs.x, bs.z), Vector2(5, 5))
+	for t: Array in [[-84, 125, 1.1], [-79, 131, 0.95], [-84, 138, 1.2], [-54, 125, 1.0], [-47, 131, 1.15], [-47, 156, 1.1], [-54, 157, 0.95], [-61, 154, 0.9], [-84, 158, 1.05], [-70, 125, 0.9]]:
+		PublicSpace.park_tree(self, Vector2(t[0], t[1]), y, t[2])
+		_occupy(Vector2(t[0], t[1]), Vector2(1.2, 1.2))
+	for i in _count(4):
+		var p := Vector2(rng.randf_range(-87, -43), rng.randf_range(121, 162))
+		if not _is_free(p, 0.8) or g_lawn[_gi(roundi(p.x), roundi(p.y))] < 0.6:
+			continue
+		if use_kit:
+			_kit_add("Bush_Common" if rng.randf() < 0.7 else "Bush_Common_Flowers", _ground_xf(p, rng.randf_range(0.8, 1.3), 0.1), "bush")
+	if use_kit:
+		for i in _count(48):
+			var p := Vector2(rng.randf_range(-87.5, -42.5), rng.randf_range(120, 162.5))
+			if g_lawn[_gi(roundi(p.x), roundi(p.y))] < 0.8 or not _is_free(p, 0.3):
+				continue
+			_kit_add("Grass_Common_Short" if rng.randf() < 0.7 else "Grass_Wispy_Short", _ground_xf(p, rng.randf_range(0.5, 0.95), 0.03), "grass")
+	for p: Array in [[-68.5, 131, 0.0], [-61.0, 151.5, PI], [-53, 141, PI / 2], [-75.5, 139, -PI / 2]]:
+		PublicSpace.bench(self, Vector3(p[0], y, p[1]), p[2])
+	_cyl(0.45, 7.0, Vector3(-51.5, y + 0.4, 149.5), mats.bark, true, Vector3(PI / 2, 0.9, 0))
+	_sandbag_arc(Vector3(-65, y, 141), 13.5, PI * 0.85, PI * 1.15, 5)
+	_sandbag_arc(Vector3(-65, y, 141), 13.5, -0.35, 0.3, 4)
+	_crate_stacks([Vector3(-57, y, 133), Vector3(-73, y, 145.5)])
+
+
+# ---------------------------------------------------------------- the west side
+
+## The depot: a yard at the height of the line with carriages in it, a canopy,
+## and an upper yard for the uplink.
+func _depot() -> void:
+	# the ramp's flanks
+	var r := YARD_RAMP
+	for i in 6:
+		var x := r.end.x - (i + 0.5) * r.size.x / 6.0
+		var top := lerpf(11.0, 16.5, (i + 1.0) / 6.0) + 0.7
+		for z: float in [r.position.y - 0.75, r.end.y + 0.75]:
+			_box(Vector3(r.size.x / 6.0 + 0.02, top - 10.6, 1.3), Vector3(x, (top + 10.6) * 0.5, z), mats.concrete)
+	blocks.carriage(Vector3(-118.5, 11.1, 91.0), PI / 2)
+	blocks.carriage(Vector3(-140.5, 11.1, 92.6), PI / 2 + 0.02)
+	blocks.carriage(Vector3(-122, 11.1, 74.0), PI / 2 - 0.05)
+	for z: float in [74.0, 91.0]:
+		for s: float in [-0.72, 0.72]:
+			_batch(m_box, mats.rust, _bxf(Vector3(42, 0.12, 0.08), Vector3(-132, 11.06, z + s)), Color.WHITE, false)
+		for k in 52:
+			_batch(m_box, mats.wood, _bxf(Vector3(0.24, 0.05, 2.2), Vector3(-152.5 + k * 0.8, 11.02, z)), Color.WHITE, false)
+	# the canopy over the platform, on trestles
+	for i in 4:
+		var x := -148.0 + i * 8.5
+		_cyl(0.16, 4.6, Vector3(x, 13.3, 87.0), mats.pole)
+		_rod(Vector3(x, 15.0, 87.0), Vector3(x, 15.7, 84.6), 0.07, mats.pole)
+		_rod(Vector3(x, 15.0, 87.0), Vector3(x, 15.7, 89.2), 0.07, mats.pole)
+	_box(Vector3(29, 0.14, 5.4), Vector3(-135.4, 15.7, 87.0), mats.corrugated, Vector3(0.03, 0, 0), false)
+	_crate_stacks([Vector3(-150, 11, 82), Vector3(-116, 11, 80)], true)
+	_crate_stacks([Vector3(-150, 16.5, 117), Vector3(-130, 16.5, 117.5)])
+	_container(Vector3(-131, 16.5, 108.5), PI / 2, mats.hoarding)
+	for p: Vector3 in [Vector3(-134, 15.2, 87), Vector3(-144, 15.2, 87)]:
+		_glow(p, Color(1.0, 0.8, 0.55), 1.4, 12.0)
+	_lamp_posts([Vector3(-151, 16.5, 101), Vector3(-114, 11, 117)], Color(1.0, 0.75, 0.45))
+	_ammo_cache("human", Vector3(-113, 11.0, 108.0), -PI / 2)
+
+
+## The frame's yard: hoarding, crane, cabins, what a site leaves about.
+func _site_yard() -> void:
+	Construction.crane(self, Vector3(-147, 0, -28))
+	for seg: Array in [[Vector3(-104, 0, -57), Vector3(-97.5, 0, -40)], [Vector3(-98.5, 0, -22), Vector3(-99, 0, -16)], [Vector3(-126, 0, 11), Vector3(-138, 0, 6)]]:
+		var a: Vector3 = seg[0]
+		var c: Vector3 = seg[1]
+		var length := a.distance_to(c)
+		_box(Vector3(0.12, 2.4, length), (a + c) * 0.5 + Vector3.UP * 1.2, mats.hoarding, Vector3(0, atan2(c.x - a.x, c.z - a.z), 0))
+		for k in int(length / 2.5) + 1:
+			var p := a.lerp(c, minf(k * 2.5 / length, 1.0))
+			_rod(p, p + Vector3.UP * 2.5, 0.05, mats.pole, false)
+	_container(Vector3(-147, 0, -8), 0.2, mats.corrugated)
+	_container(Vector3(-139, 0, -52), 1.25, mats.hoarding)
+	_box(Vector3(2.0, 1.4, 4.0), Vector3(-106, 0.7, -3), mats.olive, Vector3(0, 0.6, 0))
+	_occupy(Vector2(-106, -3), Vector2(2.4, 2.4))
+	for k in 3:
+		_cyl(0.35, 6.0, Vector3(-119, 0.35 + (k / 2) * 0.62, -51 + (k % 2) * 0.7 + (k / 2) * 0.35), mats.metal, k < 2, Vector3(0, 0, PI / 2))
+	_crate_stacks([Vector3(-108, 0, -34), Vector3(-148, 0, -36)])
+	_ammo_cache("human", Vector3(-103.5, 0.0, -14.0), -PI / 2)
+
+
+## The flooded way down into the metro, its barriers and its light.
+func _underpass() -> void:
+	var a := Vector2(-52, -43.5)
+	_sheet(_strip_poly(a, Vector2(-39, -46.5), 5.5), LOW + 0.3, mats.water)
+	_sheet(_rect_part(Rect2(HALL.position.x + 1.2, HALL.position.y + 1.2, HALL.size.x * 0.55, HALL.size.y - 2.4)).poly, LOW + 0.24, mats.water)
+	var side := Vector2(-DESCENTS[0][1].direction_to(DESCENTS[0][2]).y, DESCENTS[0][1].direction_to(DESCENTS[0][2]).x)
+	for s: float in [-1.0, 1.0]:
+		var p := Vector2(DESCENTS[0][1]) + side * s * 4.6
+		_sawhorse(Vector3(p.x, 0, p.y), 1.4 * s, s > 0.0)
+	_car(Vector3(-83, 0, -36.8), 1.75, paints[3], "burnt")
+	# station lamps down the stair, and the sign over it
+	for p: Vector3 in [Vector3(2.5, -0.9, -70), Vector3(2.5, -4.4, -61)]:
+		_glow(p, Color(0.75, 0.93, 1.0), 1.5, 10.0)
+	for s: float in [-1.0, 1.0]:
+		_box(Vector3(0.3, 1.1, 18.0), Vector3(2.5 + s * 3.65, 0.55, -65.0), mats.stone)
+		_box(Vector3(0.24, 3.4, 0.24), Vector3(2.5 + s * 3.5, 1.7, -77.4), mats.pole)
+	_box(Vector3(7.4, 0.9, 0.3), Vector3(2.5, 3.6, -77.4), mats.livery)
+	FieldKit.new()._stencil(deco, Vector3(2.5, 3.6, -77.23), "METRO", 0.6)
+	var k := FieldKit.new()
+	k.frame = Transform3D(Basis(Vector3.UP, PI), Vector3(2.5, 3.6, -77.57))
+	k._stencil(deco, Vector3.ZERO, "METRO", 0.6)
 
 
 # ---------------------------------------------------------------- set pieces
-
-func _landing_pad() -> void:
-	var c := LANDING
-	_occupy(Vector2(c.x, c.z), Vector2(10, 10))
-	_box(Vector3(16, 0.2, 16), c + Vector3.UP * 0.1, Shaders.deck_material(true), Vector3.ZERO, false)
-	FieldKit.new().landing(deco, c)
-	for s in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-		_light(c + Vector3(s.x * 7.4, 0.35, s.y * 7.4), Color(1.0, 0.55, 0.2), 0.8, 6.0)
-	_sandbag_arc(c + Vector3(0, 0, 2), 11.0, -0.6, 0.6, 5)
-
-
-func _street_front(fc: Vector3, normal: Vector3) -> bool:
-	var offset := ARCADE - fc
-	return not (absf(normal.x) > 0.9 and absf(offset.z) < 14.0 and is_equal_approx(offset.dot(normal),6.0))
-
-
-## The burning Halvorsen arcade through the north wall: a covered shopping
-## street 12 m wide with its storeys burning above. A third way between the
-## centre and the square, if you'll walk through fire.
+## The burning Halvorsen arcade from the precinct's street to the underpass: a covered shopping
+## street 12 m wide with its storeys burning above. A short way
+## north, if you'll walk through fire.
 func _arcade() -> void:
 	var c := ARCADE
 	var z0 := c.z - 14.0
@@ -679,7 +994,6 @@ func _arcade() -> void:
 		_box(Vector3(2.2, 0.5, 1.6), p + Vector3(1.8, 0.25, 0.5), mats.burnt, Vector3(0, 0.6, 0.1), false)
 	CivicKit.new().arcade(deco, c, DOOR_CLEAR, FIRES.slice(0,2))
 	_occupy(Vector2(c.x, c.z), Vector2(7, 15))
-
 
 ## The gutted Halvorsen tower: four floors on columns, ramps up alternate
 ## sides through holes broken in the floor above, parapets round the edges and
@@ -748,7 +1062,7 @@ func _spine_tower() -> void:
 	_batch(m_box, mats.metal_dark, _bxf(Vector3(5.8, 0.82, 0.14), fascia))
 	FieldKit.new()._stencil(deco, fascia + Vector3.BACK * 0.08, "HALVORSEN", 0.52)
 	# a human ammo cache at the foot of the tower
-	_ammo_cache("human", t + Vector3(-hw - 3.0, FLOOR_Y, 0.0), PI / 2)
+	_ammo_cache("human", t + Vector3(-hw - 3.0, 0.02, 0.0), PI / 2)
 
 
 ## A 1 m rail along a ramp's open side (`side_at` is its bottom end).
@@ -759,16 +1073,10 @@ func _ramp_rail(side_at: Vector3, dir: Vector3, run: float, rise: float) -> void
 	var b := _box(Vector3(0.15, 1.0, length), side_at + dir * run * 0.5 + Vector3.UP * (rise * 0.5 + 0.5), mats.metal_dark)
 	b.basis = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, angle)
 
-
 ## Relay masts on the uplinks' high ground.
 func _uplink_masts() -> void:
-	if not mats.has("beacon"):
-		var beacon := StandardMaterial3D.new()
-		beacon.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		beacon.albedo_color = Color(4.0, 0.4, 0.2)
-		mats["beacon"] = beacon
-	for u in [UPLINK_W, UPLINK_E]:
-		var base := Vector3(u.x - 3.5, height_at(u.x - 3.5, u.z - 3.5), u.z - 3.5)
+	for u: Vector3 in [UPLINK_W, UPLINK_E]:
+		var base := u + Vector3(-3.5, 0, -3.5 if u == UPLINK_W else 4.5)
 		_occupy(Vector2(u.x, u.z), Vector2(10, 10))
 		_radio_mast(base, 16.0, false)
 		_box(Vector3(1.6, 0.4, 1.6), base + Vector3.UP * 0.2, mats.concrete)
@@ -918,46 +1226,90 @@ func _finish_bake(i: int, nm: NavigationMesh) -> void:
 			_bake_again = false
 			rebake_nav()
 
-
 ## Fire in the burning buildings and wrecks (the arcade's are its own).
 func _fire_sites() -> void:
 	Cinders.new().scatter(self, FIRES)
 	for f in FIRES.slice(2):
 		var p: Vector3 = f[0]
 		_wreck_fire(Vector3(p.x, height_at(p.x, p.z) + 0.7, p.z))
-	# a burnt-out bus across the west street, still burning
-	_bus(Vector3(-157.5, 0, -40), 0.12)
+	_car(Vector3(-144, 0, -41), 0.4, paints[1], "burnt", PI / 2)
+
+
+## What Precinct 14 held its yard with.
+func _yard_defences() -> void:
+	for j: Array in [[Vector3(-44, 0, 9), Vector3(-44, 0, 15)], [Vector3(-43, 0, -14), Vector3(-43, 0, -8)], [Vector3(-26, 0, 22), Vector3(-20, 0, 23)], [Vector3(-1, 0, 21), Vector3(4, 0, 20)],
+			[Vector3(-22, 0, -24), Vector3(-17, 0, -24.5)], [Vector3(2, 0, -18), Vector3(5, 0, -12)]]:
+		_jersey(j[0], j[1])
+	_sandbag_arc(Vector3(-20, 0.14, 1), 19.0, -0.35, 0.25, 6)
+	_sandbag_arc(Vector3(-20, 0.14, 1), 19.0, PI * 0.42, PI * 0.58, 4)
+	for c: Array in [[Vector3(-39, 0, 2.5), 0.2], [Vector3(-3, 0, 12), 2.3], [Vector3(-34, 0, 18), 1.2]]:
+		_car(c[0], c[1], paints[1], "police")
+	# the yard's edge over the wound: a wall you can look across
+	for i in 4:
+		var a := Vector2(8.0, -6.0).lerp(Vector2(6.4, 25.0), i / 4.0)
+		var b := Vector2(8.0, -6.0).lerp(Vector2(6.4, 25.0), (i + 1) / 4.0)
+		if i == 2:
+			continue
+		var mid := (a + b) * 0.5
+		var w := _box(Vector3(0.4, 1.1, a.distance_to(b) - 0.4), Vector3(mid.x - 0.6, 0.6, mid.y), mats.stone)
+		w.rotation.y = atan2(b.x - a.x, b.y - a.y)
+	_lamp_posts([Vector3(-41, 0.14, 20), Vector3(1, 0.14, -21), Vector3(-40, 0.14, -20)], Color(1.0, 0.78, 0.5))
+	_ammo_cache("human", Vector3(-31, 0.14, 12.0), PI)
+
+
+## Round the fallen tower: what it shed.
+func _fall_debris() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 4099
+	var poly := PackedVector2Array(PLACES[0][2])
+	for i in 150:
+		var p := Vector2(r.randf_range(-58, 3), r.randf_range(26, 62))
+		if not Geometry2D.is_point_in_polygon(p, poly) or _edge_dist(p, poly) < 0.8:
+			continue
+		var s := r.randf_range(0.2, 0.9)
+		_batch(m_box, mats.rubble if r.randf() < 0.55 else (mats.concrete if r.randf() < 0.6 else mats.plaster_c),
+			Transform3D(Basis.from_euler(Vector3(r.randf() * TAU, r.randf() * TAU, r.randf() * TAU)) * Basis.from_scale(Vector3(s * 1.5, s * 0.5, s)), Vector3(p.x, height_at(p.x, p.y) + s * 0.1, p.y)))
+	for b: Array in [[Vector3(-36, 0.5, 55.5), Vector3(3.4, 1.3, 1.6), 0.5], [Vector3(-6, 0.5, 35), Vector3(3.0, 1.4, 2.0), 1.1], [Vector3(-26, 0.4, 33), Vector3(4.0, 1.1, 1.4), -0.3], [Vector3(-46, 0.6, 57), Vector3(2.4, 1.5, 2.0), 0.9]]:
+		_box(b[1], b[0], mats.concrete, Vector3(0.08, b[2], 0.12))
+		_occupy(Vector2(b[0].x, b[0].z), Vector2(2.4, 2.4))
+	_wreck_fire(Vector3(-37, 1.0, 34))
 
 
 ## Keep props off the hives' growths, the sites and the holdout ring.
 func _objective_sites() -> void:
-	for p in [SITE_HEART, SQUARE_HEART, CRATER_HEART]:
-		_occupy(Vector2(p.x, p.z), Vector2(4, 4))
-	for p in SITE_PODS + SQUARE_PODS + CRATER_PODS + SITE_ALARMS + SQUARE_ALARMS + CRATER_ALARMS + [POD_STREET]:
+	for p: Vector3 in [SITE_HEART, SQUARE_HEART, CRATER_HEART, SPINE]:
+		_occupy(Vector2(p.x, p.z), Vector2(5, 5))
+	for p: Vector3 in SITE_PODS + SQUARE_PODS + CRATER_PODS + SITE_ALARMS + SQUARE_ALARMS + CRATER_ALARMS + [POD_STREET]:
 		_occupy(Vector2(p.x, p.z), Vector2(2.5, 2.5))
-	for p in [CACHE_GARAGE, CACHE_DEPOT, INTEL_LZ, INTEL_PRECINCT, INTEL_SITE, INTEL_CRATER, INTEL_SQUARE]:
+	for p: Vector3 in [INTEL_PRECINCT, INTEL_CRATER, INTEL_SQUARE]:
 		_occupy(Vector2(p.x, p.z), Vector2(2.0, 2.0))
+	for sq: Dictionary in squads():   # nobody stands in a parked car
+		for m: Dictionary in sq.members:
+			_occupy(Vector2(m.post.x, m.post.z), Vector2(1.6, 1.6))
 	_occupy(Vector2(HOLDOUT.x, HOLDOUT.z), Vector2(6, 6))
-	for b in [Vector2(-132, 132), Vector2(132, 132), Vector2(-132, -132), Vector2(-44, 132), Vector2(132, -132)]:
-		_occupy(b, Vector2(17, 17))
+	_occupy(Vector2(FALLEN_FOOT.x, FALLEN_FOOT.z), Vector2(9, 9))
 
 
 # ---------------------------------------------------------------- streets
 
-## Lane dashes down the open streets (not over the weak floors or craters).
+func _on_street(p: Vector2) -> bool:
+	return not _on_weak(p, 1.5) and absf(height_at(p.x, p.y)) < 0.25 and not HALL.grow(2.0).has_point(p) and _is_free(p, 1.4)
+
+
+## Lane dashes down the roads (not over the weak floors or craters).
 func _markings() -> void:
 	for seg in open_segments():
 		var a: Vector2 = seg[0]
 		var b: Vector2 = seg[1]
 		var dir := (b - a).normalized()
-		var t := 7.0
-		while t < 38.0:
+		var t := 2.0
+		while t < a.distance_to(b) - 1.0:
 			var p := a + dir * t
 			t += 6.0
-			if _on_weak(p, 1.0) or craters.any(func(c: Array) -> bool:
-					return Geometry2D.get_closest_point_to_segment(c[0], p - dir * 1.5, p + dir * 1.5).distance_to(c[0]) < 1.5 * float(c[1])):
+			if _on_weak(p, 1.0) or absf(height_at(p.x, p.y)) > 0.05 or craters.any(func(c: Array) -> bool:
+					return p.distance_to(c[0]) < 1.5 * float(c[1]) + 1.5):
 				continue
-			_batch(m_box, mats.paint, _bxf(Vector3(0.16, 0.02, 3.0), Vector3(p.x, 0.012, p.y), 0.0 if absf(dir.y) > 0.5 else PI / 2), Color(1, 1, 1), false)
+			_batch(m_box, mats.paint, _bxf(Vector3(0.16, 0.02, 3.0), Vector3(p.x, 0.012, p.y), atan2(dir.x, dir.y)), Color(1, 1, 1), false)
 
 
 func _on_weak(p: Vector2, margin: float) -> bool:
@@ -967,48 +1319,84 @@ func _on_weak(p: Vector2, margin: float) -> bool:
 	return false
 
 
-## Abandoned cars along the open streets (parked against the curb, so a
-## bulwark always has the middle of the road), a few burnt out.
+## The evacuation's traffic, against the kerbs so that the biggest of them
+## still has the middle of the road; thinner and burnt out toward the Spine.
 func _streets() -> void:
 	for seg in open_segments():
 		var a: Vector2 = seg[0]
 		var b: Vector2 = seg[1]
 		var dir := (b - a).normalized()
 		var side := Vector2(-dir.y, dir.x)
-		for k in rng.randi_range(0, 2):
-			var t := rng.randf_range(10.0, 34.0)
-			var s := -1.0 if rng.randf() < 0.5 else 1.0
-			var p := a + dir * t + side * s * 3.6
-			if _on_weak(p, 3.0) or not _is_free(p, 1.5):
+		var life := lived_in((a + b) * 0.5)
+		for k in (2 if life > 0.6 else 1):
+			var p := a.lerp(b, rng.randf_range(0.12, 0.88)) + side * (3.4 if rng.randf() < 0.5 else -3.4)
+			if not _on_street(p) or rng.randf() < 0.2:
 				continue
-			var yaw := atan2(dir.x, dir.y) + (PI if rng.randf() < 0.5 else 0.0) + rng.randf_range(-0.08, 0.08)
-			var kind := "burnt" if rng.randf() < 0.15 else ("taxi" if rng.randf() < 0.12 else "car")
+			var yaw := atan2(dir.x, dir.y) + (PI if rng.randf() < 0.5 else 0.0) + rng.randf_range(-0.12, 0.12)
+			var kind := "burnt" if rng.randf() < 0.45 - 0.35 * life else ("taxi" if rng.randf() < 0.14 else "car")
 			_car(Vector3(p.x, 0, p.y), yaw, paints[rng.randi() % paints.size()], kind)
-	# the pod's impact threw these
-	_car(Vector3(31.5 + CRASH_O.x, 0, 9.5), 2.2, paints[2], "burnt", PI / 2)
-	_car(Vector3(34 + CRASH_O.x, 0, -9), 0.9, paints[1], "car", PI)
-	# police lines at the gates into the centre (gaps wide enough to pass)
-	_jersey(Vector3(-27, 0, -70), Vector3(-25, 0, -70))
-	_jersey(Vector3(84, 0, -27), Vector3(84, 0, -25))
-	_jersey(Vector3(-84, 0, 25), Vector3(-84, 0, 27))
-	_jersey(Vector3(25, 0, 70), Vector3(27, 0, 70))
-	for p in [Vector3(-19, 0, -72), Vector3(84, 0, -18), Vector3(-84, 0, 18), Vector3(18, 0, 72)]:
+	_bus(Vector3(-55, 0, 109.0), PI / 2 + 0.1)
+	_bus(Vector3(85, 0, 97.6), PI / 2 + 0.55)
+	# thrown by the pod's impact
+	_car(Vector3(104, 0, -20), 2.2, paints[2], "burnt", PI / 2)
+	_car(Vector3(107, 0, -36), 0.9, paints[1], "car", PI)
+	# police lines
+	_jersey(Vector3(-5, 0, 103), Vector3(-2, 0, 104))
+	_jersey(Vector3(-108, 0, -84), Vector3(-108, 0, -80))
+	_jersey(Vector3(27, 0, -102), Vector3(27, 0, -98))
+	for p: Vector3 in [Vector3(-8, 0, 60), Vector3(-20, 0, 104), Vector3(-90, 0, 40), Vector3(-104, 0, -96), Vector3(66, 0, -102), Vector3(141, 0, 40)]:
 		_sawhorse(Vector3(p.x, height_at(p.x, p.z), p.z), rng.randf() * TAU, rng.randf() < 0.5)
+	# the queue for the roof: barriers, lamps on stands and what was left
+	for k in 6:
+		_sawhorse(Vector3(-26 + k * 2.6, height_at(-26 + k * 2.6, 117.6), 117.6), 0.04 * k, k == 4)
 
 
-## A sodium light halfway down each open street, alternating sides.
+func _car(pos: Vector3, yaw: float, paint: Color, kind := "car", roll := 0.0) -> void:
+	super(pos, yaw, paint, kind, roll)
+
+
+## A parked car on a storey (car() only knows the ground).
+func car_on(at: Vector3, yaw: float, r: RandomNumberGenerator) -> void:
+	var body := StaticBody3D.new()
+	body.set_meta(&"surface", &"metal")
+	for part: Array in [[Vector3(1.85, 0.75, 4.4), Vector3.ZERO], [Vector3(1.6, 0.6, 2.2), Vector3(0, 0.67, -0.25)]]:
+		var cs := CollisionShape3D.new()
+		var sh := BoxShape3D.new()
+		sh.size = part[0]
+		cs.shape = sh
+		cs.position = part[1]
+		body.add_child(cs)
+	body.transform = Transform3D(Basis(Vector3.UP, yaw), at + Vector3.UP * 0.7)
+	nav_region.add_child(body)
+	if not fleet.has("car"):
+		fleet["car"] = MotorPool.new().build("car")
+	_batch(fleet["car"], mats.auto, body.transform, paints[r.randi() % paints.size()])
+	for wz: float in [1.35, -1.35]:
+		for s: float in [-1.0, 1.0]:
+			_batch(wheel, mats.auto, body.transform * Transform3D(Basis(Vector3.UP, PI if s < 0 else 0.0), Vector3(s * 0.834, -0.3, wz)))
+
+
+## Sodium lamps down the streets, alternating sides; most are out near the wound.
 func _streetlights() -> void:
 	var k := 0
 	for seg in open_segments():
 		var a: Vector2 = seg[0]
 		var b: Vector2 = seg[1]
 		var dir := (b - a).normalized()
-		var side := Vector2(-dir.y, dir.x) * (1.0 if k % 2 == 0 else -1.0)
-		k += 1
-		var p := (a + b) * 0.5 + dir * 4.0 + side * (ROAD + 1.2)
-		if not _is_free(p, 0.5):
-			continue
-		_streetlight(Vector3(p.x, 0, p.y), Vector3(-side.x, 0, -side.y).normalized(), rng.randf() < 0.18)
+		for u: float in [0.27, 0.77]:
+			k += 1
+			var side := Vector2(-dir.y, dir.x) * (1.0 if k % 2 == 0 else -1.0)
+			var p := a.lerp(b, u) + side * 5.6
+			var life := lived_in(p)
+			var dead := rng.randf() < 0.75 - 0.65 * life
+			if not _on_street(p) or fabric.lot_at(p + side * 0.6) >= 0:
+				continue
+			_streetlight(Vector3(p.x, 0, p.y), Vector3(-side.x, 0, -side.y).normalized(), dead)
+			if not dead:   # bent streets this narrow want deeper pools than the avenues
+				var l := deco.get_child(deco.get_child_count() - 1) as OmniLight3D
+				l.light_energy = 2.6
+				l.omni_range = 18.0
+				l.set_meta("base_energy", 2.6)
 
 
 ## Explosive barrels by the weak floors (shoot one and the road goes) and
@@ -1019,13 +1407,13 @@ func _barrels() -> void:
 		var r: Rect2 = w[1]
 		var up: Vector2 = w[2]
 		var side := Vector2(up.y, up.x).abs()
-		var p := r.get_center() + side * (r.size.dot(side) * 0.5 + 2.2)
+		var p := r.get_center() + side * (r.size.dot(side) * 0.5 + 2.0)
 		pts.append(Vector3(p.x, 0, p.y))
-	pts.append_array([Vector3(-114, 0, -14), Vector3(-17, 0, -125), Vector3(116, 0, 15), Vector3(-26, 0, 30), Vector3(60, 0, -26)])
+	pts.append_array([Vector3(-107, 0, -28), Vector3(-19, 0, -113), Vector3(108, -9, -14), Vector3(-37, 0, 12), Vector3(-100, 0, 25), Vector3(120, 0, 98), Vector3(40, -9, 22)])
 	_barrels_at(pts)
 
 
-## Rubble round craters, mounds and the ruin; litter down the streets.
+## Rubble round the craters and mounds and along the wound's walls; litter.
 func _debris() -> void:
 	var chunk := m_box
 	for c in craters + mounds:
@@ -1033,18 +1421,46 @@ func _debris() -> void:
 		var rad: float = c[1]
 		for k in int(rad * 6):
 			var a := rng.randf() * TAU
-			var d := rng.randf_range(rad * 0.4, rad * 1.5)
-			var p := ctr + Vector2(sin(a), cos(a)) * d
-			var s := rng.randf_range(0.15, 0.7)
-			var xf := Transform3D(Basis.from_euler(Vector3(rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU)) * Basis.from_scale(Vector3(s, s * rng.randf_range(0.4, 1.0), s * rng.randf_range(0.6, 1.4))), Vector3(p.x, height_at(p.x, p.y) + s * 0.15, p.y))
-			_batch(chunk, mats.rubble if rng.randf() < 0.6 else mats.concrete, xf)
-	for k in _count(140):
-		var p := Vector2(rng.randf_range(-158, 158), rng.randf_range(-158, 158))
-		if _covered(p) or not _is_free(p, 0.6) or _on_weak(p, 0.5):
+			_chunk(ctr + Vector2(sin(a), cos(a)) * rng.randf_range(rad * 0.4, rad * 1.5), rng.randf_range(0.15, 0.7))
+	var wound := PackedVector2Array(WOUND)
+	for i in wound.size():
+		var a := wound[i]
+		var b := wound[(i + 1) % wound.size()]
+		var n := Fabric.outward(wound, i)
+		for k in int(a.distance_to(b) * 1.7):
+			var p := a.lerp(b, rng.randf()) - n * pow(rng.randf(), 1.6) * 9.0
+			if Geometry2D.is_point_in_polygon(p, wound) and not _in_mouth(p):
+				_chunk(p, rng.randf_range(0.25, 1.5) * (1.2 - 0.5 * rng.randf()))
+	for k in _count(120):
+		var p := Vector2(rng.randf_range(-150, 150), rng.randf_range(-158, 118))
+		if not near_open(p, 0.5) or not _on_street(p) or absf(height_at(p.x, p.y)) > 0.2:
 			continue
-		var s := rng.randf_range(0.08, 0.35)
-		var xf := Transform3D(Basis.from_euler(Vector3(rng.randf() * 0.4, rng.randf() * TAU, rng.randf() * 0.4)) * Basis.from_scale(Vector3(s * 2.0, s * 0.5, s * 1.4)), Vector3(p.x, height_at(p.x, p.y) + s * 0.15, p.y))
-		_batch(chunk, mats.rubble, xf, Color(1, 1, 1), false)
+		var s := rng.randf_range(0.08, 0.3)
+		_batch(chunk, mats.rubble, Transform3D(Basis.from_euler(Vector3(rng.randf() * 0.4, rng.randf() * TAU, rng.randf() * 0.4)) * Basis.from_scale(Vector3(s * 2.0, s * 0.5, s * 1.4)), Vector3(p.x, height_at(p.x, p.y) + s * 0.15, p.y)), Color(1, 1, 1), false)
+
+
+func _in_mouth(p: Vector2) -> bool:
+	return p.distance_to(Vector2(26, -46)) < 13.0 or p.distance_to(Vector2(113, -56)) < 11.0 or p.distance_to(Vector2(130, 5)) < 11.0
+
+
+func _chunk(p: Vector2, s: float) -> void:
+	var m: Material = mats.rubble if rng.randf() < 0.55 else (mats.concrete if rng.randf() < 0.6 else mats.brick)
+	_batch(m_box, m, Transform3D(Basis.from_euler(Vector3(rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU)) * Basis.from_scale(Vector3(s, s * rng.randf_range(0.35, 0.9), s * rng.randf_range(0.6, 1.5))),
+		Vector3(p.x, height_at(p.x, p.y) + s * 0.12, p.y)))
+
+
+func _street_front(fc: Vector3, normal: Vector3) -> bool:
+	var offset := ARCADE - fc
+	return not (absf(normal.x) > 0.9 and absf(offset.z) < 15.0 and absf(offset.x) < 7.5)
+
+
+func _covered(p: Vector2) -> bool:
+	return fabric != null and fabric.lot_at(p) >= 0
+
+
+func _solid(r: Rect2) -> void:
+	solid_rects.append(r)
+	footprints.append(_rect_part(r).poly)
 
 
 # ---------------------------------------------------------------- data
@@ -1052,112 +1468,116 @@ func _debris() -> void:
 ## Named places every enemy size must be able to walk between
 ## (tests/zonetest.gd), and where --at=<name> can start the player.
 func pois() -> Dictionary:
-	var d := {"landing": LANDING + Vector3(0, 0, -4), "holdout": PARK_HOLD + Vector3(0, 0, -4), "precinct": HOLDOUT + Vector3(0, 0, 4),
-		"hive approach": Vector3(-110, 0, -40), "ruins": SITE_C + Vector3(4, 0, 6), "site heart": SITE_HEART + Vector3(0, 0, 3.5),
-		"square": SQUARE + Vector3(0, 0, 9), "square heart": SQUARE_HEART + Vector3(0, 0, 3.5),
-		"crater": CRATER + Vector3(-6, 0, 10), "crater heart": CRATER_HEART + Vector3(0, 0, 3.5),
+	var d := {"landing": LANDING, "holdout": PARK_HOLD + Vector3(0, 0, -4), "precinct": HOLDOUT + Vector3(0, 0, 14),
+		"precinct roof": PRECINCT + Vector3(0, 16.5, 0), "hive approach": Vector3(-114, 0, -66), "ruins": SITE_C + Vector3(20, 0, 4), "site heart": SITE_HEART + Vector3(0, 0, 4.5),
+		"frame top": FRAME + Vector3(0, 16.5, -11),
+		"square": SQUARE + Vector3(0, 0, 14), "square heart": SQUARE_HEART + Vector3(0, 0, 3.8), "square gallery": Vector3(0, 11, -142),
+		"crater": CRATER + Vector3(-2, 0, 12), "crater heart": CRATER_HEART + Vector3(0, 0, 3.8),
 		"uplink west": UPLINK_W + Vector3(0, 0, 4), "uplink east": UPLINK_E + Vector3(0, 0, 4),
-		"garage nest": NEST_GARAGE, "depot nest": NEST_DEPOT, "street pod": POD_STREET + Vector3(0, 0, 4),
-		"garage cache": CACHE_GARAGE + Vector3(2, 0, 0), "depot cache": CACHE_DEPOT + Vector3(2, 0, 0),
-		"lz recorder": INTEL_LZ + Vector3(0, 0, 2), "precinct recorder": INTEL_PRECINCT + Vector3(0, 0, 1.5),
-		"site recorder": INTEL_SITE + Vector3(0, 0, 2), "crater recorder": INTEL_CRATER + Vector3(0, 0, 2),
-		"square recorder": INTEL_SQUARE + Vector3(-1.5, 0, 0),
-		"apex": SPINE + Vector3(-13, 0, 0), "apex approach": SPINE + Vector3(-22, 0, 30),
-		"arcade": ARCADE + Vector3(0, 0, 18)}
+		"garage nest": NEST_GARAGE, "depot nest": NEST_DEPOT, "street pod": POD_STREET + Vector3(-5, 0, 2),
+		"garage cache": CACHE_GARAGE + Vector3(-2, 0, 0), "depot cache": CACHE_DEPOT + Vector3(2, 0, 0),
+		"lz recorder": INTEL_LZ + Vector3(1.5, 0, 0), "precinct recorder": INTEL_PRECINCT + Vector3(0, 0, 1.5),
+		"site recorder": INTEL_SITE + Vector3(0, 0, 1.8), "crater recorder": INTEL_CRATER + Vector3(0, 0, 2),
+		"square recorder": INTEL_SQUARE + Vector3(1.5, 0, 0),
+		"apex": SPINE + Vector3(-13, 0, 0), "apex approach": SPINE + Vector3(-22, 0, -30),
+		"arcade": ARCADE + Vector3(0, 0, 20), "metro": Vector3(-8, LOW, -46), "underpass": Vector3(-58, -2.9, -42),
+		"galleria roof": GALLERIA + Vector3(14, 27.5, 0), "galleria hall": GALLERIA + Vector3(6.5, 0, 6), "galleria line": GALLERIA + Vector3(-18, 11, 0),
+		"garage street": GARAGE + Vector3(0, 0, -16), "garage deck": GARAGE + Vector3(0, 16.5, 15), "offices street": OFFICES + Vector3(0, 0, 18),
+		"offices third": OFFICES + Vector3(-12, 16.5, -8), "fallen tower": Vector3(-24, 8.2, 46.3), "the line": Vector3(-135, 11, 36),
+		"mercer street": Vector3(-58, 0, 114), "mint street": Vector3(62, 0, -108), "east street": Vector3(136, 0, 62)}
 	for i in SITE_ALARMS.size():
-		d["site alarm %d" % i] = SITE_ALARMS[i] + Vector3(0, 0, 1.5)
+		d["site alarm %d" % i] = SITE_ALARMS[i] + Vector3(1.6, 0, 0)
 	for i in SQUARE_ALARMS.size():
-		d["square alarm %d" % i] = SQUARE_ALARMS[i] + Vector3(0, 0, 1.5)
+		d["square alarm %d" % i] = SQUARE_ALARMS[i] + Vector3(0, 0, 1.6)
 	for i in CRATER_ALARMS.size():
-		d["crater alarm %d" % i] = CRATER_ALARMS[i] + Vector3(0, 0, 1.5)
-	for i in GATES.size():
-		var g: Vector2i = GATES[i]
-		d["gate %d" % i] = Vector3(g.x, 0, g.y)
+		d["crater alarm %d" % i] = CRATER_ALARMS[i] + Vector3(-1.6, 0, 0)
 	return d
 
 
-## Squads (campaign/squad.gd). Tier 4: lancers on the rooftops round every
-## hive and nest, two forced elites per hive core, bulwarks at the hearts.
-## Facing: yaw 0 looks north (-z), PI south.
+## Squads (campaign/squad.gd). Tier 4: every fight has somebody over it. A
+## post's y is its storey. Two forced elites per hive core, bulwarks at the
+## hearts. Facing: yaw 0 looks north (-z), PI south.
 func squads() -> Array:
-	var s := SITE_C
-	var q := SQUARE
+	var q := SQUARE_HEART
 	var c := CRATER
+	var g := NEST_GARAGE
+	var d := NEST_DEPOT
 	return [
-		# the construction site (hive "ruins"): the gate on the street, the
-		# site office roof's lancers, a patrol round the frame, the heart's guard
-		{"id": "site_gate", "home": s + Vector3(10, 0, -4), "leash": 45.0, "members": [
-			_m("trooper", Vector3(-114, 0, -8), PI * 0.5), _m("trooper", Vector3(-115.5, 0, 4), PI * 0.5),
-			_m("stalker", Vector3(-112, 0, -2), PI * 0.5), _m("stalker", Vector3(-116, 0, 10), PI * 0.4),
-			_m("howler", Vector3(-117, 0, -12), PI * 0.6)]},
-		{"id": "site_roof", "home": Vector3(-143, 0, -8), "leash": 40.0, "members": [
-			_m("lancer", Vector3(-143, 0, -12), PI * 0.5), _m("lancer", Vector3(-143, 0, -7), PI * 0.5),
-			_m("lancer", Vector3(-143, 0, -2), PI * 0.5), _m("trooper", Vector3(-139, 0, 9), PI * 0.5)]},
-		{"id": "site_patrol", "home": s, "leash": 45.0, "members": _patrol(["stalker", "trooper", "lancer"], [
-			Vector3(-119.5, 0, -10), Vector3(-121, 0, 9), Vector3(-138, 0, 14.5), Vector3(-139, 0, -16)])},
+		# the frame (hive "ruins"): the gate on the street, lancers on its
+		# floors, a patrol round its foot, the heart's guard in the shaft
+		{"id": "site_gate", "home": Vector3(-106, 0, -18), "leash": 45.0, "members": [
+			_m("trooper", Vector3(-104, 0, -20), -PI * 0.5), _m("trooper", Vector3(-110.5, 0, -7), PI * 0.8),
+			_m("stalker", Vector3(-103, 0, -26), -PI * 0.5), _m("stalker", Vector3(-112, 0, 2), PI),
+			_m("howler", Vector3(-110, 0, -46), 0.0)]},
+		{"id": "site_roof", "home": Vector3(-128, 11, -30), "leash": 40.0, "members": [
+			_m("lancer", Vector3(-121, 11, -37.5), -PI * 0.3), _m("lancer", Vector3(-115.8, 5.5, -36), -PI * 0.5),
+			_m("lancer", Vector3(-121, 16.5, -36), -PI * 0.5), _m("trooper", Vector3(-134, 5.5, -11), PI)]},
+		{"id": "site_patrol", "home": SITE_C, "leash": 45.0, "members": _patrol(["stalker", "trooper", "lancer"], [
+			Vector3(-109, 0, -12), Vector3(-110, 0, -48), Vector3(-130, 0, -47), Vector3(-110, 0, -48)])},
 		{"id": "site_core", "home": SITE_HEART, "leash": 45.0, "members": [
-			_m("bulwark", Vector3(-128, 0, -9), PI * 0.5),
-			_m("trooper", Vector3(-131, 0, -11.5), PI * 0.5).merged({"elite": "warden"}),
-			_m("lancer", Vector3(-130, 0, -5), PI * 0.5).merged({"elite": "regenerating"}),
-			_m("stalker", Vector3(-126, 0, -14), PI * 0.6), _m("trooper", Vector3(-138, 0, -6), PI * 0.5)]},
-		# Meridian Square: a gate on the south street, lancers on the shop
-		# roofs behind, a patrol round the fountain, the heart's guard
-		{"id": "square_gate", "home": q + Vector3(0, 0, 12), "leash": 45.0, "members": [
-			_m("trooper", q + Vector3(-6, 0, 12), PI), _m("trooper", q + Vector3(6, 0, 12), PI),
-			_m("stalker", q + Vector3(0, 0, 14), PI), _m("stalker", q + Vector3(12, 0, 8), PI * 0.8),
-			_m("howler", q + Vector3(-11, 0, 9), PI)]},
-		{"id": "square_roof", "home": Vector3(-5, 0, -143), "leash": 40.0, "members": [
-			_m("lancer", Vector3(-11, 0, -144), PI), _m("lancer", Vector3(-4, 0, -144), PI),
-			_m("lancer", Vector3(2, 0, -145), PI), _m("trooper", Vector3(-8, 0, -144.5), PI)]},
-		{"id": "square_patrol", "home": q, "leash": 45.0, "members": _patrol(["stalker", "trooper", "lancer"], [
-			q + Vector3(-10, 0, 9.5), q + Vector3(10, 0, 9.5), q + Vector3(10, 0, -4), q + Vector3(-10, 0, -4)])},
+			_m("bulwark", Vector3(-128, 0, -15), PI),
+			_m("trooper", Vector3(-124, 0, -31), -PI * 0.5).merged({"elite": "warden"}),
+			_m("lancer", Vector3(-132, 5.5, -13), PI).merged({"elite": "regenerating"}),
+			_m("stalker", Vector3(-124, 0, -14), PI), _m("trooper", Vector3(-129, 0, -34), -PI * 0.5)]},
+		# Meridian Square: the gate at the metro's forecourt, lancers along the
+		# galleries, a patrol round the fountain, the heart's guard
+		{"id": "square_gate", "home": Vector3(-8, 0, -98), "leash": 45.0, "members": [
+			_m("trooper", Vector3(-15, 0, -99), PI), _m("trooper", Vector3(-5, 0, -98), PI),
+			_m("stalker", Vector3(2, 0, -96), PI), _m("stalker", Vector3(13, 0, -100), PI * 1.2),
+			_m("howler", Vector3(-22, 0, -103), PI)]},
+		{"id": "square_roof", "home": Vector3(0, 5.5, -141), "leash": 40.0, "members": [
+			_m("lancer", Vector3(-12, 5.5, -140.5), PI), _m("lancer", Vector3(4, 11, -140.5), PI),
+			_m("lancer", Vector3(21, 5.5, -124), PI * 0.5), _m("trooper", Vector3(-21, 5.5, -112), -PI * 0.5)]},
+		{"id": "square_patrol", "home": SQUARE, "leash": 45.0, "members": _patrol(["stalker", "trooper", "lancer"], [
+			Vector3(-14, 0, -101), Vector3(12, 0, -101), Vector3(15, 0, -121), Vector3(12, 0, -101)])},
 		{"id": "square_core", "home": SQUARE_HEART, "leash": 45.0, "members": [
-			_m("bulwark", SQUARE_HEART + Vector3(0, 0, 4), PI),
-			_m("trooper", SQUARE_HEART + Vector3(5, 0, 4), PI).merged({"elite": "warden"}),
-			_m("trooper", SQUARE_HEART + Vector3(-5, 0, 4), PI).merged({"elite": "reflective"}),
-			_m("stalker", SQUARE_HEART + Vector3(8, 0, 0), PI * 0.8), _m("lancer", SQUARE_HEART + Vector3(-8, 0, 1), PI)]},
-		# the crater: its guard round the rim (lancers on the rubble), and the
-		# heart's guard by the tower
+			_m("bulwark", q + Vector3(0, 0, 4.4), PI),
+			_m("trooper", q + Vector3(5, 0, 3), PI).merged({"elite": "warden"}),
+			_m("trooper", q + Vector3(-5, 0, 2), PI).merged({"elite": "reflective"}),
+			_m("stalker", q + Vector3(9, 0, 0), PI * 0.8), _m("lancer", q + Vector3(-8, 0, -1), PI)]},
+		# the crater: its guard toward the wound, lancers on the banks, and the
+		# heart's guard
 		{"id": "crater_guard", "home": c, "leash": 45.0, "members": [
-			_m("trooper", c + Vector3(-8, 0, -12), PI * 0.5), _m("trooper", c + Vector3(-8, 0, 13), PI * 0.5),
-			_m("stalker", c + Vector3(-9, 0, 0), PI * 0.5), _m("stalker", c + Vector3(4, 0, 13), PI * 0.6),
-			_m("howler", c + Vector3(-6, 0, 6), PI * 0.5)]},
-		{"id": "crater_lancers", "home": Vector3(138, 0, -4), "leash": 40.0, "members": [
-			_m("lancer", Vector3(138.5, 0, -6), PI * 0.5), _m("lancer", Vector3(137, 0, 2), PI * 0.5),
-			_m("lancer", Vector3(130, 0, 14.5), PI * 0.6)]},
+			_m("trooper", Vector3(97, 0, -23), PI * 0.5), _m("trooper", Vector3(104, 0, -8), PI * 0.6),
+			_m("stalker", Vector3(99, 0, -12), PI * 0.5), _m("stalker", Vector3(120, 0, -8), PI),
+			_m("howler", Vector3(106, 0, -16), PI * 0.5)]},
+		{"id": "crater_lancers", "home": Vector3(130, -9, -40), "leash": 40.0, "members": [
+			_m("lancer", Vector3(131, 0, -38), PI * 0.5), _m("lancer", Vector3(130, 0, -10), PI * 0.7),
+			_m("lancer", Vector3(118, 0, -45), PI * 0.4)]},
 		{"id": "crater_core", "home": CRATER_HEART, "leash": 45.0, "members": [
-			_m("bulwark", CRATER_HEART + Vector3(-5, 0, 0), PI * 0.5),
-			_m("trooper", CRATER_HEART + Vector3(-4, 0, 3), PI * 0.5).merged({"elite": "regenerating"}),
-			_m("lancer", CRATER_HEART + Vector3(-2, 0, -2), PI * 0.5).merged({"elite": "warden"}),
-			_m("stalker", CRATER_HEART + Vector3(-8, 0, -2), PI * 0.5)]},
-		# the nests: lancers on the garage and depot roofs
-		{"id": "nest_garage", "home": NEST_GARAGE, "leash": 35.0, "members": [
-			_m("lancer", NEST_GARAGE + Vector3(10, 0, -10), PI * 0.75), _m("lancer", NEST_GARAGE + Vector3(-8, 0, -10), PI),
-			_m("lancer", NEST_GARAGE + Vector3(10, 0, 4), PI * 0.5), _m("trooper", NEST_GARAGE + Vector3(0, 0, -4), PI)]},
-		{"id": "nest_depot", "home": NEST_DEPOT, "leash": 35.0, "members": [
-			_m("lancer", NEST_DEPOT + Vector3(10, 0, 6), PI * 0.5), _m("lancer", NEST_DEPOT + Vector3(10, 0, -6), PI * 0.5),
-			_m("lancer", NEST_DEPOT + Vector3(0, 0, 8), PI), _m("stalker", NEST_DEPOT + Vector3(4, 0, 0), PI * 0.5)]},
+			_m("bulwark", CRATER_HEART + Vector3(-9, 0, 5), PI * 0.6),
+			_m("trooper", CRATER_HEART + Vector3(4, 0, 4), PI * 0.8).merged({"elite": "regenerating"}),
+			_m("lancer", CRATER_HEART + Vector3(5, 0, -4), PI * 0.5).merged({"elite": "warden"}),
+			_m("stalker", CRATER_HEART + Vector3(-5, 0, -3), PI * 0.5)]},
+		# the nests: lancers over the garage's roof and the depot's yard
+		{"id": "nest_garage", "home": g, "leash": 35.0, "members": [
+			_m("lancer", g + Vector3(-6, 0, 6), PI * 0.5), _m("lancer", g + Vector3(16, 0, 4), PI * 0.5),
+			_m("lancer", g + Vector3(6, -5.5, -5), PI), _m("trooper", g + Vector3(0, 0, -7), PI)]},
+		{"id": "nest_depot", "home": d, "leash": 35.0, "members": [
+			_m("lancer", d + Vector3(12, 0, -3), -PI * 0.5), _m("lancer", d + Vector3(-3, 5.5, 20.5), 0.0),
+			_m("lancer", d + Vector3(-12, 0, -2), -PI * 0.5), _m("stalker", d + Vector3(6, 0, 2), -PI * 0.5)]},
 		# the seed pod in the street, and its guard
 		{"id": "pod_guard", "home": POD_STREET, "leash": 35.0, "members": [
-			_m("stalker", POD_STREET + Vector3(5, 0, -2), PI), _m("stalker", POD_STREET + Vector3(-5, 0, -2), PI),
-			_m("trooper", POD_STREET + Vector3(0, 0, 3), PI), _m("lancer", POD_STREET + Vector3(10, 0, 0), PI)]},
+			_m("stalker", Vector3(108, 0, 94), PI * 0.5), _m("stalker", Vector3(112, 0, 98), PI * 0.5),
+			_m("trooper", Vector3(109, 0, 88), PI * 0.5), _m("lancer", Vector3(121, 0, 88), PI * 0.5)]},
 		# sentries on the uplinks' approaches
-		{"id": "uplink_east_sentries", "home": Vector3(110, 0, 122), "leash": 30.0, "members": [
-			_m("sentry", Vector3(112, 0, 118), PI * 0.5), _m("sentry", Vector3(112, 0, 128), PI * 0.5)]},
-		{"id": "uplink_west_sentries", "home": Vector3(-110, 0, 130), "leash": 30.0, "members": [
-			_m("sentry", Vector3(-112, 0, 124), -PI * 0.5), _m("sentry", Vector3(-112, 0, 136), -PI * 0.5)]},
-		# patrols down the streets between objectives
-		{"id": "centre_patrol", "home": Vector3(0, 0, -22), "leash": 40.0, "members": _patrol(["trooper", "trooper", "stalker"], [
-			Vector3(-22, 0, -44), Vector3(-22, 0, 22), Vector3(22, 0, 44), Vector3(22, 0, -44)])},
-		{"id": "north_patrol", "home": Vector3(0, 0, -154), "leash": 40.0, "members": _patrol(["lancer", "trooper", "stalker"], [
-			Vector3(-60, 0, -154), Vector3(0, 0, -154), Vector3(60, 0, -154)])},
-		{"id": "east_patrol", "home": Vector3(154, 0, 66), "leash": 40.0, "members": _patrol(["trooper", "stalker", "stalker"], [
-			Vector3(154, 0, 22), Vector3(154, 0, 66), Vector3(154, 0, 110)])},
-		{"id": "west_patrol", "home": Vector3(-154, 0, -22), "leash": 40.0, "members": _patrol(["trooper", "lancer", "stalker"], [
-			Vector3(-154, 0, -66), Vector3(-154, 0, -22), Vector3(-154, 0, 22)])},
-		{"id": "south_camp", "home": Vector3(-66, 0, 110), "leash": 40.0, "members": [
-			_m("trooper", Vector3(-66, 0, 106), PI), _m("stalker", Vector3(-62, 0, 112), PI * 0.6),
-			_m("bulwark", Vector3(-70, 0, 114), PI)]},
+		{"id": "uplink_east_sentries", "home": Vector3(22, 0, 72), "leash": 30.0, "members": [
+			_m("sentry", Vector3(18, 0, 74), PI), _m("sentry", Vector3(14, 5.5, 62), 0.0)]},
+		{"id": "uplink_west_sentries", "home": Vector3(-115, 11, 112), "leash": 30.0, "members": [
+			_m("sentry", Vector3(-117, 0, 109).move_toward(Vector3(-117, 11, 109), 11.0), -PI * 0.5), _m("sentry", Vector3(-119, 11, 116), -PI * 0.5)]},
+		# patrols between them: through the Galleria's floors, along the line,
+		# down the north and east streets
+		{"id": "centre_patrol", "home": Vector3(-58, 11, 82), "leash": 40.0, "members": _patrol(["trooper", "trooper", "stalker"], [
+			Vector3(-74.6, 11, 90), Vector3(-74.6, 11, 72.5), Vector3(-53.4, 11, 70.5), Vector3(-53.4, 11, 95)])},
+		{"id": "north_patrol", "home": Vector3(-70, 0, -112), "leash": 40.0, "members": _patrol(["lancer", "trooper", "stalker"], [
+			Vector3(-40, 0, -110), Vector3(-66, 0, -112), Vector3(-97, 0, -105)])},
+		{"id": "east_patrol", "home": Vector3(134, 0, 66), "leash": 40.0, "members": _patrol(["trooper", "stalker", "stalker"], [
+			Vector3(134.5, 0, 36), Vector3(131.5, 0, 66), Vector3(126, 0, 78)])},
+		{"id": "west_patrol", "home": Vector3(-136, 11, 40), "leash": 40.0, "members": _patrol(["trooper", "lancer", "stalker"], [
+			Vector3(-132, 11, 64), Vector3(-137, 11, 45), Vector3(-131, 11, 14)])},
+		{"id": "south_camp", "home": Vector3(-66, 0, 54), "leash": 40.0, "members": [
+			_m("trooper", Vector3(-70, 0, 52), -PI * 0.5), _m("stalker", Vector3(-63, 0, 55), 0.0),
+			_m("bulwark", Vector3(-78, 0, 48), 0.0)]},
 	]
 
 
@@ -1170,115 +1590,118 @@ func _patrol(types: Array, route: Array) -> Array:
 	var out: Array = []
 	var a: Vector3 = route[0]
 	var b: Vector3 = route[1]
-	var back := (a - b).normalized()
+	var on := (b - a).normalized()
 	for i in types.size():
-		out.append({"type": types[i], "post": a + back * (2.5 * i), "yaw": 0.0, "route": route})
+		out.append({"type": types[i], "post": a + on * (2.5 * i), "yaw": 0.0, "route": route})
 	return out
 
 
 # ---------------------------------------------------------------- objectives
 # campaign.gd prefixes ids with "meridian.<kind>." ("ruins" -> meridian.hive.ruins).
+# `leg` orders the tracker: the roofs, the shops and streets under them, the
+# line and the frame, the precinct, the square, and down into the wound.
 
 func hives() -> Array:
 	return [
-		{"id": "ruins", "title": "Site Hive", "center": SITE_C + Vector3(0, 0, -9), "radius": 30.0, "heart": SITE_HEART,
+		{"id": "ruins", "title": "Site Hive", "center": SITE_C, "radius": 30.0, "heart": SITE_HEART, "leg": 3,
 			"guard_watch": 22.0, "pods": SITE_PODS, "alarms": SITE_ALARMS, "squads": ["site_gate", "site_roof", "site_patrol", "site_core"],
-			"outpost": {"name": "Site Outpost", "at": Vector3(-112, 0, -4)}},
-		{"id": "square", "title": "Square Hive", "center": SQUARE + Vector3(0, 0, -2), "radius": 30.0, "heart": SQUARE_HEART,
+			"outpost": {"name": "Site Outpost", "at": Vector3(-105, 0, -10)}},
+		{"id": "square", "title": "Square Hive", "center": SQUARE + Vector3(0, 0, -2), "radius": 30.0, "heart": SQUARE_HEART, "leg": 5,
 			"guard_watch": 22.0, "pods": SQUARE_PODS, "alarms": SQUARE_ALARMS, "squads": ["square_gate", "square_roof", "square_patrol", "square_core"],
-			"outpost": {"name": "Square Outpost", "at": Vector3(0, 0, -118)}},
-		{"id": "crater", "title": "Crater Hive", "center": CRATER, "radius": 30.0, "heart": CRATER_HEART,
+			"outpost": {"name": "Square Outpost", "at": Vector3(2, 0, -100)}},
+		{"id": "crater", "title": "Crater Hive", "center": CRATER, "radius": 30.0, "heart": CRATER_HEART, "leg": 6,
 			"pods": CRATER_PODS, "alarms": CRATER_ALARMS, "squads": ["crater_guard", "crater_lancers", "crater_core"],
-			"outpost": {"name": "Crater Outpost", "at": Vector3(112, 0, 8)}},
+			"outpost": {"name": "Crater Outpost", "at": Vector3(104, -9, -28)}},
 	]
 
 
-## Mercer Park, a two-wave holdout near the landing zone,
-## and Precinct 14, the capstone: three waves through six breaches in
-## the streets round the precinct block.
+## Mercer Park, a two-wave holdout on the first roof, and Precinct 14, the
+## capstone: three waves through six breaches round the yard.
 func holdouts() -> Array:
 	return [
-		{"id": "park", "title": "Mercer Park", "center": PARK_HOLD, "radius": 18.0, "breaches": 4, "tier": 1,
+		{"id": "park", "title": "Mercer Park", "center": PARK_HOLD, "radius": 18.0, "breaches": 4, "tier": 1, "leg": 1,
 			"groups": [[5, ""], [7, "bulwark"]],
 			"revealed": true, "outpost": {"name": "Park Outpost", "at": PARK_HOLD + Vector3(0, 0, -6)}},
-		{"id": "precinct", "title": "Precinct 14", "center": HOLDOUT, "radius": HOLDOUT_R, "breaches": 6, "tier": 3,
+		{"id": "precinct", "title": "Precinct 14", "center": HOLDOUT, "radius": HOLDOUT_R, "breaches": 6, "tier": 3, "leg": 4,
 			"groups": [[6, ""], [7, "lancer"], [9, "bulwark"]],
-			"capstone": true, "revealed": true, "outpost": {"name": "Precinct 14", "at": Vector3(0, 0, 10), "pad": true}},
+			"capstone": true, "revealed": true, "outpost": {"name": "Precinct 14", "at": Vector3(-16, 0, 14), "pad": true}},
 	]
 
 
 func uplinks() -> Array:
 	return [
-		{"id": "west", "title": "West Uplink", "center": UPLINK_W, "revealed": true,
+		{"id": "west", "title": "West Uplink", "center": UPLINK_W, "revealed": true, "leg": 3,
 			"reveals": ["hive.ruins", "nest.depot", "cache.depot", "intel.site", "hive.square", "intel.square"],
-			"approaches": [Vector3(-110, 0, 154), Vector3(-154, 0, 110), Vector3(-110, 0, 88)],
+			"approaches": [Vector3(-90, 0, 112), Vector3(-138, 11, 48), Vector3(-93, 11, 82.5)],
 			"waves": [["stalker", "stalker", "lancer"], ["trooper", "stalker", "lancer"], ["trooper", "trooper", "lancer", "stalker"]]},
-		{"id": "east", "title": "East Uplink", "center": UPLINK_E, "revealed": true,
+		{"id": "east", "title": "East Uplink", "center": UPLINK_E, "revealed": true, "leg": 5,
 			"reveals": ["hive.crater", "intel.crater", "pod.street", "intel.precinct"],
-			"approaches": [Vector3(110, 0, 154), Vector3(154, 0, 110), Vector3(110, 0, 88)],
+			"approaches": [Vector3(30, 0, 100), Vector3(-30, 6.3, 44.2), Vector3(22, 5.5, 74)],
 			"waves": [["stalker", "stalker", "lancer"], ["trooper", "stalker", "lancer"], ["trooper", "trooper", "lancer", "stalker"]]},
 	]
 
 
 func sites() -> Array:
 	return [
-		{"id": "landing", "kind": "intel", "title": "Landing Zone Recorder", "center": INTEL_LZ, "revealed": true,
+		{"id": "landing", "leg": 1, "kind": "intel", "title": "Landing Zone Recorder", "center": INTEL_LZ, "revealed": true,
 			"reveals": ["nest.garage", "cache.garage"], "text": [
 				"COMMAND: Meridian, this is Command. You're on the ground in what's left of the city.",
 				"COMMAND: Precinct 14 still has the only long-range array for two hundred klicks. Hold it and we can track the Hulk.",
 				"COMMAND: Thorn on every rooftop. Their lancers own the high ground here, so take it back a roof at a time.",
 				"COMMAND: And watch the streets over the metro. They're hollow. Anything heavy goes straight through."]},
-		{"id": "precinct", "kind": "intel", "title": "Precinct Duty Log", "center": INTEL_PRECINCT, "text": [
+		{"id": "precinct", "leg": 4, "kind": "intel", "title": "Precinct Duty Log", "center": INTEL_PRECINCT, "text": [
 			"LT. ABARA: Precinct 14, duty log. We held the yard four nights. The fifth they came up the streets all at once.",
 			"LT. ABARA: The array caught it before the power went: a contact in high orbit, kilometres long. Thorn. Alive.",
 			"LT. ABARA: It's steering. Every pod that comes down is a seed off that thing. If anyone hears this, it's called the Hulk."]},
-		{"id": "site", "kind": "intel", "title": "Foreman's Recorder", "center": INTEL_SITE, "reveals": ["cache.depot"], "text": [
+		{"id": "site", "leg": 3, "kind": "intel", "title": "Foreman's Recorder", "center": INTEL_SITE, "reveals": ["cache.depot"], "text": [
 			"FOREMAN DIAS: Crane cab, day three. They nest in the frame now. Can't get down.",
 			"FOREMAN DIAS: The heavy ones won't cross the road by the depot. Ground's hollow, metro under it. They know.",
 			"FOREMAN DIAS: Left the depot keys on the roof. Supplies up there, if you can get past what's watching it."]},
-		{"id": "square", "kind": "intel", "title": "Square Recorder", "center": INTEL_SQUARE, "text": [
+		{"id": "square", "leg": 5, "kind": "intel", "title": "Square Recorder", "center": INTEL_SQUARE, "text": [
 			"PARAMEDIC LIN: We set up triage in the square. The pod came down east of here and the sky went pink.",
 			"PARAMEDIC LIN: Something big passed over at dawn, low enough to block the sun. No engines. It was breathing.",
 			"PARAMEDIC LIN: They're carrying people toward the crater. I don't know what for. I'm going after them."]},
-		{"id": "crater", "kind": "intel", "title": "Crater Survey", "center": INTEL_CRATER, "reveals": ["apex.spine"], "text": [
+		{"id": "crater", "leg": 6, "kind": "intel", "title": "Crater Survey", "center": INTEL_CRATER, "reveals": ["apex.spine"], "text": [
 			"DR. OKONJO: Survey of the impact site. The seed drove a root into the Halvorsen tower and it's climbing.",
 			"DR. OKONJO: We're calling it the Spine. It's a mast: it's signalling up, to the Hulk, on a cycle. Feeding it a map.",
 			"DR. OKONJO: The core's at the top. The tendrils guard each floor. Cut the roots and the core is soft. Kill it and the Hulk goes deaf here."]},
-		{"id": "garage", "kind": "nest", "title": "Garage Lancer Nest", "center": NEST_GARAGE, "squads": ["nest_garage"]},
-		{"id": "depot", "kind": "nest", "title": "Depot Lancer Nest", "center": NEST_DEPOT, "squads": ["nest_depot"]},
-		{"id": "street", "kind": "pod", "title": "Street Seed Pod", "center": POD_STREET, "squads": ["pod_guard"]},
-		{"id": "garage", "kind": "cache", "title": "Garage Roof Cache", "center": CACHE_GARAGE},
-		{"id": "depot", "kind": "cache", "title": "Depot Roof Cache", "center": CACHE_DEPOT},
+		{"id": "garage", "leg": 2, "kind": "nest", "title": "Garage Lancer Nest", "center": NEST_GARAGE, "squads": ["nest_garage"]},
+		{"id": "depot", "leg": 3, "kind": "nest", "title": "Depot Lancer Nest", "center": NEST_DEPOT, "squads": ["nest_depot"]},
+		{"id": "street", "leg": 2, "kind": "pod", "title": "Street Seed Pod", "center": POD_STREET, "squads": ["pod_guard"]},
+		{"id": "garage", "leg": 2, "kind": "cache", "title": "Garage Roof Cache", "center": CACHE_GARAGE},
+		{"id": "depot", "leg": 3, "kind": "cache", "title": "Depot Roof Cache", "center": CACHE_DEPOT},
 	]
 
 
 ## The Spine (campaign/bosses/spine.gd) up the Halvorsen tower. Hidden until
 ## the Crater Survey plays.
 func apex() -> Dictionary:
-	return {"id": "spine", "title": "The Spine", "center": SPINE, "radius": APEX_R, "boss": "spine", "yaw": 0.0,
+	return {"id": "spine", "title": "The Spine", "center": SPINE, "radius": APEX_R, "boss": "spine", "yaw": 0.0, "leg": 6,
 		"unlock": "grapple", "cores": 12, "scenes": {"end": "hulk_falls"}}
 
 
 func outposts() -> Array:
-	return [{"id": "landing", "name": "Landing Zone", "at": LANDING + Vector3(0, 0, -4), "pad": true}]
+	return [{"id": "landing", "name": "Landing Zone", "at": LANDING, "pad": true}]
 
 
 # ---------------------------------------------------------------- world
 
-## Blight pockets: the five pockets, each owned by the hive or site that
-## holds it (the centre by the precinct's holdout).
+## Blight pockets, each owned by the hive or site that holds it: the west side
+## to the frame, the square and the north, the wound's far end, the roofs and
+## the streets under them, and the precinct's middle.
 func blight_pockets() -> Array:
 	return [
-		{"id": "west", "name": "Construction site", "hive": "hive.ruins", "poly": [Vector2(-200, -200), Vector2(-88, -200),
-			Vector2(-88, 200), Vector2(-200, 200)]},
-		{"id": "north", "name": "Meridian Square", "hive": "hive.square", "poly": [Vector2(-88, -200), Vector2(88, -200),
-			Vector2(88, -88), Vector2(-88, -88)]},
-		{"id": "east", "name": "Crater", "hive": "hive.crater", "poly": [Vector2(88, -200), Vector2(200, -200),
-			Vector2(200, 200), Vector2(88, 200)]},
-		{"id": "south", "name": "Mercer Park", "hive": "pod.street", "poly": [Vector2(-88, 88), Vector2(88, 88),
-			Vector2(88, 200), Vector2(-88, 200)]},
-		{"id": "centre", "name": "Precinct", "hive": "holdout.precinct", "poly": [Vector2(-88, -88), Vector2(88, -88),
-			Vector2(88, 88), Vector2(-88, 88)]},
+		{"id": "west", "name": "Construction site", "hive": "hive.ruins", "poly": [Vector2(-200, -78), Vector2(-90, -78),
+			Vector2(-90, 66), Vector2(-104, 122), Vector2(-200, 122)]},
+		{"id": "north", "name": "Meridian Square", "hive": "hive.square", "poly": [Vector2(-200, -200), Vector2(108, -200),
+			Vector2(108, -70), Vector2(-90, -70), Vector2(-90, -78), Vector2(-200, -78)]},
+		{"id": "east", "name": "Crater", "hive": "hive.crater", "poly": [Vector2(108, -200), Vector2(200, -200),
+			Vector2(200, 40), Vector2(84, 40), Vector2(84, -70), Vector2(108, -70)]},
+		{"id": "south", "name": "Mercer Park", "hive": "pod.street", "poly": [Vector2(-104, 122), Vector2(-90, 66), Vector2(-4, 66),
+			Vector2(44, 46), Vector2(84, 40), Vector2(200, 40), Vector2(200, 200),
+			Vector2(23, 200), Vector2(23, 131), Vector2(-23, 131), Vector2(-23, 200), Vector2(-104, 200)]},
+		{"id": "centre", "name": "Precinct", "hive": "holdout.precinct", "poly": [Vector2(-90, -70), Vector2(84, -70),
+			Vector2(84, 40), Vector2(44, 46), Vector2(-4, 66), Vector2(-90, 66)]},
 	]
 
 
@@ -1294,6 +1717,6 @@ func fires() -> Array:
 	return FIRES
 
 
-## The First Night (campaign/events.gd): at the landing zone.
+## The First Night (campaign/events.gd): on the evacuation roof.
 func world_events() -> Dictionary:
-	return {"first_night": {"outpost": "landing", "title": "First Night", "center": LANDING + Vector3(0, 0, -4)}}
+	return {"first_night": {"outpost": "landing", "title": "First Night", "center": LANDING}}

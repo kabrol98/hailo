@@ -5,11 +5,15 @@ extends Node3D
 const HALF := Vector2(21.0, 17.0)
 
 var floods: Array[SpotLight3D] = []
+var gaps: Array = []
 var _rng := RandomNumberGenerator.new()
 
 
-static func build(parent: Node, at: Vector3) -> Node3D:
+## `gaps` in the parapet, where bridges come over it: [side (-1 west, 1 east),
+## z, width].
+static func build(parent: Node, at: Vector3, gaps: Array = []) -> Node3D:
 	var r: Node3D = load("res://scripts/cutscene/roof.gd").new()
+	r.gaps = gaps
 	r.name = "Roof"
 	parent.add_child(r)
 	r.position = at
@@ -39,7 +43,7 @@ class Fit extends "res://scripts/field_kit.gd":
 		parent.add_child(m)
 		return m
 
-	func slab(tall: float) -> void:
+	func slab(tall: float, gaps: Array) -> void:
 		var w := HALF.x * 2.0
 		var d := HALF.y * 2.0
 		for i in 7:   # felt in sheets, a little unlike one another
@@ -47,8 +51,13 @@ class Fit extends "res://scripts/field_kit.gd":
 				_at((i - 3) * w / 7, -0.05, (j - 2) * d / 5, Vector3(-PI / 2, 0, 0))
 				_plate(Vector3.ZERO, Vector3(w / 7 + 0.02, d / 5 + 0.02, 0.05), TAR.lightened(0.05 * float((i * 3 + j * 5) % 4)))
 		for s: float in [-1, 1]:
-			block(s * (HALF.x + 0.2), -0.3, 0, Vector3(0.45, 1.3, d + 0.8), STONE)
-			block(s * (HALF.x + 0.2), 1.0, 0, Vector3(0.6, 0.12, d + 1.0), PALE)
+			var from := -d * 0.5 - 0.4
+			for g: Array in gaps + [[s, d + 0.8, d]]:
+				if g[0] == s:
+					var to: float = minf(g[1] - g[2] * 0.5, d * 0.5 + 0.4)
+					block(s * (HALF.x + 0.2), -0.3, (from + to) * 0.5, Vector3(0.45, 1.3, to - from), STONE)
+					block(s * (HALF.x + 0.2), 1.0, (from + to) * 0.5, Vector3(0.6, 0.12, to - from + 0.2), PALE)
+					from = g[1] + g[2] * 0.5
 			block(0, -0.3, s * (HALF.y + 0.2), Vector3(w + 0.8, 1.3, 0.45), STONE)
 			block(0, 1.0, s * (HALF.y + 0.2), Vector3(w + 1.0, 0.12, 0.6), PALE)
 		# the tower under it
@@ -134,7 +143,7 @@ class Fit extends "res://scripts/field_kit.gd":
 func _make() -> void:
 	_rng.seed = 5
 	var f := Fit.new()
-	f.slab(position.y + 2.0)
+	f.slab(position.y + 2.0, gaps)
 	f.pad(5.0, 0.0)
 	f.plant()
 	for b: Array in [[-6.6, 1.2, 1.35], [-6.9, 3.3, 1.4], [-7.2, 5.4, 1.45], [-4.4, 1.2, 1.35], [-4.7, 3.3, 1.42]]:
