@@ -54,6 +54,7 @@ func _watch(id: String, skip := false) -> void:
 	if not _playing():
 		return
 	var scene: Node = camp.cutscene
+	print("SCENE AT %d %.2f" % [Engine.get_process_frames(), scene.t])   # where to cut a film of it
 	_moves = "lands" in scene and scene.lands != Vector3.INF or id == "brood_wakes"
 	_check(id + ": the world waits", get_tree().paused and not main.hud.visible and not player.visible
 		and get_viewport().get_camera_3d() == scene.cam)
@@ -183,13 +184,13 @@ func _run() -> void:
 	_check("a test sees no cutscene unless it asks", not Cutscene.allowed(main))
 	Cutscene.forced = true
 	player.godmode = true
-	camp.transmission.simulate = true   # frames come faster than sound
 	var energy: float = main.atmosphere.sun.light_energy
 	main.start_game()
 	if only != "" and not only in ["brood_wakes", "what_she_guarded", "rime_breathes"]:
 		if _playing() and not camp.cutscene.get_script().resource_path.ends_with(only + ".gd"):
 			camp.cutscene.end()   # the zone's own opening
-			await _frames(3)
+			await _frames(60)   # on their feet
+			camp.transmission.clear()
 		if not _playing():
 			camp.play_scene(only)
 		await _watch(only)

@@ -56,8 +56,9 @@ func _build(spec: Dictionary) -> void:
 	_yaw = float(spec.get("yaw", 0.0))
 	_spawn_boss()
 	# what it sleeps in, if the zone built something
-	_den = spec.get("scene_props", {}).get("hill")
-	if _den != null:
+	var hill: Variant = spec.get("scene_props", {}).get("hill")
+	if is_instance_valid(hill):   # it is gone once broken
+		_den = hill
 		boss.hide()
 
 
