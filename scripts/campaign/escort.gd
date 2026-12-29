@@ -210,8 +210,6 @@ func _start() -> void:
 	sprung.clear()
 	_v = 0.0
 	print("ESCORT %s STARTED (%.0f m, %d ambushes)" % [id, length, ambushes.size()])
-	if campaign != null and campaign.main != null and campaign.main.hud != null:
-		campaign.main.hud.show_banner(title.to_upper(), "Stay within %d m: it stops when you fall behind" % int(FOLLOW_R), 3.5)
 
 
 ## Thorn in combat near the vehicle chip its hull: ranged ones with a clear
@@ -312,8 +310,8 @@ func _ambush(i: int) -> void:
 		return
 	var map: RID = get_world_3d().navigation_map
 	print("ESCORT %s AMBUSH %d: %d Thorn" % [id, i + 1, types.size()])
-	if campaign != null and campaign.main != null and campaign.main.hud != null:
-		campaign.main.hud.show_banner("AMBUSH", "Keep them off the %s" % vehicle_kind, 2.5)
+	if campaign != null:
+		campaign.call_out("ambush", true)
 	for k in types.size():
 		var src: Vector3 = from[k % from.size()]
 		var e := EnemyFactory.create(str(types[k]), 1 + (tier - 1) * 2 + i)

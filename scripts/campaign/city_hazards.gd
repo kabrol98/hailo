@@ -162,13 +162,13 @@ func _physics_process(delta: float) -> void:
 		player.take_damage(FIRE_DPS * TICK, "fire", pp + Vector3.UP * 0.2)
 		if not _told_fire:
 			_told_fire = true
-			player.notify("FIRE  ·  the burning buildings burn you too, and the Thorn")
+			campaign.call_out("fire", true)
 	_in_fire = now
 	if not _told_floor:
 		for w in floors:
 			if not w.collapsed and Vector2(pp.x, pp.z).distance_to((w.rect as Rect2).get_center()) < 14.0:
 				_told_floor = true
-				player.notify("HOLLOW STREET  ·  the metro's under it: a bulwark or a blast brings it down")
+				campaign.call_out("hollow")
 				break
 
 

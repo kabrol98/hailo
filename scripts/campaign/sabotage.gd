@@ -220,8 +220,8 @@ func _arm() -> void:
 	countdown = DEFEND_TIME
 	_wave_i = 0
 	print("SABOTAGE %s ARMED  %d s" % [id, int(DEFEND_TIME)])
-	if campaign != null and campaign.main != null and campaign.main.hud != null:
-		campaign.main.hud.show_banner("CHARGES SET", "Hold the site for %d s: the Thorn are coming to dig them out" % int(DEFEND_TIME), 3.5)
+	if campaign != null:
+		campaign.call_out("charges", true)
 	changed.emit(self)
 
 

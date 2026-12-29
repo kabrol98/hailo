@@ -119,6 +119,9 @@ func _campaign_audio(audio: Soundscape) -> void:
 		for line in batch:
 			if not "{where}" in line:
 				_check_voice(line)
+	for batch in main.campaign.Callouts.LINES.values():
+		for line in batch:
+			_check_voice(line)
 	var c: Node = main.campaign
 	var tx: Radio = c.transmission
 	get_tree().paused = false

@@ -31,6 +31,7 @@ const HiveScript = preload("res://scripts/campaign/hive.gd")
 const HoldoutScript = preload("res://scripts/campaign/holdout.gd")
 const UplinkScript = preload("res://scripts/campaign/uplink.gd")
 const SiteScript = preload("res://scripts/campaign/site.gd")
+const Callouts = preload("res://scripts/campaign/callouts.gd")
 const EscortScript = preload("res://scripts/campaign/escort.gd")
 const Progression = preload("res://scripts/campaign/progression.gd")
 const GadgetsScript = preload("res://scripts/campaign/gadgets.gd")
@@ -621,6 +622,18 @@ func say(lines: Array) -> void:
 	transmission.enqueue(lines)
 
 
+## Say a callouts.gd line, once a session. `urgent` cuts in on whatever is
+## playing: a warning that waits its turn is about something already over.
+var _called := {}
+
+
+func call_out(key: String, urgent := false) -> void:
+	if _called.has(key) or not Callouts.LINES.has(key):
+		return
+	_called[key] = true
+	transmission.enqueue(Callouts.LINES[key], urgent)
+
+
 func play_intel(site: Node) -> void:
 	if not intel_read.has(site.id):
 		intel_read.append(site.id)
@@ -1185,9 +1198,7 @@ func _on_phase_changed(ph: String) -> void:
 	if main.settings.get_v("flashlight_auto"):
 		player.set_flashlight(ph == "night")
 	if main.game_started and player.is_alive():
-		var tips := {"dusk": "Night is coming: they see less in the dark, but a lit flashlight gives you away",
-			"night": "Sight ranges are down. Flashlight: T / D-pad up", "dawn": "First light", "day": ""}
-		main.hud.show_banner(ph.to_upper(), tips.get(ph, ""), 3.0)
+		call_out(ph)
 
 
 # ---------------------------------------------------------------- save

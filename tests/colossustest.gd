@@ -238,8 +238,7 @@ func _start_and_leash() -> void:
 	_check("a supply drop at the chamber's mouth", fin.caches.size() == 2 and fin.bot_resupply() is Vector3)
 	var hud: Node = main.get_tree().root.find_children("*", "Control", true, false).filter(
 		func(c): return c.has_method("boss_fight")).front()
-	_check("the HUD's boss bar shows it", hud != null and hud.boss_fight() == fin and b.health_frac() == 1.0 and b.armoured()
-		and str(b.status_text()).contains("knees"))
+	_check("the HUD's boss bar shows it", hud != null and hud.boss_fight() == fin and b.health_frac() == 1.0 and b.armoured())
 	var p0: Vector3 = b.global_position
 	await _secs(4.0)
 	_check("it walks its circle round the heart", b.global_position.distance_to(p0) > 3.0
@@ -282,7 +281,7 @@ func _knees() -> void:
 	_check("the boss pylons have stalks as well as lit targets", b.live_pylons().all(
 		func(p): return p.has_node("Stalk") and p.get_node("Stalk").mesh != null))
 	var res: String = b.take_damage(500.0, "ballistic", player.global_position, null)
-	_check("shielded, its body shrugs off damage", res == "armour" and str(b.status_text()).contains("pylons"))
+	_check("shielded, its body shrugs off damage", res == "armour", res)
 	await _secs(1.0)
 	_check("the marker goes to a pylon", b.live_pylons().any(func(p): return _flat(p.global_position, fin.center) < 1.0))
 	# with its fallen body between the bot and the marker, the bot's way goes

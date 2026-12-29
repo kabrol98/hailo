@@ -164,12 +164,11 @@ func _garrison() -> void:
 func _sandstorm() -> void:
 	var at: Node = main.atmosphere
 	_check("the desert has sandstorms", not hz.storm_spec.is_empty())
-	_check("no storm at the start", not hz.storm and hz.storm_k == 0.0 and hz.storm_text() == "")
+	_check("no storm at the start", not hz.storm and hz.storm_k == 0.0)
 	var base_fog: float = at.env.fog_density
 	var sky := Vector2(at.env.fog_sky_affect, at.env.volumetric_fog_sky_affect)
 	hz.start_storm()
 	_check("a storm lasts 3-5 minutes", hz.storm_left >= 180.0 and hz.storm_left <= 300.0, "%.0f s" % hz.storm_left)
-	_check("the HUD shows it", hz.storm_text().begins_with("SANDSTORM"), hz.storm_text())
 	_check("the radio calls it", camp.radio.any(func(r): return "Sandstorm" in str(r[1])))
 	await _secs(hz.RAMP + 0.5)
 	_check("it ramps in over 20 s", hz.storm_k >= 1.0)
@@ -202,7 +201,6 @@ func _sandstorm() -> void:
 		near_ok.append(t >= 0.0)
 	_check("within 25 m it locks on", not near_ok.is_empty() and near_ok[0])
 	hz.end_storm()
-	_check("ending it clears the HUD text", hz.storm_text() == "")
 	await _secs(hz.RAMP + 0.5)
 	camp.director._world_effects()
 	_check("it ramps out", hz.storm_k == 0.0 and not hz._sand.visible)

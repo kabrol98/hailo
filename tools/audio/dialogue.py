@@ -59,7 +59,7 @@ def script():
             )
         )
     for path in zones + [
-        ROOT / f"{name}.gd" for name in ("tutorial", "hazards", "finale")
+        ROOT / f"{name}.gd" for name in ("tutorial", "hazards", "finale", "callouts")
     ]:
         # A push-to-talk burst spans consecutive lines from the same speaker
         # inside one scripted exchange. Location variants share its boundaries.
@@ -73,7 +73,7 @@ def script():
                 channel = "log"
                 if actor == "PILOT" or path.stem == "hazards":
                     channel = "distress"
-                elif actor == "COMMAND" or path.stem == "finale":
+                elif actor == "COMMAND" or path.stem in ("finale", "callouts"):
                     channel = "radio"
                 tx = Transmission(
                     channel,

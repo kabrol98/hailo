@@ -231,8 +231,6 @@ func _unlock() -> void:
 		campaign.track(self)   # nothing else on the tracker: this is what's left
 	if campaign != null and not told:
 		campaign.flags["finale_unlocked"] = true
-		if campaign.main != null and campaign.main.hud != null:
-			campaign.main.hud.show_banner("THE WAY TO THE HEART", "The heart gate's pylons are unshielded: break them and go in", 6.0)
 		_say(["CPT. HALE: Hives are down, the uplinks are ours, and the base held. That's everything.",
 			"CPT. HALE: The heart gate's pylons just lost their shields. Break them, go down the corridor, and end this."])
 		campaign.save()
@@ -264,7 +262,7 @@ func _engage() -> void:
 	boss.engage()
 	_drop_supply(heart + Vector3(0, 0, SUPPLY_D))
 	print("FINALE %s FIGHT STARTS" % id)
-	_banner(str(boss.boss_name), "Break its knees to bring it down", 5.0)
+	_banner(str(boss.boss_name), "", 4.0)
 	_say(["DR. OSEI: It grew out of the reactor. It IS the reactor now.", "CPT. HALE: Then take its legs out from under it."])
 
 
@@ -274,7 +272,8 @@ func _on_toppled() -> void:
 	stage = "pylons"
 	_refill()
 	print("FINALE %s: toppled, shield pylons" % id)
-	_banner("IT'S DOWN", "Its shield feeds off the pylons round the chamber: destroy them", 5.0)
+	if campaign != null:
+		campaign.call_out("colossus.1", true)
 	changed.emit(self)
 
 
@@ -287,7 +286,6 @@ func _on_exposed() -> void:
 	_move_marker(at)
 	_build_switch(center)
 	print("FINALE %s: exposed, overload switch" % id)
-	_banner("IT'S HEALING", "Hold the overload switch at the heart, then hold the heart", 5.0)
 	_say(["ENG. VARGA: The overload switch is still live. Hold it and the heart starts to burn.",
 		"ENG. VARGA: It'll take a while, and everything in here will come for you."])
 	changed.emit(self)
@@ -324,7 +322,7 @@ func start_holdout() -> void:
 	_drop_supply(center + Vector3(0, 0, 0.6))
 	h.activate()
 	print("FINALE %s: last stand, %d waves" % [id, wave_count])
-	_banner("HOLD THE HEART", "%d waves while it burns" % wave_count, 4.0)
+	_banner("HOLD THE HEART", "", 4.0)
 	changed.emit(self)
 
 
@@ -538,7 +536,7 @@ func _on_complete(loading: bool) -> void:
 	print("FINALE %s COMPLETE: the Hulk has fallen" % id)
 	if campaign != null:
 		campaign.pay(0, 10, "The Colossus down")
-		_banner("THE HEART IS DARK", "Every Thorn on this world just felt it", 5.0)
+		_banner("THE HEART IS DARK", "", 5.0)
 		campaign.transmission.clear()
 		_say(["CPT. HALE: ...It's over. Every Thorn on the planet just went quiet.", "COMMAND: Verdant Hold, this is Command. Come home."])
 		if campaign.main.autotest:

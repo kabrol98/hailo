@@ -109,8 +109,6 @@ func _draw_compass() -> void:
 			_alert(a, pp, h, cx, y)
 	# clock beside the compass
 	_text(Vector2(cx + COMPASS_W * 0.5 + 26, y + 19), campaign.clock.text(), 15, C_DIM)
-	if campaign.get("hazards") != null and campaign.hazards.has_method("storm_text") and campaign.hazards.storm_text() != "":
-		_text(Vector2(cx + COMPASS_W * 0.5 + 26, y + 38), campaign.hazards.storm_text(), 14, Color(1.0, 0.78, 0.45))
 	_draw_hazard(x0, y)
 
 
@@ -251,10 +249,11 @@ func _draw_boss_bar(b: Node) -> void:
 	var x := (size.x - w) * 0.5
 	var y := maxf(68, 54 * u)
 	var green := Color("c3f575")
-	var armour: bool = b.armoured()
 	var f: float = b.health_frac()
 	var bg := Color(0.014, 0.04, 0.06, 0.91)
-	draw_rect(Rect2(x - 16 * u, y, w + 32 * u, 96 * u), bg)
+	var parts: Array = b.hud_parts()
+	var meters := parts.any(func(part): return is_instance_valid(part) and part.alive)
+	draw_rect(Rect2(x - 16 * u, y, w + 32 * u, (86 if meters else 64) * u), bg)
 	_draw_hazard(x - 16 * u, y + 35 * u)
 	_text(Vector2(x, y + 26 * u), b.boss_name, roundi(21 * u))
 	var value: String = b.hud_value() if b.has_method("hud_value") else "%d / %d HP" % [ceili(b.health), roundi(b.max_health)]
@@ -267,21 +266,11 @@ func _draw_boss_bar(b: Node) -> void:
 		var at := bar.position + Vector2.RIGHT * w * float(m)
 		draw_line(at, at + Vector2.DOWN * bar.size.y, bg, 3 * u)
 		draw_line(at - Vector2.DOWN * 3 * u, at, C_TEXT, 3 * u)
-	var status: String = b.status_text()
-	if b.get("break_time") != null and b.break_time > 0 and not armour:
-		status = "ARMOUR BROKEN   ·   Full body damage"
 	var hit = b.feedback
-	var parts: Array = b.hud_parts()
-	var meters := parts.any(func(part): return is_instance_valid(part) and part.alive)
-	var available := w - (parts.size() * 44 + 10) * u if meters else w
-	var sz := roundi(17 * u)
-	while sz > 9 and font.get_string_size(status, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > available:
-		sz -= 1
-	_text(Vector2(x, y + 80 * u), status, sz, C_ACCENT if armour else C_TEXT)
 	if meters:
 		for i in parts.size():
 			var part = parts[i]
-			var r := Rect2(x + w - (parts.size() - i) * 44 * u, y + 67 * u, 38 * u, 12 * u)
+			var r := Rect2(x + i * 44 * u, y + 63 * u, 38 * u, 12 * u)
 			draw_rect(r, Color("344445"))
 			if is_instance_valid(part) and part.alive:
 				draw_rect(Rect2(r.position, Vector2(r.size.x * part.health / part.max_health, r.size.y)), green)

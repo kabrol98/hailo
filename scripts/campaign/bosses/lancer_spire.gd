@@ -62,7 +62,6 @@ const ApexSkin = preload("res://scripts/thorn/apex_skin.gd")
 const Feedback = preload("res://scripts/campaign/bosses/feedback.gd")
 var feedback := Feedback.new()
 var boss_name := BOSS_NAME
-var intro_hint := "Break the three shield pylons, then hit the core when it opens"
 var retreat_text := "THE LANCER SPIRE'S SHIELD RISES AGAIN"
 var player: Node3D
 var arena: Node
@@ -182,34 +181,11 @@ func phase_marks() -> Array:
 
 
 ## What the boss bar says under its name.
-func status_text() -> String:
-	if not alive:
-		return ""
-	if pylons_left() > 0:
-		return "SHIELDED  ·  break the pylons (%d left)" % pylons_left()
-	var extra := ""
-	if phase >= 2:
-		extra = "  ·  twin beams"
-	elif phase >= 1:
-		extra = "  ·  firing faster"
-	if core_open:
-		return "CORE OPEN  ·  %d s%s" % [ceili(core_t), extra]
-	return "CORE SEALED  ·  opens in %d s%s" % [ceili(core_t), extra]
-
-
 ## The tracker line during the fight.
 func objective_text() -> String:
 	if pylons_left() > 0:
 		return "Break the shield pylons: %d left" % pylons_left()
 	return "Hit the core when it opens: %d%%" % int(ceil(health_frac() * 100.0))
-
-
-func phase_banner(p: int) -> Array:
-	if p == 1:
-		return ["IT FIRES FASTER", "Move between cover: it locks on quicker now"]
-	if p == 2:
-		return ["TWIN BEAMS", "Two locks at once, one leading you: break line of sight"]
-	return []
 
 
 ## Where the bot fights from: 16 m out towards the ramp, where it can see

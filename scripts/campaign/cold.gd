@@ -104,9 +104,8 @@ func start_blizzard(secs := -1.0) -> void:
 	bliz_left = secs
 	blizzards += 1
 	print("HAZARD blizzard for %.0f s" % secs)
-	var player: Node3D = campaign.player if campaign != null else null
-	if player != null and is_instance_valid(player) and player.has_method("notify") and secs < 1e8:
-		player.notify("BLIZZARD  ·  fog closes in; their sight drops, and the cold bites")
+	if campaign != null and secs < 1e8:
+		campaign.call_out("blizzard")
 
 
 func stop_blizzard() -> void:
@@ -143,7 +142,7 @@ func _physics_process(delta: float) -> void:
 	player.set("shield_rate_mult", COLD_SHIELD if cold else 1.0)
 	if cold and not _told:
 		_told = true
-		player.notify("COLD  ·  shields recharge 30% slower away from heat: fires, burning wrecks, outposts")
+		campaign.call_out("cold")
 
 
 func _process(_delta: float) -> void:
@@ -192,11 +191,11 @@ func _apply_weather() -> void:
 ## The HUD's line: [text, colour], or [] when there's nothing to say.
 func status() -> Array:
 	if blizzard > 0.3 and cold:
-		return ["BLIZZARD  ·  COLD: shields recharge slower", Color(0.6, 0.85, 1.0)]
+		return ["COLD", Color(0.6, 0.85, 1.0)]
 	if blizzard > 0.3:
-		return ["BLIZZARD  ·  WARM", Color(1.0, 0.7, 0.35)]
+		return ["WARM", Color(1.0, 0.7, 0.35)]
 	if cold:
-		return ["COLD  ·  shields recharge slower", Color(0.6, 0.85, 1.0)]
+		return ["COLD", Color(0.6, 0.85, 1.0)]
 	if warm:
 		return ["WARM", Color(1.0, 0.7, 0.35)]
 	return []
