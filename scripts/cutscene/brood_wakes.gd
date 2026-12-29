@@ -34,6 +34,7 @@ var _floor := 15.4
 var _dust: Node3D
 var _gun: Node3D
 var _gun_rest := Transform3D.IDENTITY
+var _held := 0.0
 var _skull := -1
 ## Where the player stood and looked when it began.
 var _from := Transform3D.IDENTITY
@@ -60,6 +61,8 @@ var _fill := SpotLight3D.new()
 var _rim := SpotLight3D.new()
 ## What light there is on her face, from over the player's left shoulder.
 var _key := SpotLight3D.new()
+## What little day gets down to the trees behind her: they stand in the cliff's shade.
+var _glade: Array[OmniLight3D] = []
 ## Lightning: [beat, seconds after it, strength]. The thunder is in the sound.
 const STRIKES := [["roar", 0.1, 1.0], ["rear", 0.22, 1.3]]
 
@@ -102,7 +105,7 @@ func _build() -> void:
 	_eyes_path()
 	# the gun comes along, held low
 	_gun = player.viewmodel
-	_gun_rest = _gun.transform
+	_gun_rest = Transform3D(Basis.IDENTITY, _gun.HIP_POS)
 	_gun.reparent(cam, false)
 	if Vk9.available():
 		_arms = Vk9.build()
@@ -198,6 +201,17 @@ func _mood() -> void:
 	_key.light_volumetric_fog_energy = 0.0
 	_key.light_specular = 0.35
 	stage.add_child(_key)
+	for y: float in [-30.0, -11.0, 9.0, 29.0]:
+		var l := OmniLight3D.new()
+		l.light_color = Color(0.66, 0.86, 0.72)
+		l.omni_range = 27.0
+		l.omni_attenuation = 0.8
+		l.light_specular = 0.0
+		l.light_volumetric_fog_energy = 0.0
+		l.light_energy = 0.0
+		stage.add_child(l)
+		l.position = spot(-25.0 + absf(y) * 0.25, y, 8.5)
+		_glade.append(l)
 	_rim.look_at_from_position(spot(-14.0, 11.0, 13.0), spot(5.0, 0.0, 1.5))
 	_env.adjustment_enabled = true
 	_dust.mist(spot(3.5, 0.0, 0.25), 15.0, 90)
@@ -210,7 +224,7 @@ func _weather() -> void:
 	_env.background_energy_multiplier = lerpf(_day.sky, _day.sky * 0.42, k)
 	_env.adjustment_saturation = lerpf(_day.sat, _day.sat * 0.8, k)
 	_env.adjustment_contrast = lerpf(_day.con, _day.con * 1.1, k)
-	_env.volumetric_fog_density = lerpf(_day.fog, _day.fog * 2.6 + 0.01, k)
+	_env.volumetric_fog_density = lerpf(_day.fog, _day.fog * 1.7 + 0.003, k)
 	_env.fog_light_color = _day.haze.lerp(_day.haze * Color(0.4, 0.5, 0.55), k)
 	_env.volumetric_fog_albedo = _day.mist.lerp(_day.mist * Color(0.5, 0.6, 0.64), k)
 	_sky(k)
@@ -219,6 +233,8 @@ func _weather() -> void:
 	_key.look_at_from_position(face + (spot(7.0, -4.5, 5.0) - spot(0.0, 0.0, 0.0)), face)
 	_key.light_energy = 5.0 * k
 	_rim.light_energy = 16.0 * k + 60.0 * _flash()
+	for l in _glade:
+		l.light_energy = 6.5 * k + 9.0 * _flash()
 	_env.background_energy_multiplier += _flash() * 1.6
 
 
@@ -429,8 +445,9 @@ func _carry() -> void:
 	var low := smoothstep(0.2, 1.4, t) * (1.0 - smoothstep(b.rise + 0.4, b.inhale, t))
 	var lost := smoothstep(b.slam, b.slam + 0.22, t) * (1.0 - smoothstep(b.back + 0.3, b.end - 0.35, t))
 	var sway := Vector3(sin(_bob) * 0.006, -absf(cos(_bob)) * 0.006, 0) * (1.0 - smoothstep(4.6, 5.8, t))
-	_gun.position = _gun_rest.origin + sway + Vector3(-0.01, -0.055, 0.03) * low + Vector3(0.35, -0.75, 0.1) * lost
-	_gun.rotation = _gun_rest.basis.get_euler() + Vector3(-0.16, 0.22, 0.12) * low + Vector3(0.9, -0.7, -1.1) * lost
+	_gun.carry(player, Transform3D(Basis.from_euler(_gun.LOW_TURN * low), _gun_rest.origin + sway + _gun.LOW * low),
+		maxf(t - _held, 0.0), Transform3D(Basis.from_euler(Vector3(0.3, -0.3, -0.5) * lost), Vector3(0.3, -0.8, 0.1) * lost))
+	_held = t
 
 
 ## A hand: where it is before the eyes, where the fingers point, where its back faces.

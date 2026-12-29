@@ -12,7 +12,7 @@ const LINES := {
 		"COMMAND: Good morning, Hold. You're all we have left in this jungle, so let's be careful with you.",
 		"COMMAND: Two nests have taken root near you. One in the old temple, one in what's left of the Kestrel.",
 		"COMMAND: Get the two uplinks talking, and I can see what you see. I'd feel better.",
-		"COMMAND: And something came down by the creek last night. Burn it before it takes."],
+		"COMMAND: And something came down in the flooded trees below you last night. Burn it before it takes."],
 	"jungle.ruins": [
 		"OKAFOR: Okafor, temple watch, day three. It's in the walls now. You can hear it drink.",
 		"OKAFOR: They're not looking for us, that's the odd part. Keep low and they walk straight past. It's the ground they want.",

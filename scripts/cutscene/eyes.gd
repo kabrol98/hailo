@@ -51,6 +51,9 @@ var _mood_keys: Array = [[0.0, 0.0]]
 var _arms: Node3D
 
 
+var _held := 0.0
+
+
 func _build() -> void:
 	bars = false
 	_from = player.camera.global_transform
@@ -58,7 +61,8 @@ func _build() -> void:
 	dust = Dust.new()
 	stage.add_child(dust)
 	_gun = player.viewmodel
-	_gun_rest = _gun.transform
+	# as it is carried at the hip, not wherever a draw or a reload had it
+	_gun_rest = Transform3D(Basis.IDENTITY, _gun.HIP_POS)
 	_gun.reparent(cam, false)
 	if Vk9.available():
 		_arms = Vk9.build()
@@ -218,8 +222,9 @@ func _hold(pace: float) -> void:
 	var low := minf(c, 1.0)
 	var away := maxf(c - 1.0, 0.0)
 	var sway := Vector3(sin(_bob) * 0.006, -absf(cos(_bob)) * 0.006, 0) * minf(pace, 1.0)
-	_gun.position = _gun_rest.origin + sway + Vector3(-0.01, -0.055, 0.03) * low + Vector3(0.2, -0.7, 0.1) * away
-	_gun.rotation = _gun_rest.basis.get_euler() + Vector3(-0.16, 0.22, 0.12) * low + Vector3(-0.7, 0.2, 0.0) * away
+	var held := Transform3D(Basis.from_euler(_gun.LOW_TURN * low), _gun_rest.origin + sway + _gun.LOW * low)
+	_gun.carry(player, held, maxf(t - _held, 0.0), Transform3D(Basis.IDENTITY, Vector3(0.12, -0.72, 0.05) * away))
+	_held = t
 	_gun.visible = away < 0.98
 
 

@@ -29,6 +29,7 @@ const Growth = preload("res://scripts/environment/growth.gd")
 const Overhang = preload("res://scripts/environment/overhang.gd")
 const Crossings = preload("res://scripts/environment/crossings.gd")
 const Cascade = preload("res://scripts/environment/cascade.gd")
+const Planting = preload("res://scripts/environment/planting.gd")
 const Temple = preload("res://scripts/environment/temple.gd")
 const Wreck = preload("res://scripts/environment/kestrel_through.gd")
 
@@ -238,6 +239,7 @@ func _layout() -> void:
 	_wreck()
 	_uplink_masts()
 	_objective_sites()
+	_plantings()
 	_relay_yard()
 	_apex_arena()
 	_river()
@@ -908,7 +910,8 @@ func _crowded(p: Vector2, apart: float) -> bool:
 ## A crown coming up through a bridge's deck hides the way over it.
 func _under_a_crossing(p: Vector2) -> bool:
 	for q: Array in [[Vector2(0, 102), Vector2(0, 46), 8.0], [Vector2(4, -42), Vector2(7, -81), 8.0], [Vector2(42, -22), Vector2(80, -42), 8.0],
-			[Vector2(-87, -30), Vector2(-35, -23), 9.0], [Vector2(11, 119), Vector2(34, 117), 5.5], [Vector2(42, 119), Vector2(56, 123), 5.5], [Vector2(64, 126), Vector2(73, 128), 5.5]]:
+			[Vector2(-87, -30), Vector2(-35, -23), 9.0], [Vector2(11, 119), Vector2(34, 117), 5.5], [Vector2(42, 119), Vector2(56, 123), 5.5], [Vector2(64, 126), Vector2(73, 128), 5.5],
+			[Vector2(-72, -92), Vector2(-56, -90), 4.0], [Vector2(-52, -90), Vector2(-34, -86), 4.0]]:
 		if Geometry2D.get_closest_point_to_segment(p, q[0], q[1]).distance_to(p) < q[2]:
 			return true
 	return false
@@ -970,6 +973,20 @@ func _objective_sites() -> void:
 		for m: Dictionary in squad.members:
 			_occupy(Vector2(m.post.x, m.post.z), Vector2(1.6, 1.6))
 	_occupy(Vector2(RELAY.x, RELAY.z), Vector2(HOLDOUT_R + 2.0, HOLDOUT_R + 2.0))
+
+
+## What the recorders at the temple and the spring talk about: garden rows behind
+## the shrine that something big has lain on, and our own digger by fresh holes.
+func _plantings() -> void:
+	var plot := Vector3(-117, 14, -147.6)
+	_occupy(Vector2(plot.x, plot.z), Vector2(8.5, 2.2))
+	Planting.new().bed(self, plot, 0.0, 16, 4, Vector2(1.0, 1.05), 0.7, Vector3(1.5, 0.0, 2.6))
+	var fresh := Vector3(-7, 0, -127.5)
+	_occupy(Vector2(fresh.x, fresh.z), Vector2(5, 4))
+	Planting.new().bed(self, fresh, 0.2, 8, 5, Vector2(1.05, 1.1), 0.0)
+	var stands := Vector3(-6.5, height_at(-6.5, -134.5), -134.5)
+	_occupy(Vector2(stands.x, stands.z), Vector2(2, 2.6))
+	Planting.new().digger(self, stands, 0.25)
 
 
 ## Two hard flanks and staggered firing positions facing the northern ridge.
@@ -1098,7 +1115,8 @@ func _lair_trees() -> void:
 			continue
 		# the nest keeps a square clear; past its circle, the corners are ours
 		var corner := absf(at.x - c.x) < APEX_R + 7.0 and absf(at.z - c.z) < APEX_R + 7.0
-		if not corner and not _is_free(Vector2(at.x, at.z), 2.0):
+		# under the cliff the ground is nobody's: trees stand right up to it
+		if not corner and not _is_free(Vector2(at.x, at.z), 2.0) and (cos(a) > 0.2 or _slope(Vector2(at.x, at.z)) > 1.3):
 			continue
 		at.y = height_at(at.x, at.z)
 		var r := lr.randf_range(0.7, 1.05)
