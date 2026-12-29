@@ -192,6 +192,10 @@ flank. Each creature's own model also has a plainer gun, folded away. If a file
 in `assets/ordnance/` is missing, that one is carried and dropped. The optional robot models remain available as a fallback if a creature
 scene is missing.
 
+The people in the cutscenes without armour (`assets/characters/people/`) are from
+Microsoft's Rocketbox avatars, under the MIT licence beside them;
+`tools/people/build.gd` prepares them.
+
 Station decks and landing pads use a custom panel surface. Jungle grass
 and city lawns have a layer of windblown blades near the camera. The grass
 density and wind settings control this layer, including in procedural mode.
