@@ -6,6 +6,7 @@ const HALF := Vector2(21.0, 17.0)
 
 var floods: Array[SpotLight3D] = []
 var gaps: Array = []
+var cover: Material
 var _rng := RandomNumberGenerator.new()
 
 
@@ -31,10 +32,11 @@ static func put_back(gone: Array) -> void:
 
 
 ## `gaps` in the parapet, where bridges come over it: [side (-1 west, 1 east),
-## z, width].
-static func build(parent: Node, at: Vector3, gaps: Array = []) -> Node3D:
+## z, width]. `cover` is the material of the deck; without one it is plain felt.
+static func build(parent: Node, at: Vector3, gaps: Array = [], cover: Material = null) -> Node3D:
 	var r: Node3D = load("res://scripts/cutscene/roof.gd").new()
 	r.gaps = gaps
+	r.cover = cover
 	r.name = "Roof"
 	parent.add_child(r)
 	r.position = at
@@ -64,10 +66,10 @@ class Fit extends "res://scripts/field_kit.gd":
 		parent.add_child(m)
 		return m
 
-	func slab(tall: float, gaps: Array) -> void:
+	func slab(tall: float, gaps: Array, felt: bool) -> void:
 		var w := HALF.x * 2.0
 		var d := HALF.y * 2.0
-		for i in 7:   # felt in sheets, a little unlike one another
+		for i in 7 if felt else 0:   # felt in sheets, a little unlike one another
 			for j in 5:
 				_at((i - 3) * w / 7, -0.05, (j - 2) * d / 5, Vector3(-PI / 2, 0, 0))
 				_plate(Vector3.ZERO, Vector3(w / 7 + 0.02, d / 5 + 0.02, 0.05), TAR.lightened(0.05 * float((i * 3 + j * 5) % 4)))
@@ -164,7 +166,15 @@ class Fit extends "res://scripts/field_kit.gd":
 func _make() -> void:
 	_rng.seed = 5
 	var f := Fit.new()
-	f.slab(position.y + 2.0, gaps)
+	f.slab(position.y + 2.0, gaps, cover == null)
+	if cover:
+		var deck := MeshInstance3D.new()
+		var top := BoxMesh.new()
+		top.size = Vector3(HALF.x * 2.0, 0.3, HALF.y * 2.0)
+		deck.mesh = top
+		deck.material_override = cover
+		deck.position.y = -0.15
+		add_child(deck)
 	f.pad(5.0, 0.0)
 	f.plant()
 	for b: Array in [[-6.6, 1.2, 1.35], [-6.9, 3.3, 1.4], [-7.2, 5.4, 1.45], [-4.4, 1.2, 1.35], [-4.7, 3.3, 1.42]]:

@@ -30,7 +30,7 @@ func _stage() -> void:
 	grade(main.atmosphere.sun, "light_energy", main.atmosphere.sun.light_energy * 0.6)
 	mood([[0.0, 1.0]])
 	_hidden = Roof.clear(campaign, self, AT)
-	roof = Roof.build(stage, AT, main.arena.ROOF_GAPS if main.arena.get("evac_roof") != null else [])
+	roof = Roof.build(stage, AT, main.arena.ROOF_GAPS if main.arena.get("evac_roof") != null else [], main.arena.mats.get("roofing"))
 	ship = Dropship.build(stage, false, true)
 	ship.ramp(HOVER)
 	ship.position = AT + Vector3(8.0, HOVER, 0)

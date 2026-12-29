@@ -186,6 +186,7 @@ func _ready() -> void:
 	agent.radius = radius
 	agent.height = height
 	agent.path_max_distance = 4.0
+	agent.path_search_max_polygons = 0   # no limit, as in long_path.gd
 	agent.set_navigation_map(nav_map_for(get_world_3d(), radius, height))
 	add_child(agent)
 	_build_visual()
@@ -346,7 +347,9 @@ func _physics_process(delta: float) -> void:
 		# circled under it. Lower the path to the enemy's height (the
 		# offset is subtracted from every path point): the test is then
 		# horizontal. get_next_path_position() already applied the old one.
-		agent.path_height_offset = clampf(nxt.y + agent.path_height_offset - global_position.y, -2.0, 2.0)
+		# (Further down than up: one that fell onto a cliff's ledge has its
+		# path start on the ground right under it.)
+		agent.path_height_offset = clampf(nxt.y + agent.path_height_offset - global_position.y, -4.5, 2.0)
 		move_dir = nxt - global_position
 		move_dir.y = 0.0
 		if move_dir.length_squared() > 0.0001:

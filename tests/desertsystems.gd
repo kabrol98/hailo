@@ -6,6 +6,9 @@ extends Node
 ## everyone's sight and keeps lancers from locking on past 25 m (a real
 ## lancer, 40 m out then 12 m), ramps out and puts the fog back; the timer
 ## only starts them by day, with time to blow out before dusk.
+## The Spire's reach down the canyon (campaign/spire_watch.gd): its light finds
+## a player in the open, warns, locks and hurts one who stays; rock and a
+## sidestep both save them; it leaves the crash site alone.
 ## Sabotage: planting all three charges arms the site and blocks fast
 ## travel; walking off resets it; holding it 45 s through its waves blows
 ## it and weakens what it feeds (the Spire, the Dropship Hive).
@@ -106,6 +109,7 @@ func _run() -> void:
 		return
 	_garrison()
 	_pylon_routes()
+	await _watch()
 	await _sandstorm()
 	await _reveal()
 	await _sabotage_reset()
@@ -157,6 +161,46 @@ func _garrison() -> void:
 			_check(mode + " sends one reserve squad at a time", called == 1)
 		hive._reset()
 	camp.difficulty = original
+
+
+# ---------------------------------------------------------------- the canyon
+
+func _watch() -> void:
+	var w: Node = hz.spire
+	_check("the Spire watches the canyon", w != null and w.awake())
+	if w == null:
+		return
+	await _teleport(camp.outpost("landing").at)
+	await _secs(1.0)
+	_check("not at the crash site", w.state in ["sweep", "rest"] and w.shots == 0, w.state)
+	# out on the cliff path, in full view of the mesa
+	var open: Vector3 = arena.FLEET_VIEW
+	player.godmode = false
+	await _teleport(open)
+	var t := await _until(func(): return w.state == "charge", 4.0)
+	_check("in the open its light finds the player", t >= 0.0, w.state)
+	_check("and lies at their feet", w._pool.light_energy > 1.0 and w._end.distance_to(player.global_position) < 9.0,
+		"%.1f m off" % w._end.distance_to(player.global_position))
+	t = await _until(func(): return w.shots == 1, w.CHARGE + w.LOCK + 1.0)
+	_check("they get %.1f s of warning" % (w.CHARGE + w.LOCK), t > w.CHARGE + w.LOCK - 0.4, "%.1f s" % t)
+	await _secs(0.05)
+	var lost: float = player.max_health + 100.0 - player.health - player.shield
+	_check("standing still hurts, and doesn't kill", w.hits == 1 and lost > 15.0 and lost < 100.0, "lost %.0f" % lost)
+	# a sprint out of the light once it locks
+	await _until(func(): return w.state == "lock", 20.0)
+	var side: Vector3 = (w.eye() - player.global_position).cross(Vector3.UP).normalized() * 7.0
+	var from := player.global_position
+	player.global_position = Vector3(from.x + side.x, arena.floor_at(from + side) + 0.2, from.z + side.z)
+	await _until(func(): return w.shots == 2, 2.0)
+	await _secs(0.05)
+	_check("out of the light it misses", w.shots == 2 and w.hits == 1, "%d shots, %d hits" % [w.shots, w.hits])
+	# behind rock: down in the slot between the forks
+	await _teleport(Vector3(-33, 0, 66))
+	t = await _until(func(): return w.state == "found" or w.state == "charge", 12.0)
+	_check("rock hides them", t < 0.0 and w.shots == 2, w.state)
+	player.godmode = true
+	player.health = player.max_health
+	await _teleport(camp.outpost("landing").at)
 
 
 # ---------------------------------------------------------------- sandstorm

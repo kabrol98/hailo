@@ -1152,6 +1152,7 @@ func _bake_nav() -> void:
 				nav_source = src
 				_extend_nav_source(src)
 		BuildCache.bake(nm, src)
+		_trim_nav(nm)
 		var region := nav_region
 		var map := world_map
 		if i > 0:
@@ -1187,6 +1188,12 @@ func _bake_nav() -> void:
 ## (Meridian's weak floors, which have to come out of a rebake when they
 ## collapse). Called once, after the parse, before the bakes.
 func _extend_nav_source(_src: NavigationMeshSourceGeometryData3D) -> void:
+	pass
+
+
+## Zones only: take what nobody can walk to out of a baked navmesh
+## (Nav.trim()).
+func _trim_nav(_nm: NavigationMesh) -> void:
 	pass
 
 

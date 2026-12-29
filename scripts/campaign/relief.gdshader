@@ -50,7 +50,13 @@ void fragment() {
 		float edge = 0.5 + 0.06 * sin(m.x * 0.73 + m.y);
 		ink = mix(ink, basin * 1.64, smoothstep(edge - 0.15, edge, wet));
 		ink = mix(ink, basin, smoothstep(edge, edge + 0.15, wet));
-		if (arid) { ink *= 1.0 - wet * 0.12; }
+		if (arid) {
+			ink *= 1.0 - wet * 0.12;
+			// rock nobody walks on, dark, so the canyon stands out: the
+			// plateau, and the two low tables inside it (not the 22 m mesa)
+			float rock = max(smoothstep(23.0, 25.5, h), smoothstep(13.45, 13.75, h) * (1.0 - smoothstep(18.0, 20.0, h)));
+			ink = mix(ink, vec3(dot(ink, vec3(0.3, 0.5, 0.2))) * vec3(0.44, 0.35, 0.29), rock * 0.9);
+		}
 	}
 	// Metres past the foot of the walls. The way through reads as a shape.
 	float past = texture(beyond, q).r;

@@ -803,7 +803,7 @@ func _tower_walls(poly: PackedVector2Array, top: float) -> void:
 ## The evacuation roof itself is the cutscenes' (cutscene/roof.gd), with
 ## colliders on what stands on it and the bridges' gaps in its parapet.
 func _evacuation_roof() -> void:
-	evac_roof = Roof.build(self, AT, ROOF_GAPS)
+	evac_roof = Roof.build(self, AT, ROOF_GAPS, mats.roofing)
 	for l: SpotLight3D in evac_roof.floods:
 		l.set_meta("base_energy", l.light_energy)
 		l.add_to_group("lamp")
