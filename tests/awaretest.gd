@@ -99,6 +99,8 @@ func _clear_spot(dist: float, beyond := 0.0) -> Vector3:
 		var a := TAU * i / 24.0
 		var out := Vector3(cos(a), 0, sin(a))
 		var p := _ground(pp + out * dist)
+		if absf(p.y - _ground(pp).y) > 0.5:
+			continue   # over an edge: it loses sight of the player as it walks in
 		if _open(p, pp) and (beyond <= 0.0 or _open(_ground(pp + out * (dist + beyond)), pp)):
 			return p
 	return Vector3.INF

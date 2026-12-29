@@ -22,14 +22,26 @@ const ZONES := {
 		# QA / bench cameras: [name, camera, look target(, fov)], heights
 		# measured from the ground under each point
 		"views": [
+			["landing", Vector3(1.5, 1.8, 174), Vector3(0, 3.0, 30)],
+			["bridge", Vector3(5, 2.6, 114), Vector3(-2, 1.0, 0)],
 			["home", Vector3(14, 2.0, 30), Vector3(0, 3.0, -6)],
-			["overlook", Vector3(5, 3.0, -56), Vector3(0, 0.0, 60)],
-			["ruins", Vector3(-102, 2.0, -92), Vector3(-120, 3.0, -112)],
-			["creek", Vector3(-30, 1.8, 70), Vector3(60, 1.0, 68)],
-			["crash", Vector3(100, 2.0, 140), Vector3(118, 2.5, 118)],
-			["landing", Vector3(0, 2.0, 178), Vector3(0, 3.0, 60)],
-			["aerial", Vector3(-150, 70.0, 150), Vector3(20, 0.0, -20), 60.0],
+			["falls", Vector3(41, 2.0, 5), Vector3(97, 10.0, 14)],
+			["drowned", Vector3(-24, 2.0, 92), Vector3(30, 9.0, 40)],
+			["temple", Vector3(-112, 2.6, -78), Vector3(-121, 4.0, -120)],
+			["wreck", Vector3(74, 2.0, 136), Vector3(96, 13.0, 122)],
+			["nest", Vector3(-24, 2.0, -104), Vector3(-46, 6.0, -90)],
+			["relay", Vector3(62, 2.2, -112), Vector3(124, 4.0, -120)],
+			["passage", Vector3(-73, 1.7, -51), Vector3(-90, 2.5, -66)],
+			["overlook", Vector3(-6, 2.4, -88), Vector3(0, 0.0, 60)],
+			["aerial", Vector3(-150, 60.0, 170), Vector3(10, 0.0, -10), 60.0],
 		],
+		# the river lies sixteen metres down: its mist starts there
+		"atmosphere": {
+			"*": {"fog_height": -13.0},
+			"day": {"fog_density": 0.0026, "fog_height_density": 0.12},
+			"dusk": {"fog_density": 0.0036, "fog_height_density": 0.16},
+			"night": {"fog_density": 0.006, "fog_height_density": 0.2},
+		},
 	},
 	"desert": {
 		"name": "Desert",

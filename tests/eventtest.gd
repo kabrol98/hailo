@@ -244,7 +244,8 @@ func _counterattack() -> void:
 	await _secs(3.0)
 	# No teleporting this party. From the opposite end of the zone,
 	# check that the attack really reaches the outpost and can take it.
-	await _teleport(camp.outpost("landing").at)
+	# (The way there passes the landing: wait well behind the pad, out of sight.)
+	await _teleport(camp.outpost("landing").at + Vector3(0, 0, 26))
 	_check("a new party can stage at the crash hive", ev.start_counterattack("home"))
 	t = await _until(func(): return ev.raid == null or ev.raid.pressure > 0.0, 200.0)
 	_check("an unattended raid reaches and contests the base", t > 15.0 and ev.raid != null and ev.raid.inside >= 3)

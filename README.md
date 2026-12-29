@@ -635,6 +635,14 @@ roof with a parapet. Around it are two wooden watchtowers with ramps, temple
 ruins on a raised platform to the north-west, a crashed cargo craft to the
 south-east, a creek to the south, and eight jungle trails where the Thorn come in.
 
+In the campaign the same outpost stands on a rock island in a deep river gorge,
+and the zone is the ring round it (`scripts/campaign/zones/jungle.gd`). North of
+the water is the canopy side, high and dry: the west and east uplinks, the
+temple and the relay on its cliff. South of it is the drowned side, low and wet:
+the landing, the crashed ship over the gorge's edge, the creek and the Brood
+Mother's clearing. Bridges, a fallen giant and a path behind the falls cross
+between them, and ledges climb from the river bed to the island's top.
+
 ### The map: Desert Relay
 
 A walled concrete relay station in a sandy basin, with a ramp up the back to a
@@ -768,6 +776,12 @@ scripts/levels.gd    level registry (names, card images, menu camera, atmosphere
 scripts/levels/jungle.gd  the Jungle Outpost level
 scripts/levels/desert.gd  the Desert Relay level
 scripts/levels/arctic.gd  the Frost Array level
+scripts/campaign/zones/jungle.gd  the Jungle zone (tier 1): a river gorge round the outpost's rock, a high canopy side and a drowned one
+scripts/environment/overhang.gd     the gorge's undercut walls, the cave behind the falls and roofs over cut passages
+scripts/environment/crossings.gd    rope and plank bridges, the fallen giant, tree platforms and walkways, gnarled roots over a passage
+scripts/environment/cascade.gd      waterfalls: stranded sheets, foam and spray at the foot
+scripts/environment/temple.gd       the Ruins hive's temple: floors, stairs and broken walls laid in squared blocks
+scripts/environment/kestrel_through.gd  the crashed ship over the gorge's edge, open to climb through
 scripts/environment/ice_station.gd  Frost's station (three storeys, a shaft, a broken dome) and the gorge bridge
 scripts/environment/icebreaker.gd   the Aurora, the ship over the icefall
 scripts/environment/ice_vault.gd    ice roofs over a cut in the ground

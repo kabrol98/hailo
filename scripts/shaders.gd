@@ -713,7 +713,7 @@ static func understory(arena: Node, park: bool) -> void:
 	field.multimesh = mm
 	field.material_override = mat
 	field.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	field.custom_aabb = AABB(Vector3(-arena.half, -4, -arena.half), Vector3(arena.half * 2, 40, arena.half * 2))
+	field.custom_aabb = AABB(Vector3(-arena.half, minf(arena.nav_y.x, -4.0), -arena.half), Vector3(arena.half * 2, 40.0 - minf(arena.nav_y.x + 4.0, 0.0), arena.half * 2))
 	arena.deco.add_child(field)
 	arena.density_mms.append([mm, mm.instance_count])
 
