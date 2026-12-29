@@ -22,6 +22,7 @@ const TOWER := Vector3(62, 14, 8)
 const GRAVE := Vector3(-370, 0, 120)
 
 var roof: Node3D
+var _hidden: Array = []
 var ship: Node3D
 var fight: Node3D
 var hulk: Node3D
@@ -45,7 +46,8 @@ func _stage() -> void:
 	grade(env, "ambient_light_energy", env.ambient_light_energy * 0.9)
 	grade(main.atmosphere.sun, "light_energy", main.atmosphere.sun.light_energy * 0.6)
 	mood([[0.0, 1.0]])
-	roof = Roof.build(stage, AT)
+	_hidden = Roof.clear(campaign, self, AT)
+	roof = Roof.build(stage, AT, main.arena.ROOF_GAPS if main.arena.get("evac_roof") != null else [], main.arena.mats.get("roofing"))
 	for l: SpotLight3D in roof.floods.slice(0, 2):
 		l.light_color = Color(1.0, 0.80, 0.56)
 	ship = Dropship.build(stage, false, true)
@@ -370,6 +372,7 @@ func _step(dt: float) -> void:
 func _restore() -> void:
 	super()
 	_dark(0.0)
+	Roof.put_back(_hidden)
 	for l: Array in _street:
 		if is_instance_valid(l[0]):
 			l[0].visible = l[2]

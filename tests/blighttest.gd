@@ -75,7 +75,7 @@ func _strips() -> Dictionary:
 				p = Vector2(owner.center.x, owner.center.z) + Vector2(cos(turn), sin(turn)) * r
 			else:
 				p = Vector2(rng.randf_range(lo.x, hi.x), rng.randf_range(lo.y, hi.y))
-			if absf(p.x) > arena.half - 2.0 or absf(p.y) > arena.half - 2.0 or not Geometry2D.is_point_in_polygon(p, poly) or arena.height_at(p.x, p.y) < -0.4:
+			if absf(p.x) > arena.half - 2.0 or absf(p.y) > arena.half - 2.0 or not Geometry2D.is_point_in_polygon(p, poly) or (not arena.bare(p) if arena.has_method("bare") else arena.height_at(p.x, p.y) < -0.4):
 				continue
 			_strip(p, rng, out)
 		all[str(spec.id)] = out

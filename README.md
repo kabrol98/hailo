@@ -771,6 +771,11 @@ scripts/levels/arctic.gd  the Frost Array level
 scripts/environment/ice_station.gd  Frost's station (three storeys, a shaft, a broken dome) and the gorge bridge
 scripts/environment/icebreaker.gd   the Aurora, the ship over the icefall
 scripts/environment/ice_vault.gd    ice roofs over a cut in the ground
+scripts/environment/high_rise.gd    storeys on masonry.gd: plates with holes, stair flights, torn edges, lamps, each floor an arena deck
+scripts/environment/city_fabric.gd  Meridian's blocks: what is left between its open polygons, cut open along the wound
+scripts/environment/meridian_blocks.gd  Meridian's interiors: Galleria, garage, offices, fallen tower, bridges, the line, precinct, frame, galleries, metro
+scripts/environment/overgrowth.gd   the Spine's roots over the wound
+scripts/environment/evacuation.gd   the people waiting on Meridian's roof until the Spine is dead
 scripts/environment/masonry.gd      builds a large structure as merged meshes with box colliders
 scripts/environment/far_lights.gd   lit windows, glows and floodlights that show from far off at night
 scripts/long_path.gd      navigation paths with no limit on the search (the engine's gives up on long ones)
@@ -1328,13 +1333,24 @@ visuals (all, or the named ones) for perf A/B.
 `EVENT` lines log them (`BLIGHT` lines the blight). `campaign.wait_until(phase)`
 skips the clock to the next dawn, dusk or night at an outpost.
 Meridian (`--zone=meridian`, tier 4, `scripts/campaign/zones/meridian.gd`) is
-the wave city at 400 m: the street grid out to +-154 m, five pockets split by
-built-over streets (gates between them, and a burning arcade north of the
-centre), Precinct 14 (the capstone holdout) in the middle, Mercer Park (a
-minor holdout) by the landing zone, hives in the construction site, Meridian
-Square and the pod's crater, uplinks on a rubble hill and a raised terrace,
-and lancer nests on raised roofs (the roofs are terrain, so objectives and
-the navmesh sit on them). Its hazards: weak street sections over the metro
+a city stacked on itself. You land on the roof the last flights leave from
+(36 m up, the same roof the two cutscenes stage) and work down and in: bridges
+to Mercer Park, a garden on a roof (27.5 m, a minor holdout), and to a garage's
+top deck; the Galleria's five floors of shops round an atrium; an elevated line
+at 11 m from the Galleria past the depot to an unfinished frame (the site
+hive); streets that bend, none of them parallel; offices torn open over the
+wound, reached from below or up a tower that fell across two streets; Precinct
+14 (the capstone) in its yard; the arcaded galleries round Meridian Square;
+and 9 m under the streets the metro hall, a flooded underpass and the wound,
+where the Spine stands and the seed's crater is. Storeys are 5.5 m and are
+arena decks (`_deck()`), so squads, pods, alarms and uplinks sit on them by
+their y. The plan is data: `STREETS`, `PLACES`, `WOUND`, `DESCENTS` and
+`HEIGHTS` are the open ground, `environment/city_fabric.gd` fills the rest with
+blocks that follow it (cut open where they meet the wound), and
+`environment/meridian_blocks.gd` builds the places you go into.
+`lived_in()` puts the lamps out toward the Spine, and its roots
+(`environment/overgrowth.gd`) hang over the wound. Its hazards: weak street
+sections over the metro
 cave in under a bulwark (after a creak) or a blast, hurting whoever is on
 them, and the zone rebakes both navmeshes without the slab (the pit's ramp
 leads out; collapses aren't saved); fires in the burning buildings burn
@@ -1346,7 +1362,7 @@ unlocks the grapple. An apex boss with `bot_resupply()` (the Spine: the cache
 at the tower's foot) sends the bot there when it runs dry mid-fight, so the
 fight doesn't reset. A zone entry's `"atmosphere"` overrides its level's
 (Meridian thins the city smog for 400 m). The map uses the terrain height,
-path and wetness grids. Meridian supplies the street masks and solid lots. The bake reads a building's collider as surfaces,
+path and wetness grids. Meridian supplies the street masks and its blocks' outlines (`footprints`). The bake reads a building's collider as surfaces,
 so the ground inside each block came out as a navmesh island; Meridian drops
 islands under 2500 m² (`NAV_ISLAND`) and keeps its roofs joined up by ramps.
 A holdout's breaches move round its ring until enemies can walk in from them
