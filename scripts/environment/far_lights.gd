@@ -47,7 +47,7 @@ static func panes(arena: Node, list: Array, color: Color, from := 45.0) -> void:
 	arena.deco.add_child(node)
 
 
-## A lamp's glow at `at`, `size` metres across at 40 m.
+## A lamp's glow at `at`, `size` metres across at 40 m; not drawn close by.
 static func glow(arena: Node, at: Vector3, color: Color, size: float) -> void:
 	var sh := Shader.new()
 	sh.code = GLOW
@@ -61,6 +61,8 @@ static func glow(arena: Node, at: Vector3, color: Color, size: float) -> void:
 	node.custom_aabb = AABB(Vector3.ONE * -3.0, Vector3.ONE * 6.0)
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.set_instance_shader_parameter("tint", color)
+	node.visibility_range_begin = 28.0
+	node.visibility_range_begin_margin = 6.0
 	node.add_to_group("lamp_bulb")
 	arena.deco.add_child(node)
 
