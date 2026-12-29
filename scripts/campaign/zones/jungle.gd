@@ -128,6 +128,7 @@ const LEVELS_AT := [
 	[Vector2(-138, 146), -10.5, 33.0, 9.0], [Vector2(30, -157), 17.0, 20.0, 8.0], [Vector2(80, 127), 0.0, 9.5, 2.0], [Vector2(108, 121), 0.0, 11.0, 2.0], [Vector2(98.5, 114.5), 0.0, 5.5, 2.0],
 	[Vector2(0, 106), 4.0, 6.0, 3.0], [Vector2(0, 43), 0.0, 6.0, 3.0], [Vector2(4, -40), 0.0, 6.0, 3.0], [Vector2(7, -87), 10.0, 5.0, 4.0],
 	[Vector2(39, -21), 0.0, 6.0, 3.0], [Vector2(83, -44), 9.5, 5.0, 4.0], [Vector2(-32, -23), 0.0, 7.0, 3.0], [Vector2(-93, -32), 11.0, 5.0, 4.0], [Vector2(171, -146), 24.0, 7.0, 3.0],
+	[Vector2(99, 125), 0.0, 5.0, 1.5],
 ]
 ## Narrow ways: [half width, wall steepness, [x, z, floor height] ...].
 const CUTS := [
@@ -634,12 +635,25 @@ func small_pois() -> Dictionary:
 	return {"nest platform": Vector3(-49, NEST_DECK, -87), "nest lookout": Vector3(-31, NEST_DECK, -83), "perch": PERCHES[0] + Vector3(0, 0, -3), "far perch": PERCHES[1] + Vector3(0, 0, 3)}
 
 
+## Ways across and through that nobody should have to go round:
+## [name, from, to, the longest its path may be, for a bulwark too] (tests/zonetest.gd).
+func ways() -> Array:
+	return [["through the wreck", Vector3(82, 0, 126), Vector3(106, 0, 122), 32.0, true],
+		["behind the falls", Vector3(88, -14.8, 36), Vector3(101, 9.6, -42), 100.0, true],
+		["under the temple's roots", Vector3(-62, -15.8, -44), Vector3(-99, 14, -94), 80.0, true],
+		["over the fallen tree", Vector3(-88, 10.4, -36), Vector3(-34, 0, -22), 75.0, true],
+		["over the landing's bridge", Vector3(0, 4, 112), Vector3(0, 0, 40), 80.0, false],
+		["over the north bridge", Vector3(7, 10, -87), Vector3(4, 0, -40), 56.0, true],
+		["over the east bridge", Vector3(83, 9.5, -44), Vector3(39, 0, -21), 60.0, false],
+		["through the drowned trees' tops", Vector3(8, 4, 119), Vector3(76, 0, 128), 90.0, false]]
+
+
 # ---------------------------------------------------------------- crossings
 
 func _crossings() -> void:
 	crossings = Crossings.new(self)
 	crossings.rope_bridge(Vector3(0, 4.03, 102.4), Vector3(0, 0.03, 46.6), 4.6, 2.3)
-	crossings.rope_bridge(Vector3(4, 0.03, -42.6), Vector3(7, 10.03, -84.2), 4.6, 1.2)
+	crossings.rope_bridge(Vector3(4, 0.03, -42.6), Vector3(6.8, 10.03, -81.0), 4.6, 1.2)
 	crossings.rope_bridge(Vector3(42, 0.03, -22.5), Vector3(79.6, 9.53, -42.2), 4.6, 1.4)
 	crossings.fallen_tree(Vector3(-87, 10.3, -30.4), Vector3(-35.5, 0.05, -23.4), 2.25)
 	# the lancers' trees over the north rim, a ramp up to the first
@@ -656,7 +670,7 @@ func _crossings() -> void:
 		var t: Vector3 = PERCHES[i]
 		crossings.great_tree(Vector3(t.x, height_at(t.x, t.z), t.z), 30.0 - i * 3.0, 29 + i * 5)
 		crossings.tree_platform(t, 8.4, [0, 2])
-	crossings.rope_bridge(Vector3(11.0, 4.03, 119), PERCHES[0] + Vector3(-4.2, 0, 0), 3.2, 0.9)
+	crossings.rope_bridge(Vector3(9.4, 4.03, 119), PERCHES[0] + Vector3(-4.2, 0, 0), 3.2, 0.9)
 	crossings.rope_bridge(PERCHES[0] + Vector3(4.2, 0, 2.0), PERCHES[1] + Vector3(-4.2, 0, -2.0), 3.2, 0.7)
 	crossings.plank_way(PERCHES[1] + Vector3(4.2, 0, 0.6), Vector3(72.6, 0.03, 128), 3.2)
 	# and the rest of the old growth, where it frames the way
@@ -688,7 +702,11 @@ func _wreck() -> void:
 	var pod := Transform3D(Basis.from_euler(Vector3(PI / 2, 1.1, 0.1)), Vector3(77, 1.0, 119.6))
 	Wreck.new().across(self, hull, nose, sail, pod)
 	_deck(Vector3(WRECK_AT.x, 0.09, WRECK_AT.z), Vector2(13.0, 5.0))
-	_occupy(Vector2(WRECK_AT.x, WRECK_AT.z), Vector2(8.5, 5.0))
+	# her floor plates, slid out of the torn end onto the shelf
+	for i in 3:
+		var long: float = [5.0, 5.7, 4.6][i]
+		_box(Vector3(long, 0.14, 1.52), Vector3(90.6 - long * 0.5, 0.05, WRECK_AT.z + (i - 1) * 1.56), mats.metal_dark, Vector3(0, [0.02, -0.015, 0.03][i], 0.012))
+	_occupy(Vector2(WRECK_AT.x, WRECK_AT.z), Vector2(10.5, 5.0))
 	_occupy(Vector2(101, 114.5), Vector2(8, 5))   # the outpost's forecourt, before her flank
 	_occupy(Vector2(111.5, 131), Vector2(5, 4))
 	_occupy(Vector2(77, 119.6), Vector2(2.5, 2.5))
