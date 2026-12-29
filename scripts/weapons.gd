@@ -18,8 +18,17 @@ extends RefCounted
 ## that sticks to what it hits and bursts after "fuse" s; the campaign's
 ## Brood Launcher, which wave mode never hands out).
 ##
+## missile (the Shrike): flies to whatever the shooter keeps looking at.
+## quill - barbs that turn toward what you aim near and stick in it; QUILLS in
+##         one body burst together (thorn/quills.gd).
+## scatter (the Splinter Maw) - short-lived splinters in a fan; "bite" is its
+##         melee damage.
+## heave (the Gall Cannon) - hold to charge, release a slow burning orb.
+## Also: "burst" rounds a pull, "burst_gap" s apart (the Triad); "steady" guns
+## don't scatter on the move (the Rattler).
+##
 ## Campaign-only weapons (bought at an outpost terminal or dropped by a boss;
-## not in RACK or ENEMY_WEAPON, so wave mode never hands them out):
+## not in RACK or LOADOUT, so wave mode never hands them out):
 ##   flame - the Incinerator: while held, burns everything in a "range" m
 ##           cone of "cone" degrees (half-angle) for "damage" a tick plus a
 ##           burn of "burn_dps" for "burn_time" s; runs on a fuel tank.
@@ -35,8 +44,7 @@ const ModelKit = preload("res://scripts/model_kit.gd")
 const Ordnance = preload("res://scripts/thorn/ordnance.gd")
 const Shot = preload("res://scripts/thorn/shot.gd")
 const Arms = preload("res://scripts/thorn/arms.gd")
-
-const BREACHER_FBX := "res://assets/third_party/guns/FBX/Shotgun_ShortStock.fbx"
+const Arsenal = preload("res://scripts/arsenal/arsenal.gd")
 
 ## Shared with the Stalker's shoulder mount and the pickup it releases.
 ## Null in procedural mode or when the packaged creature is unavailable.
@@ -50,36 +58,49 @@ const DEFS := {
 		"mag": 32, "start_reserve": 192, "max_reserve": 320, "reload": 1.8,
 		"spread": 0.024, "aim_spread": 0.006, "recoil": 0.011, "zoom": 52.0,
 		"sfx": "rifle", "sfx_pitch": 1.0, "tracer": 0.6, "flash": Color(1.0, 0.75, 0.4),
-		"kit": ["Gun_Rifle", 0.68, false, Vector3(0, -0.115, -0.02)],
 		"blurb": "All-round automatic rifle. Headshots once shields are down."},
 	"sidearm": {"name": "P-7 SIDEARM", "short": "SIDEARM", "family": "human", "mode": "hitscan",
 		"kind": "ballistic", "auto": false, "rate": 0.17, "damage": 24.0,
 		"mag": 12, "start_reserve": 60, "max_reserve": 120, "reload": 1.3,
 		"spread": 0.016, "aim_spread": 0.003, "recoil": 0.022, "zoom": 58.0,
-		"sfx": "rifle", "sfx_pitch": 1.35, "tracer": 0.4, "flash": Color(1.0, 0.75, 0.4),
-		"kit": ["Gun_Pistol", 0.3, false, Vector3(0, -0.075, -0.08)],
+		"sfx": "sidearm", "tracer": 0.4, "flash": Color(1.0, 0.75, 0.4),
 		"blurb": "Accurate semi-auto pistol. Fast reload, great for headshots."},
 	"breacher": {"name": "KR-4 BREACHER", "short": "BREACHER", "family": "human", "mode": "hitscan",
 		"kind": "ballistic", "auto": false, "rate": 0.8, "damage": 11.0, "pellets": 9,
 		"falloff": Vector2(6.0, 24.0),
 		"mag": 6, "start_reserve": 24, "max_reserve": 42, "reload": 2.4,
 		"spread": 0.075, "aim_spread": 0.06, "recoil": 0.05, "zoom": 66.0,
-		"sfx": "rifle", "sfx_pitch": 0.62, "sfx_vol": 3.0, "tracer": 0.25, "flash": Color(1.0, 0.7, 0.35),
-		"kit": [BREACHER_FBX, 0.62, true, Vector3(0, -0.1, 0.02)],
+		"sfx": "breacher", "sfx_vol": 2.0, "tracer": 0.25, "flash": Color(1.0, 0.7, 0.35),
 		"blurb": "Pump shotgun. Devastating up close, useless at range."},
 	"marksman": {"name": "LR-9 MARKSMAN", "short": "MARKSMAN", "family": "human", "mode": "hitscan",
 		"kind": "ballistic", "auto": false, "rate": 0.75, "damage": 75.0,
 		"mag": 5, "start_reserve": 20, "max_reserve": 35, "reload": 2.6,
 		"spread": 0.035, "aim_spread": 0.0004, "recoil": 0.045, "zoom": 20.0,
-		"sfx": "rifle", "sfx_pitch": 0.8, "sfx_vol": 2.0, "tracer": 1.0, "flash": Color(1.0, 0.75, 0.4),
-		"kit": ["Gun_Sniper", 0.95, false, Vector3(0, -0.11, 0.14)],
+		"sfx": "marksman", "sfx_vol": 2.0, "tracer": 1.0, "flash": Color(1.0, 0.75, 0.4),
 		"blurb": "Long rifle with a strong zoom. Lancers and headshots."},
+	"rattler": {"name": "SK-6 RATTLER", "short": "RATTLER", "family": "human", "mode": "hitscan",
+		"kind": "ballistic", "auto": true, "rate": 0.056, "damage": 7.5, "falloff": Vector2(12.0, 40.0), "steady": true,
+		"mag": 60, "start_reserve": 240, "max_reserve": 360, "reload": 1.6,
+		"spread": 0.034, "aim_spread": 0.019, "recoil": 0.006, "zoom": 64.0,
+		"sfx": "rattler", "sfx_vol": -2.0, "tracer": 0.35, "flash": Color(1.0, 0.78, 0.45),
+		"blurb": "Submachine gun. Shoots as straight on the run as standing still; fades past 20 m."},
+	"triad": {"name": "TR-3 TRIAD", "short": "TRIAD", "family": "human", "mode": "hitscan",
+		"kind": "ballistic", "auto": false, "rate": 0.32, "damage": 19.0, "burst": 3, "burst_gap": 0.05,
+		"mag": 36, "start_reserve": 144, "max_reserve": 216, "reload": 2.1,
+		"spread": 0.020, "aim_spread": 0.0014, "recoil": 0.011, "zoom": 34.0,
+		"sfx": "triad", "tracer": 0.9, "flash": Color(1.0, 0.8, 0.5),
+		"blurb": "Bullpup rifle: three rounds a pull, all on one spot. Heads at middle range."},
+	"shrike": {"name": "GL-2 SHRIKE", "short": "SHRIKE", "family": "human", "mode": "missile",
+		"kind": "explosive", "auto": false, "rate": 1.0, "damage": 190.0, "speed": 30.0, "blast": 5.0, "steer": 3.4,
+		"mag": 2, "start_reserve": 4, "max_reserve": 8, "reload": 3.2, "noise": 90.0,
+		"spread": 0.0, "aim_spread": 0.0, "recoil": 0.09, "zoom": 48.0,
+		"sfx": "shrike", "sfx_vol": 2.0, "color": Color(1.0, 0.55, 0.2), "flash": Color(1.0, 0.7, 0.4),
+		"blurb": "Twin launcher. The missile flies to wherever you keep looking."},
 	"arc_caster": {"name": "ARC CASTER", "short": "ARC CASTER", "family": "human", "mode": "bolt",
 		"kind": "plasma", "auto": true, "rate": 0.15, "damage": 19.0, "speed": 75.0,
 		"drain": 0.0035, "heat_per_shot": 0.085, "cool_rate": 0.42, "overheat_time": 2.3,
 		"spread": 0.014, "aim_spread": 0.005, "recoil": 0.007, "zoom": 60.0,
-		"sfx": "plasma", "color": Color(0.3, 0.85, 1.0), "flash": Color(0.4, 0.8, 1.0),
-		"kit": ["Gun_Revolver", 0.42, false, Vector3(0, -0.09, -0.04)],
+		"sfx": "arc", "color": Color(0.3, 0.85, 1.0), "flash": Color(0.4, 0.8, 1.0),
 		"blurb": "Experimental energy rifle. Shreds shields, overheats, runs on a battery."},
 	# ---------------------------------------------------------------- alien (the Thorn)
 	"spitter": {"name": "THORN SPITTER", "short": "SPITTER", "family": "alien", "mode": "charge_bolt",
@@ -110,6 +131,24 @@ const DEFS := {
 		"sfx": "lancer_fire", "color": Color(1.0, 0.25, 0.15), "flash": Color(1.0, 0.3, 0.2),
 		"glow": Color(1.0, 0.15, 0.1), "skin": Color(0.18, 0.14, 0.2),
 		"blurb": "Lancer beam rifle. Hold to charge, release for a long-range beam."},
+	"quillcaster": {"name": "QUILLCASTER", "short": "QUILLCASTER", "family": "alien", "mode": "quill",
+		"kind": "plasma", "auto": true, "rate": 0.095, "damage": 5.0, "speed": 40.0, "homing": 5.5, "burst_damage": 70.0, "drain": 0.0062,
+		"spread": 0.026, "aim_spread": 0.014, "recoil": 0.005, "zoom": 60.0,
+		"sfx": "quill", "color": Color(0.25, 1.0, 0.72), "flash": Color(0.3, 1.0, 0.75),
+		"glow": Color(0.25, 1.0, 0.72), "skin": Color(0.12, 0.2, 0.18),
+		"blurb": "Barbs that turn toward the living. Seven in one body burst together."},
+	"maw": {"name": "SPLINTER MAW", "short": "MAW", "family": "alien", "mode": "scatter",
+		"kind": "plasma", "auto": false, "rate": 0.62, "damage": 12.0, "pellets": 9, "speed": 62.0, "reach": 15.0, "bite": 140.0,
+		"drain": 0.05, "spread": 0.085, "aim_spread": 0.065, "recoil": 0.045, "zoom": 68.0,
+		"sfx": "maw", "color": Color(1.0, 0.86, 0.52), "flash": Color(1.0, 0.85, 0.5),
+		"glow": Color(1.0, 0.8, 0.4), "skin": Color(0.3, 0.12, 0.1),
+		"blurb": "Coughs a fan of bone splinters. Its jaws bite whatever you club."},
+	"gall_cannon": {"name": "GALL CANNON", "short": "GALL CANNON", "family": "alien", "mode": "heave",
+		"kind": "plasma", "auto": false, "rate": 1.1, "damage": 165.0, "charge_time": 1.0, "speed": 27.0, "blast": 4.4,
+		"drain": 0.125, "spread": 0.012, "aim_spread": 0.0, "recoil": 0.08, "zoom": 56.0,
+		"sfx": "gall", "color": Color(1.0, 0.36, 0.05), "flash": Color(1.0, 0.45, 0.12),
+		"glow": Color(1.0, 0.36, 0.05), "skin": Color(0.2, 0.13, 0.12),
+		"blurb": "Hold until it swells, then let go: a slow burning star that empties a room."},
 	# ---------------------------------------------------------------- signature (campaign boss drops)
 	"brood_launcher": {"name": "BROOD LAUNCHER", "short": "BROOD LAUNCHER", "family": "alien", "mode": "sticky_lob",
 		"kind": "explosive", "auto": false, "rate": 0.7, "damage": 95.0, "speed": 26.0, "grav": 12.0,
@@ -130,32 +169,51 @@ const DEFS := {
 		"kind": "fire", "auto": true, "rate": 0.1, "damage": 7.0, "range": 8.0, "cone": 16.0,
 		"burn_dps": 8.0, "burn_time": 3.0, "drain": 0.007, "noise": 30.0,
 		"spread": 0.0, "aim_spread": 0.0, "recoil": 0.002, "zoom": 70.0,
-		"sfx": "overheat", "sfx_pitch": 1.6, "sfx_vol": -6.0, "color": Color(1.0, 0.5, 0.12), "flash": Color(1.0, 0.55, 0.2),
+		"sfx": "flame", "sfx_vol": -3.0, "color": Color(1.0, 0.5, 0.12), "flash": Color(1.0, 0.55, 0.2),
 		"blurb": "An 8 m flame cone. Whatever it touches burns for 3 s. Runs on a fuel tank."},
 	"railgun": {"name": "RG-2 RAILGUN", "short": "RAILGUN", "family": "human", "mode": "rail",
 		"kind": "ballistic", "auto": false, "rate": 0.9, "damage": 140.0, "charge_time": 0.8, "pierce": 4,
 		"mag": 4, "start_reserve": 12, "max_reserve": 24, "reload": 2.8,
 		"spread": 0.03, "aim_spread": 0.0, "recoil": 0.07, "zoom": 30.0,
-		"sfx": "rifle", "sfx_pitch": 0.45, "sfx_vol": 4.0, "color": Color(0.35, 0.85, 1.0), "flash": Color(0.4, 0.85, 1.0),
+		"sfx": "railgun", "sfx_vol": 2.0, "color": Color(0.35, 0.85, 1.0), "flash": Color(0.4, 0.85, 1.0),
 		"blurb": "Hold to charge, release: a 140-damage slug through up to four enemies."},
 	"mauler": {"name": "MAULER", "short": "MAULER", "family": "human", "mode": "hitscan",
 		"kind": "ballistic", "auto": true, "rate": 0.055, "damage": 10.0, "spin_up": true, "charge_time": 0.6,
 		"fire_slow": 0.45, "mag": 100, "start_reserve": 200, "max_reserve": 400, "reload": 4.2,
 		"spread": 0.045, "aim_spread": 0.03, "recoil": 0.005, "zoom": 66.0,
-		"sfx": "rifle", "sfx_pitch": 0.85, "sfx_vol": -2.0, "tracer": 0.5, "flash": Color(1.0, 0.75, 0.4),
+		"sfx": "mauler", "tracer": 0.5, "flash": Color(1.0, 0.75, 0.4),
 		"blurb": "Rotary cannon: a 100-round belt after a 0.6 s spin-up. You walk slowly while it spins."},
 }
 
 const START := ["carbine", "sidearm"]
 ## The bunker armory, left to right.
-const RACK := ["breacher", "marksman", "arc_caster", "carbine", "sidearm"]
+## Five bays; the sixth gun on hangs under the first, and so on.
+const RACK := ["breacher", "marksman", "arc_caster", "carbine", "sidearm", "rattler", "triad", "shrike"]
+const BAYS := 5
 ## What each Thorn type carries (and drops).
-const ENEMY_WEAPON := {"stalker": "spitter", "trooper": "repeater", "bulwark": "spore_launcher", "lancer": "lance"}
+## What each Thorn may carry and how often, its standard gun first (the one it was
+## modelled with). EnemyFactory.loadout() draws from it; how it fights with each
+## is in enemy/combat.gd.
+const LOADOUT := {
+	"stalker": [["spitter", 5.0], ["maw", 2.6], ["quillcaster", 2.4]],
+	"trooper": [["repeater", 5.0], ["quillcaster", 2.8], ["maw", 2.2]],
+	"bulwark": [["spore_launcher", 4.5], ["gall_cannon", 3.0], ["repeater", 2.5]],
+	"lancer": [["lance", 6.0], ["quillcaster", 2.0], ["gall_cannon", 2.0]],
+}
 
 
 ## The pickup and the hardware behind it share the same centreline.
-static func rack_x(index: int) -> float:
-	return (index - (RACK.size() - 1) * 0.5) * 1.55
+## x along the wall and y above the floor.
+static func rack_at(index: int) -> Vector2:
+	var y := 1.45
+	if index % BAYS + BAYS < RACK.size():
+		y = 1.68 if index < BAYS else 1.21
+	return Vector2((index % BAYS - (BAYS - 1) * 0.5) * 1.55, y)
+
+
+## The gun this kind was modelled with, or "" for one that carries none.
+static func standard(kind: String) -> String:
+	return LOADOUT[kind][0][0] if LOADOUT.has(kind) else ""
 
 
 ## A fresh state. `fill` (0..1) sets how loaded it is: magazine weapons get a
@@ -298,7 +356,7 @@ static func has_vk9() -> bool:
 
 ## Model for a weapon, pointing down -Z with the grip near the origin. The
 ## muzzle position is stored in meta "muzzle" (Vector3, model space).
-## Human weapons use the textured asset-pack guns when available.
+## Human weapons come from docs/art/arsenal, the carbine from docs/art/vk9.
 static func model(id: String) -> Node3D:
 	var d: Dictionary = DEFS[id]
 	var root: Node3D
@@ -311,28 +369,30 @@ static func model(id: String) -> Node3D:
 		root.get_node("Gun/Magazine").transform = root.get_meta("mag")
 	elif animated() and Arms.available(id):
 		root = Arms.build(id)
-	elif d.family == "human" and ModelKit.enabled and d.has("kit") and ModelKit.gun_available(d.kit[0]):
-		var g := ModelKit.gun(d.kit[0], d.kit[1], d.kit[2])
-		root = Node3D.new()
-		g.position = d.kit[3]
-		root.add_child(g)
-		root.set_meta("muzzle", g.position + ModelKit.gun_muzzle(g))
+	elif animated() and Arsenal.available(id):
+		root = Arsenal.build(id)
 	elif d.family == "human" and id in ["incinerator", "railgun", "mauler"]:
 		root = _campaign_proc(id)
 	elif d.family == "human":
 		root = _human_proc(id)
 	else:
 		root = _alien(id)
-	if animated() and id in ["sidearm", "breacher", "marksman", "arc_caster", "incinerator", "railgun", "mauler"]:
-		_furniture(root, id)
 	root.name = id
 	return root
+
+
+## The guns that come from the creatures' own files.
+const THORN_BODIED := ["spitter", "repeater", "spore_launcher", "lance"]
+## Grown after the creatures were modelled, so none has one of these moulded on.
+const LATER_GUNS := ["quillcaster", "maw", "gall_cannon"]
 
 
 ## What a Thorn's gun looks like once it has left the Thorn, on the ground and
 ## in the player's hand: scripts/thorn/ordnance.gd, or without its files the
 ## mesh the enemy carries. Null in procedural mode.
 static func released(id: String) -> Mesh:
+	if id in LATER_GUNS:
+		return Ordnance.mesh(id) if spitter_mesh or not thorn_meshes.is_empty() else null
 	var carried: Mesh = spitter_mesh if id == "spitter" else thorn_meshes.get(id)
 	var finer := Ordnance.mesh(id) if carried else null
 	return finer if finer else carried
@@ -346,7 +406,7 @@ static func _carried(id: String, loose: Mesh) -> Node3D:
 	barrel.rotation.y = PI / 2
 	# Sight line above the casing. Only the carried model is reduced to
 	# fit the player's hands. The drop keeps the enemy's original size.
-	var size: float = {"repeater": 0.81, "spore_launcher": 0.49, "lance": 0.79}.get(id, 1.0)
+	var size: float = {"repeater": 0.81, "spore_launcher": 0.49, "lance": 0.79}.get(id, loose.get_meta("held", 1.0))
 	barrel.scale = Vector3.ONE * size
 	barrel.position = Vector3(0, -0.048 if id == "spore_launcher" else -0.012, -0.20)
 	# Two draws from the game's random stream, whichever mesh it is.
@@ -367,56 +427,7 @@ static func _carried(id: String, loose: Mesh) -> Node3D:
 	return root
 
 
-## Moving furniture belongs to the model, so an unheld gun has the same
-## outline as a loaded one. Only the viewmodel drives these nodes.
-static func _furniture(root: Node3D, id: String) -> void:
-	var action := Node3D.new()
-	action.name = "Action"
-	root.add_child(action)
-	var steel := _std(Color(0.22, 0.24, 0.25), 0.36, 0.76)
-	var rubber := _std(Color(0.068, 0.075, 0.082), 0.82)
-	match id:
-		"sidearm", "marksman":
-			var pistol := id == "sidearm"
-			action.position = Vector3(0, -0.086, -0.069) if pistol else Vector3(0, -0.102, -0.082)
-			var width := 0.029 if pistol else 0.043
-			var depth := 0.045 if pistol else 0.085
-			_part(action, "box", steel, Vector3.ZERO, Vector3(width, 0.104, depth))
-			_part(action, "box", rubber, Vector3.DOWN * 0.052, Vector3(width + 0.008, 0.012, depth + 0.007))
-			for s in [-1, 1]:
-				_part(action, "box", rubber, Vector3(width * s * 0.5, 0, 0), Vector3(0.002, 0.087, 0.005))
-			if not pistol:
-				var bolt := Node3D.new()
-				bolt.name = "Bolt"
-				root.add_child(bolt)
-				bolt.position = Vector3(0.019, -0.056, 0.08)
-				_part(bolt, "cyl", steel, Vector3(0.022, -0.009, 0), Vector3(0.012, 0.055, 0.012), Vector3(0, 0, 1.16))
-				_part(bolt, "sph", rubber, Vector3(0.048, -0.02, 0), Vector3.ONE * 0.029)
-		"breacher":
-			action.position = Vector3(0, -0.083, -0.306)
-			for i in 11:
-				_part(action, "cyl", rubber if i % 2 == 0 else steel, Vector3(0, 0, (i - 5) * 0.011),
-					Vector3(0.047, 0.011, 0.047), Vector3(PI / 2, 0, 0))
-		"arc_caster":
-			for i in 4:
-				var z := -0.061 * i
-				_part(action, "cyl", steel, Vector3(0, -0.036, z), Vector3(0.072, 0.048, 0.072), Vector3(PI / 2, 0, 0))
-				_part(action, "cyl", _glow(Color(0.1, 0.65, 1)), Vector3(0, -0.036, z - 0.026), Vector3(0.069, 0.005, 0.069), Vector3(PI / 2, 0, 0))
-		"incinerator":
-			action.position = Vector3(0, -0.09, -0.16)
-		"railgun":
-			action.position = Vector3(0, -0.078, -0.16)
-			_part(action, "box", steel, Vector3.ZERO, Vector3(0.046, 0.088, 0.090))
-			_part(action, "box", rubber, Vector3.DOWN * 0.044, Vector3(0.052, 0.012, 0.096))
-			for s in [-1.0, 1.0]:
-				_part(action, "box", _glow(Color(0.25, 0.80, 1.0), 2.2), Vector3(0.024 * s, 0.006, 0.0), Vector3(0.003, 0.046, 0.012))
-		"mauler":
-			action.position = Vector3(-0.08, -0.04, -0.08)
-			_part(action, "box", _std(Color(0.55, 0.45, 0.2), 0.5, 0.6), Vector3.ZERO, Vector3(0.05, 0.08, 0.18))
-			_part(action, "box", steel, Vector3(0, 0.042, 0), Vector3(0.054, 0.010, 0.186))
-
-
-## Simple box-and-cylinder guns for when the asset packs aren't downloaded.
+## Simple box-and-cylinder guns for when the models are set to procedural.
 static func _human_proc(id: String) -> Node3D:
 	var r := Node3D.new()
 	var gun := _std(Color(0.17, 0.18, 0.19), 0.4, 0.7)
@@ -425,6 +436,7 @@ static func _human_proc(id: String) -> Node3D:
 	var wood := _std(Color(0.35, 0.22, 0.12), 0.7)
 	# [body length, barrel length, body height, stock?, furniture]
 	var spec: Array = {"carbine": [0.42, 0.22, 0.09, true, olive], "sidearm": [0.2, 0.05, 0.07, false, gun],
+		"rattler": [0.26, 0.16, 0.09, true, olive], "triad": [0.5, 0.22, 0.1, true, gun], "shrike": [0.6, 0.1, 0.14, false, olive],
 		"breacher": [0.36, 0.3, 0.08, true, wood], "marksman": [0.5, 0.4, 0.08, true, olive],
 		"arc_caster": [0.38, 0.12, 0.11, false, _std(Color(0.82, 0.84, 0.8), 0.3, 0.3)]}[id]
 	var bl: float = spec[0]
@@ -487,6 +499,31 @@ static func _alien(id: String) -> Node3D:
 			_part(r, "box", glow, Vector3(0, 0.02, -0.3), Vector3(0.008, 0.008, 0.4))
 			_part(r, "cap", dark, Vector3(0, -0.09, 0.0), Vector3(0.045, 0.065, 0.045), Vector3(0.3, 0, 0))
 			muzzle = Vector3(0, 0, -0.75)
+		"quillcaster":
+			# a low back with a fan of quills standing out of it
+			_part(r, "cap", skin, Vector3(0, 0, -0.14), Vector3(0.10, 0.24, 0.10), Vector3(PI / 2, 0, 0))
+			for i in 6:
+				_part(r, "cone", glow, Vector3(0.012 * (i % 2 * 2 - 1), 0.075, 0.02 - i * 0.045), Vector3(0.012, 0.12, 0.012), Vector3(0.5, 0, 0))
+			_part(r, "cone", dark, Vector3(0, 0, -0.38), Vector3(0.04, 0.12, 0.04), Vector3(-PI / 2, 0, 0))
+			_part(r, "cap", dark, Vector3(0, -0.1, 0.03), Vector3(0.05, 0.07, 0.05), Vector3(0.3, 0, 0))
+			muzzle = Vector3(0, 0, -0.44)
+		"maw":
+			# a short throat ringed with teeth
+			_part(r, "cap", skin, Vector3(0, 0, -0.12), Vector3(0.15, 0.2, 0.15), Vector3(PI / 2, 0, 0))
+			_part(r, "sph", glow, Vector3(0, 0, -0.26), Vector3(0.11, 0.11, 0.05))
+			for i in 7:
+				var turn := TAU * i / 7.0
+				_part(r, "cone", dark, Vector3(cos(turn) * 0.065, sin(turn) * 0.065, -0.31), Vector3(0.025, 0.1, 0.025), Vector3(-PI / 2, 0, 0))
+			_part(r, "cap", dark, Vector3(0, -0.12, 0.04), Vector3(0.055, 0.07, 0.055), Vector3(0.3, 0, 0))
+			muzzle = Vector3(0, 0, -0.34)
+		"gall_cannon":
+			# a great blister behind a short thick pipe
+			_part(r, "cap", skin, Vector3(0, 0, -0.12), Vector3(0.18, 0.26, 0.18), Vector3(PI / 2, 0, 0))
+			_part(r, "sph", glow, Vector3(0, 0.09, -0.06), Vector3(0.17, 0.15, 0.2))
+			_part(r, "cyl", dark, Vector3(0, 0, -0.42), Vector3(0.12, 0.2, 0.12), Vector3(PI / 2, 0, 0))
+			_part(r, "tor", glow, Vector3(0, 0, -0.52), Vector3.ONE * 0.09, Vector3(PI / 2, 0, 0))
+			_part(r, "cap", dark, Vector3(0, -0.12, 0.04), Vector3(0.055, 0.07, 0.055), Vector3(0.3, 0, 0))
+			muzzle = Vector3(0, 0, -0.55)
 		"brood_launcher":
 			# a swollen brood sac with three eggs on top and a fleshy throat
 			_part(r, "sph", skin, Vector3(0, 0, -0.12), Vector3(0.2, 0.18, 0.34))
@@ -552,8 +589,7 @@ static func _campaign_proc(id: String) -> Node3D:
 				_part(r, "cyl", gun, Vector3(cos(a) * 0.032, 0.01 + sin(a) * 0.032, -0.5), Vector3(0.02, 0.44, 0.02), Vector3(PI / 2, 0, 0))
 			for z in [-0.34, -0.66]:
 				_part(r, "cyl", gun, Vector3(0, 0.01, z), Vector3(0.1, 0.03, 0.1), Vector3(PI / 2, 0, 0))
-			if not animated():
-				_part(r, "box", _std(Color(0.55, 0.45, 0.2), 0.5, 0.6), Vector3(-0.08, -0.04, -0.08), Vector3(0.05, 0.08, 0.18))
+			_part(r, "box", _std(Color(0.55, 0.45, 0.2), 0.5, 0.6), Vector3(-0.08, -0.04, -0.08), Vector3(0.05, 0.08, 0.18))
 			_part(r, "box", grip, Vector3(0, -0.12, 0.0), Vector3(0.045, 0.16, 0.06), Vector3(0.25, 0, 0))
 			_part(r, "box", grip, Vector3(0, 0.1, -0.12), Vector3(0.03, 0.06, 0.16))
 			muzzle = Vector3(0, 0.01, -0.73)

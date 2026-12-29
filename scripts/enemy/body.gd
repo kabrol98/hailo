@@ -72,6 +72,10 @@ var leap_cd := 2.0
 var spitter_recovery := 0.0
 var leaping := false
 var leap_t := 0.0
+## Seconds left of the telegraph before a gun other than the standard one
+## fires, and how long the whole of it is.
+var wind_t := 0.0
+var wind_time := 1.0
 var charge_t := 0.0
 var beam_aim := Vector3.ZERO
 var flash_t := 0.0

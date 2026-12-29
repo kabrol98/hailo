@@ -114,16 +114,18 @@ func _issue_bays(parent: Node, back: float, paint: Color) -> void:
 	_plate(Vector3(0, 2.762, 0.94), Vector3(1.18, 0.018, 0.012), WARM)
 	_plate(Vector3(0, 0.638, 0.077), Vector3(8.074, 0.166, 0.121), STEEL, 0.068)
 	for i in Weapons.RACK.size():
-		var x := Weapons.rack_x(i)
+		# Two padded magnets support each receiver. Both remain on the
+		# board when the player picks up the weapon or waits for a refill.
+		var at := Weapons.rack_at(i)
+		var mount := at.x - 0.124
+		_plate(Vector3(mount, at.y - 0.048, 0.113), Vector3(0.188, 0.116, 0.023), STEEL, 0.031)
+		for offset: float in [-0.046, 0.046]:
+			_plate(Vector3(mount + offset, at.y - 0.039, 0.136), Vector3(0.07, 0.077, 0.052), EDGE, 0.024)
+			_plate(Vector3(mount + offset, at.y - 0.039, 0.188), Vector3(0.066, 0.074, 0.022), SEAL, 0.021)
+	for i in Weapons.BAYS:
+		var x := Weapons.rack_at(i).x
 		_plate(Vector3(x, 1.357, 0.092), Vector3(1.527, 1.296, 0.009), SEAL, 0.103)
 		_plate(Vector3(x, 1.469, 0.101), Vector3(1.438, 0.948, 0.012), Color("788687"), 0.107)
-		# Two padded magnets support the receiver. Both remain on the
-		# board when the player picks up the weapon or waits for a refill.
-		var mount := x - 0.124
-		_plate(Vector3(mount, 1.402, 0.113), Vector3(0.188, 0.116, 0.023), STEEL, 0.031)
-		for offset: float in [-0.046, 0.046]:
-			_plate(Vector3(mount + offset, 1.411, 0.136), Vector3(0.07, 0.077, 0.052), EDGE, 0.024)
-			_plate(Vector3(mount + offset, 1.411, 0.188), Vector3(0.066, 0.074, 0.022), SEAL, 0.021)
 		_plate(Vector3(x, 1.937, 0.106), Vector3(1.34, 0.084, 0.084), STEEL, 0.033)
 		_plate(Vector3(x, 1.918, 0.19), Vector3(1.025, 0.016, 0.01), LIGHT)
 		for s: float in [-1, 1]:
@@ -132,7 +134,10 @@ func _issue_bays(parent: Node, back: float, paint: Color) -> void:
 				_plate(Vector3(x + s*0.565, 1.178 + k*0.148, 0.125), Vector3(0.018, 0.076, 0.006), SEAL)
 		_plate(Vector3(x, 0.874, 0.102), Vector3(1.208, 0.184, 0.043), paint, 0.025)
 		_plate(Vector3(x - 0.548, 0.873, 0.145), Vector3(0.034, 0.081, 0.006), SAFETY)
-		_stencil(parent, Vector3(x, 0.873, 0.15), Weapons.DEFS[Weapons.RACK[i]].name, 0.092)
+		var label: String = Weapons.DEFS[Weapons.RACK[i]].name
+		if i + Weapons.BAYS < Weapons.RACK.size():
+			label = "%s   %s" % [Weapons.DEFS[Weapons.RACK[i]].short, Weapons.DEFS[Weapons.RACK[i + Weapons.BAYS]].short]
+		_stencil(parent, Vector3(x, 0.873, 0.15), label, 0.092)
 
 
 func _dome_light(p: Vector3) -> void:

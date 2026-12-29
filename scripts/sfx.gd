@@ -9,7 +9,11 @@ const ALL := ["rifle", "plasma", "enemy_bolt", "mortar", "lancer_charge", "lance
 	"empty", "switch", "pickup", "wave", "throw", "bounce", "screech", "enemy_die",
 	"melee", "overheat", "hurt", "beep", "roar", "howl",
 	"rifle1", "rifle2", "rifle3", "die_stalker", "die_bulwark", "die_lancer", "die_howler",
-	"die_sentry", "brood_mother", "lancer_spire", "rime", "spine", "colossus"]
+	"die_sentry", "brood_mother", "lancer_spire", "rime", "spine", "colossus",
+	"rattler", "triad", "sidearm", "breacher", "marksman", "mauler", "railgun", "rail_charge", "arc", "flame", "shrike",
+	"reload_sidearm", "reload_rattler", "reload_triad", "reload_breacher", "reload_marksman", "reload_railgun",
+	"reload_mauler", "reload_shrike", "shell_in", "quill", "quill_stick", "quill_burst", "quillcaster_ready",
+	"maw", "maw_ready", "gall", "gall_cannon_ready", "repeater_ready"]
 
 
 ## Boots and bullets by surface (assets/audio/contact, scripts/contact/), and

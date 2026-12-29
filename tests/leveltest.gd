@@ -195,7 +195,7 @@ func _extends_arena(s: Script) -> bool:
 ## so the sweep uses the real shapes rather than numbers copied from enemy.gd.
 func _measure_enemies() -> void:
 	var vp := _world()
-	for type in Weapons.ENEMY_WEAPON:
+	for type in Weapons.LOADOUT:
 		var e := EnemyFactory.create(type, 1)
 		e.position = Vector3(0, 1000, 0)
 		vp.add_child(e)

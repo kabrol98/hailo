@@ -120,6 +120,8 @@ def sound(key):
 def save(n, x, g):
     if n == "brood_mother":
         return  # recorded: brood_mother.py
+    if n.startswith("rifle"):
+        return  # recorded: arsenal.py
     x = norm(filt(x, 35, "highpass")) * g
     x[:44] *= np.linspace(0, 1, 44)
     x[-440:] *= np.linspace(1, 0, 440)

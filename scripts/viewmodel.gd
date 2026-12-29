@@ -26,6 +26,8 @@ var _fired := ""
 var _shot_age := 1.0
 var flash_mesh: MeshInstance3D
 var flash_t := 0.0
+## Where the gun goes to put its own sights in front of the eye.
+var _sights := AIM_POS
 ## Recoil push along z; set by firing and melee, eased back to 0.
 var kick := 0.0
 ## Mouse / stick movement the weapon lags behind.
@@ -87,23 +89,16 @@ func _viewmodel_for(id: String) -> Dictionary:
 		vk9.gun.add_child(mz)
 	else:
 		n.add_child(mz)
-	if n.has_node("Action") and Vk9.available() and Human.GRIP.has(id):
-		if not human:
-			human = Human.new()
-			add_child(human)
-		if id == "breacher":
-			var shell := Node3D.new()
-			shell.name = "Shell"
-			n.add_child(shell)
-			shell.visible = false
-			Weapons._part(shell, "cyl", Weapons._std(Color(0.62, 0.08, 0.04)), Vector3.ZERO,
-				Vector3(0.022, 0.064, 0.022), Vector3(PI / 2, 0, 0))
-			Weapons._part(shell, "cyl", Weapons._std(Color(0.73, 0.49, 0.2), 0.3, 0.8), Vector3.BACK * 0.03,
-				Vector3(0.023, 0.013, 0.023), Vector3(PI / 2, 0, 0))
+	if n.has_node("Action") and Vk9.available() and not human:
+		human = Human.new()
+		add_child(human)
 	if id == "arc_caster":
-		# heat cells along the barrel: blue when cool, orange near overheat
-		for s in [-1.0, 1.0]:
-			_vm(n.get_node("Action") if n.has_node("Action") else n, _bm(Vector3(0.004, 0.012, 0.16)), heat_mat, Vector3((0.036 if n.has_node("Action") else 0.024) * s, -0.035, -0.2))
+		# the coil: blue when cool, orange near overheat
+		if n.has_node("Glow"):
+			(n.get_node("Glow") as MeshInstance3D).material_override = heat_mat
+		else:
+			for s in [-1.0, 1.0]:
+				_vm(n, _bm(Vector3(0.004, 0.012, 0.16)), heat_mat, Vector3(0.024 * s, -0.035, -0.2))
 	elif Weapons.released(id):
 		var barrel := n.get_child(0) as MeshInstance3D
 		var cell: StandardMaterial3D = null
@@ -127,7 +122,7 @@ func _viewmodel_for(id: String) -> Dictionary:
 		if id != "spitter":
 			jet.tint(Weapons.DEFS[id].flash, 0.72)
 	var bore := mz
-	if Held.wanted(id) or (human and Human.GRIP.has(id)):
+	if Held.wanted(id) or (human and n.has_node("Action")):
 		# Held moves the gun. The jet goes with it, but shots keep leaving from
 		# where the gun rests, or its recoil would shift their aim.
 		if hands == null and Held.wanted(id):
@@ -165,9 +160,11 @@ func show_slot(i: int) -> void:
 
 
 func _hold(slot: int) -> void:
+	var eye: Vector3 = (weapon_models[slot] as Node3D).get_meta("sight", Vector3(-AIM_POS.x, -AIM_POS.y, 0.0))
+	_sights = Vector3(-eye.x, -eye.y, AIM_POS.z - eye.z)
 	if human:
 		var model: Node3D = weapon_models[slot]
-		human.hold(model if Human.GRIP.has(model.name) else null)
+		human.hold(model if model.has_node("Action") else null)
 	if hands:
 		var n: Node3D = weapon_models[slot]
 		hands.hold(n.name, n if Held.wanted(n.name) else null)
@@ -211,7 +208,7 @@ func flash() -> void:
 	if vk9 and vk9.visible:
 		vk9.shot()
 	if human and human.visible:
-		human.age = 0.0
+		human.shot()
 	flash_t = 0.04
 	flash_mesh.visible = true
 	flash_mesh.rotation.z = randf() * TAU
@@ -280,7 +277,7 @@ func animate(p: CharacterBody3D, delta: float) -> void:
 		_shot_age = 1.0
 	# The VK-9 and gloved human guns operate their own reloads.
 	var operated: bool = vk9 != null and p.weapons[p.current].id == "carbine"
-	var target := AIM_POS if p.aiming else HIP_POS
+	var target := _sights if p.aiming else HIP_POS
 	var rot := Vector3.ZERO
 	var hv := Vector2(p.velocity.x, p.velocity.z).length()
 	if p.is_on_floor() and hv > 0.5:

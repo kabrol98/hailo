@@ -273,8 +273,10 @@ func _send_wave(i: int) -> void:
 	var from: Vector3 = approaches[i % approaches.size()]
 	var map: RID = get_world_3d().navigation_map
 	print("SABOTAGE %s wave %d" % [id, i + 1])
+	var place := 0
 	for ty in waves[i]:
-		var e := EnemyFactory.create(str(ty), 1 + (tier - 1) * 2 + i)
+		var e := EnemyFactory.create(str(ty), 1 + (tier - 1) * 2 + i, "%s/%d" % [id, i], place)
+		place += 1
 		e.player = player
 		e.aware = true
 		e.leash = 1000.0

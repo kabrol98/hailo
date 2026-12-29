@@ -124,6 +124,21 @@ synthesized. `field_cuts.py` made those cuts from the files below, all CC0 or pu
 | `cave_in`, `quake` | OpenGameArt, "Cave in" by starninjas, "Earthquake and open sesame" by mieki256 (CC0) |
 | `wood_*`, `metal_*`, `bfh1_*` | OpenGameArt, "100 CC0 metal and wood SFX" and "75 CC0 breaking, falling, hit SFX" by rubberduck |
 
+`arsenal.py` makes the guns the same way: the human ones from close recordings of real firearms, their reloads from
+recordings of actions and magazines, the Thorn's from flesh, bone, beasts and fire. `arsenal_cuts.py` made its cuts.
+`python tools/audio/arsenal.py [names]`, in the same environment. All of it is CC0.
+
+| In `field/` | From |
+|---|---|
+| `gun_*` | OpenGameArt, "The Free Firearm Sound Library" by Ben Jaszczak and others (AK-47, AR-15, Carl Gustav M45, 1911, Mosin Nagant, 1917, Nova, Model 12, Marlin 336) |
+| `mag_rifle`, `mag_light`, `pump` | OpenGameArt, "Gun Reload Sounds" |
+| `mag_pistol`, `clip_*`, `shell_in`, `clicks` | OpenGameArt, "Handgun Reload Sound Effect", "Gun Reload Sound Effects", "Shotgun Reload Sound Effects", "Equipment clicks III" |
+| `spark`, `sparks` | OpenGameArt, "Electricity Sound Effects" (a small Tesla coil) |
+| `fire`, `ignition` | OpenGameArt, "Fire Crackling", "Flare Ignition" |
+| `burst_*`, `firework_hiss` | OpenGameArt, "25 CC0 bang / firework SFX" by rubberduck |
+| `gore*` | OpenGameArt, "2 Wooden Squish Splatter Sequences" by Independent.nu |
+| `slap_*` | OpenGameArt, "40 wet towel club/pound/hit/attack sounds" |
+
 `dropship.py` makes the engine loop, `assets/audio/effects/dropship.wav`.
 
 The renderer reads the campaign scripts, including the opening's location

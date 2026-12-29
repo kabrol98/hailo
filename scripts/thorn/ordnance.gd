@@ -8,11 +8,13 @@ extends RefCounted
 ## its instance uniforms: energy, heat, recoil, shot.
 
 const PATH := "res://assets/ordnance/%s.res"
-const KINDS := ["spitter", "repeater", "spore_launcher", "lance"]
+const KINDS := ["spitter", "repeater", "spore_launcher", "lance", "quillcaster", "maw", "gall_cannon"]
 ## How far a shot drives the barrel back, in metres of the mesh, and the
 ## seconds in which it comes home.
-const THROW := {"spitter": 0.016, "repeater": 0.013, "spore_launcher": 0.050, "lance": 0.030}
-const HOME := {"spitter": 0.13, "repeater": 0.085, "spore_launcher": 0.42, "lance": 0.38}
+const THROW := {"spitter": 0.016, "repeater": 0.013, "spore_launcher": 0.050, "lance": 0.030,
+	"quillcaster": 0.010, "maw": 0.034, "gall_cannon": 0.046}
+const HOME := {"spitter": 0.13, "repeater": 0.085, "spore_launcher": 0.42, "lance": 0.38,
+	"quillcaster": 0.07, "maw": 0.30, "gall_cannon": 0.55}
 
 ## The bones that carry nothing but the creature's own gun.
 const RIG := [&"Cradle", &"Barrel"]
@@ -75,10 +77,17 @@ static func kick(t: float) -> float:
 	return smoothstep(0.0, 0.14, t) * (1.0 - smoothstep(0.14, 1.0, t))
 
 
+## The later guns are carried this much bigger than that, to be told apart by
+## shape across a clearing.
+const LARGER := {"quillcaster": 1.4, "maw": 1.3, "gall_cannon": 1.2}
+
+
 ## Hangs `id` on a creature's rig in place of the gun it was modelled with, or
 ## returns null and changes nothing. It sits where that gun's bore was and turns
 ## with its cradle. The recoil is in its own shader, so it isn't on the slide.
-static func mount(creature: Node3D, id: String) -> MeshInstance3D:
+## `standard`: the gun it was modelled with. Any other sits where that one's grip
+## was, as much bigger than a hand would have it as that one is.
+static func mount(creature: Node3D, id: String, standard := "") -> MeshInstance3D:
 	if not mesh(id):
 		return null
 	var muzzle: Node3D = creature.find_child("Muzzle", true, false)
@@ -96,8 +105,16 @@ static func mount(creature: Node3D, id: String) -> MeshInstance3D:
 	gun.set_instance_shader_parameter("carried", 1.0)
 	# The mesh's bore is +X and its mouth at "reach". The marker looks down -Z.
 	var mouth := rig.get_bone_global_rest(rig.find_bone(RIG[1])) * muzzle.transform
+	var grown := 1.0
+	var reach: float = gun.mesh.get_meta("reach")
+	if standard not in ["", id]:
+		grown = float(gun.mesh.get_meta("held")) / float(mesh(standard).get_meta("held")) * float(LARGER.get(id, 1.0))
+		reach = mesh(standard).get_meta("reach")
+		# shots leave from its own mouth
+		muzzle.translate_object_local(Vector3.FORWARD * (float(gun.mesh.get_meta("reach")) * grown - reach))
 	gun.transform = rig.get_bone_global_rest(cradle.bone_idx).affine_inverse() * mouth \
-		* Transform3D(Basis(Vector3.UP, PI / 2), Vector3(0, 0, gun.mesh.get_meta("reach")))
+		* Transform3D(Basis(Vector3.UP, PI / 2) * grown, Vector3(0, 0, reach))
+	gun.set_meta("grown", grown)
 	cradle.add_child(gun)
 	var lip := Marker3D.new()
 	lip.name = "Mouth"

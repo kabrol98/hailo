@@ -5,6 +5,8 @@ extends Node3D
 const Contact = preload("res://scripts/contact/contact.gd")
 const Effects = preload("res://scripts/effects.gd")
 const Shot = preload("res://scripts/thorn/shot.gd")
+const Quills = preload("res://scripts/thorn/quills.gd")
+const Rocket = preload("res://scripts/arsenal/rocket.gd")
 
 ## Physics layers: 1 world, 2 player, 4 enemies, 8 grenades, 16 the shield
 ## dome (stops enemy fire, not the player's), 32 the player's deployables
@@ -34,6 +36,12 @@ var homing := 0.0
 ## it) and burst `fuse` s later (the Brood Launcher's spores).
 var sticky := false
 var fuse := 1.5
+## Optional: what it is instead of a bolt. "quill" stands in what it hits, and
+## the last of a set bursts them for `burst` (thorn/quills.gd); "shard" is a
+## splinter of bone; "orb" the Gall Cannon's; "missile" the Shrike's, which flies
+## to the point its shooter looks at, turning `homing` radians a second.
+var look := ""
+var burst := 0.0
 var stuck := false
 var _stuck_to: Node3D = null
 var _stuck_xf := Transform3D.IDENTITY
@@ -43,7 +51,19 @@ var _lit := true
 
 
 func _ready() -> void:
-	if grav > 0.0:
+	match look:
+		"quill":
+			add_child(Quills.shape("barb", color))
+			_parts = [Shot.bolt(self, color, 0.045, 5.0)]
+		"shard":
+			add_child(Quills.shape("shard", color))
+		"missile":
+			add_child(Rocket.new())
+		"orb":
+			_parts = [Shot.bolt(self, color, size, 1.1, "pod")]
+	if look != "":
+		pass
+	elif grav > 0.0:
 		_parts = [Shot.sac(self, color, size), Shot.thread(self, color, size)]
 	else:
 		_parts = [Shot.bolt(self, color, size, stretch, "arc" if _human() else "plasma")]
@@ -85,6 +105,8 @@ func _physics_process(delta: float) -> void:
 		var aim: Vector3 = homing_target.global_position + Vector3.UP * float(homing_target.get("head_y") if homing_target.get("head_y") != null else 1.0) * 0.7
 		var spd := vel.length()
 		vel = vel.normalized().slerp((aim - global_position).normalized(), clampf(homing * delta, 0.0, 1.0)) * spd
+	elif look == "missile":
+		_steer(delta)
 	var from := global_position
 	var to := from + vel * delta
 	var mask := (1 | 4) if from_player else ENEMY_FIRE_MASK
@@ -96,6 +118,22 @@ func _physics_process(delta: float) -> void:
 	global_position = to
 	if vel.length_squared() > 0.01:
 		Effects.safe_look_at(self, to + vel)
+
+
+## Toward what the shooter looks at, while they are alive and still hold the
+## launcher.
+func _steer(delta: float) -> void:
+	var by := _source()
+	if by == null or not by.alive or by.weapons[by.current].mode != "missile":
+		return
+	var eye: Transform3D = by.camera.global_transform
+	var far := eye.origin - eye.basis.z * 200.0
+	var hit := get_world_3d().direct_space_state.intersect_ray(
+		PhysicsRayQueryParameters3D.create(eye.origin, far, 1 | 4, [by.get_rid()]))
+	var to: Vector3 = (hit.position if not hit.is_empty() else far) - global_position
+	# what lies behind it by now is missed
+	if to.dot(vel) > 0.0 and to.length() > 1.5:
+		vel = vel.normalized().slerp(to.normalized(), clampf(homing * delta, 0.0, 1.0)) * vel.length()
 
 
 ## The shooter, or null once it's gone: a bulwark can die and be freed while
@@ -116,7 +154,10 @@ func _impact(hit: Dictionary) -> void:
 	else:
 		var c: Object = hit.collider
 		if c != null and c.has_method("take_damage"):
-			var res = c.take_damage(damage, kind, source_pos, pos)
+			var dealt := damage
+			if look == "quill" and c is Node3D and Quills.stick(c, pos, vel.normalized(), color) >= Quills.FULL:
+				dealt += burst
+			var res = c.take_damage(dealt, kind, source_pos, pos)
 			if from_player and shooter != null and is_instance_valid(shooter) and shooter.has_method("register_hit"):
 				shooter.register_hit(res)
 		pos = at

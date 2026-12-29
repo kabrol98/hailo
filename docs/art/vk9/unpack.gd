@@ -9,7 +9,7 @@ const Vk9 = preload("res://scripts/firstperson/vk9.gd")
 const Weapons = preload("res://scripts/weapons.gd")
 const Factory = preload("res://scripts/enemy_factory.gd")
 const OUT := "res://build/vk9/"
-const THORN := ["spitter", "repeater", "spore_launcher", "lance", "brood_launcher", "hive_lance"]
+const THORN := ["spitter", "repeater", "spore_launcher", "lance", "quillcaster", "maw", "gall_cannon", "brood_launcher", "hive_lance"]
 
 
 func _initialize() -> void:

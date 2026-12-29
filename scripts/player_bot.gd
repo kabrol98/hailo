@@ -297,7 +297,7 @@ func _weapons(wave_mode: bool) -> void:
 	if _recovering and p.reloading > 0.0 and not p.shield_charging and p.weapons.size() == 2:
 		p.in_switch = true
 	elif wave_mode and p.current == 1 and Weapons.is_empty(w) and is_instance_valid(p.interact_target) \
-			and p.interact_target.state.id in ["repeater", "spitter"]:
+			and p.interact_target.state.id in ["repeater", "spitter", "quillcaster", "maw"]:
 		p.in_interact = true
 	elif p.current == 1 and not Weapons.is_empty(p.weapons[0]) and p.weapons[0].overheated <= 0.0 and (wave_mode or _quiet > 0.4):
 		# Return to the primary after scavenging or visiting an outpost.
@@ -307,7 +307,7 @@ func _weapons(wave_mode: bool) -> void:
 			p.in_switch = true
 	elif Weapons.uses_mag(w) and (w.ammo == 0 or (_quiet > 0.45 and w.ammo < w.mag * 0.75)):
 		p.in_reload = not _recovering or p.shield_charging
-	if w.mode == "beam" and w.charge >= w.charge_time:
+	if w.mode in ["beam", "rail", "heave"] and w.charge >= w.charge_time:
 		p.in_fire = false
 
 

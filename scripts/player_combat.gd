@@ -26,6 +26,9 @@ var player: CharacterBody3D
 var fire_cd := 0.0
 var grenade_cd := 0.0
 var melee_cd := 0.0
+## Rounds still to come from this pull of a "burst" gun, and when.
+var _burst := 0
+var _burst_t := 0.0
 ## The reload sound while it lasts, so a weapon switch can cut it short.
 var _reload_clip: AudioStreamPlayer
 ## The Incinerator's flame particles (made on its first shot) and how long
@@ -45,6 +48,7 @@ func select_weapon(i: int, instant := false) -> void:
 	if player.current >= 0 and player.current < player.weapons.size():
 		player.weapons[player.current].charge = 0.0
 		player.weapons[player.current].charging = false
+	_burst = 0
 	player.current = i
 	if player.reloading > 0.0 and is_instance_valid(_reload_clip):
 		_reload_clip.queue_free()
@@ -102,6 +106,13 @@ func update(delta: float) -> void:
 	var ready: bool = fire_cd <= 0.0 and player.reloading <= 0.0 and player.switching <= 0.0 and melee_cd < 0.35
 	var in_fire: bool = player.in_fire
 	var in_fire_just: bool = player.in_fire_just
+	if _burst > 0:
+		_burst_t -= delta
+		if _burst_t <= 0.0:
+			_burst = _burst - 1 if _has_shot(w) and player.reloading <= 0.0 else 0
+			_burst_t += float(w.get("burst_gap", 0.0))
+			if _burst > 0:
+				_fire(w)
 	match w.mode:
 		"charge_bolt":
 			# tap: quick bolt; keep holding: charge a heavy shot, fired on release
@@ -121,12 +132,14 @@ func update(delta: float) -> void:
 				w.charge = 0.0
 			elif in_fire_just and not _has_shot(w):
 				_dry_fire(w)
-		"beam", "rail":
+		"beam", "rail", "heave":
 			# hold to charge, release to fire; releasing early cancels
 			if in_fire and ready and _has_shot(w):
 				if w.charge <= 0.0:
-					if w.mode == "rail":
-						Sfx.play_ui(player, "shield_charge", -4.0, 0.7)
+					if w.mode == "heave":
+						Sfx.play_ui(player, "gall_cannon_ready", -4.0)
+					elif w.mode == "rail":
+						Sfx.play_ui(player, "rail_charge", -4.0)
 					else:
 						Sfx.play_ui(player, "lancer_charge", -6.0, 1.4)
 				w.charge += delta
@@ -155,6 +168,8 @@ func update(delta: float) -> void:
 				want = want and w.charge >= float(w.charge_time)
 			if want and ready:
 				if _has_shot(w):
+					_burst = int(w.get("burst", 1))
+					_burst_t = float(w.get("burst_gap", 0.0))
 					_fire(w)
 				elif in_fire_just or w.auto:
 					_dry_fire(w)
@@ -197,7 +212,7 @@ func _dry_fire(w: Dictionary) -> void:
 func _start_reload() -> void:
 	var w: Dictionary = player.weapons[player.current]
 	player.reloading = w.reload
-	_reload_clip = Sfx.play_ui(player, "reload", -3.0)
+	_reload_clip = Sfx.play_ui(player, "reload" if w.id == "carbine" else "reload_" + w.id, -3.0)
 	if _reload_clip != null:
 		_reload_clip.process_mode = Node.PROCESS_MODE_PAUSABLE   # the hands stop too
 
@@ -238,7 +253,8 @@ func current_spread(w: Dictionary) -> float:
 	var s: float = w.aim_spread if player.aiming else w.spread
 	if not player.is_on_floor():
 		s += 0.03
-	s += Vector2(player.velocity.x, player.velocity.z).length() * 0.0018
+	if not w.get("steady", false):
+		s += Vector2(player.velocity.x, player.velocity.z).length() * 0.0018
 	return s
 
 
@@ -314,16 +330,18 @@ func _fire(w: Dictionary, charged := false) -> void:
 			p.shooter = player
 			p.source_pos = player.global_position
 			if charged:
-				# the seed curves onto whatever you're aiming near
-				var t: Dictionary = player.assist_target()
-				if t.is_empty() and player.aim_enemy and hit.has("collider"):
-					t = {"enemy": hit.collider}
-				if not t.is_empty():
-					p.homing_target = t.enemy
-					p.homing = 3.0
+				_seek(p, hit, 3.0)
 			player.get_parent().add_child(p)
 			p.global_position = _clear_spawn(mz)
 			Gamepad.rumble(0.25, 0.3 if charged else 0.05, 0.12 if charged else 0.07)
+		"quill", "scatter", "heave", "missile":
+			for i in int(w.get("pellets", 1)):
+				_hurl(w, mz)
+			var heavy: bool = w.has("blast")
+			Gamepad.rumble(0.5 if heavy else 0.2, 0.7 if heavy else 0.1, 0.2 if heavy else 0.05)
+			if w.mode == "missile":
+				player.viewmodel.flash()
+				Effects.smoke(player, mz + camera.global_transform.basis.z * 1.0, 8, 0.5, 0.7)
 		"lob", "sticky_lob":
 			var b := camera.global_transform.basis
 			var dir := (-b.z + b.y * 0.12).normalized()
@@ -381,6 +399,54 @@ func _fire(w: Dictionary, charged := false) -> void:
 		float(w.get("sfx_pitch", 1.0)) * (0.7 if charged else 1.0))
 	if Weapons.uses_mag(w) and w.ammo == 0 and w.reserve > 0:
 		_start_reload()
+
+
+## Curves `p` onto whatever the player is aiming near.
+func _seek(p: Node3D, hit: Dictionary, turn: float) -> void:
+	var t: Dictionary = player.assist_target()
+	if t.is_empty() and player.aim_enemy and hit.has("collider"):
+		t = {"enemy": hit.collider}
+	if not t.is_empty():
+		p.homing_target = t.enemy
+		p.homing = turn
+
+
+## One quill, splinter, burning orb or missile.
+func _hurl(w: Dictionary, mz: Vector3) -> void:
+	var hit := _aim_ray(current_spread(w))
+	var end: Vector3 = hit.end
+	var dir := (end - mz).normalized()
+	if mz.distance_to(end) < 1.0:
+		dir = -player.camera.global_transform.basis.z
+	var p := ProjectileScript.new()
+	p.vel = dir * float(w.speed)
+	p.damage = w.damage
+	p.kind = w.kind
+	p.color = w.color
+	p.look = {"quill": "quill", "scatter": "shard", "heave": "orb", "missile": "missile"}[w.mode]
+	p.from_player = true
+	p.shooter = player
+	p.source_pos = player.global_position
+	match w.mode:
+		"quill":
+			p.burst = float(w.burst_damage)
+			p.life = 2.0
+			_seek(p, hit, float(w.homing))
+		"scatter":
+			p.life = float(w.reach) / float(w.speed)
+		"heave":
+			p.kind = "explosive"
+			p.blast_radius = w.blast
+			p.size = 0.24
+			p.with_light = true
+			p.life = 6.0
+		"missile":
+			p.blast_radius = w.blast
+			p.homing = w.steer
+			p.with_light = true
+			p.life = 6.0
+	player.get_parent().add_child(p)
+	p.global_position = _clear_spawn(mz)
 
 
 ## A hole on whatever the shot met first. Under the ford it still takes its
@@ -574,7 +640,8 @@ func _kick(amount: float) -> void:
 func update_interact() -> void:
 	player.interact_target = null
 	var best := 1e9
-	var fwd := -player.global_transform.basis.z
+	var look: Vector3 = -player.camera.global_transform.basis.z
+	var eye: Vector3 = player.camera.global_position
 	for p in player.get_tree().get_nodes_in_group("weapon_pickup"):
 		var n := p as Node3D
 		var d: Vector3 = n.global_position - player.global_position
@@ -591,7 +658,7 @@ func update_interact() -> void:
 					p.queue_free()
 			continue
 		# prefer what you're looking at
-		var score := flat - fwd.dot(Vector3(d.x, 0, d.z).normalized()) * 0.8
+		var score := flat - look.dot((n.global_position - eye).normalized()) * 0.8
 		if score < best:
 			best = score
 			player.interact_target = p
@@ -642,7 +709,7 @@ func _drop(st: Dictionary) -> void:
 static func noise_radius(w: Dictionary) -> float:
 	if w.has("noise"):
 		return float(w.noise)
-	if w.mode == "lob":
+	if w.mode in ["lob", "heave"]:
 		return 25.0
 	return 60.0 if w.kind == "ballistic" else 40.0
 
@@ -671,7 +738,7 @@ func _melee() -> void:
 		var d: Vector3 = (e as Node3D).global_position - player.global_position
 		var flat := Vector3(d.x, 0, d.z)
 		if flat.length() < 2.6 + e.radius and absf(d.y) < 2.0 and fwd.dot(flat.normalized()) > 0.45:
-			player.register_hit(e.take_damage(75.0, "melee", player.global_position, null))
+			player.register_hit(e.take_damage(float(player.weapons[player.current].get("bite", 75.0)), "melee", player.global_position, null))
 			e.apply_knockback(fwd * 6.0)
 			hit_any = true
 	if hit_any:

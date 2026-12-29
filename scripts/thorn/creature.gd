@@ -47,7 +47,7 @@ static func configure(animated: bool, sky: Node) -> void:
 			var scene: PackedScene = load(path)
 			assets[kind] = scene
 			if scene.has_meta("weapon"):
-				Weapons.thorn_meshes[Weapons.ENEMY_WEAPON[kind]] = scene.get_meta("weapon")
+				Weapons.thorn_meshes[Weapons.standard(kind)] = scene.get_meta("weapon")
 
 
 ## Draw the additive shield even with procedural enemies. If animated models
@@ -157,7 +157,7 @@ func _arm() -> void:
 	if source:
 		discharge = Discharge.new()
 		source.add_child(discharge)
-		discharge.tint(COLORS[type], 1.46 if type == "bulwark" else 0.85)
+		discharge.tint(_light(), 1.46 if type == "bulwark" else 0.85)
 		glow_light = discharge.lamp
 	if LAYERS.has(type):
 		overlay = AnimationPlayer.new()
@@ -168,6 +168,11 @@ func _arm() -> void:
 	posture.actor = self
 	rig.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_PHYSICS
 	rig.add_child(posture)
+
+
+## The colour of what it shoots.
+func _light() -> Color:
+	return COLORS[type] if weapon_id in ["", Weapons.standard(type)] else Weapons.DEFS[weapon_id].color
 
 
 ## Keep the stride running under a burst, a lob and the alarm call. Use
@@ -247,12 +252,14 @@ func _pulse(delta: float) -> void:
 	var lit := los and awareness == "combat" and stun_t <= 0.0
 	match type:
 		"lancer":
-			energy = 1.0 - charge_t / 1.4 if charge_t > 0.0 else 0.0
+			energy = 1.0 - charge_t / 1.4 if charge_t > 0.0 else _wind()
 			var white := charge_t > 0.0 and charge_t < 0.45
 			# Red wing tips precede the beam. Follow its existing lock and
 			# release, including a charge cancelled by a stun.
 			var fins := Vector3(0.74, 0.045, 0.015)
-			if charge_t > 0.0:
+			if wind_t > 0.0:
+				fins = fins * (1.0 + energy)
+			elif charge_t > 0.0:
 				fins = Vector3(1.42, 0.56, 0.21) if white else fins * (1.15 + energy)
 			elif not lit:
 				fins = Vector3.ZERO
@@ -273,6 +280,8 @@ func _pulse(delta: float) -> void:
 			charge.emission_energy_multiplier = _weak_mat.albedo_color.r
 			if lit:
 				energy = 0.76 if burst_left > 0 else 1 - smoothstep(0.0, 0.31, fire_cd)
+	if weapon_id != "" and weapon_id != Weapons.standard(type):
+		energy = maxf(_wind(), 0.6 if burst_left > 0 else 0.0)
 	if type != "sentry":
 		charge.emission_energy_multiplier = _rest_energy + energy * (1.4 if type == "howler" else 5.2)
 	if discharge:
@@ -368,7 +377,7 @@ func _drop_weapon() -> void:
 	spent.impact.connect(_clatter)
 	_foley("latch", barrel.origin, -7.0, MASS_PITCH[type])
 	var pickup := _release_weapon(spent)
-	spent.release(pickup, barrel, global_basis.x)
+	spent.release(pickup, barrel, global_basis.x, mounted.get_meta("grown") if mounted else 1.0)
 	released = true
 	if mounted:
 		mounted.visible = false

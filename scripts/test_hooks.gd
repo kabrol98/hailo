@@ -209,7 +209,7 @@ func _run_gallery() -> void:
 		var fwd := -player.global_transform.basis.z
 		var right := player.global_transform.basis.x
 		for sp in spots:
-			var e := EnemyFactory.create(sp[2], 4)
+			var e := EnemyFactory.create(sp[2], 4, "lineup", spots.find(sp))
 			main.world.add_child(e)
 			var q: Vector3 = p + right * float(sp[0]) + fwd * float(sp[1])
 			q.y = arena.height_at(q.x, q.z) + 0.2

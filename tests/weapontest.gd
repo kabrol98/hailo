@@ -159,7 +159,7 @@ func _run() -> void:
 	_human_grips()
 	await _hands()
 	var racks := get_tree().get_nodes_in_group("weapon_rack")
-	_check("armory rack has 5 weapons", racks.size() == 5 and racks.all(func(r): return r.is_in_group("weapon_pickup")), str(racks.size()))
+	_check("every weapon of the armory is on its wall", racks.size() == Weapons.RACK.size() and racks.all(func(r): return r.is_in_group("weapon_pickup")), str(racks.size()))
 	# ---- take the shotgun from the rack (E), carbine drops
 	var rb: Node = _rack("breacher")
 	await _stand_at(rb, 1.0)
@@ -369,7 +369,7 @@ func _over_sight() -> float:
 func _human_grips() -> void:
 	var vm: Node3D = p.viewmodel
 	var saved: Array = p.weapons
-	for id in ["sidearm", "breacher", "marksman", "arc_caster", "incinerator", "railgun", "mauler"]:
+	for id in ["sidearm", "rattler", "triad", "breacher", "marksman", "arc_caster", "incinerator", "railgun", "mauler", "shrike"]:
 		var w := Weapons.new_state(id)
 		p.weapons = [w]
 		vm.refresh(p.weapons, 0)

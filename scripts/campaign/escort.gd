@@ -314,7 +314,7 @@ func _ambush(i: int) -> void:
 		campaign.call_out("ambush", true)
 	for k in types.size():
 		var src: Vector3 = from[k % from.size()]
-		var e := EnemyFactory.create(str(types[k]), 1 + (tier - 1) * 2 + i)
+		var e := EnemyFactory.create(str(types[k]), 1 + (tier - 1) * 2 + i, "%s/%d" % [id, i], k)
 		e.player = player
 		e.aware = true
 		e.leash = 1000.0

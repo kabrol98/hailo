@@ -13,6 +13,9 @@ const GUNS := {
 	"repeater": {"reach": 0.485, "held": 0.81, "tint": Color(1.0, 0.24, 0.72), "deep": Color(0.50, 0.04, 0.34)},
 	"spore_launcher": {"reach": 0.642, "held": 0.49, "tint": Color(0.52, 1.0, 0.26), "deep": Color(0.08, 0.40, 0.05)},
 	"lance": {"reach": 0.878, "held": 0.79, "tint": Color(1.0, 0.27, 0.17), "deep": Color(0.55, 0.03, 0.03)},
+	"quillcaster": {"reach": 0.4235, "held": 0.85, "tint": Color(0.24, 1.0, 0.70), "deep": Color(0.02, 0.36, 0.24)},
+	"maw": {"reach": 0.2933, "held": 0.75, "tint": Color(1.0, 0.74, 0.34), "deep": Color(0.62, 0.22, 0.04)},
+	"gall_cannon": {"reach": 0.5806, "held": 0.62, "tint": Color(1.0, 0.36, 0.05), "deep": Color(0.60, 0.07, 0.0)},
 }
 
 

@@ -316,7 +316,7 @@ func _release(id: String) -> void:
 	for m in gates[id].spec.get("behind", []):
 		var p: Vector3 = m[1]
 		var at := Vector3(p.x, arena.height_at(p.x, p.z), p.z)
-		var e := EnemyFactory.create(str(m[0]), 1 + (int(campaign.tier) - 1) * 2)
+		var e := EnemyFactory.create(str(m[0]), 1 + (int(campaign.tier) - 1) * 2, id, n)
 		e.player = player
 		e.aware = true
 		e.awareness = "combat"

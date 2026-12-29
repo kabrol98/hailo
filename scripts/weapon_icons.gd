@@ -15,19 +15,12 @@ var _busy := false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	for id in Weapons.ENEMY_WEAPON.values():
-		var active := Weapons.spitter_mesh != null if id == "spitter" else Weapons.thorn_meshes.has(id)
+	# the same id has another model with the models set to procedural
+	for id: String in Weapons.DEFS:
+		var active := Weapons.released(id) != null or (Weapons.animated() and id not in Weapons.THORN_BODIED)
 		if _animated.get(id) != active:
 			icons.erase(id)
 			_animated[id] = active
-	var vk9 := Weapons.animated() and Weapons.has_vk9()
-	if _animated.get("carbine") != vk9:
-		icons.erase("carbine")
-		_animated.carbine = vk9
-	for id in ["sidearm", "breacher", "marksman", "arc_caster"] + Weapons.Arms.MUZZLE.keys():
-		if _animated.get(id) != Weapons.animated():
-			icons.erase(id)
-			_animated[id] = Weapons.animated()
 	for id in Weapons.DEFS:
 		request(id)
 

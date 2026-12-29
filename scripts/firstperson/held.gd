@@ -1,5 +1,5 @@
 ## The player's two gloves on a Thorn gun, and how that gun moves in the hands.
-## One pair serves all six: every Thorn gun is grown round the same post and,
+## One pair serves them all: every Thorn gun is grown round the same post and,
 ## but for the Spitter, the same keel ahead of it, where the left hand's fingers
 ## are solved for each body (docs/art/vk9/holds.py). The gloves are the VK-9's.
 ##
@@ -24,6 +24,9 @@ const FEEL := {
 	"repeater": {"weight": 1.0, "one": false, "back": 0.012, "rise": 0.022, "roll": 0.015, "swing": 4.8, "settle": 11.0},
 	"spore_launcher": {"weight": 1.7, "one": false, "back": 0.060, "rise": 0.170, "roll": 0.060, "swing": 1.9, "settle": 5.5},
 	"lance": {"weight": 1.2, "one": false, "back": 0.060, "rise": 0.085, "roll": 0.020, "swing": 2.4, "settle": 7.0},
+	"quillcaster": {"weight": 0.9, "one": false, "back": 0.010, "rise": 0.018, "roll": 0.020, "swing": 5.2, "settle": 12.0},
+	"maw": {"weight": 1.2, "one": false, "back": 0.075, "rise": 0.130, "roll": 0.050, "swing": 2.6, "settle": 7.5},
+	"gall_cannon": {"weight": 1.9, "one": false, "back": 0.080, "rise": 0.185, "roll": 0.050, "swing": 1.7, "settle": 5.0},
 	"brood_launcher": {"weight": 1.8, "one": false, "back": 0.055, "rise": 0.155, "roll": -0.065, "swing": 1.8, "settle": 5.0},
 	"hive_lance": {"weight": 1.3, "one": false, "back": 0.055, "rise": 0.075, "roll": 0.030, "swing": 2.2, "settle": 6.5},
 }

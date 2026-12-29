@@ -1,4 +1,4 @@
-"""Sculpts the Spitter, Repeater, Spore Launcher and Lance and bakes them for package.gd.
+"""Sculpts the Thorn's guns and bakes them for package.gd.
 
   blender -b --factory-startup --python-exit-code 1 -P docs/art/ordnance/guns.py -- [names] [--draft] [--paint]
 
@@ -41,6 +41,9 @@ SKIN = {
     "repeater": dict(chitin=("0a2a32", "35808a", "a3c9ba"), horn=("30282a", "b3a792"), iron=("332f35", "6c6470", "b0a2ab")),
     "spore_launcher": dict(chitin=("23260f", "76803c", "bdba7a"), horn=("3e2f20", "ddd0b4"), bone=0.20, iron=("3a3325", "756440", "c3a96e")),
     "lance": dict(chitin=("262138", "7a70a8", "cbc1d6"), horn=("2f2529", "bfb3a6"), iron=("35313a", "6a5b5a", "bd9f88")),
+    "quillcaster": dict(chitin=("0c2420", "2f6f60", "a8cdb4"), horn=("20302c", "d9e2cf"), iron=("2c3332", "5a6c68", "a5b8b0")),
+    "maw": dict(chitin=("2c0c0b", "7d2a22", "c98468"), horn=("4a2c1c", "efe0bd"), bone=0.22, iron=("3a2f2a", "755c48", "c3a07c")),
+    "gall_cannon": dict(chitin=("1b1418", "54383a", "b58a72"), horn=("241a1a", "9c8268"), iron=("2c2829", "66544a", "c79a72")),
 }
 SINEW = ("120707", "42201a", "94674f")
 

@@ -153,6 +153,7 @@ static func set_awareness(actor: Enemy, s: String) -> void:
 		# drop whatever attack was under way
 		actor.burst_left = 0
 		actor.charge_t = 0.0
+		actor.wind_t = 0.0
 		actor.slam_t = 0.0
 		if actor.beam_root:
 			actor.beam_root.visible = false
