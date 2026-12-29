@@ -89,8 +89,8 @@ const LINES := {
 		"LT. ABARA: The array caught something before the power went. In orbit, kilometres long. It's alive, and it's steering.",
 		"LT. ABARA: The desk sergeant calls it the Hulk. I told him to log it properly. He said that was properly."],
 	"meridian.site": [
-		"FOREMAN DIAS: Crane cab, day three. They're nesting in the frame. I can't get down, so I'll tell you what I can see.",
-		"FOREMAN DIAS: The heavy ones won't cross by the depot. The ground's hollow there, and they know it.",
+		"FOREMAN DIAS: Second floor of the frame, day three. They're nesting all round me. I can't get down, so I'll tell you what I can see.",
+		"FOREMAN DIAS: The heavy ones won't cross the street north of here. The ground's hollow there, and they know it.",
 		"FOREMAN DIAS: Keys are on the depot roof. Take what you need. And wave, if you come past. It's quiet up here."],
 	"meridian.square": [
 		"PARAMEDIC LIN: Triage, in the square. It came up in the flower beds. The new ones, that bloomed all winter.",

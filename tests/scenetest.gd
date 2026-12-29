@@ -216,6 +216,7 @@ func _survivors() -> void:
 	_check("they are if you have", them != null)
 	var room: Dictionary = main.arena.survivors()
 	var out := Basis(Vector3.UP, float(room.yaw)) * Vector3.FORWARD
+	camp.transmission.clear()   # whatever the zone opened with
 	for off: float in [14.0, 6.5]:
 		var at: Vector3 = room.at + out * off
 		player.global_position = Vector3(at.x, main.arena.height_at(at.x, at.z) + 0.2, at.z)
