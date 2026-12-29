@@ -195,15 +195,12 @@ func _hulk() -> void:
 	_check("the last stand waits for the keys", fin.holdout == null)
 	await _watch("the_choice")
 	_check("then it starts", fin.holdout != null and fin.holdout.state == "active" and fin.boss.visible)
-	if only != "after" or OS.get_environment("SCENE_LIN") != "":
-		camp.flags["found_lin"] = true
-		camp.play_scene("after")
-		await _watch("after")
-		_check("the ones who were found are in it", _saved)
-		camp.flags.erase("found_lin")
-		camp.flags.erase("scene_after")
-		if only != "":
-			return
+	camp.flags["found_lin"] = true
+	camp.play_scene("after")
+	await _watch("after")
+	_check("the ones who were found are in it", _saved)
+	camp.flags.erase("found_lin")
+	camp.flags.erase("scene_after")
 	fin._on_holdout_done(fin.holdout)
 	await _watch("after")
 	_check("without them it's the recorder", not _saved)
@@ -264,6 +261,8 @@ func _run() -> void:
 			player.global_position = Vector3(heart.x, main.arena.height_at(heart.x, heart.z + 44.0) + 0.2, heart.z + 44.0)
 			player.look_at(Vector3(heart.x, player.global_position.y, heart.z))
 			await _frames(60)
+		if OS.get_environment("SCENE_LIN") != "":   # the ending with Lin in it
+			camp.flags["found_lin"] = true
 		if not _playing():
 			camp.play_scene(only)
 		await _watch(only)
