@@ -14,19 +14,21 @@ const Enemy = preload("res://scripts/enemy/body.gd")
 ## The distance each kind keeps with a gun other than its standard one.
 const KEEP := {
 	"stalker": {"maw": Vector2(0.0, 7.0), "quillcaster": Vector2(9.0, 19.0)},
-	"trooper": {"maw": Vector2(2.5, 6.5), "quillcaster": Vector2(13.0, 30.0)},
+	"trooper": {"maw": Vector2(2.5, 6.5), "quillcaster": Vector2(10.0, 20.0)},
 	"bulwark": {"gall_cannon": Vector2(12.0, 38.0), "repeater": Vector2(6.0, 28.0)},
-	"lancer": {"gall_cannon": Vector2(20.0, 44.0), "quillcaster": Vector2(16.0, 36.0)},
+	"lancer": {"gall_cannon": Vector2(20.0, 44.0), "quillcaster": Vector2(12.0, 21.0)},
 }
 ## How it fights with each: seconds of telegraph and rest, shots in one go and
 ## the gap between them, speed, damage and scatter of a shot.
 const STYLE := {
-	"quillcaster": {"wind": 0.45, "rest": Vector2(2.7, 3.6), "shots": 7, "gap": 0.08, "speed": 25.0, "damage": 3.0, "spread": 0.05},
+	"quillcaster": {"wind": 0.45, "rest": Vector2(3.0, 4.0), "shots": 7, "gap": 0.08, "speed": 25.0, "damage": 3.0, "spread": 0.05},
 	"maw": {"wind": 0.42, "rest": Vector2(1.7, 2.3), "shots": 1, "gap": 0.0, "speed": 44.0, "damage": 5.0, "spread": 0.12},
 	"gall_cannon": {"wind": 1.35, "rest": Vector2(3.6, 4.6), "shots": 1, "gap": 0.0, "speed": 18.0, "damage": 46.0, "spread": 0.02},
 	"repeater": {"wind": 0.6, "rest": Vector2(2.2, 3.0), "shots": 14, "gap": 0.095, "speed": 34.0, "damage": 5.0, "spread": 0.07},
 }
 const MAW_REACH := 9.0
+## Barbs seek, so nobody looses them from where they can't be shot back at.
+const QUILL_REACH := 24.0
 const MAW_SHARDS := 7
 
 
@@ -80,7 +82,11 @@ static func armed(actor: Enemy, delta: float, dist: float) -> void:
 			actor.burst_left = style.shots
 			actor.burst_cd = 0.0
 		return
-	var reach := MAW_REACH if actor.weapon_id == "maw" else actor.max_range + 6.0
+	var reach := actor.max_range + 6.0
+	if actor.weapon_id == "maw":
+		reach = MAW_REACH
+	elif actor.weapon_id == "quillcaster":
+		reach = minf(reach, QUILL_REACH)
 	if actor.lock_range > 0.0:
 		reach = minf(reach, actor.lock_range)
 	if not actor.los or dist > reach or actor.leaping or actor.state == "retreat":
@@ -120,10 +126,10 @@ static func _loose(actor: Enemy, style: Dictionary) -> void:
 		match id:
 			"quillcaster":
 				p.look = "quill"
-				p.burst = 22.0 * actor.dmg_mult
+				p.burst = 16.0 * actor.dmg_mult
 				p.homing_target = tn
-				p.homing = 1.5
-				p.life = 2.4
+				p.homing = 1.0
+				p.life = QUILL_REACH * 1.15 / float(style.speed)
 			"maw":
 				p.look = "shard"
 				p.life = MAW_REACH * 1.25 / float(style.speed)

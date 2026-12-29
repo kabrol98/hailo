@@ -134,10 +134,13 @@ func _issue_bays(parent: Node, back: float, paint: Color) -> void:
 				_plate(Vector3(x + s*0.565, 1.178 + k*0.148, 0.125), Vector3(0.018, 0.076, 0.006), SEAL)
 		_plate(Vector3(x, 0.874, 0.102), Vector3(1.208, 0.184, 0.043), paint, 0.025)
 		_plate(Vector3(x - 0.548, 0.873, 0.145), Vector3(0.034, 0.081, 0.006), SAFETY)
-		var label: String = Weapons.DEFS[Weapons.RACK[i]].name
+		var upper: String = Weapons.DEFS[Weapons.RACK[i]].name
 		if i + Weapons.BAYS < Weapons.RACK.size():
-			label = "%s   %s" % [Weapons.DEFS[Weapons.RACK[i]].short, Weapons.DEFS[Weapons.RACK[i + Weapons.BAYS]].short]
-		_stencil(parent, Vector3(x, 0.873, 0.15), label, 0.092)
+			# one line for each gun, in the order they hang
+			_stencil(parent, Vector3(x, 0.912, 0.15), upper, 0.066)
+			_stencil(parent, Vector3(x, 0.835, 0.15), Weapons.DEFS[Weapons.RACK[i + Weapons.BAYS]].name, 0.066)
+		else:
+			_stencil(parent, Vector3(x, 0.873, 0.15), upper, 0.092)
 
 
 func _dome_light(p: Vector3) -> void:

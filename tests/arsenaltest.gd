@@ -183,6 +183,12 @@ func _pull(held: int, ticks: int) -> void:
 
 
 func _burst() -> void:
+	# back from wherever the last blasts threw them
+	p.global_position = FIELD
+	p.velocity = Vector3.ZERO
+	p.rotation.y = 0.0
+	p.head.rotation = Vector3.ZERO
+	await _frames(2)
 	p.set_physics_process(false)
 	var w := _give("triad")
 	var mag: int = w.ammo
