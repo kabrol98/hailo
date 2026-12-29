@@ -11,7 +11,6 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from recordings import cut
 from scene_kit import SWELL, Scene, beats
 
 TUNE = (62, 65, 64, 57)          # D F E A: asks
@@ -526,7 +525,7 @@ def what_they_did(b):
     s.bed("wind_soft", [(0, 0), (one - 1.6, 0), (one - 0.6, 0.5), (beat - 0.5, 0.5), (beat - 0.1, 0), (s.length, 0)], 0.7, 11, 30, 1.5, 700, 3400, 0.15)
     s.bed("static", [(0, 0), (one - 1.6, 0.0), (one - 1.5, 0.10), (beat - 0.6, 0.10), (beat - 0.3, 0.5), (beat, 0), (s.length, 0)], 0.5, 0, 11, 1.0, 700, 4200, 0.15)
     # what the Array sends, and what comes back
-    t, i = beat + 0.76, 0
+    t = beat + 0.76
     while t < up + 0.5:
         s.hit(t, "heart", 0.5 if t < ask - 1 else 0.3, 0.1, 0, 0.9, 1.25, 60, 1800)
         t += every
