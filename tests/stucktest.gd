@@ -56,6 +56,9 @@ func _run() -> void:
 			await get_tree().physics_frame
 			waited += 1
 	_base = player.global_position
+	if main.campaign != null and main.Zones.current == "meridian":   # off its roof, to open ground
+		_base = Vector3(62, arena.height_at(62, 8), 8)
+		player.global_position = _base
 	_new_watch()
 	_enemies()
 	_new_watch()
@@ -86,9 +89,6 @@ func _meridian_pits() -> void:
 		var up: Vector2 = w.ramp
 		var start := r.get_center() - up * 2.5
 		var target := start + up * 28.0
-		if w.id == "north_gate":
-			start = Vector2(-23.8, -85.4)
-			target = Vector2(-26.0, -112.9)
 		_base = Vector3(target.x, 0, target.y)
 		player.global_position = _base
 		await get_tree().physics_frame
