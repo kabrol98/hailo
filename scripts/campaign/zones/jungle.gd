@@ -219,6 +219,8 @@ func _layout() -> void:
 	site.water_y = RIVER_Y
 	if Shaders.use_hd:
 		site.finish = preload("res://scripts/environment/gorge.gdshaderinc")
+		# loose rock of the same stone as the walls
+		kit_mat_override["rock"] = Shaders.hd_structure_material("mossy_rock", 0.42, Color(0.66, 0.66, 0.58), 0.7, 1.0, 0.0, 0.3, 1.0, cover_color)
 	_define_zones()
 	_terrain()
 	_passages()
@@ -570,6 +572,8 @@ func _bounds() -> void:
 func _is_free(p: Vector2, margin := 0.0) -> bool:
 	if _scatter:
 		if _slope(p) > 0.95 or over_passage(p, 1.0) or _at(_cut_d, p.x, p.y) < minf(margin, 1.0) * 0.8 - 0.4:
+			return false
+		if margin >= 2.0 and _screens_view(p):   # rocks and trees
 			return false
 	return super(p, margin)
 
