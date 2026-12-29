@@ -8,11 +8,12 @@ extends Node
 ## Prints PASS / FAIL per check and exits with the number of failures.
 
 const EnemyScript = preload("res://scripts/enemy.gd")
+const Nav = preload("res://scripts/nav.gd")
 ## A post can snap inside a new heart on the sidewalk, to a roof above
 ## solid cover in the desert, or to a disconnected ridge in Frost.
 const SEED_SITES := {
 	"meridian": Vector3(45.6, 0, 59.25),
-	"desert": Vector3(10.59966, 0, 96.2113),
+	"desert": Vector3(56, 0, 98),
 	"frost": Vector3(53, 0, 110),
 }
 
@@ -93,6 +94,27 @@ func _run() -> void:
 			var end: Vector3 = path[path.size() - 1] if path.size() > 0 else from
 			_check(tag + "landing zone reaches %s" % name, path.size() > 1 and end.distance_to(goal) < 1.5,
 				"%d points, ends %.1f m away at %s, goal %s" % [path.size(), end.distance_to(goal), end.round(), goal.round()])
+		# where uplinks and sabotage sites send their waves in from
+		for o in main.campaign.objectives:
+			if not o.kind in ["uplink", "sabotage"]:
+				continue
+			for a: Vector3 in o.approaches:
+				var p: Vector3 = arena.stand_at(a)
+				var at := NavigationServer3D.map_get_closest_point(map, p)
+				var path := Nav.path(map, at, o.center)
+				_check(tag + "%s: a wave at %s can walk in" % [o.id, a.round()], at.distance_to(p) < 1.6
+					and not path.is_empty() and path[-1].distance_to(o.center) < 3.0,
+					"%.1f m off the navmesh" % at.distance_to(p))
+	# a patrol waits for good at a point it can't get within 2 m of
+	for sq: Dictionary in arena.squads():
+		for m: Dictionary in sq.members:
+			for r: Vector3 in m.get("route", []):
+				var p: Vector3 = arena.stand_at(r)
+				var big: bool = m.type == "bulwark"
+				var c := NavigationServer3D.map_get_closest_point(EnemyScript.nav_map_for(arena.get_world_3d(), 0.85 if big else 0.5, 2.7 if big else 2.0), p)
+				var off := Vector2(c.x - p.x, c.z - p.z).length()
+				if off > 1.5:
+					_check("%s: the %s can reach %s on its route" % [sq.id, m.type, r.round()], false, "%.1f m off the navmesh" % off)
 	await _check_posts(arena)
 	_chunk_bakes(arena)
 	await _hollows(arena)
@@ -126,7 +148,7 @@ func _check_posts(arena: Node) -> void:
 			capsule.radius = guard.radius
 			capsule.height = guard.height
 			var p: Vector3 = member.post
-			p.y = arena.height_at(p.x, p.z)
+			p = arena.stand_at(p)
 			var label := "%s %s at %s" % [sq.id, member.type, p]
 			query.transform = Transform3D(Basis.IDENTITY, p + Vector3.UP * (0.3 + guard.height * 0.5))
 			var hits := world.direct_space_state.intersect_shape(query, 1)
