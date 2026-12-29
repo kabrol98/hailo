@@ -65,6 +65,8 @@ func _run() -> void:
 	_stall()
 	if main.campaign != null and main.Zones.current == "meridian":
 		await _meridian_pits()
+	elif main.campaign != null and main.Zones.current == "desert":
+		await _desert_ledge()
 	elif main.Levels.current == "city":
 		await _city_corner()
 		await _city_crates()
@@ -103,6 +105,30 @@ func _meridian_pits() -> void:
 		_check("%s: lancer climbs out before the rebake" % w.id, e.global_position.y >= -0.1, str(e.global_position))
 		e.queue_free()
 		await get_tree().physics_frame
+
+
+## A ledge in the rock face under the canyon's east rim. A trooper that slid
+## onto it hopped at the rim, 4 m overhead, for the rest of the zone.
+func _desert_ledge() -> void:
+	main.campaign.director.disable()
+	main.start_game()
+	player.godmode = true
+	player.set_physics_process(false)
+	_base = Vector3(111.4, 5.9, -140.2)
+	player.global_position = _base
+	await get_tree().physics_frame
+	var e := _enemy("trooper", Vector3.ZERO)
+	e.global_position = Vector3(181.6, 17.8, -146.2)
+	var on := NavigationServer3D.map_get_closest_point(e.agent.get_navigation_map(), e.global_position)
+	_check("the walkable ground is over its head", on.y - e.global_position.y > 3.0, str(on))
+	for f in 10 * Engine.physics_ticks_per_second:
+		await get_tree().physics_frame
+		if e.global_position.y < 8.0 and e.is_on_floor():
+			break
+	on = NavigationServer3D.map_get_closest_point(e.agent.get_navigation_map(), e.global_position)
+	_check("a trooper on a ledge gets down", e.global_position.y < 8.0 and on.distance_to(e.global_position) < 1.5, str(e.global_position))
+	e.queue_free()
+	await get_tree().physics_frame
 
 
 ## A fresh watcher, stepped by hand (see _step).

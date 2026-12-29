@@ -153,7 +153,7 @@ def suite_jobs(tree):
         "jungle": ["awaretest", "elitetest", "objtest", "savetest", "progtest", "fieldtest", "flytest", "apextest", "growthtest",
                    "shottest", "scenetest",
                    ("eventtest", "--clock=0.495")],   # from just before the first dusk
-        "desert": ["desertsystems", "scenetest"],                  # sandstorms, sabotage, the Lancer Spire
+        "desert": ["desertsystems", "stucktest", "scenetest"],     # sandstorms, sabotage, the Lancer Spire; a ledge under the rim
         "frost": ["frosttest", "shottest", "scenetest"],           # the escort, the cold and blizzards, Rime; frost on his lake
         "hulk": ["colossustest", "gatetest", "shottest", "scenetest"],   # the finale; membrane gates and acid pools; acid under it
         "meridian": ["spinetest", "meridiantest", "stucktest", "scenetest"],    # the Spine; weak floors and fires
@@ -171,7 +171,7 @@ def suite_jobs(tree):
         for t in own.get(z, []):
             t, extra = t if isinstance(t, tuple) else (t, "")
             at = "" if t in ("savetest", "flytest") else "--at=landing"
-            test(t, " ".join(["--zone=" + z, at, extra]), job="%s-%s" % (t, z), **kw)
+            test(t, " ".join(["--zone=" + z, at, extra]), job="%s-%s%s" % (t, "zone-" if z == "desert" and t == "stucktest" else "", z), **kw)   # the wave level has that name
         # a person at every prompt, on displays slower and faster than physics
         for fps in ("30", "240"):
             add("prompttest-%s-%s" % (z, fps), "PROMPTTEST DONE: 0 failure",

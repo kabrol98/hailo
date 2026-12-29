@@ -6,6 +6,9 @@ const Combat = preload("res://scripts/enemy/combat.gd")
 const Awareness = preload("res://scripts/enemy/awareness.gd")
 const Enemy = preload("res://scripts/enemy/body.gd")
 
+## Higher above its feet than an enemy can hop.
+const OVERHEAD := 2.0
+
 
 static func unstick(actor: Enemy, delta: float, move_dir: Vector3) -> void:
 	# hop over small ledges we walk into
@@ -43,7 +46,16 @@ static func unstick(actor: Enemy, delta: float, move_dir: Vector3) -> void:
 		actor.goal = actor._nav_point(actor.global_position + Vector3(cos(a), 0, sin(a)) * 5.0)
 		actor.agent.target_position = actor.goal
 		actor.repath_t = 1.5
-		if actor.is_on_floor():
+		var walk := actor._nav_point(actor.global_position)
+		if walk.y - actor.global_position.y > OVERHEAD:
+			# it fell off a rim onto a ledge of the rock face, and every path
+			# starts back up there: jump clear of the face, to the ground below
+			var out := Vector3(actor.global_position.x - walk.x, 0, actor.global_position.z - walk.z)
+			out = (out.normalized() if out.length() > 0.1 else Vector3.ZERO) + Vector3(cos(a), 0, sin(a)) * 0.6
+			actor.velocity = out.normalized() * 6.0 + Vector3.UP * 5.0
+			actor.leaping = true
+			actor.leap_t = 0.3
+		elif actor.is_on_floor():
 			actor.velocity = Vector3(cos(a) * actor.speed, 4.5, sin(a) * actor.speed)
 		else:
 			# wedged off the ground (e.g. against a door frame): push sideways
