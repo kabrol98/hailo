@@ -106,6 +106,7 @@ var radio: Array:
 var radio_t: float:
 	get: return transmission.remaining
 var _prompt_frame := -1
+var _prompt_tick := -10
 var _t := 0.0
 var _at_outpost := ""
 var _left_outpost := true
@@ -366,14 +367,17 @@ func enemy_spawned(e: Node) -> void:
 
 
 func set_prompt(text: String, fill := 0.0) -> void:
-	prompt = text
+	prompt = text.replace("E / X", "X" if main != null and main.Gamepad.active else "E")
 	prompt_fill = clampf(fill, 0.0, 1.0)
 	_prompt_frame = Engine.get_process_frames()
+	_prompt_tick = Engine.get_physics_frames()
 
 
-## The prompt, if an objective set one this frame or the last.
+## The prompt, if an objective set one this frame or the last, counted in
+## drawn frames or in physics ticks: some set it from one, some from the other,
+## and either can be the faster. Set it every frame, never from tick().
 func current_prompt() -> String:
-	return prompt if Engine.get_process_frames() - _prompt_frame <= 1 else ""
+	return prompt if Engine.get_process_frames() - _prompt_frame <= 1 or Engine.get_physics_frames() - _prompt_tick <= 1 else ""
 
 
 # ---------------------------------------------------------------- tick

@@ -356,7 +356,8 @@ func _draw_tracker(r: Rect2) -> void:
 		_text(r.position + Vector2(14, 30), "NO OBJECTIVE", 22, C_DIM)
 		_text(r.position + Vector2(14, 56), "Open the map (%s) to pick one" % ("Back" if Gamepad.active else "M"), 15, C_TEXT)
 		return
-	var d := Vector2(o.center.x - player.global_position.x, o.center.z - player.global_position.z).length()
+	var at: Vector3 = o.nav_point()
+	var d := Vector2(at.x - player.global_position.x, at.z - player.global_position.z).length()
 	_text(r.position + Vector2(14, 30), o.title.to_upper(), 22, C_ACCENT, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 20)
 	_text(r.position + Vector2(14, 56), "%s  ·  %d m" % [o.step_text(), int(d)], 15, C_TEXT, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 20)
 

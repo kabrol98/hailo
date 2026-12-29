@@ -169,6 +169,10 @@ def suite_jobs(tree):
             t, extra = t if isinstance(t, tuple) else (t, "")
             at = "" if t in ("savetest", "flytest") else "--at=landing"
             test(t, " ".join(["--zone=" + z, at, extra]), job="%s-%s" % (t, z), **kw)
+        # a person at every prompt, on displays slower and faster than physics
+        for fps in ("30", "240"):
+            add("prompttest-%s-%s" % (z, fps), "PROMPTTEST DONE: 0 failure",
+                ["--headless", "--fixed-fps", fps, "--audio-driver", "Dummy", "--", "--test=prompttest", "--zone=" + z, "--at=landing"], **kw)
         bot = "--autotest --godmode --zone=%s " % z
         # the campaign from the start: the bot follows the tracked objective
         add("campaign-bot-" + z, "AUTOTEST DONE: .*objectives=[1-9]", bot + "--seconds=300", **kw)

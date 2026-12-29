@@ -138,13 +138,20 @@ func load_state(d: Dictionary) -> void:
 		_on_complete(true)
 
 
+## Where the waypoint and the compass send the player next: the thing itself,
+## when `center` is the middle of a site and there is nothing there to use.
+func nav_point() -> Vector3:
+	return center
+
+
 func flat_dist(p: Vector3) -> float:
 	return Vector2(p.x - center.x, p.z - center.z).length()
 
 
 ## Holding interact (E / pad X; the bot "holds" whenever it is near) for
 ## `hold_time` s while `near`. Returns true once, when the hold completes.
-## Sets the campaign's prompt while near.
+## Sets the campaign's prompt while near. Call it every frame (_physics_process):
+## from tick(), twice a second, the prompt never shows and short holds are missed.
 func hold_interact(delta: float, near: bool, hold_time: float, prompt: String) -> bool:
 	if not near or player == null or not player.is_alive():
 		_hold = 0.0

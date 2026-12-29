@@ -143,7 +143,9 @@ func _place(d: float, snap := false) -> void:
 	else:
 		var cur := vehicle.global_transform
 		vehicle.global_transform = Transform3D(cur.basis.slerp(tr.basis, 0.15).orthonormalized(), tr.origin)
-	center = vehicle.global_position
+	# not vehicle.global_position: a body synced to physics still reads its old
+	# place here, and at build time that put the marker at the zone's origin
+	center = tr.origin
 
 
 func is_travel_point() -> bool:
@@ -169,6 +171,10 @@ func _physics_process(delta: float) -> void:
 		vehicle.collision_layer = VEHICLE_LAYER
 		vehicle.visible = true
 		_place(0.0, true)
+	if state == "dormant" and not _respawn_pending:
+		var near: bool = player.is_alive() and _flat(player.global_position, vehicle.global_position) < START_R
+		if hold_interact(delta, near, START_HOLD, "HOLD E / X · Start the %s" % vehicle_kind):
+			_start()
 	if state != "active":
 		return
 	waiting = not player.is_alive() or _flat(player.global_position, vehicle.global_position) > FOLLOW_R or _in_the_way()
@@ -194,14 +200,8 @@ func tick(dt: float) -> void:
 	if state == "complete" or vehicle == null or player == null or not is_instance_valid(player):
 		return
 	enemies = enemies.filter(func(e): return is_instance_valid(e) and e.alive)
-	if state == "dormant":
-		if _respawn_pending:
-			return
-		var near: bool = player.is_alive() and _flat(player.global_position, vehicle.global_position) < START_R
-		if hold_interact(dt, near, START_HOLD, "Hold E / X · Start the %s (stay within %d m)" % [vehicle_kind, int(FOLLOW_R)]):
-			_start()
-		return
-	_take_fire(dt)
+	if state == "active":
+		_take_fire(dt)
 
 
 func _start() -> void:

@@ -148,6 +148,10 @@ func bot_target() -> Vector3:
 	return t.at if t != null else center
 
 
+func nav_point() -> Vector3:
+	return bot_target()
+
+
 ## Unplanted structures, for the compass while this site is tracked.
 func markers() -> Array:
 	if state == "complete" or defending:

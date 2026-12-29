@@ -829,6 +829,7 @@ tests/frosttest.gd   Frost: escorts, cold and blizzards, Rime (godot --headless 
 tests/spinetest.gd   the Spine: reveal, tower navmesh, roots and core, lashes, lancers, resets, phases, payout (--zone=meridian --at=landing)
 tests/meridiantest.gd  Meridian's weak floors (bulwark, blast, rebake, pit) and fires (--zone=meridian --at=landing)
 tests/eventtest.gd   world events, waiting, blight and spore fog, and their save (godot --headless --fixed-fps 60 -- --test=eventtest --zone=jungle --at=landing --clock=0.495)
+tests/prompttest.gd   every recorder, crate, escort and sabotage in a zone: the waypoint points at it, the prompt stays up, holding E triggers it (godot --headless --fixed-fps 240 -- --test=prompttest --zone=frost --at=landing)
 tests/desertsystems.gd  sandstorms, sabotage and the Lancer Spire (godot --headless --fixed-fps 60 -- --test=desertsystems --zone=desert --at=landing)
 tests/colossustest.gd  the Hulk's finale: lock rule, heart gates, Colossus phases, resets, the 7-wave last stand, the ending, save (godot --headless --fixed-fps 60 -- --test=colossustest --zone=hulk --at=landing)
 tests/gatetest.gd    the Hulk's membrane gates (movement, shots, navmesh, pylons, save) and acid pools (godot --headless --fixed-fps 60 -- --test=gatetest --zone=hulk --at=landing)
