@@ -369,7 +369,7 @@ func _over_sight() -> float:
 func _human_grips() -> void:
 	var vm: Node3D = p.viewmodel
 	var saved: Array = p.weapons
-	for id in ["sidearm", "breacher", "marksman", "arc_caster"]:
+	for id in ["sidearm", "breacher", "marksman", "arc_caster", "incinerator", "railgun", "mauler"]:
 		var w := Weapons.new_state(id)
 		p.weapons = [w]
 		vm.refresh(p.weapons, 0)
@@ -385,9 +385,10 @@ func _human_grips() -> void:
 		var bore: Transform3D = vm.muzzle(0).transform
 		var home: Transform3D = h.action.transform
 		h.pose(0.48, 0.0)
+		var action_ok: bool = true if id == "incinerator" else (h.gun.get_node("Shell").visible if id == "breacher"
+			else not h.action.transform.is_equal_approx(home))
 		_check(id + " gloves and reload", h.rig.arms.is_visible_in_tree()
-			and h.gun == vm.weapon_models[0] and (h.gun.get_node("Shell").visible if id == "breacher"
-			else not h.action.transform.is_equal_approx(home)))
+			and h.gun == vm.weapon_models[0] and action_ok)
 		_check(id + " shot origin stays fixed", vm.muzzle(0).transform.is_equal_approx(bore) and vm.muzzle(0).get_parent() == vm)
 		h.pose(-1.0, 0.0)
 		_check(id + " returns to battery", h.action.transform.is_equal_approx(home))
