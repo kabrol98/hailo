@@ -296,6 +296,8 @@ func _zone_spawn_point(args: PackedStringArray) -> void:
 		var pois: Dictionary = arena.pois()
 		if pois.has(at):
 			arena.player_spawn = pois[at]
+			if arena.player_spawn.y < 0.0:   # start_game() adds the ground's height to this
+				arena.player_spawn.y = maxf(arena.player_spawn.y - arena.height_at(arena.player_spawn.x, arena.player_spawn.z), 0.0)
 		else:
 			push_error("zone '%s' has no point '%s' (it has: %s)" % [Zones.current, at, ", ".join(pois.keys())])
 

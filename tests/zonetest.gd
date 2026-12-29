@@ -60,8 +60,15 @@ func _run() -> void:
 	for c in get_tree().get_nodes_in_group("ammo_cache"):
 		targets["%s cache" % c.family] = c.global_position
 	var start: Vector3 = pois.landing
+	var all := targets.size()
 	for m in arena.nav_maps:
 		var map: RID = m.map
+		# and what only the smaller enemies climb to
+		if targets.size() == all and arena.has_method("small_pois"):
+			targets.merge(arena.small_pois())
+		elif targets.size() > all:
+			for name in arena.small_pois():
+				targets.erase(name)
 		var nm: NavigationMesh = m.mesh
 		var tag := "nav r %.2f x %.2f m: " % [nm.agent_radius, nm.agent_height]
 		print(tag + "%d polygons, %d vertices" % [nm.get_polygon_count(), nm.get_vertices().size()])

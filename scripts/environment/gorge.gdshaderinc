@@ -18,7 +18,7 @@ void ground_finish(vec3 world, vec3 geom, vec2 paint, vec2 layers, inout vec3 ba
 	vec2 side = pow(abs(geom.xz), vec2(3.0));
 	side /= side.x + side.y + 0.0001;
 	vec3 w = world;
-	w.y += texture(mask_tex, world.xz * 0.008).r * 7.0 + texture(mask_tex, world.xz * 0.045).r * 1.3;
+	w.y += texture(mask_tex, world.xz * 0.008).r * 7.0 + texture(mask_tex, world.xz * 0.031 + 0.6).r * 0.5;
 	float bed = face_noise(w, vec2(0.013, 0.105), side);
 	float fine = face_noise(w, vec2(0.05, 0.44), side);
 	float streak = face_noise(world, vec2(0.29, 0.014), side);

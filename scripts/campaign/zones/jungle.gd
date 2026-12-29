@@ -97,7 +97,7 @@ var lair_pillars: Array[Vector3] = []
 
 # ---- the ground. Lines are [x, z, floor height, half width].
 const CANOPY_SIDE := [[-150, 0, 13, 20], [-136, -44, 13, 24], [-122, -106, 14, 42], [-62, -100, 11.5, 30], [0, -104, 12, 30],
-	[62, -100, 14, 30], [128, -118, 16, 44], [132, -62, 15, 26], [130, -16, 13, 24], [134, 26, 8.5, 20], [113, 54, 8, 17]]
+	[62, -100, 14, 30], [126, -118, 16, 37], [132, -62, 15, 26], [130, -16, 13, 24], [134, 26, 8.5, 20], [113, 54, 8, 17]]
 ## More of it: the spring's pocket, and the rim over the river.
 const CANOPY_MORE := [[[0, -104, 12, 24], [28, -154, 17, 30]], [[-100, -8, 10, 18], [-84, -44, 9.5, 24], [-44, -78, 10, 22], [0, -84, 10, 20],
 	[44, -78, 10.5, 22], [80, -44, 9, 22], [98, -20, 9, 14]]]
@@ -125,7 +125,7 @@ const LEVELS_AT := [
 	[Vector2(-120, -114), 14.0, 33.0, 10.0], [Vector2(124, 108), 0.0, 25.0, 6.0], [Vector2(0, 156), 4.0, 15.0, 4.0], [Vector2(0, 128), 4.0, 11.0, 4.0],
 	[Vector2(128, -122), 24.0, 36.0, 3.0], [Vector2(-134, -8), 13.0, 11.0, 8.0], [Vector2(124, -18), 13.0, 11.0, 8.0],
 	[Vector2(46, 102), -14.0, 8.0, 8.0], [Vector2(-44, -96), 12.0, 12.0, 8.0], [Vector2(112, 53), 8.0, 9.0, 6.0],
-	[Vector2(-138, 146), -10.5, 33.0, 9.0], [Vector2(30, -157), 17.0, 20.0, 8.0], [Vector2(80, 127), 0.0, 9.5, 2.0], [Vector2(108, 121), 0.0, 11.0, 2.0],
+	[Vector2(-138, 146), -10.5, 33.0, 9.0], [Vector2(30, -157), 17.0, 20.0, 8.0], [Vector2(80, 127), 0.0, 9.5, 2.0], [Vector2(108, 121), 0.0, 11.0, 2.0], [Vector2(98.5, 114.5), 0.0, 5.5, 2.0],
 	[Vector2(0, 106), 4.0, 6.0, 3.0], [Vector2(0, 43), 0.0, 6.0, 3.0], [Vector2(4, -40), 0.0, 6.0, 3.0], [Vector2(7, -87), 10.0, 5.0, 4.0],
 	[Vector2(39, -21), 0.0, 6.0, 3.0], [Vector2(83, -44), 9.5, 5.0, 4.0], [Vector2(-32, -23), 0.0, 7.0, 3.0], [Vector2(-93, -32), 11.0, 5.0, 4.0], [Vector2(171, -146), 24.0, 7.0, 3.0],
 ]
@@ -153,7 +153,7 @@ const CUTS := [
 	# out to the relay's cache
 	[2.8, 2.2, [156, -136, 24], [171, -146, 24]],
 	# the ravine under the wreck
-	[1.7, 4.0, [89, 96, -13], [90, 112, -11.6], [93, 124, -11], [88, 141, -11.4], [72, 162, -11.6], [54, 158, -11.8]],
+	[2.7, 7.0, [86, 96, -13], [86, 112, -11.6], [91.5, 124, -11], [88, 141, -11.4], [72, 162, -11.6], [54, 158, -11.8]],
 ]
 ## Chambers on the cuts: [centre, floor height, radius].
 const CHAMBERS := [[Vector2(100, 15), -11.8, 5.5], [Vector2(-177, -14), 4.4, 6.0], [Vector2(-88, -62), -3.4, 5.0]]
@@ -362,7 +362,7 @@ func _survey() -> void:
 			_around(Vector2(r[i][0], r[i][1]), r[i][2], 26.0, func(k: int, d: float) -> void:
 				_rock[k] = maxf(_rock[k], top - maxf(d, 0.0) * steep)
 				# round the outpost's rock nothing stands as high as its ledges
-				_up[k] = minf(_up[k], top + _climb(d) if not home else (top if d < 1.0 else BED_Y + 2.2))
+				_up[k] = minf(_up[k], top + _climb(d) if not home else (top if d < 1.0 else BED_Y + 0.9))
 				_out[k] = minf(_out[k], d))
 	_bed_d = _field(99.0)
 	for line: Array in RIVER:
@@ -506,7 +506,7 @@ func _raw_height(x: float, z: float) -> Array:
 
 ## Fill the hollows in the rock to the level they would spill at. You can drop
 ## off a ledge into any of them, so from every place on the rock the way must
-## lead down, never up, to a floor.
+## lead down, never up, to ground you can walk back to the landing on.
 func _settle_terrain() -> bool:
 	const FINE := 4.0     # buckets per metre of height
 	const LOWEST := -24.0
@@ -515,12 +515,19 @@ func _settle_terrain() -> bool:
 	lips.resize(int(260 * FINE))
 	var done := PackedByteArray()
 	done.resize(n * n)
-	for iz in n:
-		for ix in n:
-			if wall_dist(ix - grid_half, iz - grid_half) < 0.5:
-				var i := iz * n + ix
-				done[i] = 1
-				lips[clampi(int((heights[i] - LOWEST) * FINE), 0, lips.size() - 1)].append(i)
+	# the ground you can walk from the landing, there and back
+	var first := (int(LANDING.z) + grid_half) * n + int(LANDING.x) + grid_half
+	var walk := PackedInt32Array([first])
+	done[first] = 1
+	while not walk.is_empty():
+		var i := walk[-1]
+		walk.remove_at(walk.size() - 1)
+		lips[clampi(int((heights[i] - LOWEST) * FINE), 0, lips.size() - 1)].append(i)
+		var x := i % n
+		for j: int in [i - 1 if x > 0 else -1, i + 1 if x < n - 1 else -1, i - n, i + n]:
+			if j >= 0 and j < n * n and done[j] == 0 and absf(heights[j] - heights[i]) < 0.8:
+				done[j] = 1
+				walk.append(j)
 	# outward from the floors, always over the lowest lip there is
 	var changed := false
 	var low := 0
@@ -603,7 +610,7 @@ func pois() -> Dictionary:
 		"spring recorder": INTEL_SPRING + Vector3(0, 0, 2),
 		# up, down and across
 		"landing bridge": Vector3(0, 1, 74), "north bridge": Vector3(5.5, 5, -63), "east bridge": Vector3(61, 4.5, -32),
-		"fallen tree": Vector3(-61, 5.2, -27), "wreck": WRECK_AT + Vector3(0, -1.7, 0), "wreck shelf": Vector3(80, 0, 128),
+		"fallen tree": Vector3(-61, 5.2, -27), "wreck": WRECK_AT + Vector3(0, -1.7, 0), "wreck shelf": Vector3(80, 0, 128), "ravine": Vector3(90.5, -11, 122),
 		"falls passage": Vector3(104.6, -11, 14), "root passage": Vector3(-86, -4, -60), "river west": Vector3(-66, -16, -28), "river south": Vector3(0, -16, 68),
 		"temple gallery": TEMPLE + Vector3(15, 5, 6), "temple tower": TEMPLE + Vector3(-12, 10, -10), "outlet": Vector3(-126, -16, 32)}
 	# howlers run to the alarm spores
@@ -670,19 +677,20 @@ func _temple() -> void:
 func _wreck() -> void:
 	var tilt := Basis(Vector3.RIGHT, WRECK_ROLL)
 	var hull := Transform3D(tilt * Basis(Vector3.UP, PI * 0.5), WRECK_AT)
-	var nose := Transform3D(Basis.from_euler(Vector3(-0.35, 2.2, 0.5)), Vector3(86.5, height_at(86.5, 108) + 1.1, 108))
+	var nose := Transform3D(Basis.from_euler(Vector3(-0.35, 2.2, 0.5)), Vector3(80.5, height_at(80.5, 106) + 1.1, 106))
 	var sail := Transform3D(Basis.from_euler(Vector3(0.12, 0.7, 0.3)), Vector3(111.5, 1.2, 131))
 	var pod := Transform3D(Basis.from_euler(Vector3(PI / 2, 1.1, 0.1)), Vector3(77, 1.0, 119.6))
 	Wreck.new().across(self, hull, nose, sail, pod)
 	_deck(Vector3(WRECK_AT.x, 0.09, WRECK_AT.z), Vector2(13.0, 5.0))
 	_occupy(Vector2(WRECK_AT.x, WRECK_AT.z), Vector2(8.5, 5.0))
+	_occupy(Vector2(101, 114.5), Vector2(8, 5))   # the outpost's forecourt, before her flank
 	_occupy(Vector2(111.5, 131), Vector2(5, 4))
 	_occupy(Vector2(77, 119.6), Vector2(2.5, 2.5))
 	site.soil.set_shader_parameter("impact", Vector4(105, 123, 1, 0)) if ground_pass else null
 	_light(WRECK_AT + Vector3(-1.5, 1.2, 0.8), Color(1.0, 0.32, 0.2), 1.1, 8.0)
 	_light(WRECK_AT + Vector3(4.0, 1.2, -0.6), Color(0.7, 1.0, 0.45), 0.9, 7.0)
 	_ammo_cache("alien", Vector3(104.5, height_at(104.5, 108), 108))
-	_wreck_fire(Vector3(86.5, height_at(86.5, 108) + 2.6, 108))
+	_wreck_fire(Vector3(80.5, height_at(80.5, 106) + 2.6, 106))
 	# what fell out of her
 	for q: Array in [[Vector3(106, 0, 129), 0.4], [Vector3(116, 0, 117), 1.2], [Vector3(121, 0, 102), 2.3], [Vector3(130, 0, 116), 0.9], [Vector3(140, 0, 104), 0.2], [Vector3(84, 0, 134), 1.8]]:
 		var c: Vector3 = q[0]
@@ -845,10 +853,17 @@ func _crowded(p: Vector2, apart: float) -> bool:
 
 
 ## The long views the zone is laid out for stay open: from the landing over the
-## bridge to the outpost, and across the pool to the falls.
+## bridge to the outpost, across the pool to the falls, over the north bridge.
 func _screens_view(p: Vector2) -> bool:
 	return (absf(p.x) < 15.0 + clampf((120.0 - p.y) * 0.3, 0.0, 16.0) and p.y > 40.0 and p.y < 178.0) or (p.x > 44.0 and p.x < 100.0 and p.y > -36.0 and p.y < 34.0) \
-		or (p.x > -2.0 and p.x < 20.0 and p.y < -40.0 and p.y > -92.0)
+		or (p.x > -2.0 and p.x < 20.0 and p.y < -40.0 and p.y > -92.0) or _over_the_fall(p)
+
+
+## Where the Kestrel goes down in the opening (scripts/cutscene/kestrel_falls.gd),
+## seen from the bunker's roof.
+func _over_the_fall(p: Vector2) -> bool:
+	var from := p - Vector2(2, 3)
+	return from.length() < 84.0 and absf(from.angle_to(Vector2(52, 36))) < 0.46
 
 
 ## A concrete pad with landing lights where the dropship sets down.
@@ -889,6 +904,9 @@ func _objective_sites() -> void:
 		_occupy(Vector2(p.x, p.z), Vector2(2.5, 2.5))
 	for p in [CACHE_W, CACHE_NE, INTEL_LZ, INTEL_RUINS, INTEL_CRASH, INTEL_RELAY, INTEL_SPRING]:
 		_occupy(Vector2(p.x, p.z), Vector2(2.0, 2.0))
+	for squad: Dictionary in squads():
+		for m: Dictionary in squad.members:
+			_occupy(Vector2(m.post.x, m.post.z), Vector2(1.6, 1.6))
 	_occupy(Vector2(RELAY.x, RELAY.z), Vector2(HOLDOUT_R + 2.0, HOLDOUT_R + 2.0))
 
 

@@ -352,9 +352,10 @@ func _sentry() -> void:
 	await _secs(1.5)
 	s.alert(pp)
 	var behind := 0
+	var old := _bolts_from(s)   # shots from before, still flying out over the gorge
 	for i in 4 * 60:
 		await get_tree().physics_frame
-		behind = maxi(behind, _bolts_from(s).size())
+		behind = maxi(behind, _bolts_from(s).filter(func(b): return b not in old).size())
 	_check("it can't fire behind itself", behind == 0 and s.awareness == "combat" and not s.in_arc(pp), "%d bolts" % behind)
 	# the weak point on its back
 	var h0: float = s.health
