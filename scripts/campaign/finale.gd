@@ -231,8 +231,8 @@ func _unlock() -> void:
 		campaign.track(self)   # nothing else on the tracker: this is what's left
 	if campaign != null and not told:
 		campaign.flags["finale_unlocked"] = true
-		_say(["CPT. HALE: Hives are down, the uplinks are ours, and the base held. That's everything.",
-			"CPT. HALE: The heart gate's pylons just lost their shields. Break them, go down the corridor, and end this."])
+		_say(["CPT. HALE: Nests are out, we've got eyes, and the base held. That's everything it had.",
+			"CPT. HALE: The gate's pylons are bare. Break them, get down there, and end this."])
 		campaign.save()
 	changed.emit(self)
 
@@ -266,7 +266,7 @@ func _engage() -> void:
 	_drop_supply(heart + Vector3(0, 0, SUPPLY_D))
 	print("FINALE %s FIGHT STARTS" % id)
 	_banner(str(boss.boss_name), "", 4.0)
-	_say(["DR. OSEI: It grew out of the reactor. It IS the reactor now.", "CPT. HALE: Then take its legs out from under it."])
+	_say(["DR. OSEI: It isn't guarding the heart. It's part of it.", "CPT. HALE: Then take its legs out from under it."])
 
 
 func _on_toppled() -> void:
@@ -289,8 +289,8 @@ func _on_exposed() -> void:
 	_move_marker(at)
 	_build_switch(center)
 	print("FINALE %s: exposed, overload switch" % id)
-	_say(["ENG. VARGA: The overload switch is still live. Hold it and the heart starts to burn.",
-		"ENG. VARGA: It'll take a while, and everything in here will come for you."])
+	_say(["ENG. VARGA: My switch is at its foot, and it is still live. Hold it, and the heart starts to burn.",
+		"ENG. VARGA: It will take a while. And everything in here will come for you."])
 	changed.emit(self)
 
 
@@ -548,7 +548,7 @@ func _on_complete(loading: bool) -> void:
 			get_tree().create_timer(5.0, false).timeout.connect(_after)
 			return
 		_banner("THE HEART IS DARK", "", 5.0)
-		_say(["CPT. HALE: ...It's over. Every Thorn on the planet just went quiet.", "COMMAND: Verdant Hold, this is Command. Come home."])
+		_say(["CPT. HALE: It's over. They've stopped. All of them, everywhere.", "OKAFOR: Come on, then. Let's go home."])
 		if campaign.main.autotest:
 			campaign.finish()   # now: the run ends on zone_done, before the delay
 		else:

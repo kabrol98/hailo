@@ -35,7 +35,7 @@ const ZONES := {
 		"name": "Desert",
 		"tier": 2,
 		"level": "desert",
-		"brief": "One long canyon, and something at the far end that shoots down whatever flies over it. Six crews found out before you did.",
+		"brief": "Canyon country. Six ships have tried to cross it this month. Something at the far end can see all of it.",
 		"script": "res://scripts/campaign/zones/desert.gd",
 		"views": [
 			["landing", Vector3(-157, 12.6, 151), Vector3(142, 40.0, -142)],
@@ -63,7 +63,7 @@ const ZONES := {
 		"name": "Frost",
 		"tier": 3,
 		"level": "arctic",
-		"brief": "The array went quiet four days ago. The last thing it sent was a weather report.",
+		"brief": "The station went quiet four days ago. Nobody there has asked for help.",
 		"script": "res://scripts/campaign/zones/frost.gd",
 		"views": [
 			["start", Vector3(104, 1.8, 168), Vector3(60, 3.6, 140)],
@@ -87,7 +87,7 @@ const ZONES := {
 		"name": "Meridian",
 		"tier": 4,
 		"level": "city",
-		"brief": "The city emptied in a single night. Something has grown up through the middle of it since.",
+		"brief": "The last flights are leaving from the roofs. There are more people than seats.",
 		"script": "res://scripts/campaign/zones/meridian.gd",
 		# the wave city's smog is tuned for 120 m; thinner over 400 m of streets
 		# (and its dusk, which fills a frame of sky and long streets here, less orange)
@@ -121,7 +121,7 @@ const ZONES := {
 		"name": "The Hulk",
 		"tier": 5,
 		"level": "ship",
-		"brief": "The ship they came in. It has been lying here with its heart still beating, and everything out there answers to it.",
+		"brief": "It came down on the city, and it is still alive. Command has ordered you home.",
 		"script": "res://scripts/campaign/zones/hulk.gd",
 		"views": [
 			["landing", Vector3(0, 2.0, 186), Vector3(0, 3.0, 90)],
@@ -144,7 +144,7 @@ const ZONES := {
 const ROUTES := {
 	"jungle": {"name": "Jungle", "keys": [], "capstones": []},
 	"desert": {"name": "Desert", "keys": ["jungle"], "capstones": []},
-	"frost": {"name": "Frost", "keys": ["jungle"], "capstones": []},
+	"frost": {"name": "Frost", "keys": ["jungle", "desert"], "capstones": []},
 	"meridian": {"name": "Meridian", "keys": [], "capstones": ["desert", "frost"]},
 	"hulk": {"name": "The Hulk", "keys": ["jungle", "desert", "frost", "meridian"], "capstones": []},
 }
