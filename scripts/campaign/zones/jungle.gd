@@ -179,6 +179,8 @@ const TRAILS := [
 	[Vector2(-60, 100), Vector2(-104, 66), Vector2(-126, 30), Vector2(-144, 18), Vector2(-160, 9), Vector2(-172, -6), Vector2(-164, -32), Vector2(-150, -34), Vector2(-134, -8)],
 ]
 
+## How far behind the edge a border tree still casts a shadow anyone sees.
+const BACK_ROW := 6.0
 const CELL := 2        # metres per cell of the ground's fields
 
 ## What campaign_map.gd shades over, and its outline: metres past the foot of
@@ -769,7 +771,7 @@ func _shore() -> void:
 func _forest() -> void:
 	var placed := 0
 	var tries := 0
-	while placed < _count(120) and tries < _count(9000):
+	while placed < _count(84) and tries < _count(9000):
 		tries += 1
 		var p := Vector2(rng.randf_range(-(half - 5), half - 5), rng.randf_range(-(half - 5), half - 5))
 		var d := wall_dist(p.x, p.y)
@@ -799,6 +801,8 @@ func _forest() -> void:
 		_kit_add("CommonTree_%d" % rng.randi_range(1, 5) if rng.randf() < 0.65 else "TwistedTree_%d" % rng.randi_range(1, 5),
 			_ground_xf(p, rng.randf_range(2.0, 3.1), 0.4) if rng.randf() < 0.65 else _ground_xf(p, rng.randf_range(2.2, 2.9), 0.4), "tree")
 		placed += 1
+	if plant_pass:
+		_back_rows()
 	# undergrowth at the walls' feet and on their ledges
 	placed = 0
 	tries = 0
@@ -815,6 +819,22 @@ func _forest() -> void:
 		else:
 			_kit_add("Plant_1_Big", _ground_xf(p, rng.randf_range(1.2, 2.1) * k, 0.15), "plant")
 		placed += 1
+
+
+## The mountain's trees stand in depth, and past the first rows only crowns show:
+## those lose their shadows, and one in two or three of them goes. Chosen by
+## where they stand, so no draw moves.
+func _back_rows() -> void:
+	for f in site.border.size():
+		var front: Array = []
+		for xf: Transform3D in site.border[f]:
+			var p := xf.origin
+			var d := wall_dist(p.x, p.z)
+			if d < BACK_ROW:
+				front.append(xf)
+			elif fposmod(p.x * 7.13 + p.z * 3.71, 1.0) < lerpf(0.6, 0.12, smoothstep(BACK_ROW, 42.0, d)):
+				site.backdrop[f].append(xf)
+		site.border[f] = front
 
 
 ## Ferns and creeper rooted in the walls themselves, leaning out over the water.
@@ -1183,32 +1203,16 @@ func uplinks() -> Array:
 func sites() -> Array:
 	return [
 		{"id": "landing", "leg": 1, "kind": "intel", "title": "Landing Zone Recorder", "center": INTEL_LZ, "revealed": true,
-			"reveals": ["pod.creek"], "text": [
-				"COMMAND: Verdant Hold, this is Command. The outpost is the last thing we hold in this jungle.",
-				"COMMAND: The Thorn have rooted two hives out there, at the temple and on the wreck of the Kestrel.",
-				"COMMAND: Get the relay uplinks back online, west and east. They'll show you what we're up against.",
-				"COMMAND: And a seed pod came down by the creek last night. Burn it before it takes."]},
+			"reveals": ["pod.creek"]},
 		{"id": "creek", "leg": 1, "kind": "pod", "title": "Creek Seed Pod", "center": POD_CREEK, "squads": ["pod_guard"]},
 		{"id": "north", "leg": 2, "kind": "nest", "title": "North Lancer Nest", "center": NEST_N, "squads": ["nest_north"]},
 		{"id": "east", "leg": 3, "kind": "nest", "title": "Creek Lancer Nest", "center": NEST_E, "squads": ["nest_east"]},
 		{"id": "west", "leg": 2, "kind": "cache", "title": "West Supply Cache", "center": CACHE_W},
 		{"id": "relay", "leg": 4, "kind": "cache", "title": "Relay Supply Cache", "center": CACHE_NE},
-		{"id": "ruins", "leg": 2, "kind": "intel", "title": "Temple Recorder", "center": INTEL_RUINS, "reveals": ["cache.relay", "apex.brood"], "text": [
-			"SGT. OKAFOR: Third day at the temple. The growths in the old shrine are spreading.",
-			"SGT. OKAFOR: They don't sleep, but they're slow to notice. Keep low and they'll walk right past you.",
-			"SGT. OKAFOR: We stashed what we had left at the relay station, north-east. If anyone hears this, it's yours."]},
-		{"id": "crash", "leg": 3, "kind": "intel", "title": "Kestrel Flight Recorder", "center": INTEL_CRASH, "text": [
-			"PILOT: Kestrel to Verdant Hold, we're hit, going down short of the outpost. Something came up out of the canopy at us.",
-			"PILOT: It's in the hull. It's growing in the hull. The cargo bay is full of it.",
-			"PILOT: If anyone finds this: the seed stock we were carrying. Don't let them have the seed stock."]},
-		{"id": "relay", "leg": 4, "kind": "intel", "title": "Relay Logbook", "center": INTEL_RELAY, "reveals": ["hive.spring"], "text": [
-			"CPL. VANCE: Day nine at the relay. Readings from the spring up north are off the scale. The water's gone milky.",
-			"CPL. VANCE: The growths there feed the others. Cut it out and the whole north side starves.",
-			"CPL. VANCE: We're pulling back to the outpost tonight. Leaving the beacon up so someone can hold this place again."]},
-		{"id": "spring", "leg": 4, "kind": "intel", "title": "Scout's Recorder", "center": INTEL_SPRING, "reveals": ["hive.spring"], "text": [
-			"SCOUT REYES: Eyes on the spring. The Thorn are packed in round it like it's a well.",
-			"SCOUT REYES: There's a big one in the south-west they all answer to. The old temple crew called it the Brood Mother.",
-			"SCOUT REYES: Kill her and they'll stop coming. That's the word, anyway. Command wants her key for the dropship routes."]},
+		{"id": "ruins", "leg": 2, "kind": "intel", "title": "Temple Recorder", "center": INTEL_RUINS, "reveals": ["cache.relay", "apex.brood"]},
+		{"id": "crash", "leg": 3, "kind": "intel", "title": "Kestrel Flight Recorder", "center": INTEL_CRASH},
+		{"id": "relay", "leg": 4, "kind": "intel", "title": "Relay Logbook", "center": INTEL_RELAY, "reveals": ["hive.spring"]},
+		{"id": "spring", "leg": 4, "kind": "intel", "title": "Scout's Recorder", "center": INTEL_SPRING, "reveals": ["hive.spring"]},
 	]
 
 

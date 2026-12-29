@@ -14,6 +14,8 @@ var soil: ShaderMaterial
 var finish: ShaderInclude = preload("res://scripts/environment/floodplain.gdshaderinc")
 var trees := [[], [], []]
 var border := [[], [], []]
+## Border trees far enough back to cast no shadow that shows.
+var backdrop := [[], [], []]
 var stones: Array = []
 var tufts: Array = []
 var thickets: Array = []
@@ -41,7 +43,7 @@ func contacts(arena: Node, trails: Array) -> void:
 	# The outer forest outlasts the sun shadow distance. Lay in the
 	# broad contacts at one pixel per metre before adding fine roots.
 	var site := Image.create(width, width, false, Image.FORMAT_RG8)
-	for stand: Array in border:
+	for stand: Array in border + backdrop:
 		for xf: Transform3D in stand:
 			var p := Vector2(xf.origin.x, xf.origin.z)
 			var spread := xf.basis.x.length()
@@ -127,6 +129,8 @@ func plant(arena: Node, trails: Array) -> void:
 	for f in Grove.FORMS:
 		if not border[f].is_empty():
 			arena._multimesh(grove.tree(f, true, true), null, border[f], [], true)
+		if not backdrop[f].is_empty():
+			arena._multimesh(grove.tree(f, true, true), null, backdrop[f], [], false)
 		if not trees[f].is_empty():
 			var proxy := grove.tree(f, true) if arena.chunk_size > 0 else null
 			arena._multimesh(grove.tree(f), null, trees[f], [], true, 1, proxy)
