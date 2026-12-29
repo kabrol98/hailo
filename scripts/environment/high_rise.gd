@@ -108,6 +108,9 @@ func flight(foot: Vector3, dir: Vector2, rise := STOREY, run := FLIGHT_RUN, widt
 	for s: float in [-1.0, 1.0]:
 		var o := side * s * (width * 0.5 - 0.06)
 		handrail(foot + o, foot + o + d * run + Vector3.UP * rise)
+		if arena.get("rail_ends") != null:
+			for end: Vector3 in [foot + o, foot + o + d * run + Vector3.UP * rise]:
+				arena.rail_ends.append(m.frame * end)
 	if not guard:
 		return
 	var h := well(Vector2(foot.x, foot.z), dir, run, width)

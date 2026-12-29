@@ -69,6 +69,8 @@ const FRAME := Vector3(-128, 0, -24)
 const FRAME_HALF := Vector2(14, 16)
 const SQUARE_N := Vector3(0, 0, -147)
 const SQUARE_N_HALF := Vector2(28, 9)
+## Extra room the navmesh leaves round the end of a handrail.
+const RAIL_ROOM := 0.5
 ## The metro hall (x, z): its floor at LOW, a street and houses on its roof.
 const HALL := Rect2(-40, -56, 66, 20)
 
@@ -208,6 +210,10 @@ var blocks: Blocks
 var weak_floors := {}
 ## The parsed navmesh geometry without the weak floors' plugs (rebakes).
 var nav_clean: NavigationMeshSourceGeometryData3D
+## The ends of the stairs' handrails. The navmesh keeps clear of them by
+## RAIL_ROOM more than its own radius: an enemy cuts a corner by up to 0.9 m
+## (PATH_REACH), which would take it head-on into the end of the rail.
+var rail_ends := PackedVector3Array()
 var _baking := 0
 var _bake_again := false
 ## Rebakes finished since load (tests).
@@ -1207,6 +1213,11 @@ func _nav_mesh(agent: Dictionary) -> NavigationMesh:
 
 
 func _extend_nav_source(src: NavigationMeshSourceGeometryData3D) -> void:
+	var post := BoxMesh.new()
+	post.size = Vector3(RAIL_ROOM * 2.0, 1.0, RAIL_ROOM * 2.0)
+	var faces := post.get_faces()
+	for p in rail_ends:
+		src.add_faces(faces, Transform3D(Basis.IDENTITY, p + Vector3.UP * 0.45))
 	nav_clean = NavigationMeshSourceGeometryData3D.new()
 	nav_clean.merge(src)
 	for id in weak_floors:
