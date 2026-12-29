@@ -60,10 +60,11 @@ void fragment() {
 	float band = smoothstep(0.20, 0.13, abs(p.y + rag * 0.3));
 	float off = stroke(p.x, wipe0, 1.0, rag) * 0.45 + stroke(p.x, wipe1, -1.0, rag) * 0.32 + stroke(p.x, wipe2, 1.0, rag) * 0.3;
 	off *= band;
-	float edge = smoothstep(0.0, 0.10, 0.31 - abs(p.x) + rag * 0.6) * smoothstep(0.0, 0.08, 0.21 - abs(p.y) + rag * 0.6);
+	float blob = length(p * vec2(0.72, 1.12)) + (fbm(p * 11.0 + 4.0) - 0.5) * 0.16;
+	float edge = smoothstep(0.215, 0.150, blob) * smoothstep(0.0, 0.02, 0.31 - abs(p.x)) * smoothstep(0.0, 0.02, 0.21 - abs(p.y));
 	float mud = clamp(edge * (0.80 + 0.5 * grain) * 1.4 - off * 1.3 + (grain - 0.55) * off * 0.6, 0.0, 1.0);
 	vec3 earth = mix(vec3(0.050, 0.034, 0.022), vec3(0.115, 0.080, 0.050), grain);
-	ALBEDO = mix(vec3(0.62, 0.56, 0.42), earth, mud);
+	ALBEDO = mix(vec3(0.70, 0.62, 0.42), earth, mud);
 	ALPHA = max(mud, paint * 0.88);
 	ROUGHNESS = mix(0.6, 0.95, mud);
 }

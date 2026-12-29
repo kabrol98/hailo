@@ -217,6 +217,7 @@ func setup() -> void:
 		player.grenades = player.max_grenades
 		player.injectors = player.max_injectors
 		flags["created"] = Time.get_datetime_string_from_system()
+		_opening = zone == "jungle"
 		save()   # a new campaign starts its save at once
 	Difficulty.level = difficulty
 	for o in outposts:
@@ -650,6 +651,16 @@ func play_scene(id: String, props := {}) -> Node:
 		cutscene.set(k, props[k])
 	cutscene.play(self)
 	return cutscene
+
+
+## A new campaign begins with the Kestrel. One loaded from a save doesn't.
+var _opening := false
+
+
+func play_opening() -> void:
+	if _opening:
+		_opening = false
+		play_scene("kestrel_falls")
 
 
 func play_intel(site: Node) -> void:

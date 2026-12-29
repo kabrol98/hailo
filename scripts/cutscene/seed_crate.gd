@@ -49,7 +49,7 @@ class Shell extends "res://scripts/environment/weathered_kit.gd":
 		_plate(Vector3.ZERO, Vector3(SIZE.x - 0.12, SIZE.z - 0.12, 0.05), SEAL, 0.03)
 		_plate(Vector3(0, 0, 0.05), Vector3(SIZE.x - 0.17, SIZE.z - 0.17, 0.022), ENAMEL, 0.05)
 		_plate(Vector3(0, 0, 0.072), Vector3(SIZE.x - 0.27, SIZE.z - 0.27, 0.006), DEEP, 0.05)
-		_plate(Vector3(0, 0, 0.078), Vector3(SIZE.x - 0.3, SIZE.z - 0.3, 0.007), ENAMEL, 0.045)
+		_plate(Vector3(0, 0, 0.078), Vector3(SIZE.x - 0.3, SIZE.z - 0.3, 0.007), Color("394238"), 0.045)
 		for x: float in [-1, 1]:
 			for y: float in [-1, 1]:
 				_plate(Vector3(x * (h.x - 0.115), y * (h.z - 0.115), 0.072), Vector3(0.026, 0.026, 0.01), EDGE, 0.009)
@@ -75,7 +75,10 @@ class Shell extends "res://scripts/environment/weathered_kit.gd":
 		# a dark well behind the split, a floor to it, and the two halves of the
 		# panel pushed out from within, their lips bent
 		_at(0, h.y, h.z - 0.42)
-		_plate(Vector3.ZERO, Vector3(SIZE.x - 0.2, SIZE.y - 0.14, 0.012), PIT)
+		_plate(Vector3.ZERO, Vector3(SIZE.x - 0.1, SIZE.y - 0.06, 0.012), PIT)
+		for s: float in [-1, 1]:
+			_at(s * (h.x - 0.085), h.y, h.z - 0.24, Vector3(0, -s * PI / 2, 0))
+			_plate(Vector3.ZERO, Vector3(0.36, SIZE.y - 0.1, 0.01), PIT)
 		_at(0, 0.07, h.z - 0.24, Vector3(-PI / 2, 0, 0))
 		_plate(Vector3.ZERO, Vector3(SIZE.x - 0.2, 0.36, 0.05), Color("2a1d13"), 0.02)
 		for half: Array in [[-0.415, 0.42, -0.30, 0.03, 1.0], [0.44, 0.37, 0.36, -0.05, -1.0]]:

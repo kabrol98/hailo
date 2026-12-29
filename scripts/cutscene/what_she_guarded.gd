@@ -66,6 +66,8 @@ func _stage() -> void:
 		[_last_word + 0.8, spot(0.05, crate.SIZE.z * 0.5 + 0.1, 0.55), 44.0], [z + 3.0, spot(0.05, crate.SIZE.z * 0.5 + 0.1, 0.55), 40.0]]
 	carry = [[0.0, 1.0], [_kneels, 1.0], [_kneels + 1.5, 2.0]]
 	quick = 0.9
+	score("what_she_guarded_music", &"Music", 0.0)
+	score("what_she_guarded_sound", &"Effects", 2.0)
 	fade_to(1.0, 0.0, 0.02)
 	fade_to(0.0, 0.25, 1.3)
 	fade_to(1.0, z + 2.2, z + 3.1)

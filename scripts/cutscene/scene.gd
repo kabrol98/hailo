@@ -158,14 +158,18 @@ func sound(clip: String, vol_db := 0.0, pitch := 1.0) -> AudioStreamPlayer:
 
 ## Music or sound written to the whole scene, kept in step with it.
 func score(clip: String, bus: StringName, vol_db := 0.0) -> void:
+	var file := "res://assets/audio/scene/%s.ogg" % clip
+	main.soundscape.scored = true
+	if not ResourceLoader.exists(file):   # not mixed yet
+		push_warning("no %s" % file)
+		return
 	var p := AudioStreamPlayer.new()
-	p.stream = load("res://assets/audio/scene/%s.ogg" % clip)
+	p.stream = load(file)
 	p.bus = bus
 	p.volume_db = vol_db
 	p.finished.connect(p.queue_free)
 	add_child(p)
 	_scores.append(p)
-	main.soundscape.scored = true
 	if DisplayServer.get_name() != "headless":
 		p.play()
 

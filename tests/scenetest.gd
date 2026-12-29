@@ -130,13 +130,19 @@ func _run() -> void:
 	player.godmode = true
 	var energy: float = main.atmosphere.sun.light_energy
 	main.start_game()
+	var only := OS.get_environment("SCENE_ONLY")
+	if only != "" and not only in ["brood_wakes", "what_she_guarded"]:
+		if not _playing():
+			camp.play_scene(only)
+		await _watch(only)
+		_done()
+		return
 	var apex: Node = camp.by_id["jungle.apex.brood"]
 	var boss: Node3D = apex.boss
 	var c: Vector3 = apex.center
 	player.global_position = Vector3(c.x + 22.7, c.y + 0.5, c.z - 7.8)
 	player.look_at(Vector3(c.x, player.global_position.y, c.z))
-	var only := OS.get_environment("SCENE_ONLY")
-	if only != "" and only != "brood_wakes":
+	if only == "what_she_guarded":
 		boss.process_mode = Node.PROCESS_MODE_DISABLED
 		camp.play_scene(only, {"boss": boss}.merged(apex._spec.scene_props))
 		await _watch(only)

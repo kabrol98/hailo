@@ -148,3 +148,48 @@ func mist(at: Vector3, reach: float, count: int) -> void:
 	p.damping_min = 0.0
 	p.damping_max = 0.0
 	p.gravity = Vector3.ZERO
+
+
+## A column of smoke that keeps rising, lit from below if `hot`.
+func smoke(at: Vector3, size: float, count: int, tint := Color(0.09, 0.08, 0.08, 0.8), rise := 7.0) -> CPUParticles3D:
+	var p := _emit(at, count, 7.0)
+	_cloud(p, size, tint)
+	p.one_shot = false
+	p.explosiveness = 0.0
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = size * 0.35
+	p.direction = Vector3(0.25, 1, 0)
+	p.spread = 14.0
+	p.initial_velocity_min = rise * 0.7
+	p.initial_velocity_max = rise
+	p.damping_min = 0.3
+	p.damping_max = 0.6
+	p.gravity = Vector3(0.6, 0.5, 0)
+	return p
+
+
+## Flames: hot at the foot, going out as they rise. One go, or burning on.
+func fire(at: Vector3, size: float, count: int, life: float, speed: float, on := false) -> CPUParticles3D:
+	var p := _emit(at, count, life)
+	_cloud(p, size, Color(1, 1, 1, 1))
+	var m: StandardMaterial3D = p.material_override
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.albedo_color = Color(1, 1, 1, 1)
+	m.disable_fog = true
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.1, 0.3, 0.6, 1.0])
+	g.colors = PackedColorArray([Color(5.0, 3.4, 1.7, 0.0), Color(5.0, 2.7, 0.9, 1.0), Color(2.6, 0.9, 0.18, 0.9), Color(0.7, 0.13, 0.02, 0.6), Color(0.05, 0.01, 0.0, 0.0)])
+	p.color_ramp = g
+	p.one_shot = not on
+	p.explosiveness = 0.0 if on else 0.94
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = size * 0.4
+	p.direction = Vector3.UP
+	p.spread = 24.0 if on else 80.0
+	p.initial_velocity_min = speed * 0.35
+	p.initial_velocity_max = speed
+	p.damping_min = speed * 0.3
+	p.damping_max = speed * 0.6
+	p.gravity = Vector3(0, 2.5, 0)
+	return p

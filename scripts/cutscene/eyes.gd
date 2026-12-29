@@ -29,7 +29,6 @@ var people: Array[Node3D] = []
 ## they were.
 var lands := Vector3.INF
 var facing := Vector3.INF
-## Called with the time of every footfall, for a scene that wants them.
 var dust: Node3D
 
 var _from := Transform3D.IDENTITY
