@@ -17,6 +17,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import anatomy as A
+import armour
 import gun
 from meshio import load, save
 
@@ -24,7 +25,7 @@ ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 DRAFT = "--draft" in ARGS
 SIZE = 1024 if DRAFT else 2048
 ONLY = next((a.split("=")[1] for a in ARGS if a.startswith("--only=")), "")
-GLOVE_TRIS = 6600
+UNDERSUIT_TRIS = 2600
 MAPS = A.OUT / "maps"
 
 # albedo, metal, rough, edge albedo, edge metal, edge rough, edge strength
@@ -40,10 +41,17 @@ FINISH = {
     gun.BRASS: ((0.62, 0.41, 0.16), 1.0, 0.24, (0.75, 0.55, 0.28), 1.0, 0.18, 0.5),
     gun.BORE: ((0.016, 0.016, 0.017), 0.30, 0.62, (0.10, 0.10, 0.10), 0.80, 0.42, 0.25),
 }
-# the glove is darker and duller than real leather: the flashlight is a hand's
-# breadth from it, and anything paler outshines whatever the beam is pointed at
-CLOTH = np.array([[0.052, 0.057, 0.043], [0.054, 0.039, 0.024], [0.034, 0.036, 0.039], [0.044, 0.046, 0.041], [0.034, 0.038, 0.030], [0.21, 0.19, 0.14], [0.112, 0.116, 0.074], [0.034, 0.027, 0.020]])
-CLOTH_ROUGH = np.array([0.90, 0.76, 0.62, 0.78, 0.88, 0.80, 0.93, 0.72])
+# Powered armour finishes: albedo, metal, rough, edge albedo, edge metal, edge rough, edge strength, relief_kind (0=plate, 1=techsuit weave, 2=palm stipple), emit_rgb
+# Palette fits Verdant Hold's military olive/gunmetal bunkers & VK-9; cyan matches HUD.C_SHIELD (0.35, 0.85, 1.0)
+ARMOUR_FINISH = {
+    armour.OLIVE_MAIN: ((0.062, 0.086, 0.054), 0.22, 0.50, (0.20, 0.21, 0.20), 0.85, 0.34, 0.62, 0.0, (0.0, 0.0, 0.0)),
+    armour.OLIVE_DARK: ((0.038, 0.052, 0.034), 0.28, 0.48, (0.18, 0.19, 0.18), 0.85, 0.34, 0.58, 0.0, (0.0, 0.0, 0.0)),
+    armour.GUNMETAL:   ((0.034, 0.039, 0.046), 0.74, 0.40, (0.22, 0.24, 0.26), 0.92, 0.28, 0.68, 0.0, (0.0, 0.0, 0.0)),
+    armour.STEEL_BOLT: ((0.160, 0.170, 0.180), 0.90, 0.30, (0.34, 0.35, 0.36), 0.96, 0.22, 0.45, 0.0, (0.0, 0.0, 0.0)),
+    armour.TECHSUIT:   ((0.022, 0.025, 0.029), 0.06, 0.82, (0.040, 0.044, 0.048), 0.08, 0.76, 0.10, 0.5, (0.0, 0.0, 0.0)),
+    armour.GRIP_PAD:   ((0.016, 0.017, 0.019), 0.00, 0.88, (0.030, 0.031, 0.032), 0.00, 0.82, 0.06, 1.0, (0.0, 0.0, 0.0)),
+    armour.CYAN_LIGHT: ((0.020, 0.055, 0.075), 0.10, 0.18, (0.040, 0.090, 0.120), 0.10, 0.18, 0.00, 0.0, (0.08, 0.72, 1.0)),
+}
 
 
 def new_object(name, v, f, uv=None):
@@ -73,9 +81,11 @@ def smooth(x, a, b):
     return t * t * (3 - 2 * t)
 
 
-def weights(v, guard):
-    """Up to four influences per vertex: hand, forearm and one or two digits."""
-    names = ["hand", "fore"] + [f"{d}{j + 1}" for d in A.DIGITS for j in range(3)]
+def weights(v, rigid_bone):
+    """Up to four influences per vertex. Hard-surface armour vertices
+    (rigid_bone >= 0) follow their exact bone 100% rigidly; flexible techsuit
+    undersuit vertices (rigid_bone < 0) blend smoothly across joints."""
+    names = armour.LOCAL_BONES
     w = np.zeros((len(v), len(names)))
     near = []
     for d in A.DIGITS:
@@ -100,47 +110,168 @@ def weights(v, guard):
         k = 2 + i * 3
         w[:, k], w[:, k + 1], w[:, k + 2] = m * (1 - a), m * a * (1 - b), m * a * b
     w[:, 0] = hold
-    w[guard] = 0
-    w[guard, 0] = 1
-    # the strap rides on the forearm: bent across the joint, it stretches
-    arm = 1 - smooth(v[:, 1], -0.013, 0.010)
-    w *= (1 - arm)[:, None]
+    # Flexible wrist bellows transition smoothly from hand (y > 0.004) to fore (y < -0.026)
+    arm = 1.0 - smooth(v[:, 1], -0.026, 0.004)
+    w *= (1.0 - arm)[:, None]
     w[:, 1] += arm
+    # Hard-surface armour plates: 100% rigid binding to their exact bone
+    rigid = rigid_bone >= 0
+    if np.any(rigid):
+        w[rigid] = 0.0
+        w[rigid, rigid_bone[rigid]] = 1.0
     order = np.argsort(-w, axis=1)[:, :4]
     top = np.take_along_axis(w, order, 1)
-    return order, top / top.sum(1, keepdims=True), names
+    return order, top / np.maximum(top.sum(1, keepdims=True), 1e-9), names
 
 
 # ---------------------------------------------------------------- materials
-def attribute_material(name, bump=0.0):
-    """Emits baked-in vertex colours; "pass" picks which."""
-    m = bpy.data.materials.new(name)
+def armour_material():
+    """Cycles bake shader for the powered armour: military olive/gunmetal plates
+    with bevel normals, chipped-metal edge wear, crevice grime, ballistic
+    techsuit weave, palm stipple, and crisp cyan shield-light emission."""
+    m = bpy.data.materials.new("vk9 armour")
     m.use_nodes = True
     n, l = m.node_tree.nodes, m.node_tree.links
     n.clear()
     out = n.new("ShaderNodeOutputMaterial")
     emit = n.new("ShaderNodeEmission")
-    l.new(emit.outputs[0], out.inputs[0])
-    col = n.new("ShaderNodeAttribute")
-    col.attribute_name = "paint"
+    bsdf = n.new("ShaderNodeBsdfPrincipled")
+
+    def attr(name):
+        a = n.new("ShaderNodeAttribute")
+        a.attribute_name = name
+        return a
+
+    def math_(op, a, b=None, clamp=False):
+        k = n.new("ShaderNodeMath")
+        k.operation = op
+        k.use_clamp = clamp
+        for i, v in enumerate((a, b)):
+            if v is None:
+                continue
+            if isinstance(v, (int, float)):
+                k.inputs[i].default_value = v
+            else:
+                l.new(v, k.inputs[i])
+        return k.outputs[0]
+
+    def noise(scale, detail=4.0, stretch=(1, 1, 1)):
+        k = n.new("ShaderNodeTexNoise")
+        k.inputs["Scale"].default_value = scale
+        k.inputs["Detail"].default_value = detail
+        mp = n.new("ShaderNodeMapping")
+        mp.inputs["Scale"].default_value = stretch
+        tc = n.new("ShaderNodeTexCoord")
+        l.new(tc.outputs["Object"], mp.inputs[0])
+        l.new(mp.outputs[0], k.inputs["Vector"])
+        return k.outputs[0]
+
+    def mix(f, a, b, kind="RGBA", blend="MIX"):
+        k = n.new("ShaderNodeMix")
+        k.data_type = kind
+        if kind == "RGBA":
+            k.blend_type = blend
+        pick = [i for i in k.inputs if i.enabled]
+        for sock, v in zip(pick, (f, a, b)):
+            if isinstance(v, (int, float)):
+                sock.default_value = v
+            elif isinstance(v, tuple):
+                sock.default_value = (*v, 1)
+            else:
+                l.new(v, sock)
+        return [o for o in k.outputs if o.enabled][0]
+
+    paint, edge = attr("paint"), attr("edge")      # rgb + rough
+    mets = attr("metal")                           # r metal, g edge metal, b wear strength, a relief kind
+    em_attr = attr("emissive")                     # rgb cyan light emission
+    sep = n.new("ShaderNodeSeparateColor")
+    l.new(mets.outputs["Color"], sep.inputs[0])
+
+    bev = n.new("ShaderNodeBevel")
+    bev.samples = 6 if DRAFT else 16
+    bev.inputs["Radius"].default_value = 0.0013
     ao = n.new("ShaderNodeAmbientOcclusion")
-    ao.samples = 4 if DRAFT else 12
-    ao.inputs["Distance"].default_value = 0.022
+    ao.samples = 6 if DRAFT else 16
+    ao.inputs["Distance"].default_value = 0.032
+    cav = n.new("ShaderNodeAmbientOcclusion")
+    cav.samples = 6 if DRAFT else 16
+    cav.inside = True
+    cav.inputs["Distance"].default_value = 0.0045
+
+    # Convex edge chipping & combat scuffs on hard armour plates
+    sharp = math_("MULTIPLY", math_("SUBTRACT", 1.0, cav.outputs["AO"]), 1.24)
+    chips = math_("ADD", math_("MULTIPLY", noise(320, 6), 0.48),
+                  math_("ADD", math_("MULTIPLY", noise(55, 4), 0.56), math_("MULTIPLY", noise(12, 2), 0.82)))
+    wear = math_("SUBTRACT", math_("ADD", sharp, chips), 1.46)
+    wear = math_("MULTIPLY", math_("MULTIPLY", wear, 3.2, True), sep.outputs[2], True)
+    scuff = math_("MULTIPLY", math_("SUBTRACT", noise(70, 7, (0.25, 1.0, 1.0)), 0.62), 1.4, True)
+    wear = math_("MAXIMUM", wear, math_("MULTIPLY", scuff, math_("MULTIPLY", sep.outputs[2], 0.25)))
+
+    # Subtle weathered tonal variation on painted armour
+    tone = math_("ADD", math_("MULTIPLY", noise(22, 5), 0.34), 0.83)
+    base = mix(1.0, paint.outputs["Color"], tone, blend="MULTIPLY")
+    color = mix(wear, base, edge.outputs["Color"])
+    grime = math_("SUBTRACT", 1.0, ao.outputs["AO"])
+    grime = math_("MULTIPLY", grime, math_("ADD", noise(48, 5), 0.40), True)
+    color = mix(math_("MULTIPLY", grime, 0.72), color, (0.018, 0.016, 0.013))
+
+    rough = mix(wear, paint.outputs["Alpha"], edge.outputs["Alpha"], "FLOAT")
+    rough = math_("ADD", rough, math_("MULTIPLY", math_("SUBTRACT", noise(110, 6), 0.5), 0.18))
+    rough = math_("ADD", rough, math_("MULTIPLY", grime, 0.22), True)
+    metal = mix(wear, sep.outputs[0], sep.outputs[1], "FLOAT")
+    metal = math_("MULTIPLY", metal, math_("SUBTRACT", 1.0, math_("MULTIPLY", grime, 0.75)), True)
+
     comb = n.new("ShaderNodeCombineColor")
-    l.new(ao.outputs["AO"], comb.inputs[0])
-    l.new(col.outputs["Alpha"], comb.inputs[1])
-    dirt = n.new("ShaderNodeMix")
-    dirt.data_type = "RGBA"
-    dirt.blend_type = "MULTIPLY"
-    dirt.inputs["Factor"].default_value = 0.55
-    l.new(col.outputs["Color"], dirt.inputs["A"])
-    l.new(ao.outputs["AO"], dirt.inputs["B"])
-    m["color"], m["orm"] = "color", "orm"
+    for i, s in enumerate((ao.outputs["AO"], rough, metal)):
+        l.new(s, comb.inputs[i])
+
+    # Surface micro-relief: fine ballistic diamond weave on techsuit/palm (relief > 0),
+    # subtle painted-armour micro-grain + chipped recesses on hard plates
+    tc = n.new("ShaderNodeTexCoord")
+    xyz = n.new("ShaderNodeSeparateXYZ")
+    l.new(tc.outputs["Object"], xyz.inputs[0])
+    across = math_("ADD", xyz.outputs[1], xyz.outputs[0])
+    d1 = math_("SINE", math_("MULTIPLY", math_("ADD", across, xyz.outputs[2]), 1350.0))
+    d2 = math_("SINE", math_("MULTIPLY", math_("SUBTRACT", across, xyz.outputs[2]), 1350.0))
+    weave = math_("MULTIPLY", math_("MULTIPLY", d1, d2), mets.outputs["Alpha"])
+    height = math_("ADD", math_("MULTIPLY", weave, 0.00024), math_("MULTIPLY", noise(900, 2), 0.00004))
+    height = math_("SUBTRACT", height, math_("MULTIPLY", wear, 0.00010))
+    bump = n.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 1.0
+    bump.inputs["Distance"].default_value = 1.0
+    l.new(height, bump.inputs["Height"])
+    l.new(bev.outputs[0], bump.inputs["Normal"])
+    l.new(bump.outputs[0], bsdf.inputs["Normal"])
+
     def use(what):
+        for k in list(out.inputs[0].links):
+            l.remove(k)
         for k in list(emit.inputs[0].links):
             l.remove(k)
-        l.new((dirt.outputs["Result"] if what == "color" else comb.outputs[0]), emit.inputs[0])
+        if what == "normal":
+            l.new(bsdf.outputs[0], out.inputs[0])
+        else:
+            src = color if what == "color" else (comb.outputs[0] if what == "orm" else em_attr.outputs["Color"])
+            l.new(src, emit.inputs[0])
+            l.new(emit.outputs[0], out.inputs[0])
+
     return m, use
+
+
+def paint_armour(ob):
+    me = ob.data
+    tag = np.empty(len(me.polygons), int)
+    me.attributes["finish"].data.foreach_get("value", tag)
+    loops = np.repeat(tag, [p.loop_total for p in me.polygons])
+    table = lambda f: np.array([f(ARMOUR_FINISH[i]) for i in range(len(ARMOUR_FINISH))])[loops]
+    for name, rows in (
+        ("paint", table(lambda f: (*f[0], f[2]))),
+        ("edge", table(lambda f: (*f[3], f[5]))),
+        ("metal", table(lambda f: (f[1], f[4], f[6], f[7]))),
+        ("emissive", table(lambda f: (*f[8], 1.0))),
+    ):
+        a = me.attributes.new(name, "FLOAT_COLOR", "CORNER")
+        a.data.foreach_set("color", rows.astype(np.float32).ravel())
 
 
 def gun_material():
@@ -336,8 +467,8 @@ def write(path, a):
     img.save()
 
 
-def arrays(ob):
-    """Welded triangle soup with split normals and top-left UVs."""
+def arrays(ob, finish_table=FINISH):
+    """Welded triangle soup with split normals, top-left UVs and optional per-face bone tag."""
     me = ob.data
     me.calc_loop_triangles()
     tri = np.empty(len(me.loop_triangles) * 3, int)
@@ -355,15 +486,23 @@ def arrays(ob):
     if "finish" in me.attributes:
         tag = np.empty(len(me.polygons), int)
         me.attributes["finish"].data.foreach_get("value", tag)
-        flat = np.array([FINISH[i][0] for i in range(len(FINISH))])[np.repeat(tag, [p.loop_total for p in me.polygons])]
-    rows = np.column_stack([co.reshape(-1, 3)[vi], nrm.reshape(-1, 3), uv.reshape(-1, 2), flat])[tri]
+        flat = np.array([finish_table[i][0] for i in range(len(finish_table))])[np.repeat(tag, [p.loop_total for p in me.polygons])]
+    bone_col = np.full((len(vi), 1), -1.0)
+    if "bone" in me.attributes:
+        btag = np.empty(len(me.polygons), int)
+        me.attributes["bone"].data.foreach_get("value", btag)
+        bone_col = np.repeat(btag, [p.loop_total for p in me.polygons])[:, None].astype(float)
+    rows = np.column_stack([co.reshape(-1, 3)[vi], nrm.reshape(-1, 3), uv.reshape(-1, 2), flat, bone_col])[tri]
     key = np.round(rows, 6)
     _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
     rows = rows[first]
     uv = rows[:, 6:8].copy()
     uv[:, 1] = 1 - uv[:, 1]
-    return dict(vertex=rows[:, :3], normal=rows[:, 3:6], uv=uv, index=inv.reshape(-1, 3),
-                color=np.column_stack([rows[:, 8:11], np.ones(len(rows))]))
+    out = dict(vertex=rows[:, :3], normal=rows[:, 3:6], uv=uv, index=inv.reshape(-1, 3),
+               color=np.column_stack([rows[:, 8:11], np.ones(len(rows))]))
+    if "bone" in me.attributes:
+        out["rigid_bone"] = np.round(rows[:, 11]).astype(int)
+    return out
 
 
 def make_gun(meshes):
@@ -407,76 +546,80 @@ def make_gun(meshes):
 def make_glove(meshes, names):
     from mathutils import kdtree
     d = np.load(A.OUT / "glove_high.npz")
-    s = np.load(A.OUT / "sleeve_low.npz")
-    high = new_object("glove high", d["v"], d["f"])
-    cloth = new_object("sleeve high", d["sv"], d["sf"])
-    rng = np.random.default_rng(9)
-    for ob, ids in ((high, d["ids"]), (cloth, d["sids"])):
-        v = d["v"] if ob is high else d["sv"]
-        grain = 1 + 0.10 * np.sin(v[:, 0] * 95 + 3 * np.sin(v[:, 1] * 61)) * np.sin(v[:, 1] * 83 + 2 * np.sin(v[:, 2] * 70)) + 0.05 * rng.standard_normal(len(v))
-        rows = np.column_stack([CLOTH[ids] * grain[:, None], CLOTH_ROUGH[ids]]).astype(np.float32)
-        a = ob.data.attributes.new("paint", "FLOAT_COLOR", "POINT")
-        a.data.foreach_set("color", rows.ravel())
-    low = new_object("Gloves", d["v"], d["f"])
-    select(low)
-    m = low.modifiers.new("d", "DECIMATE")
-    m.ratio = GLOVE_TRIS / len(d["f"])
+    # 1. Flexible dark techsuit inner hand + wrist bellows
+    under = new_object("Undersuit", d["v"], d["f"])
+    select(under)
+    dec = under.modifiers.new("d", "DECIMATE")
+    dec.ratio = UNDERSUIT_TRIS / len(d["f"])
     bpy.ops.object.modifier_apply(modifier="d")
-    # drop the disc that closes the wrist: it sits inside the sleeve
+    # Remove the flat wrist end cap inside the forearm cuff
     bm = bmesh.new()
-    bm.from_mesh(low.data)
-    gone = [f for f in bm.faces if f.calc_center_median().y < -0.0595 and abs(f.normal.y) > 0.7]
+    bm.from_mesh(under.data)
+    gone = [f for f in bm.faces if f.calc_center_median().y < -0.055 and abs(f.normal.y) > 0.7]
     bmesh.ops.delete(bm, geom=gone, context="FACES")
-    bm.to_mesh(low.data)
+    bm.to_mesh(under.data)
     bm.free()
-    low.data.shade_smooth()
-    select(low)
-    bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(angle_limit=math.radians(72), island_margin=0.0)
-    bpy.ops.uv.average_islands_scale()
-    bpy.ops.uv.pack_islands(margin=0.004, rotate=True)
-    bpy.ops.object.mode_set(mode="OBJECT")
-    uv = np.empty(len(low.data.loops) * 2)
-    low.data.uv_layers[0].data.foreach_get("uv", uv)
-    uv = uv.reshape(-1, 2)
-    uv = uv / uv.max(0) * [0.996, 0.730] + [0.002, 0.266]
-    low.data.uv_layers[0].data.foreach_set("uv", uv.ravel())
-    arm = new_object("arm", s["v"], s["f"], np.column_stack([0.002 + s["uv"][:, 0] * 0.996, 0.004 + s["uv"][:, 1] * 0.252]))
-    select(arm, low)
-    bpy.ops.object.join()
-    print("GLOVE TRIS", len(low.data.polygons), "verts", len(low.data.vertices))
-    if "--no-bake" not in ARGS:
-        mat, use = attribute_material("vk9 cloth")
-        flat = bpy.data.materials.new("target")
-        flat.use_nodes = True
-        for ob in (high, cloth):
-            ob.data.materials.append(mat)
-        low.data.materials.clear()
-        low.data.materials.append(flat)
-        for kind in ("color", "orm", "normal"):
-            a = bake(kind, use, [high, cloth], low, "glove", SIZE)
-            write(MAPS / f"glove_{kind}.png", srgb(a) if kind == "color" else np.clip(a, 0, 1))
-            print("baked glove", kind, flush=True)
-    m = arrays(low)
-    v = m["vertex"]
+    under.data.shade_smooth()
+    # Tag undersuit faces with finish (TECHSUIT vs GRIP_PAD) and bone = -1 (smooth skinning)
     tree = kdtree.KDTree(len(d["v"]))
     for i, p in enumerate(d["v"]):
         tree.insert(p, i)
     tree.balance()
-    ids = np.array([d["ids"][tree.find(p)[1]] for p in v])
-    ids[v[:, 1] < -0.0615] = 6
-    guard = (ids == 2) & (v[:, 1] > 0.05) & (v[:, 1] < 0.1055) & (v[:, 2] > 0.004)
-    order, w, local = weights(v, guard)
-    # sleeve vertices follow the forearm, the hem gives with the wrist
-    arm = v[:, 1] < -0.0335
+    f_attr = under.data.attributes.new("finish", "INT", "FACE")
+    b_attr = under.data.attributes.new("bone", "INT", "FACE")
+    f_vals = []
+    for poly in under.data.polygons:
+        sid = int(d["ids"][tree.find(poly.center)[1]])
+        f_vals.append(armour.GRIP_PAD if sid == 1 else armour.TECHSUIT)
+    f_attr.data.foreach_set("value", f_vals)
+    b_attr.data.foreach_set("value", [-1] * len(under.data.polygons))
+
+    # 2. Hard-surface bevelled powered-armour gauntlet, wrist collar & broad vambrace
+    plate_ob = armour.build()
+    select(plate_ob)
+    bpy.ops.object.shade_auto_smooth(angle=math.radians(34))
+    for mod in list(plate_ob.modifiers):
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+
+    # Join undersuit + armour into one unified left arm for clean UV packing & contact AO
+    select(under, plate_ob)
+    bpy.ops.object.join()
+    low = plate_ob
+    low.name = "Gloves"
+    select(low)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=0.0, area_weight=0.0)
+    bpy.ops.uv.average_islands_scale()
+    bpy.ops.uv.pack_islands(margin=0.003, rotate=True)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    print("ARMOUR LEFT TRIS", len(low.data.polygons), "verts", len(low.data.vertices))
+
+    if "--save-blend" in ARGS:
+        bpy.ops.wm.save_as_mainfile(filepath=str(A.OUT / "armour_left.blend"))
+
+    if "--no-bake" not in ARGS:
+        mat, use = armour_material()
+        paint_armour(low)
+        low.data.materials.clear()
+        low.data.materials.append(mat)
+        for kind in ("color", "orm", "normal", "emit"):
+            a = bake(kind, use, None, low, "glove", SIZE)
+            out_img = srgb(a) if kind in ("color", "emit") else np.clip(a, 0, 1)
+            write(MAPS / f"glove_{kind}.png", out_img)
+            print("baked glove", kind, flush=True)
+
+    m = arrays(low, ARMOUR_FINISH)
+    v = m["vertex"]
+    rigid_bone = m["rigid_bone"]
+    order, w, local = weights(v, rigid_bone)
     out = {}
     for side in "lr":
         s = 1 if side == "l" else -1
         bones = np.array([names.index(f"{n}_{side}") for n in local])[order]
         f = m["index"] if s > 0 else m["index"][:, ::-1]
-        out[side] = dict(vertex=v * [s, 1, 1], normal=m["normal"] * [s, 1, 1], uv=m["uv"], index=f, bones=bones, weights=w,
-                         color=np.column_stack([CLOTH[ids], np.ones(len(v))]))
+        out[side] = dict(vertex=v * [s, 1, 1], normal=m["normal"] * [s, 1, 1], uv=m["uv"], index=f,
+                         bones=bones, weights=w, color=m["color"])
     a, b = out["l"], out["r"]
     meshes["Gloves"] = {k: np.concatenate([a[k], b[k] + (len(v) if k == "index" else 0)]) for k in a}
 

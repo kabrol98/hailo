@@ -53,6 +53,7 @@ var _t := -1.0
 ## Cues of the reload under way, in order.
 var heard: Array[String] = []
 var _breath := 0.0
+var _grenade := -1.0
 
 
 ## The models setting asked for the animated arsenal. main.gd fills these from
@@ -99,11 +100,6 @@ static func warm_up(parent: Node) -> void:
 func _setup() -> void:
 	gun = $Gun
 	arms = $Arms
-	# Keep the flashlight from producing a grazing highlight on the cloth.
-	var glove: MeshInstance3D = $Arms/Gloves
-	var cloth := glove.get_active_material(0).duplicate() as StandardMaterial3D
-	cloth.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-	glove.material_override = cloth
 	magazine = $Gun/Magazine
 	handle = $Gun/Handle
 	cartridge = $Gun/Magazine/Round
@@ -135,6 +131,8 @@ func animate(p: CharacterBody3D, w: Dictionary, delta: float) -> void:
 	_dry = dry if t < 0.2 else move_toward(_dry, dry, delta * 8.0)
 	if p.switching > 0.0:
 		shots.clear()
+	var gcd: float = float(p.combat.get("grenade_cd", 0.0)) if p.combat is Dictionary else float(p.combat.grenade_cd)
+	_grenade = 0.9 - gcd if gcd > 0.45 and t < 0.0 and p.switching <= 0.0 else -1.0
 	_cues(t)
 	pose(t, _dry, p.switching / 0.45 if p.switching > 0.0 else 0.0)
 
@@ -200,6 +198,23 @@ static func _knock(t: float, at: float, freq := 5.5, damp := 13.0) -> float:
 	return exp(-damp * s) * sin(TAU * freq * s) * 1.6
 
 
+## Left-hand grenade throw blend weight (0..1) and camera-space hand pose
+## during the 0.45 s follow-through after releasing a grenade.
+static func throw_weight(g: float) -> float:
+	if g < 0.0 or g > 0.44:
+		return 0.0
+	return smoothstep(0.0, 0.07, g) * (1.0 - smoothstep(0.18, 0.44, g))
+
+
+static func throw_hand(g: float) -> Transform3D:
+	var sweep := smoothstep(0.0, 0.16, g)
+	var pos := Vector3(-0.30, -0.14, -0.34).lerp(Vector3(-0.08, -0.20, -0.50), sweep)
+	var y := Vector3(0.32, 0.12, -0.94).lerp(Vector3(0.24, -0.22, -0.95), sweep).normalized()
+	var z := Vector3(-0.55, 0.80, -0.22).lerp(Vector3(-0.38, 0.90, -0.20), sweep).normalized()
+	z = (z - y * z.dot(y)).normalized()
+	return Transform3D(Basis(y.cross(z), y, z), pos)
+
+
 # ---------------------------------------------------------------- the pose
 
 ## `t`: seconds into the reload, or -1. `dry`: 1 when it began on an empty
@@ -235,10 +250,16 @@ func pose(t: float, dry: float, draw := 0.0) -> void:
 		var off := _ease(draw, 0.15, 0.95)
 		hand = hand.translated(Vector3(-0.09, -0.12, 0.07) * off)
 	_grip(t, dry, draw)
-	# at rest the elbow hangs under the gun: that foreshortens the sleeve and
-	# leaves the hand in view. It follows the gun across when aiming.
-	_place("l", hand, from_camera * Vector3(-0.15 * _aim, -0.60, -0.20).lerp(Vector3(-0.20, -0.58, -0.12), reach))
-	_place("r", gun.transform * poses.grip.hold, from_camera * Vector3(0.36, -0.50, 0.06))
+	var l_elbow := Vector3(lerpf(-0.08, -0.17, _aim), -0.58, -0.16).lerp(Vector3(-0.22, -0.56, -0.10), reach)
+	if _grenade >= 0.0:
+		var gw := throw_weight(_grenade)
+		hand = hand.interpolate_with(from_camera * throw_hand(_grenade), gw)
+		l_elbow = l_elbow.lerp(Vector3(-0.28, -0.56, -0.05), gw)
+		_fingers("l", poses.fore.joints, poses.open.joints, gw)
+	# Angle the armoured forearm naturally toward the player's left shoulder
+	# so the vambrace reads as attached to a broad armoured body.
+	_place("l", hand, from_camera * l_elbow)
+	_place("r", gun.transform * poses.grip.hold, from_camera * Vector3(0.38, -0.49, 0.08))
 
 
 static func _back(hold: Transform3D, by: float) -> Transform3D:

@@ -58,6 +58,7 @@ var _lean := Vector2.ZERO
 var _drop := 0.0        # a sprung weight for jumps and landings: metres and m/s
 var _drop_speed := 0.0
 var _fall := 0.0
+var _grenade := -1.0
 
 
 static func wanted(id: String) -> bool:
@@ -138,6 +139,8 @@ func animate(p: CharacterBody3D, w: Dictionary, sway: Vector2, stride: float, de
 	_lean = _lean.lerp(sway, minf(9.0 * delta / float(_feel.weight), 1.0))
 	_weigh(p, delta)
 	_since_draw = 0.0 if p.switching > 0.0 else _since_draw + delta
+	var gcd: float = float(p.combat.get("grenade_cd", 0.0)) if p.combat is Dictionary else float(p.combat.grenade_cd)
+	_grenade = 0.9 - gcd if gcd > 0.45 and p.switching <= 0.0 else -1.0
 	pose(maxf(p.switching, 0.0) / SWITCH, MELEE - p.combat.melee_cd, hot,
 		float(w.overheat_time) - hot if hot > 0.0 else -1.0, stride)
 
@@ -175,10 +178,17 @@ func pose(draw: float, swing: float, hot: float, vented: float, stride: float) -
 		var gap := (get_parent() as Node3D).transform * gun.transform * _bore - _left
 		gap.z = 0.0
 		gun.transform.origin -= from_camera.basis * gap * (1.0 - Vk9._ease(_age[0], 0.02, 0.09))
-	_place("r", gun.transform * Grasps.grip_hold, from_camera * Vector3(0.34, -0.52, 0.10))
+	_place("r", gun.transform * Grasps.grip_hold, from_camera * Vector3(0.36, -0.50, 0.09))
 	_fingers("r", Grasps.grip, Grasps.pull, _pull)
 	if _feel.one:
-		_place("l", from_camera * Transform3D(Basis.IDENTITY, Vector3(-0.3, -1.1, 0.0)), from_camera * Vector3(-0.3, -1.6, 0.2))
+		var stowed := from_camera * Transform3D(Basis.IDENTITY, Vector3(-0.3, -1.1, 0.0))
+		var stowed_elbow := Vector3(-0.3, -1.6, 0.2)
+		if _grenade >= 0.0:
+			var gw := Vk9.throw_weight(_grenade)
+			stowed = stowed.interpolate_with(from_camera * Vk9.throw_hand(_grenade), gw)
+			stowed_elbow = stowed_elbow.lerp(Vector3(-0.28, -0.56, -0.05), gw)
+			_fingers("l", Grasps.loose, Grasps.loose, 0.0)
+		_place("l", stowed, from_camera * stowed_elbow)
 		return
 	var hand := gun.transform * keel
 	var loose := off
@@ -194,8 +204,14 @@ func pose(draw: float, swing: float, hot: float, vented: float, stride: float) -
 		var late := Vk9._ease(draw, 0.10, 0.85)
 		loose = maxf(loose, Vk9._ease(draw, 0.10, 0.60))
 		hand = Vk9._back(hand, 0.045 * Vk9._ease(draw, 0.05, 0.40)).translated(Vector3(-0.08, -0.14, 0.08) * late)
+	var l_elbow := Vector3(lerpf(-0.22, -0.16, _aim), -0.58, -0.14)
+	if _grenade >= 0.0:
+		var gw := Vk9.throw_weight(_grenade)
+		hand = hand.interpolate_with(from_camera * Vk9.throw_hand(_grenade), gw)
+		l_elbow = l_elbow.lerp(Vector3(-0.28, -0.56, -0.05), gw)
+		loose = maxf(loose, gw)
 	_fingers("l", _keel, Grasps.loose, loose)
-	_place("l", hand, from_camera * Vector3(lerpf(-0.22, -0.15, _aim), -0.60, -0.17))
+	_place("l", hand, from_camera * l_elbow)
 
 
 func _gun(draw: float, swing: float, hot: float, vented: float, stride: float) -> Transform3D:
