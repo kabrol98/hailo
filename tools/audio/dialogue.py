@@ -43,7 +43,7 @@ PILOTS = {"jungle": "7cc3ef", "desert": "c02607", "hulk": "8b48af"}
 ROOT = Path("scripts/campaign")
 SCENES = Path("scripts/cutscene")
 # In a cutscene these people stand next to you. Everyone else is on the radio.
-BESIDE = {"OKAFOR"}
+BESIDE = {"OKAFOR", "LT. ABARA"}
 OUT = Path("assets/audio/dialogue")
 
 
@@ -138,12 +138,12 @@ def master(key, audio, sr, source):
 
 
 # Low and high cutoffs, drive, receiver noise floor. A handheld log has
-# more body than a headset. Pilots use the narrowest, least stable link.
+# more body than a headset. Any narrower than this and a voice quacks. Pilots use the narrowest, least stable link.
 CHANNELS = {
     "room": (80, 10500, 1.0, 0.0004),
     "log": (165, 5900, 1.65, 0.0016),
-    "radio": (295, 3950, 2.65, 0.0032),
-    "distress": (350, 3450, 3.15, 0.005),
+    "radio": (150, 6200, 1.25, 0.0024),
+    "distress": (230, 4600, 1.9, 0.0042),
 }
 
 
@@ -155,9 +155,9 @@ def transmit(key, dry, sr, tx):
     def band(x, lo, hi):
         return sig.sosfilt(sig.butter(3, [lo, hi], "bandpass", fs=sr, output="sos"), x)
 
-    # Headset compression and the small receiver's upper-mid resonance.
+    # Headset compression, and a little of the small receiver's resonance.
     x = band(dry, low, high)
-    x += 0.44 * band(x, 1250, 2650)
+    x += 0.12 * band(x, 1250, 2650)
     x = band(np.tanh(drive * x), low, high)
     x *= 10 ** ((-17.5 - loud.Meter(sr).integrated_loudness(x)) / 20)
     hiss = band(rng.normal(size=len(x)), 650, high + 650)

@@ -17,7 +17,8 @@ extends "res://scripts/campaign/objective.gd"
 ##    when the fight resets)}; the boss gets the whole spec through its
 ##    configure() if it has one (the Lancer Spire reads its pylons there);
 ##    scenes: {start, end}, cutscenes by name (scripts/cutscene/), and
-##    scene_props, what they need besides the boss.
+##    scene_props, what they need besides the boss; end_after: how long after
+##    its death the last one starts}.
 ##
 ## The start and each phase have a radio line in callouts.gd, never a banner
 ## that explains them. Bosses can tailor retreat_text (or retreat_text()),
@@ -38,6 +39,7 @@ var cores_reward := 10
 var _yaw := 0.0
 var _spec := {}
 var squads: Array = []
+var _den: Node3D
 ## A sabotage weakened it (the boss skips a phase); applied again on load.
 var weakened := false
 
@@ -54,6 +56,11 @@ func _build(spec: Dictionary) -> void:
 	cores_reward = int(spec.get("cores", 10))
 	_yaw = float(spec.get("yaw", 0.0))
 	_spawn_boss()
+	# what it sleeps in, if the zone built something
+	var hill: Variant = spec.get("scene_props", {}).get("hill")
+	if is_instance_valid(hill):   # it is gone once broken
+		_den = hill
+		boss.hide()
 
 
 func _spawn_boss() -> void:
@@ -119,6 +126,9 @@ func _engage() -> void:
 	var scene := _scene("start")
 	if scene != null:
 		await scene.finished
+	if is_instance_valid(_den):
+		_den.burst()
+		boss.show()
 	boss.engage()
 	print("APEX %s FIGHT STARTS" % id)
 	if campaign != null and campaign.main != null and campaign.main.hud != null:
@@ -235,6 +245,8 @@ func _on_complete(loading: bool) -> void:
 		if boss != null and is_instance_valid(boss):
 			boss.queue_free()
 		boss = null
+		if is_instance_valid(_den):
+			_den.queue_free()
 		for sq in squads:
 			sq.despawn()
 			sq.roster.clear()
@@ -248,7 +260,7 @@ func _on_complete(loading: bool) -> void:
 	print("APEX %s DEFEATED" % id)
 	if _spec.has("scenes"):
 		# once she has hit the ground
-		get_tree().create_timer(2.6, false).timeout.connect(func():
+		get_tree().create_timer(_spec.get("end_after", 2.6), false).timeout.connect(func():
 			if player != null and is_instance_valid(player) and player.is_alive():
 				_scene("end"))
 	if unlock_id != "" and Weapons.DEFS.has(unlock_id):

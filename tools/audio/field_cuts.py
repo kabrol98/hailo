@@ -1,6 +1,6 @@
-"""Cut the public domain and CC0 recordings that brood_wakes.py is built from.
+"""Cut the public domain and CC0 recordings that the cutscenes are built from.
 
-    python tools/audio/field_cuts.py <folder with the downloads>
+    python tools/audio/field_cuts.py <folder with the downloads> [names]
 
 README.md here lists where each comes from.
 """
@@ -21,9 +21,32 @@ CUTS = {
     "thunder": ("rain-thunder.ogg", 21, 44),
     "quake": ("shake.flac", 0, 5.3),
     "cave_in": ("cave_in_-_starninjas_0.ogg", 0, 4.2),
+    "crickets": ("crickets_1.mp3", 0, 11.4),
+    "jet": ("sfx100v2_loop_ambient_01.ogg", 0, 10),
+    "turbine": ("sfx100v2_loop_machine_01.ogg", 0, 7.5),
+    "motor": ("sfx100v2_loop_machine_04.ogg", 0, 4.5),
+    "rumble": ("sfx100v2_loop_ambient_03.ogg", 0, 3.5),
+    "burst": ("rocket_engine.001.wav", 0, 6),
+    "blast": ("Chunky Explosion.mp3", 0, 5.5),
+    "blast_far": ("NenadSimic - Muffled Distant Explosion.wav", 0, 5.1),
+    "musket": ("Unkown.wav", 0, 5.7),
+    "creak": ("tree_creak_0.ogg", 0, 6.5),
+    "flames": ("fire-1_0.ogg", 0, 3.5),
+    "static": ("radio_noise_loop.wav", 0, 12),
+    "wind_soft": ("wind background noise 2.wav", 5, 45),
+    "crowd": ("crowd_shouting_0.ogg", 0, 27),
+    "monitor": ("monitor.oga", 0, 16),
+    "heart": ("heartbeat_slow_0.wav", 0, 1.8),
+    "ice_1": ("LedasLuzta.ogg", 0, 0.59),
+    "ice_2": ("LedasLuzta33.ogg", 0, 1.32),
+    "ice_3": ("LedasLuzta4.ogg", 0, 1.03),
+    "ice_4": ("LedasLuzta5.ogg", 0, 0.84),
 }
+only = sys.argv[2:]
 OUT = Path(__file__).parent / "field"
 for name, (file, a, b) in CUTS.items():
+    if only and name not in only:
+        continue
     x, r = sf.read(next(Path(sys.argv[1]).rglob(file)))
     x = x if x.ndim == 1 else x.mean(1)
     x = sig.sosfiltfilt(sig.butter(2, 30, "high", fs=r, output="sos"), x[round(a * r) : round(b * r)])

@@ -508,6 +508,190 @@ def help_(t):
     return p
 
 
+# ---------------------------------------------------------------- between fights
+WALK = dict(T=1.06, speed=1.35, duty=.62)
+
+
+@clip("Walk", WALK["T"], loop=True, speed=WALK["speed"])
+def walk(t):
+    """Upright and in no hurry, the gun hanging across him as in Idle."""
+    T = WALK["T"]
+    p = idle(0)
+    stride(p, t, T, WALK["speed"], WALK["duty"], .098, .060, centre=.0, heel=38, strike=15)
+    w = tau * t / T
+    dip, late, over = cos(2 * w - .95), cos(2 * w - 1.8), sin(w - .10)
+    p.hips = v(.024 * over, .912 - .016 * dip, -.005 + .008 * sin(2 * w))
+    p.hips_e = v(5 + 6.0 * cos(w), 5 + .9 * dip, -3.0 * over)
+    p.spine = v(3 - 3.0 * cos(w - .35), 4 + .7 * late, 1.8 * over)
+    p.chest = v(6 - 4.0 * cos(w - .55), 5 + 1.1 * late, 1.2 * sin(w - .5))
+    p.head = v(0 + .8 * cos(w - .9), 4 - .9 * late, -.7 * over)
+    p.gun = v(.022 + .012 * sin(w - .6), 1.190 - .009 * cos(2 * w - 1.9), -.372 + .005 * sin(2 * w - .8))
+    p.gun_e = v(-42 - 1.8 * cos(w - .8), 31 + 1.2 * cos(2 * w - 2.3), 7 + 1.4 * sin(w - .6))
+    p.knee = {"R": v(.22, 0, -1), "L": v(-.20, 0, -1)}
+    return p
+
+
+RUN = dict(T=.68, speed=4.2, duty=.30)
+
+
+@clip("Run", RUN["T"], loop=True, speed=RUN["speed"])
+def run(t):
+    """Flat out with the gun held up across him."""
+    T = RUN["T"]
+    p = idle(0)
+    stride(p, t, T, RUN["speed"], RUN["duty"], .085, .24, centre=.03, heel=58, strike=5)
+    w = tau * t / T
+    # lowest in the middle of each step, highest in the air
+    dip, late, over = cos(2 * w - 2.2), cos(2 * w - 3.0), sin(w - .15)
+    p.hips = v(.020 * over, .845 - .034 * dip, -.01)
+    p.hips_e = v(3 + 11 * cos(w), 15 + 1.6 * dip, -3.2 * over)
+    p.spine = v(2 - 7 * cos(w - .3), 9 + 1.4 * late, 2.0 * over)
+    p.chest = v(4 - 10 * cos(w - .45), 6 + 1.8 * late, 1.2 * over)
+    p.head = v(1.5 * cos(w - .9), 6 - 1.6 * late, -.8 * over)
+    swing = cos(w - .55)
+    p.gun = v(.075 - .040 * swing, 1.190 - .020 * cos(2 * w - 3.1), -.430 + .012 * sin(2 * w))
+    p.gun_e = v(-26 - 7 * swing, 24 + 2.5 * cos(2 * w - 3.3), 8 + 4 * sin(w - .7))
+    p.knee = {"R": v(.16, 0, -1), "L": v(-.16, 0, -1)}
+    return p
+
+
+EXAMINE = 9.0
+
+
+@clip("Examine", EXAMINE)
+def examine(t):
+    """Down on a knee before a crate whose near face is 0.62 m ahead and whose
+    lid is 0.80 m up. Wipes the lid three times, leaves his hand on it."""
+    a, b = idle(t), kneel(t)
+    drop = ease(t, .10, 1.15)
+    p = mix(a, b, drop)
+    lean = Key((.7, 0), (1.55, 1), (3.35, 1.0), (4.3, .62), (9, .58))(t)
+    p.hips = p.hips + v(0, -.020 * lean, -.115 * lean - .06 * sin(pi * drop))
+    p.hips_e = p.hips_e * (1 - .75 * drop) + v(0, 7 * lean + 14 * sin(pi * drop), 0)
+    p.spine = p.spine + v(6 * lean, 9 * lean + 6 * sin(pi * drop), 0)
+    p.chest = p.chest + v(5 * lean, 9 * lean, 0)
+    p.head = v(-6 * lean, 4 + 27 * lean, -2 * lean)
+    # the left foot steps in, the right toes stay where they are
+    step_ = ease(t, .12, .62)
+    p.foot["L"] = a.foot["L"] * (1 - step_) + b.foot["L"] * step_ + v(0, .055 * sin(pi * step_) ** 2, 0)
+    back_ = ease(t, .55, 1.05)
+    p.foot["R"] = a.foot["R"] * (1 - back_) + b.foot["R"] * back_ + v(0, .03 * sin(pi * back_) ** 2, 0)
+    p.lift["R"] = 74 * ease(t, .45, 1.12)
+    p.planted = {"R": t < .55 or t > 1.05, "L": t < .12 or t > .62}
+    # the gun lies back over his thigh in the right hand
+    away = ease(t, .8, 1.5)
+    p.gun = p.gun + v(.045, -.10, .06) * away
+    p.gun_e = p.gun_e + v(-12, 20, 0) * away
+    p.on["L"] = 1 - ease(t, .62, 1.0)
+    path = Key((.60, (-.12, 1.02, -.46)), (1.05, (-.30, .98, -.50)), (1.55, (-.25, .885, -.70)), (1.95, (.05, .880, -.70)), (2.15, (.05, .895, -.69)),
+               (2.5, (-.26, .880, -.70)), (2.72, (-.25, .893, -.68)), (3.15, (.03, .880, -.71)), (3.7, (-.10, .905, -.69)), (4.2, (-.20, .884, -.68)), (9.0, (-.20, .884, -.68)))
+    p.hand["L"] = path(t)
+    lay = ease(t, 1.0, 1.55)
+    p.palm["L"] = (unit(v(.15, -.10 - .12 * (1 - lay), -1)), unit(v(-.5 * (1 - lay), 1, -.08)))
+    p.elbow["L"] = v(-.9, -.35, .25)
+    p.grip["L"] = ("fore", "press", ease(t, .62, 1.2))
+    p.clav["L"] = p.clav["L"] + v(12 * lean, 0)
+    return p
+
+
+@clip("Radio", 4.0, loop=True)
+def radio(t):
+    """Two fingers to the side of his helmet, listening."""
+    p = idle(t)
+    late = sin(tau * t / 4 - 1.15)
+    p.head = p.head + v(-3, 3, -5)
+    p.on["L"] = 0.0
+    p.hand["L"] = v(-.250, 1.530 + .003 * late, -.165)
+    p.palm["L"] = (unit(v(.42, .72, .42)), unit(v(-1, .42, -.25)))
+    p.elbow["L"] = v(-.75, -1, -.45)
+    p.grip["L"] = ("press", "press", 0.0)
+    p.clav["L"] = v(10, 9 + 1.7 * late)
+    p.gun = p.gun + v(.05, -.075, .05)
+    p.gun_e = p.gun_e + v(6, 16, 0)
+    return p
+
+
+@clip("Wave", 1.5, loop=True)
+def wave(t):
+    """Sends a ship away with one long arm."""
+    p = idle(0)
+    w = tau * t / 1.5
+    s, late = sin(w), sin(w - .55)
+    p.hips = p.hips + v(.018 * late, .002 * cos(2 * w), 0)
+    p.hips_e = p.hips_e + v(-8, 0, 1.2 * late)
+    p.spine = p.spine + v(2 * late, -3, 2.5 * late)
+    p.chest = p.chest + v(-6 + 3 * late, -7, 3 + 3 * late)
+    p.head = v(0, -9, 1.5 * late)
+    p.on["L"] = 0.0
+    p.hand["L"] = v(-.36 + .26 * s, 1.985 - .07 * s * s, -.16 - .05 * cos(w))
+    p.palm["L"] = (unit(v(-.12 + .42 * sin(w - .5), 1, -.10)), unit(v(.10, .10, 1)))
+    p.elbow["L"] = v(-1, -.10, .10)
+    p.grip["L"] = ("reach", "reach", 0.0)
+    p.clav["L"] = v(2, 26 + 3 * s)
+    p.gun = p.gun + v(.12, -.14, .10)
+    p.gun_e = p.gun_e + v(12, 22, 0)
+    return p
+
+
+# ---------------------------------------------------------------- aboard
+SIT = 6.0
+
+
+def seated(t):
+    """On a bench 0.45 m up with a wall 0.35 m behind his hips, the gun across his knees."""
+    w = tau * t / SIT
+    p = Pose()
+    breath, late = sin(2 * w), sin(2 * w - .7)
+    p.hips = v(0, .575 + .001 * breath, .120)
+    p.hips_e = v(0, -7, 0)
+    p.spine = v(0, 9 - .7 * breath, .5 * sin(w))
+    p.chest = v(0, 13 - 1.3 * breath, .4 * sin(w - .6))
+    p.head = v(0, 14 + 1.0 * late, 0)
+    p.foot = {"R": v(.225, 0, -.440), "L": v(-.215, 0, -.500)}
+    p.foot_e = {"R": v(14, 0, 0), "L": v(-12, 0, 0)}
+    p.knee = {"R": v(.22, 1, -.6), "L": v(-.20, 1, -.6)}
+    p.gun, p.gun_e = v(.105, .825 + .002 * late, -.310), v(-46, 6, 14)
+    p.clav = {"R": v(5, 1 + 1.4 * breath), "L": v(12, 1.4 * breath)}
+    p.elbow = {"R": v(.75, -.75, .45), "L": v(-.75, -.75, .15)}
+    p.planted = {"R": True, "L": True}
+    return p
+
+
+@clip("Sit", SIT, loop=True)
+def sit(t):
+    """Turns the gun over on his knees, looks along it, lays it down again."""
+    p = seated(t)
+    lift = Key((0, 0), (1.0, 1), (2.7, 1), (3.6, 0), (6.0, 0))(t)
+    roll = Key((0, 0), (1.2, 1), (1.8, .8), (2.6, 1), (3.5, 0), (6.0, 0))(t)
+    p.gun = p.gun + v(.010, .080, .012) * lift
+    p.gun_e = p.gun_e + v(0, 7 * lift, -46 * roll)
+    p.head = p.head + v(-10 * lift, 9 * lift, -5 * roll)
+    p.chest = p.chest + v(-3 * lift, 2 * lift, 0)
+    return p
+
+
+@clip("Reach", 3.2)
+def reach(t):
+    """From Sit's first frame: looks up, reaches over his head, throws a switch, sits back."""
+    p = seated(t * SIT / 2 / 3.2)             # one breath, so that it ends where Sit begins
+    up = Key((.35, 0), (1.25, 1), (1.95, 1), (2.85, 0))(t)
+    push = Key((1.35, 0), (1.52, 1), (1.72, .1), (2.0, 0))(t)
+    p.on["L"] = 1 - ease(t, .28, .62) if t < 1.6 else ease(t, 2.55, 2.95)
+    p.hips_e = p.hips_e + v(0, 0, 3 * up)
+    p.spine = p.spine + v(-3 * up, -6 * up, 4 * up)
+    p.chest = p.chest + v(-5 * up, -12 * up, 5 * up)
+    look_ = Key((.05, 0), (.75, 1), (1.8, 1), (2.6, 0))(t)
+    p.head = p.head + v(-14 * look_, -42 * look_, 0)
+    path = Key((.28, (-.20, .86, -.42)), (.72, (-.36, 1.12, -.42)), (1.28, (-.290, 1.468, -.300)), (1.52, (-.290, 1.488, -.318)), (1.72, (-.292, 1.468, -.300)),
+               (2.3, (-.36, 1.12, -.42)), (2.8, (-.20, .87, -.40)))
+    p.hand["L"] = path(t)
+    p.palm["L"] = (unit(v(.10, .35 + .65 * up, -.9 + .6 * up)), unit(v(-.35, .55 - .35 * up, .75 * up + .1)))
+    p.elbow["L"] = p.elbow["L"] * p.on["L"] + v(-1, -.55, .10) * (1 - p.on["L"])
+    p.grip["L"] = ("fore", "press", min(1, up * 1.6))
+    p.clav["L"] = p.clav["L"] + v(4 * up, 19 * up + 2 * push)
+    return p
+
+
 def bake(name):
     c = CLIPS[name]
     n = round(c["length"] * FPS) + 1

@@ -37,6 +37,13 @@ He faces -Z with his feet at y = 0 and stands 1.95 m tall in metres.
 | Thrown | 2.20 s | | | starts at Fire's stance; claw lands 0.10 s, his back 0.84 s, still from 2.0 s. The Root bone travels to x = -5.0, z = 0.55; the gun ends beside him |
 | Hurt | 3.60 s | yes | | three breaths. Put a wall's face at z = 0.70 behind him; the gun lies at his right |
 | Help | 2.40 s | | | left foot plants 0.55 s, hand is down 0.98 s, closes 1.12 to 1.30 s, pulls from 1.44 s. The gun is in his left hand |
+| Walk | 1.06 s | yes | 1.35 m/s | upright, gun low |
+| Run | 0.68 s | yes | 4.2 m/s | gun held up across him |
+| Examine | 9.00 s | | | starts at Idle 0; kneels at a crate whose near face is at z = -0.62 and whose lid is 0.80 m up, wipes the lid at 1.55 to 3.70 s, leaves his hand on it from 4.2 s |
+| Radio | 4.00 s | yes | | two fingers to the side of the helmet |
+| Wave | 1.50 s | yes | | sends a ship away with one long arm |
+| Sit | 6.00 s | yes | | on a bench 0.45 m up, hips at z = 0.12, wall at z = 0.47; turns the gun over from 0 to 3.6 s |
+| Reach | 3.20 s | | | from Sit 0; throws a switch over his head at 1.52 s (hand at -0.29, 1.49, -0.32) |
 
 The same facts are metadata on the animation library (`AnimationPlayer.get_animation_library("")`):
 

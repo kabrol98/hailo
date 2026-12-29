@@ -458,6 +458,8 @@ func start_game() -> void:
 	ui.show_screen("")
 	if not autotest:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if campaign:
+		campaign.play_opening()
 
 
 func pause_game() -> void:

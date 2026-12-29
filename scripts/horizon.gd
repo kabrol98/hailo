@@ -34,6 +34,7 @@ void fragment() {
 const SPIRES := """
 shader_type spatial;
 uniform bool hull;
+uniform vec3 cut = vec3(0.0);   // as in shaders.gd's windows
 varying vec3 wp;
 varying vec3 axis;
 void vertex() {
@@ -53,6 +54,7 @@ void fragment() {
 	} else {
 		ALBEDO = mix(vec3(0.16, 0.17, 0.19), vec3(0.022, 0.054, 0.076), glass);
 		EMISSION = vec3(0.92, 0.65, 0.34) * glass * step(0.93, seed);
+		EMISSION *= step(cut.z, distance(floor(wp.xz / 22.0) * 22.0, cut.xy));
 	}
 	METALLIC = 0.55;
 	ROUGHNESS = 0.38;

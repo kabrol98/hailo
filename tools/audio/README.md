@@ -124,6 +124,28 @@ synthesized. `field_cuts.py` made those cuts from the files below, all CC0 or pu
 | `cave_in`, `quake` | OpenGameArt, "Cave in" by starninjas, "Earthquake and open sesame" by mieki256 (CC0) |
 | `wood_*`, `metal_*`, `bfh1_*` | OpenGameArt, "100 CC0 metal and wood SFX" and "75 CC0 breaking, falling, hit SFX" by rubberduck |
 
+`scenes.py` does the same for every other cutscene, with the instruments and
+helpers in `scene_kit.py`. It reads each scene's beats, which the game prints as
+it plays (`BEATS {...}` after `CUTSCENE <name>` in the log), so a scene that is
+retimed is scored again from its own log:
+
+```sh
+python tools/audio/scenes.py beats.txt after hulk_falls --preview /tmp/scenes
+```
+
+Its recordings, all CC0:
+
+| Sound | From |
+|---|---|
+| gunfire, near and far | OpenGameArt, "Gunshots" by kurt |
+| explosions | OpenGameArt, "Chunky Explosion" by Joth, "Muffled Distant Explosion" by NenadSimic |
+| engines, wind | OpenGameArt, "Rocket engine" by theMinesAreShakin, "Mild wind background noise" by Bashar3A |
+| radio | OpenGameArt, "Radio noise" by Kresiek The Furry |
+| crowd, heartbeat | OpenGameArt, "Crowd shouting" by StarNinjas, "Heartbeat" by bart |
+| glass, timber, fire | OpenGameArt, "Ice shatters" by IgnasD, "Tree creaking" by AntumDeluge, "Fire crackling", "100 CC0 SFX #2" by rubberduck |
+| field, morning | OpenGameArt, "Crickets" by Wolfgang_ |
+| heart monitor | Wikimedia Commons, "Heart Monitor Beep" by samfk360 |
+
 `dropship.py` makes the engine loop, `assets/audio/effects/dropship.wav`.
 
 The renderer reads the campaign scripts, including the opening's location

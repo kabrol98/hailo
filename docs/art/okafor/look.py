@@ -34,7 +34,14 @@ CAMERA = dict(
     Backpedal=dict(eye=(3.3, 1.25, -2.4), at=(0, .95, 0), fov=62, still=True),
     Thrown=dict(eye=(-1.3, 1.45, -4.7), at=(-2.55, .8, 0), fov=52, stage=dict(turn=90, over=[-5, 0, .5])),
     Hurt=dict(eye=(1.0, 1.15, -3.3), at=(.05, .38, 0), fov=32, stage=dict(wall=.70)),
-    Help=dict(eye=(3.3, 1.35, -3.0), at=(0, .85, -.25), fov=36))
+    Help=dict(eye=(3.3, 1.35, -3.0), at=(0, .85, -.25), fov=36),
+    Walk=dict(eye=(3.5, 1.35, -1.6), at=(0, .95, 0), fov=58, still=True),
+    Run=dict(eye=(4.6, 1.35, -1.2), at=(0, .95, 0), fov=66, still=True),
+    Examine=dict(eye=(-2.6, 1.5, -2.4), at=(0, .75, -.2), fov=38),
+    Radio=dict(eye=(-1.9, 1.5, -3.0), at=(0, 1.0, 0), fov=36),
+    Wave=dict(eye=(-1.6, 1.5, -4.2), at=(0, 1.15, 0), fov=36),
+    Sit=dict(eye=(-1.7, 1.3, -2.8), at=(0, .7, 0), fov=36),
+    Reach=dict(eye=(-1.7, 1.3, -2.8), at=(0, .8, 0), fov=38))
 
 
 def shot(clip, t, eye, at, fov, **kw):
