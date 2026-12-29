@@ -43,7 +43,7 @@ PILOTS = {"jungle": "7cc3ef", "desert": "c02607", "hulk": "8b48af"}
 ROOT = Path("scripts/campaign")
 SCENES = Path("scripts/cutscene")
 # In a cutscene these people stand next to you. Everyone else is on the radio.
-BESIDE = {"OKAFOR"}
+BESIDE = {"OKAFOR", "LT. ABARA"}
 OUT = Path("assets/audio/dialogue")
 
 

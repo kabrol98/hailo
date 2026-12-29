@@ -7,7 +7,7 @@ extends Node
 ## crate and boss; holding interact skips.
 ##
 ## To see them: SCENE_SHOTS=<dir> saves a still a second (needs --embedded, as
-## in tools/shots.sh).
+## in tools/shots.sh). SCENE_ONLY=<name> plays that one alone and stops.
 
 const Cutscene = preload("res://scripts/cutscene/scene.gd")
 
@@ -54,6 +54,7 @@ func _watch(id: String, skip := false) -> void:
 	if not _playing():
 		return
 	var scene: Node = camp.cutscene
+	_moves = "lands" in scene and scene.lands != Vector3.INF or id == "brood_wakes"
 	_check(id + ": the world waits", get_tree().paused and not main.hud.visible and not player.visible
 		and get_viewport().get_camera_3d() == scene.cam)
 	var lines: Array = scene.LINES
@@ -90,12 +91,15 @@ func _watch(id: String, skip := false) -> void:
 		_check(id + ": every line is heard", spoken.size() == lines.size(), str(spoken.size()))
 	_check(id + ": the game comes back", main.state == "playing" and not get_tree().paused and main.hud.visible
 		and player.visible and get_viewport().get_camera_3d() == player.camera)
-	# the waking puts the player down where it threw them
-	var stay := 30.0 if id == "brood_wakes" else 0.01
+	# some put the player down where they took them
+	var stay := 0.01 if not _moves else 60.0
 	_check(id + ": nothing moved", player.global_position.distance_to(at) < stay and player.health == hp
 		and absf(camp.clock.t - clock) < 1e-6)
 	await _frames(2)
 	_check(id + ": the stage is struck", main.world.get_node_or_null("Stage") == null and main.get_node_or_null("Cutscene") == null)
+
+
+var _moves := false
 
 
 ## Her charge at the crate goes past it, not through it.
@@ -131,7 +135,17 @@ func _run() -> void:
 	var c: Vector3 = apex.center
 	player.global_position = Vector3(c.x + 22.7, c.y + 0.5, c.z - 7.8)
 	player.look_at(Vector3(c.x, player.global_position.y, c.z))
+	var only := OS.get_environment("SCENE_ONLY")
+	if only != "" and only != "brood_wakes":
+		boss.process_mode = Node.PROCESS_MODE_DISABLED
+		camp.play_scene(only, {"boss": boss}.merged(apex._spec.scene_props))
+		await _watch(only)
+		_done()
+		return
 	await _watch("brood_wakes")
+	if only != "":
+		_done()
+		return
 	_check("it leaves the light as it was", absf(main.atmosphere.sun.light_energy - energy) < 0.02)
 	_check("it plays once", camp.play_scene("brood_wakes") == null)
 	await _frames(30)
@@ -152,4 +166,5 @@ func _run() -> void:
 		await get_tree().physics_frame
 		boss.take_damage(1e7, "explosive", boss.global_position)
 	_check("she is dead", not boss.alive and apex.is_complete())
+	await _watch("what_she_guarded")
 	_done()

@@ -40,6 +40,8 @@ var hold := 0.0
 ## Film bars. A scene in the player's eyes has none.
 var bars := true
 var _scores: Array[AudioStreamPlayer] = []
+## When things happen, for tools/audio/scenes.py, which scores them.
+var beats := {}
 ## Its own random numbers: a scene must not move the game's.
 var rng := RandomNumberGenerator.new()
 var _cues: Array = []
@@ -94,6 +96,8 @@ func play(on: Node) -> void:
 	cam.current = true
 	_advance(0.0)
 	print("CUTSCENE %s (%.1f s)" % [get_script().resource_path.get_file().get_basename(), length])
+	if not beats.is_empty():
+		print("BEATS %s" % JSON.stringify(beats))
 
 
 # ------------------------------------------------------------- for a scene
