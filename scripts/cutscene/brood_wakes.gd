@@ -34,6 +34,7 @@ var _floor := 15.4
 var _dust: Node3D
 var _gun: Node3D
 var _gun_rest := Transform3D.IDENTITY
+var _held := 0.0
 var _skull := -1
 ## Where the player stood and looked when it began.
 var _from := Transform3D.IDENTITY
@@ -104,7 +105,7 @@ func _build() -> void:
 	_eyes_path()
 	# the gun comes along, held low
 	_gun = player.viewmodel
-	_gun_rest = _gun.transform
+	_gun_rest = Transform3D(Basis.IDENTITY, _gun.HIP_POS)
 	_gun.reparent(cam, false)
 	if Vk9.available():
 		_arms = Vk9.build()
@@ -444,8 +445,9 @@ func _carry() -> void:
 	var low := smoothstep(0.2, 1.4, t) * (1.0 - smoothstep(b.rise + 0.4, b.inhale, t))
 	var lost := smoothstep(b.slam, b.slam + 0.22, t) * (1.0 - smoothstep(b.back + 0.3, b.end - 0.35, t))
 	var sway := Vector3(sin(_bob) * 0.006, -absf(cos(_bob)) * 0.006, 0) * (1.0 - smoothstep(4.6, 5.8, t))
-	_gun.position = _gun_rest.origin + sway + Vector3(-0.01, -0.055, 0.03) * low + Vector3(0.35, -0.75, 0.1) * lost
-	_gun.rotation = _gun_rest.basis.get_euler() + Vector3(-0.16, 0.22, 0.12) * low + Vector3(0.9, -0.7, -1.1) * lost
+	_gun.carry(player, Transform3D(Basis.from_euler(_gun.LOW_TURN * low), _gun_rest.origin + sway + _gun.LOW * low),
+		maxf(t - _held, 0.0), Transform3D(Basis.from_euler(Vector3(0.3, -0.3, -0.5) * lost), Vector3(0.3, -0.8, 0.1) * lost))
+	_held = t
 
 
 ## A hand: where it is before the eyes, where the fingers point, where its back faces.

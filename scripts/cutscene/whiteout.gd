@@ -155,8 +155,8 @@ func _hands_up(full: float) -> void:
 		hands({})
 		return
 	var b := Vector3(sin(t * 2.1) * 0.012, sin(t * 2.9) * 0.012, 0)
-	var shield := Vector3(0.25, lerpf(-0.75, 0.10, up), -0.40) + b
-	var show := {"r": hand(shield, Vector3(-0.95, 0.22, -0.16), Vector3(0.05, 0.35, -1.0))}
+	var shield := Vector3(0.25, lerpf(-0.75, 0.03, up), -0.46) + b
+	var show := {"r": hand(shield, Vector3(-0.74, 0.62, -0.24), Vector3(0.1, 0.3, 1.0))}
 	if grope > 0.01:
 		show["l"] = hand(Vector3(-0.17, lerpf(-0.7, -0.17, grope), -0.56) - b, Vector3(0.18, 0.42, -0.9), Vector3(0, 0.9, 0.42))
 	hands(show)

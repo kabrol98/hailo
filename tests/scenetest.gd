@@ -72,12 +72,14 @@ func _watch(id: String, skip := false) -> void:
 	var every := float(OS.get_environment("SCENE_EVERY")) if OS.get_environment("SCENE_EVERY") != "" else 1.0
 	var next := maxf(0.5, float(OS.get_environment("SCENE_FROM")))   # stills from there on
 	var spoken := {}
+	var slack := 0.0
 	if skip:
 		Input.action_press("interact")
 	for i in 60 * 120:
 		if not _playing():
 			break
 		seen = scene.t
+		slack = maxf(slack, player.viewmodel.slack())
 		if not scene.voice.lines.is_empty():
 			spoken[scene.voice.lines[0]] = true
 		if shots != "" and seen >= next:
@@ -86,6 +88,7 @@ func _watch(id: String, skip := false) -> void:
 			get_viewport().get_texture().get_image().save_png("%s/%s_%05.1f.png" % [shots, id, seen])
 		await get_tree().process_frame
 	Input.action_release("interact")
+	_check(id + ": both hands on the gun", slack < 0.02, "%.3f m off" % slack)
 	if skip:
 		_check(id + ": holding interact skips it", seen < 1.5, "%.1f s" % seen)
 	else:
