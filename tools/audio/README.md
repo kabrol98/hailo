@@ -96,6 +96,19 @@ uv pip install mlx-audio==0.6.12
 python tools/audio/dialogue.py /path/to/Base --missing
 ```
 
+Cutscene lines (`scripts/cutscene/`) are acted instead: `direct.py` gives
+Qwen3-TTS VoiceDesign a description of each character and a direction for each
+line, renders five takes, and keeps the one with the right words in the most
+consistent voice. Add a line's direction to `DIRECTIONS` when you write it.
+Don't use `--missing` for these: it would clone them without direction. People
+standing next to the player have no headset filter (`BESIDE` in `dialogue.py`).
+
+```sh
+python tools/audio/direct.py /path/to/VoiceDesign /path/to/Base --only OKAFOR
+```
+
+`dropship.py` makes the engine loop, `assets/audio/effects/dropship.wav`.
+
 The renderer reads the campaign scripts, including the opening's location
 variants. Each filename is the MD5 of the complete UTF-8 line including
 the speaker and a colon followed by a space. A changed line gets a new file.

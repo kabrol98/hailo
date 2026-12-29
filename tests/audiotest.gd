@@ -119,6 +119,10 @@ func _campaign_audio(audio: Soundscape) -> void:
 		for line in batch:
 			if not "{where}" in line:
 				_check_voice(line)
+	for f in DirAccess.get_files_at("res://scripts/cutscene"):
+		if f.ends_with(".gd"):
+			for line in load("res://scripts/cutscene/" + f).get_script_constant_map().get("LINES", []):
+				_check_voice(line)
 	for batch in main.campaign.Callouts.LINES.values():
 		for line in batch:
 			_check_voice(line)

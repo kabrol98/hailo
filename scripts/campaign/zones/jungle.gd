@@ -55,6 +55,8 @@ const INTEL_SPRING := Vector3(4, 0, -122)
 ## pillars of an older temple in the south-west pocket (campaign/apex.gd).
 const APEX := Vector3(-138, 0, 146)
 const APEX_R := 26.0
+const SeedCrate = preload("res://scripts/cutscene/seed_crate.gd")
+var seed_crate: Node3D
 
 ## Ridges as polylines [points], each with the passes cut through it.
 const RIDGE_H := 13.0
@@ -295,6 +297,8 @@ func _apex_arena() -> void:
 	nest.set_instance_shader_parameter("rate", 1.3)
 	for i in 14 * 3:   # what its rim used to take from this stream
 		ar.randf_range(0.0, 1.0)
+	# the Kestrel's crate she lies curled round, its label to the way in
+	seed_crate = SeedCrate.build(deco, Vector3(c.x, gy - 0.05, c.z), atan2(1.0, -0.35))
 	# egg clusters on the nest's edge, knee high
 	var spin := RandomNumberGenerator.new()
 	spin.seed = 4418
@@ -499,7 +503,8 @@ func sites() -> Array:
 ## campaign/bosses/brood_mother.gd). Hidden until the Temple Recorder plays.
 func apex() -> Dictionary:
 	return {"id": "brood", "title": "The Brood Mother", "center": APEX, "radius": APEX_R, "boss": "brood_mother",
-		"yaw": atan2(-1.0, 0.35), "unlock": "brood_launcher", "cores": 10}
+		"yaw": atan2(-1.0, 0.35), "unlock": "brood_launcher", "cores": 10,
+		"scenes": {"start": "brood_wakes", "end": "what_she_guarded"}, "scene_props": {"crate": seed_crate}}
 
 
 ## Held from the start: the bunker and the landing pad.

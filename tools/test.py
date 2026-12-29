@@ -148,7 +148,7 @@ def suite_jobs(tree):
     # its own; the shared systems run on the jungle's data.
     own = {
         "jungle": ["awaretest", "elitetest", "objtest", "savetest", "progtest", "fieldtest", "flytest", "apextest", "growthtest",
-                   "shottest",
+                   "shottest", "scenetest",
                    ("eventtest", "--clock=0.495")],   # from just before the first dusk
         "desert": ["desertsystems"],                  # sandstorms, sabotage, the Lancer Spire
         "frost": ["frosttest", "shottest"],           # the escort, the cold and blizzards, Rime; frost on his lake

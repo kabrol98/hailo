@@ -22,6 +22,8 @@ CAST = {
     "ENG. VARGA": "439452",
     "RELAY": "b5dfc6",
     "SGT. OKAFOR": "7ebb24",
+    "OKAFOR": "7ebb24",
+    "KESTREL": "7cc3ef",
     "CPL. VANCE": "951444",
     "SCOUT REYES": "755194",
     "LT. HASSAN": "3147fd",
@@ -39,6 +41,9 @@ CAST = {
 }
 PILOTS = {"jungle": "7cc3ef", "desert": "c02607", "hulk": "8b48af"}
 ROOT = Path("scripts/campaign")
+SCENES = Path("scripts/cutscene")
+# In a cutscene these people stand next to you. Everyone else is on the radio.
+BESIDE = {"OKAFOR"}
 OUT = Path("assets/audio/dialogue")
 
 
@@ -60,7 +65,7 @@ def script():
         )
     for path in zones + [
         ROOT / f"{name}.gd" for name in ("tutorial", "hazards", "finale", "callouts")
-    ]:
+    ] + sorted(SCENES.glob("*.gd")):
         # A push-to-talk burst spans consecutive lines from the same speaker
         # inside one scripted exchange. Location variants share its boundaries.
         groups = re.findall(r'\[((?:\s*"[^"]+"\s*,?)+)\s*\]', path.read_text())
@@ -71,9 +76,13 @@ def script():
                     continue
                 voice = PILOTS[path.stem] if actor == "PILOT" else CAST[actor]
                 channel = "log"
-                if actor == "PILOT" or path.stem == "hazards":
+                if path.parent == SCENES and actor in BESIDE:
+                    channel = "room"
+                elif actor in ("PILOT", "KESTREL") or path.stem == "hazards":
                     channel = "distress"
-                elif actor == "COMMAND" or path.stem in ("finale", "callouts"):
+                elif actor == "COMMAND" or (
+                    path.parent == SCENES or path.stem in ("finale", "callouts")
+                ):
                     channel = "radio"
                 tx = Transmission(
                     channel,
@@ -131,6 +140,7 @@ def master(key, audio, sr, source):
 # Low and high cutoffs, drive, receiver noise floor. A handheld log has
 # more body than a headset. Pilots use the narrowest, least stable link.
 CHANNELS = {
+    "room": (80, 10500, 1.0, 0.0004),
     "log": (165, 5900, 1.65, 0.0016),
     "radio": (295, 3950, 2.65, 0.0032),
     "distress": (350, 3450, 3.15, 0.005),
@@ -161,7 +171,7 @@ def transmit(key, dry, sr, tx):
 
     # Key clicks and squelch live in the existing handles, outside speech.
     for opening, enabled in [(True, tx.opening), (False, tx.closing)]:
-        if not enabled:
+        if not enabled or tx.channel == "room":
             continue
         u = t if opening else t[-1] - t
         age = u - 0.006

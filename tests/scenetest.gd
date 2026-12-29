@@ -1,0 +1,151 @@
+extends Node
+## Cutscenes (scripts/cutscene/): the opening and the two round the Brood
+## Mother, played through and skipped, each from where the game starts it.
+##   tools/test.sh --only='^scenetest-jungle$'
+## Checks: each plays when it should and once only; the world, her and the clock
+## stand still meanwhile; the game gets back its camera, HUD, player, light,
+## crate and boss; holding interact skips.
+##
+## To see them: SCENE_SHOTS=<dir> saves a still a second (needs --embedded, as
+## in tools/shots.sh); SCENE_ONLY=<name> plays just that one.
+
+const Cutscene = preload("res://scripts/cutscene/scene.gd")
+
+var main: Node
+var fails := 0
+var camp: Node
+var player: Node3D
+var shots := OS.get_environment("SCENE_SHOTS")
+var only := OS.get_environment("SCENE_ONLY")
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_run.call_deferred()
+
+
+func _check(label: String, ok: bool, detail := "") -> void:
+	print("%s  %s%s" % ["PASS" if ok else "FAIL", label, "  (%s)" % detail if detail != "" else ""])
+	if not ok:
+		fails += 1
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+
+func _done() -> void:
+	Cutscene.forced = false
+	print("SCENETEST DONE: %d failure(s)" % fails)
+	main.test_finished(fails)
+
+
+func _playing() -> bool:
+	return main.state == "cutscene"
+
+
+## Wait for scene `id` to begin, then let it play, or skip it by hand.
+func _watch(id: String, skip := false) -> void:
+	for i in 600:
+		if _playing():
+			break
+		await get_tree().process_frame
+	_check(id + " begins", _playing() and camp.cutscene.get_script().resource_path.ends_with(id + ".gd"))
+	if not _playing():
+		return
+	var scene: Node = camp.cutscene
+	_check(id + ": the world waits", get_tree().paused and not main.hud.visible and not player.visible
+		and get_viewport().get_camera_3d() == scene.cam)
+	var lines: Array = scene.LINES
+	for line in lines:
+		_check(id + ": voiced", Cutscene.Radio.clip(line) != null, line)
+	if shots != "":
+		scene.voice.simulate = true   # frames come faster than sound
+	var clock: float = camp.clock.t
+	var at := player.global_position
+	var hp: float = player.health
+	var length: float = scene.length
+	var seen := 0.0
+	var next := 0.5
+	var spoken := {}
+	if skip:
+		Input.action_press("interact")
+	for i in 60 * 120:
+		if not _playing():
+			break
+		seen = scene.t
+		if not scene.voice.lines.is_empty():
+			spoken[scene.voice.lines[0]] = true
+		if shots != "" and seen >= next:
+			next += 1.0
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("%s/%s_%05.1f.png" % [shots, id, seen])
+		await get_tree().process_frame
+	Input.action_release("interact")
+	if skip:
+		_check(id + ": holding interact skips it", seen < 1.5, "%.1f s" % seen)
+	else:
+		_check(id + ": plays to its end", seen > length - 0.3, "%.1f of %.1f s" % [seen, length])
+		_check(id + ": every line is heard", spoken.size() == lines.size(), str(spoken.size()))
+	_check(id + ": the game comes back", main.state == "playing" and not get_tree().paused and main.hud.visible
+		and player.visible and get_viewport().get_camera_3d() == player.camera)
+	_check(id + ": nothing moved", player.global_position.distance_to(at) < 0.01 and player.health == hp
+		and absf(camp.clock.t - clock) < 1e-6)
+	await _frames(2)
+	_check(id + ": the stage is struck", main.world.get_node_or_null("Stage") == null and main.get_node_or_null("Cutscene") == null)
+
+
+func _run() -> void:
+	camp = main.campaign
+	player = main.player
+	camp.director.disable()
+	for m in main.arena.nav_maps:
+		while NavigationServer3D.map_get_iteration_id(m.map) == 0:
+			await get_tree().physics_frame
+	_check("a test sees no cutscene unless it asks", not Cutscene.allowed(main))
+	Cutscene.forced = true
+	player.godmode = true
+	var energy: float = main.atmosphere.sun.light_energy
+	if only in ["", "kestrel_falls"]:
+		camp._opening = true
+		main.start_game()
+		await _watch("kestrel_falls")
+		_check("the opening leaves the light as it was", absf(main.atmosphere.sun.light_energy - energy) < 0.02)
+		if only != "":
+			_done()
+			return
+		_check("it plays once", camp.play_scene("kestrel_falls") == null)
+		camp.flags.erase("scene_kestrel_falls")
+		camp.play_scene("kestrel_falls")
+		await _watch("kestrel_falls", true)
+	else:
+		camp._opening = false
+		main.start_game()
+	if only == "what_she_guarded":
+		camp.flags["scene_brood_wakes"] = true
+	var apex: Node = camp.by_id["jungle.apex.brood"]
+	var boss: Node3D = apex.boss
+	var c: Vector3 = apex.center
+	player.global_position = Vector3(c.x + 14.0, c.y + 0.5, c.z + 14.0)
+	if only != "what_she_guarded":
+		await _watch("brood_wakes")
+	await _frames(30)
+	_check("the fight starts after it", apex.fighting())
+	if only == "brood_wakes":
+		_done()
+		return
+	_check("she is awake", boss._art == null or (boss._visual.can_process() and boss._art.eyes.emission_energy_multiplier > 0.0))
+	boss.take_damage(1e7, "explosive", boss.global_position)
+	for i in 10:
+		if not boss.alive:
+			break
+		for s in boss.sacs.duplicate():
+			if is_instance_valid(s):
+				s.take_damage(1e6, "explosive", s.global_position)
+		await get_tree().physics_frame
+		boss.take_damage(1e7, "explosive", boss.global_position)
+	_check("she is dead", not boss.alive and apex.is_complete())
+	await _watch("what_she_guarded")
+	_check("the crate is still there", is_instance_valid(apex._spec.scene_props.crate))
+	_done()

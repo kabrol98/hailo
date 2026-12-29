@@ -456,6 +456,8 @@ func start_game() -> void:
 	ui.show_screen("")
 	if not autotest:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if campaign:
+		campaign.play_opening()
 
 
 func pause_game() -> void:
@@ -636,6 +638,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 			elif campaign and event.is_action_pressed("track_next"):
 				campaign.track_next()
+				get_viewport().set_input_as_handled()
+		"cutscene":
+			if pause or back:
+				campaign.cutscene.end()
 				get_viewport().set_input_as_handled()
 		"map", "terminal":
 			if pause or back or event.is_action_pressed("map"):
