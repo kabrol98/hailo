@@ -330,6 +330,13 @@ func carry(p: CharacterBody3D, at: Transform3D, delta: float, away := Transform3
 	p.velocity = Vector3.ZERO
 	p.combat.melee_cd = 0.0
 	p.combat.grenade_cd = 0.0
+	# a hot gun is held in one hand, and one at full charge shakes
+	var w: Dictionary = p.weapons[p.current]
+	var heat := {}
+	for k: String in ["overheated", "charge"]:
+		if w.has(k):
+			heat[k] = w[k]
+			w[k] = 0.0
 	sway = Vector2.ZERO
 	kick = 0.0
 	tick_flash(delta)
@@ -341,7 +348,6 @@ func carry(p: CharacterBody3D, at: Transform3D, delta: float, away := Transform3
 		at.origin.z *= lerpf(1.0, tan(deg_to_rad(37.5)) / tan(deg_to_rad(clampf(lens.fov, 40.0, 75.0) * 0.5)), 0.45)
 	transform = at
 	# the arms again, from where the gun now is
-	var w: Dictionary = p.weapons[p.current]
 	if vk9 != null and w.id == "carbine":
 		vk9.animate(p, w, 0.0)
 	elif human and human.visible:
@@ -357,15 +363,27 @@ func carry(p: CharacterBody3D, at: Transform3D, delta: float, away := Transform3
 	p.velocity = was[5]
 	p.combat.melee_cd = was[6]
 	p.combat.grenade_cd = was[7]
+	w.merge(heat, true)
 
 
-## How far the hands are from where the carbine is held, for the tests; 0 with
-## another gun.
+## How far the hands are from where the gun in them is held, for the tests.
 func slack() -> float:
-	if vk9 == null or not vk9.is_visible_in_tree():
-		return 0.0
+	var arms: Skeleton3D
+	var holds := {}
+	if vk9 != null and vk9.is_visible_in_tree():
+		arms = vk9.arms
+		holds = {"hand_l": vk9.gun.transform * vk9.poses.fore.hold, "hand_r": vk9.gun.transform * vk9.poses.grip.hold}
+	elif human and human.is_visible_in_tree():
+		arms = human.rig.arms
+		var at: Transform3D = human.gun.transform
+		holds = {"hand_l": at * (human._pistol if human.gun.name == "sidearm" else human.rig.poses.fore.hold),
+			"hand_r": at * human.rig.poses.grip.hold}
+	elif hands and hands.is_visible_in_tree():
+		arms = hands.arms
+		holds = {"hand_r": hands.gun.transform * hands.Grasps.grip_hold}
+		if not hands._feel.one:
+			holds["hand_l"] = hands.gun.transform * hands.keel
 	var far := 0.0
-	for h: Array in [["hand_l", "fore"], ["hand_r", "grip"]]:
-		var hold: Transform3D = vk9.gun.transform * vk9.poses[h[1]].hold
-		far = maxf(far, vk9.arms.get_bone_pose_position(vk9.arms.find_bone(h[0])).distance_to(hold.origin))
+	for h: String in holds:
+		far = maxf(far, arms.get_bone_pose_position(arms.find_bone(h)).distance_to((holds[h] as Transform3D).origin))
 	return far

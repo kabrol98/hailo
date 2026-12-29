@@ -8,8 +8,10 @@ extends Node
 ##
 ## To see them: SCENE_SHOTS=<dir> saves a still a second (needs --embedded, as
 ## in tools/shots.sh). SCENE_ONLY=<name> plays that one alone and stops.
+## SCENE_GUNS=1 puts another gun in hand for each still.
 
 const Cutscene = preload("res://scripts/cutscene/scene.gd")
+const Weapons = preload("res://scripts/weapons.gd")
 
 var main: Node
 var fails := 0
@@ -84,6 +86,14 @@ func _watch(id: String, skip := false) -> void:
 			spoken[scene.voice.lines[0]] = true
 		if shots != "" and seen >= next:
 			next += every
+			if OS.get_environment("SCENE_GUNS") != "":   # another gun for each still
+				var ids: Array = Weapons.DEFS.keys()
+				player.weapons = [Weapons.new_state(ids[_gun % ids.size()])]
+				player.current = 0
+				player.viewmodel.refresh(player.weapons, 0)
+				_gun += 1
+				await get_tree().process_frame
+				await get_tree().process_frame
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png("%s/%s_%05.1f.png" % [shots, id, seen])
 		await get_tree().process_frame
@@ -106,6 +116,7 @@ func _watch(id: String, skip := false) -> void:
 
 
 var _moves := false
+var _gun := 0
 var _saved := false
 var only := OS.get_environment("SCENE_ONLY")
 
@@ -135,6 +146,42 @@ func _opening() -> void:
 	camp.flags.erase("scene_" + id)
 	camp.play_scene(id)
 	await _watch(id, true)
+	if main.Zones.current == "jungle":
+		_guns()
+
+
+## A scene can begin with any gun in hand and in any state: every one is held
+## properly from its first frame, and gets its own state back.
+func _guns() -> void:
+	var had: Array = player.weapons
+	var slot: int = player.current
+	var vm: Node3D = player.viewmodel
+	for id: String in Weapons.DEFS:
+		var w := Weapons.new_state(id)
+		player.weapons = [w]
+		player.current = 0
+		vm.refresh(player.weapons, 0)
+		if w.has("overheat_time"):
+			w.overheated = w.overheat_time * 0.5
+		if w.has("charge_time"):
+			w.charge = w.charge_time
+		if w.has("reload"):
+			player.reloading = w.reload * 0.5
+		player.combat.grenade_cd = 0.7
+		player.sprinting = true
+		var before := [w.get("overheated"), w.get("charge"), player.reloading]
+		var slack := 0.0
+		for i in 30:
+			vm.carry(player, Transform3D(Basis.from_euler(vm.LOW_TURN * 0.5), vm.HIP_POS + vm.LOW * 0.5), 1.0 / 60.0)
+			slack = maxf(slack, vm.slack())
+		_check(id + ": both hands on it", slack < 0.02, "%.3f m off" % slack)
+		_check(id + ": as it was", before == [w.get("overheated"), w.get("charge"), player.reloading])
+		player.reloading = 0.0
+		player.combat.grenade_cd = 0.0
+		player.sprinting = false
+	player.weapons = had
+	player.current = slot
+	vm.refresh(had, slot)
 
 
 func _desert() -> void:
