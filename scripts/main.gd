@@ -436,7 +436,8 @@ func deploy(level_id: String, diff: String) -> void:
 		return
 	settings.set_v("level", level_id)
 	state = "loading"
-	ui.show_loading(Levels.info(level_id).name)
+	var lv: Dictionary = Levels.info(level_id)
+	ui.show_loading(level_id, lv.name, "WAVE DEFENSE", lv.blurb)
 	# let the loading screen draw before the (blocking) level build
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -543,7 +544,7 @@ func start_campaign(new: bool, diff: String) -> void:
 	Zones.difficulty = diff if new else str(d.get("meta", {}).get("difficulty", diff))
 	CampaignScript.start_new = new
 	state = "loading"
-	ui.show_loading(Zones.info().name)
+	ui.show_loading(Zones.info().level, Zones.info().name, "CAMPAIGN", Zones.info().brief)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	SettingsScript.quick_start = true
@@ -563,7 +564,7 @@ func show_campaign_ending() -> void:
 func fly_to(dest: String) -> void:
 	Zones.current = dest
 	state = "loading"
-	ui.show_loading("Dropship to " + Zones.info().name)
+	ui.show_loading(Zones.info().level, Zones.info().name, "DROPSHIP INBOUND", Zones.info().brief)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	SettingsScript.quick_start = true

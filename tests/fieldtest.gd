@@ -2,6 +2,7 @@ extends Node
 ## Open the real paused campaign screens. Optional --field-shots=<dir>
 ## also captures each tab and the zone boss in a windowed run.
 const Save = preload("res://scripts/campaign/save.gd")
+const WeaponIcons = preload("res://scripts/weapon_icons.gd")
 const EnemyScript = preload("res://scripts/enemy.gd")
 var main: Node
 var fails := 0
@@ -71,6 +72,8 @@ func _run() -> void:
 			map._pick(map._point(map._xz(open.front().center)))
 			_check("marker tracks an objective", c.tracked == open.front())
 	main.resume_game()
+	while shots != "" and WeaponIcons.icons.size() < WeaponIcons.Weapons.DEFS.size():
+		await get_tree().process_frame   # one is drawn per frame or two
 	main.open_terminal()
 	var t: Control = main.ui.cui.terminal
 	await _capture("loadout")
@@ -85,6 +88,20 @@ func _run() -> void:
 	c.unlocks["breacher"] = 1
 	t.open()
 	t.actions.slot0.pressed.emit()
+	_check("a slot opens a picker on what it holds", t.picking == "slot0" and t.actions["pick_carbine"].has_focus()
+		and t.actions.has("pick_railgun") and t.actions["pick_railgun"].disabled)
+	await _capture("picker")
+	t.actions["pick_sidearm"].pressed.emit()
+	_check("picking the other hand's gun swaps them", t.picking == "" and t.draft.weapons == ["sidearm", "carbine"]
+		and t.actions.slot0.has_focus())
+	t.actions.slot0.pressed.emit()
+	var esc := InputEventAction.new()
+	esc.action = "ui_cancel"
+	esc.pressed = true
+	t._input(esc)
+	_check("back closes the picker, not the terminal", t.picking == "" and main.state == "terminal")
+	t.actions.slot0.pressed.emit()
+	t.actions["pick_breacher"].pressed.emit()
 	_check("draft changes stay local", c.loadout == original and t.draft.weapons != original.weapons)
 	t.actions.equip.pressed.emit()
 	_check("equip commits the draft", c.loadout.weapons == t.draft.weapons)
@@ -97,6 +114,13 @@ func _run() -> void:
 			last.grab_focus()
 			await get_tree().process_frame
 			_check("locked catalogue entries are reachable", last.has_focus() and t.catalogue.get_parent().scroll_vertical > 0)
+	main.resume_game()
+	for id in main.Zones.ZONES:
+		var z: Dictionary = main.Zones.info(id)
+		main.ui.show_loading(z.level, z.name, "DROPSHIP INBOUND", z.brief)
+		await _capture("loading-" + id)
+		_check("%s has its own loading picture" % id, main.ui.loading_art.texture != null
+			and main.ui.loading_art.texture.resource_path.ends_with("_wide.jpg"))
 	main.resume_game()
 	if c.zone == "jungle":
 		for i in 600:

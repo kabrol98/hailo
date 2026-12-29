@@ -44,6 +44,9 @@ var dead_title: Label
 var home_tagline: Label
 var home_blurb: Label
 var loading_name: Label
+var loading_kicker: Label
+var loading_brief: Label
+var loading_art: TextureRect
 # mission screen
 var mission_level := "jungle"
 var mission_diff := "normal"
@@ -457,33 +460,56 @@ func _refresh_mission() -> void:
 	diff_desc.text = Difficulty.DESCRIPTIONS.get(mission_diff, "")
 
 
+## The biome ahead, edge to edge. The level build blocks, so this is the last
+## frame drawn until the player is standing in it: nothing here can move.
 func _build_loading() -> Control:
-	var root := Control.new()
+	var root := ColorRect.new()
+	root.color = Color(0.013, 0.035, 0.049)
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	var bg := ColorRect.new()
-	bg.color = Color(0.013, 0.035, 0.049, 0.94)
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.add_child(bg)
-	var cc := CenterContainer.new()
-	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.add_child(cc)
+	loading_art = TextureRect.new()
+	loading_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	loading_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	loading_art.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(loading_art)
+	var shade := Gradient.new()
+	shade.set_color(0, Color(0.013, 0.035, 0.049, 0.0))
+	shade.set_color(1, Color(0.013, 0.035, 0.049, 0.94))
+	var ramp := GradientTexture2D.new()
+	ramp.gradient = shade
+	ramp.fill_from = Vector2(0, 0.42)
+	ramp.fill_to = Vector2(0, 1)
+	var foot := TextureRect.new()
+	foot.texture = ramp
+	foot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	foot.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(foot)
+	var pad := MarginContainer.new()
+	pad.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for side in ["left", "right", "bottom"]:
+		pad.add_theme_constant_override("margin_" + side, 72)
+	root.add_child(pad)
 	var vb := VBoxContainer.new()
-	vb.alignment = BoxContainer.ALIGNMENT_CENTER
-	cc.add_child(vb)
-	var t := _label("DEPLOYING", 20, DIM)
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vb.add_child(t)
-	loading_name = _label("", 48, ACCENT)
-	loading_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.alignment = BoxContainer.ALIGNMENT_END
+	vb.add_theme_constant_override("separation", 4)
+	pad.add_child(vb)
+	loading_kicker = _label("", 18, Color("91e6e2"))
+	vb.add_child(loading_kicker)
+	loading_name = _label("", 72, TEXT)
 	vb.add_child(loading_name)
-	var w := _label("Building the level…", 16, DIM)
-	w.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vb.add_child(w)
+	loading_brief = _label("", 21, TEXT)
+	loading_brief.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	loading_brief.custom_minimum_size.x = 760
+	loading_brief.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	vb.add_child(loading_brief)
 	return root
 
 
-func show_loading(level_name: String) -> void:
-	loading_name.text = level_name.to_upper()
+## `level` picks the picture (scripts/levels.gd).
+func show_loading(level: String, title: String, kicker: String, brief: String) -> void:
+	loading_art.texture = Levels.wide_texture(level)
+	loading_name.text = title
+	loading_kicker.text = kicker
+	loading_brief.text = brief
 	show_screen("loading")
 
 

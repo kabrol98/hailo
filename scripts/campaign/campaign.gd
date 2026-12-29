@@ -140,6 +140,8 @@ var gadgets: Node
 ## or {} (design doc "Death").
 var death_case := {}
 var _case_node: Node3D
+## The main base's armory slots (weapon_pickup.gd).
+var _racks: Array = []
 ## Terminal posts at captured outposts: [{id: outpost id, at: Vector3}]
 var _terminals: Array = []
 ## The save's sections for other zones ("zone.<id>"), written back unchanged.
@@ -191,11 +193,10 @@ func setup() -> void:
 	gadgets.campaign = self
 	gadgets.player = player
 	add_child(gadgets)
-	# the wave map's armory rack: in the campaign the stash is the terminal
+	# the wave map's armory: here it holds the stash, not the waves' restock
 	for r in get_tree().get_nodes_in_group("weapon_rack"):
 		r.remove_from_group("weapon_rack")
-		r.remove_from_group("weapon_pickup")
-		r.queue_free()
+		_racks.append(r)
 	var d := {} if start_new else Save.read()
 	start_new = false
 	var loaded := not d.is_empty()
@@ -206,6 +207,7 @@ func setup() -> void:
 	for k in Progression.START_UNLOCKS:
 		unlocks[k] = maxi(int(unlocks.get(k, 0)), 1)
 	Progression.apply(self, player)
+	stock_racks()
 	gadgets.equip(str(loadout.get("gadget", "")))
 	if not player.has_meta(&"weapons_loaded"):
 		Progression.equip(self, player)
@@ -510,6 +512,7 @@ func _visit(o: Dictionary) -> void:
 	var low: bool = player.health < player.max_health - 1.0
 	player.health = player.max_health
 	player.restock_all()
+	stock_racks()
 	player.notify("%s  ·  resupplied%s  ·  progress saved" % [o.name.to_upper(), ", healed" if low else ""])
 	print("CAMPAIGN visit %s" % o.id)
 	bank_salvage()
@@ -695,6 +698,7 @@ func unlock(item: String, level := 1) -> void:
 		return
 	unlocks[item] = level
 	print("CAMPAIGN unlock %s %d" % [item, level])
+	stock_racks()
 	economy_changed.emit()
 
 
@@ -706,6 +710,16 @@ func bank_salvage() -> void:
 
 
 # ---------------------------------------------------------------- outposts
+
+## The armory wall in the zone's main base: every weapon in the stash hangs on
+## it with its mod, full, back after each outpost visit; the ones still to
+## find show as an outline. Taking one doesn't change the saved loadout.
+func stock_racks() -> void:
+	for r in _racks:
+		if is_instance_valid(r):
+			var owned := Progression.level(unlocks, r.rack_id) > 0
+			r.stock(Progression.make_weapon(unlocks, loadout, r.rack_id) if owned else {})
+
 
 ## Props a captured objective's outpost gets: a beacon, an ammo cache, a lamp.
 func _build_outpost(o: Dictionary) -> void:
@@ -833,6 +847,7 @@ func set_loadout(weapons: Array, gadget: String, grenade: String, mods: Dictiona
 	Progression.equip(self, player)
 	gadgets.equip(gadget)
 	player.restock_all()
+	stock_racks()
 	save()
 
 
@@ -841,6 +856,7 @@ func buy(id: String) -> bool:
 		return false
 	print("CAMPAIGN bought %s %d" % [id, Progression.level(unlocks, id)])
 	Progression.apply(self, player)
+	stock_racks()
 	if Progression.ITEMS[id].type == "utility":
 		player.restock_all()
 	economy_changed.emit()

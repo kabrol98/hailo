@@ -106,6 +106,34 @@ func take() -> Dictionary:
 	return st
 
 
+## Campaign: hang `st` on this rack slot, or, with {}, only the outline of a
+## weapon the player hasn't earned yet.
+func stock(st: Dictionary) -> void:
+	state = st
+	_light.visible = not st.is_empty()
+	if st.is_empty():
+		remove_from_group("weapon_pickup")
+		for mi: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
+			mi.material_override = _outline()
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		return
+	if not is_in_group("weapon_pickup"):
+		add_to_group("weapon_pickup")
+		_build()
+
+
+static var _outline_mat: StandardMaterial3D
+
+
+static func _outline() -> StandardMaterial3D:
+	if _outline_mat == null:
+		_outline_mat = StandardMaterial3D.new()
+		_outline_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_outline_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_outline_mat.albedo_color = Color(0.45, 0.85, 1.0, 0.16)
+	return _outline_mat
+
+
 func restock() -> void:
 	if not rack:
 		return
