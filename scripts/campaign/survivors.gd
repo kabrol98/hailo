@@ -15,15 +15,17 @@ const NEAR := 9.0        # they've seen you
 const SHOWN := 45.0      # drawn and moving
 const GONE := 60.0       # and left, once found
 
-## [who, where in the room, clip, how far into it]. Nineteen, with Lin in front.
+## [who, how far from the light, which way round it, clip]. Nineteen, huddled in
+## twos and threes, and Lin between them and the way in.
+const LIGHT := Vector3(0, 0, 1.4)
 const PEOPLE := [
-	["paramedic", Vector3(0.4, 0, -1.6), "stand"], ["girl", Vector3(-0.5, 0, -0.9), "stand"], ["boy", Vector3(1.5, 0, -0.5), "stand"],
-	["elder", Vector3(-2.0, 0, 0.4), "stand"], ["coat", Vector3(2.7, 0, 0.3), "nervous"], ["cardigan", Vector3(-1.1, 0, 0.7), "nervous"],
-	["sweater", Vector3(0.6, 0, 1.1), "look"], ["hoodie", Vector3(3.5, 0, 1.5), "crouch"], ["doctor", Vector3(-3.3, 0, 1.4), "crouch"],
-	["jacket", Vector3(-4.2, 0, 0.3), "nervous"], ["blazer", Vector3(1.9, 0, 2.2), "stand"], ["coat", Vector3(-2.2, 0, 2.5), "look"],
-	["girl", Vector3(-1.5, 0, 2.1), "crouch"], ["sweater", Vector3(4.5, 0, 2.6), "stand"], ["cardigan", Vector3(3.1, 0, 3.1), "crouch"],
-	["elder", Vector3(0.3, 0, 3.3), "crouch"], ["hoodie", Vector3(-4.6, 0, 2.7), "stand"], ["jacket", Vector3(-3.3, 0, 3.5), "crouch"],
-	["boy", Vector3(1.2, 0, 3.7), "crouch"],
+	["paramedic", 2.9, 0.12, "stand"],
+	["girl", 1.5, 0.75, "crouch"], ["boy", 1.35, 1.15, "crouch"], ["cardigan", 2.0, 0.95, "crouch"],
+	["elder", 1.6, 1.95, "crouch"], ["coat", 2.3, 2.15, "nervous"], ["sweater", 2.9, 1.75, "stand"],
+	["doctor", 1.45, 2.85, "crouch"], ["hoodie", 1.9, 3.2, "crouch"], ["jacket", 2.7, 2.95, "nervous"], ["blazer", 3.2, 3.35, "stand"],
+	["girl", 1.4, 3.95, "crouch"], ["coat", 2.1, 4.15, "crouch"], ["cardigan", 3.0, 3.85, "stand"],
+	["boy", 1.5, 4.85, "crouch"], ["elder", 2.0, 5.1, "crouch"], ["sweater", 2.8, 4.75, "nervous"],
+	["jacket", 1.9, 5.65, "crouch"], ["hoodie", 3.3, 5.35, "look"],
 ]
 
 var campaign: Node
@@ -80,7 +82,28 @@ func _gather() -> void:
 	rng.seed = 19
 	for p: Array in PEOPLE:
 		var c := Civilian.build(self, p[0])
-		c.position = p[1]
-		c.rotation.y = rng.randf_range(-0.5, 0.5) + 0.12 * (p[1] as Vector3).x
-		c.cue(0.0, p[2], rng.randf_range(0.0, 5.0), 0.3, rng.randf_range(0.9, 1.05))
+		var a: float = p[2]
+		c.position = LIGHT + Vector3(sin(a), 0, -cos(a)) * float(p[1])
+		# in to the light, but not Lin
+		c.rotation.y = -a + (PI if c.who != "paramedic" else 0.0) + rng.randf_range(-0.35, 0.35)
+		c.cue(0.0, p[3], rng.randf_range(0.0, 5.0), 0.3, rng.randf_range(0.9, 1.05))
 		_people.append(c)
+	# what they've been burning: a lamp somebody carried all the way down
+	var lamp := MeshInstance3D.new()
+	var glass := CylinderMesh.new()
+	glass.top_radius = 0.06
+	glass.bottom_radius = 0.07
+	glass.height = 0.2
+	lamp.mesh = glass
+	var lit := StandardMaterial3D.new()
+	lit.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lit.albedo_color = Color(1.0, 0.68, 0.34) * 2.6
+	lamp.material_override = lit
+	lamp.position = LIGHT + Vector3(0, 0.14, 0)
+	add_child(lamp)
+	var glow := OmniLight3D.new()
+	glow.light_color = Color(1.0, 0.66, 0.34)
+	glow.light_energy = 2.4
+	glow.omni_range = 7.0
+	glow.position = LIGHT + Vector3(0, 0.7, 0)
+	add_child(glow)

@@ -180,6 +180,7 @@ func _meridian() -> void:
 
 ## The Hulk's last three, from the finale's own steps.
 func _hulk() -> void:
+	await _survivors()
 	var fin: Node = camp.by_id["hulk.apex.colossus"]
 	player.global_position = Vector3(fin.heart.x, main.arena.height_at(fin.heart.x, fin.heart.z + 44.0) + 0.2, fin.heart.z + 44.0)
 	await _frames(40)   # on its feet
@@ -206,6 +207,33 @@ func _hulk() -> void:
 	_check("then the campaign is over", main.state == "ending" and camp.flags.has("finished"))
 
 
+## Lin and the others, for whoever has heard Lin's recording.
+func _survivors() -> void:
+	var Survivors = preload("res://scripts/campaign/survivors.gd")
+	_check("nobody is down there if you haven't heard of them", camp.get_node_or_null("Survivors") == null)
+	camp.intel_read.append(Survivors.HEARD)
+	var them: Node3D = Survivors.place(camp)
+	_check("they are if you have", them != null)
+	var room: Dictionary = main.arena.survivors()
+	var out := Basis(Vector3.UP, float(room.yaw)) * Vector3.FORWARD
+	for off: float in [14.0, 6.5]:
+		var at: Vector3 = room.at + out * off
+		player.global_position = Vector3(at.x, main.arena.height_at(at.x, at.z) + 0.2, at.z)
+		player.look_at(Vector3(room.at.x, player.global_position.y, room.at.z))
+		await _frames(50)
+		if shots != "":
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("%s/survivors_%02d.png" % [shots, int(off)])
+		_check("nineteen of them", them._people.size() == 19)
+		_check("Lin speaks when you're close (%.0f m)" % off, them.found() == (off < 9.0) and camp.transmission.lines.is_empty() == (off > 9.0))
+	camp.transmission.clear()
+	player.global_position = main.arena.player_spawn
+	await _frames(20)
+	_check("they've gone up once you've gone on", camp.get_node_or_null("Survivors") == null)
+	_check("and aren't put back", Survivors.place(camp) == null)
+	camp.flags.erase("found_lin")
+
+
 func _run() -> void:
 	camp = main.campaign
 	player = main.player
@@ -223,6 +251,15 @@ func _run() -> void:
 			camp.cutscene.end()   # the zone's own opening
 			await _frames(60)   # on their feet
 			camp.transmission.clear()
+		if only == "survivors":
+			await _survivors()
+			_done()
+			return
+		if only in ["it_walks", "the_choice"]:   # they happen in the chamber, in its light
+			var heart: Vector3 = main.arena.HEART
+			player.global_position = Vector3(heart.x, main.arena.height_at(heart.x, heart.z + 44.0) + 0.2, heart.z + 44.0)
+			player.look_at(Vector3(heart.x, player.global_position.y, heart.z))
+			await _frames(60)
 		if not _playing():
 			camp.play_scene(only)
 		await _watch(only)

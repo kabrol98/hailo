@@ -19,8 +19,10 @@ import soundfile as sf
 DRY = Path(__file__).with_name("cast") / "dry"
 ROOT = Path("scripts/campaign")
 SCENES = Path("scripts/cutscene")
-# In a cutscene these people stand next to you. Everyone else is on the radio.
+# In a cutscene these people stand next to you, and so does everyone in a place
+# listed here. Everyone else is on the radio.
 BESIDE = {"OKAFOR", "LT. ABARA"}
+HERE = {"hulk.survivors"}
 OUT = Path("assets/audio/dialogue")
 
 
@@ -46,7 +48,7 @@ def script():
             lines = re.findall(r'"([A-Z. ]+): ([^"]+)"', group)
             for i, (actor, text) in enumerate(lines):
                 channel = "log"
-                if path.parent == SCENES and actor in BESIDE:
+                if path.parent == SCENES and actor in BESIDE or place in HERE:
                     channel = "room"
                 elif actor in ("KESTREL", "HERON", "MAGPIE"):
                     channel = "distress"
