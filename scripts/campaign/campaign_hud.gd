@@ -15,6 +15,8 @@ const C_TRACK := Color(1.0, 0.85, 0.3)
 const COMPASS_W := 520.0
 const COMPASS_FOV := PI * 0.75   # half the strip's span each side: 135 deg in all
 const MARKER_RANGE := 260.0
+## The waypoint hangs this far over the objective's foot.
+const WAYPOINT_H := 3.4
 
 ## Marker colours by objective kind.
 const KIND_COLORS := {
@@ -41,6 +43,7 @@ func _draw() -> void:
 		var fight := boss_fight()
 		if fight == null:
 			_draw_compass()
+			_draw_waypoint()
 		_draw_prompt()
 		_draw_radio()
 		_draw_economy()
@@ -86,7 +89,7 @@ func _draw_compass() -> void:
 			_marker(o.at, "outpost", false, pp, h, cx, y)
 	for o in campaign.objectives:
 		if o.revealed and not o.is_complete():
-			_marker(o.center, o.kind, o == campaign.tracked, pp, h, cx, y)
+			_marker(o.nav_point() if o == campaign.tracked else o.center, o.kind, o == campaign.tracked, pp, h, cx, y)
 	# the tracked sabotage's structures still to charge
 	if campaign.tracked != null and campaign.tracked.has_method("markers"):
 		for at in campaign.tracked.markers():
@@ -153,6 +156,44 @@ func _marker(at: Vector3, kind: String, is_tracked: bool, pp: Vector3, h: float,
 	if is_tracked:
 		draw_arc(c, 10.0, 0, TAU, 20, C_TRACK, 2.0, true)
 		_text(Vector2(px - 40, y + 44), "%d m" % int(d), 14, C_TRACK, HORIZONTAL_ALIGNMENT_CENTER, 80)
+
+
+## Where the tracked objective is, in the world: a diamond over the thing
+## itself with the distance under it, seen through walls. It fades out as you
+## arrive, and under the crosshair so it never covers a target.
+func _draw_waypoint() -> void:
+	var o: Node = campaign.tracked
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or o == null or not is_instance_valid(o) or o.state == "complete":
+		return
+	var pp := player.global_position
+	var marks: Array = o.markers() if o.has_method("markers") else []
+	var main_at: Vector3 = o.nav_point()
+	for at: Vector3 in marks:
+		if not at.is_equal_approx(main_at):
+			_waypoint(cam, at, pp, KIND_COLORS.get(o.kind, C_TRACK), 0.7)
+	_waypoint(cam, main_at, pp, C_TRACK, 1.0)
+
+
+func _waypoint(cam: Camera3D, at: Vector3, pp: Vector3, col: Color, k: float) -> void:
+	var top := at + Vector3.UP * WAYPOINT_H
+	if cam.is_position_behind(top):
+		return
+	var d := Vector2(at.x - pp.x, at.z - pp.z).length()
+	var c := cam.unproject_position(top) / scale
+	if not Rect2(Vector2.ZERO, size).grow(-24.0).has_point(c):
+		return   # the compass has it
+	var a := smoothstep(2.0, 5.0, d) * lerpf(0.3, 0.95, smoothstep(30.0, 90.0, c.distance_to(size * 0.5)))
+	if a <= 0.01:
+		return
+	var r := 8.0 * k
+	var pts := PackedVector2Array([c + Vector2(0, -r), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0)])
+	draw_colored_polygon(pts, Color(0.01, 0.04, 0.06, 0.5 * a))
+	pts.append(pts[0])
+	draw_polyline(pts, Color(0.01, 0.04, 0.06, 0.8 * a), 5.0 * k, true)
+	draw_polyline(pts, Color(col, a), 2.5 * k, true)
+	if k >= 1.0:
+		_text(c + Vector2(-40, 27), "%d m" % int(d), 14, Color(col, a), HORIZONTAL_ALIGNMENT_CENTER, 80)
 
 
 ## A world event on the compass (events.gd alerts()): pulsing ones (a
