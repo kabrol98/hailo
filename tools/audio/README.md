@@ -96,6 +96,36 @@ uv pip install mlx-audio==0.6.12
 python tools/audio/dialogue.py /path/to/Base --missing
 ```
 
+Cutscene lines (`scripts/cutscene/`) are acted instead: `direct.py` gives
+Qwen3-TTS VoiceDesign a description of each character and a direction for each
+line, renders five takes, and keeps the one with the right words in the most
+consistent voice. Add a line's direction to `DIRECTIONS` when you write it.
+Don't use `--missing` for these: it would clone them without direction. People
+standing next to the player have no headset filter (`BESIDE` in `dialogue.py`).
+
+```sh
+python tools/audio/direct.py /path/to/VoiceDesign /path/to/Base --only OKAFOR
+```
+
+`--new` renders only the lines that have no clip yet, and `--takes 8` tries harder.
+
+`brood_wakes.py` writes the score and the sound of the Brood Mother's waking to
+the beats of her performance (`docs/art/thorn/README.md`). Everything she and
+the ground do is cut from recordings in `field/`, slowed to her size; nothing is
+synthesized. `field_cuts.py` made those cuts from the files below, all CC0 or public domain.
+`brood_mother.py` cuts her four cues in the fight the same way.
+
+| In `field/` | From |
+|---|---|
+| `tiger_low`, `tiger_roars` | Wikimedia Commons, `439280 schots angry-tiger.wav` (CC0) |
+| `gator_long`, `gator_short`, `gator_deep` | Wikimedia Commons, `Alligatorbellow1.ogg` and `27alligator2bellow.ogg` (public domain) |
+| `beast` | OpenGameArt, "Big scary troll sounds" by darsycho (CC0) |
+| `thunder` | OpenGameArt, "Rain, long thunder" by wuxiascrub (CC0) |
+| `cave_in`, `quake` | OpenGameArt, "Cave in" by starninjas, "Earthquake and open sesame" by mieki256 (CC0) |
+| `wood_*`, `metal_*`, `bfh1_*` | OpenGameArt, "100 CC0 metal and wood SFX" and "75 CC0 breaking, falling, hit SFX" by rubberduck |
+
+`dropship.py` makes the engine loop, `assets/audio/effects/dropship.wav`.
+
 The renderer reads the campaign scripts, including the opening's location
 variants. Each filename is the MD5 of the complete UTF-8 line including
 the speaker and a colon followed by a space. A changed line gets a new file.

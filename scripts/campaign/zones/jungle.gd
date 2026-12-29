@@ -55,6 +55,10 @@ const INTEL_SPRING := Vector3(4, 0, -122)
 ## pillars of an older temple in the south-west pocket (campaign/apex.gd).
 const APEX := Vector3(-138, 0, 146)
 const APEX_R := 26.0
+const SeedCrate = preload("res://scripts/cutscene/seed_crate.gd")
+var seed_crate: Node3D
+## The feet of the pillars still standing round her nest.
+var lair_pillars: Array[Vector3] = []
 
 ## Ridges as polylines [points], each with the passes cut through it.
 const RIDGE_H := 13.0
@@ -92,6 +96,7 @@ func _layout() -> void:
 	_interior_trees()
 	_rocks()
 	_border_jungle()
+	_lair_trees()   # after the rest: a tree more moves every rock placed later
 	_grass()
 	_ferns()
 
@@ -189,6 +194,9 @@ func _raw_height(x: float, z: float) -> Array:
 		path = maxf(path, (1.0 - smoothstep(6.0, 11.0, p.distance_to(Vector2(RUINS.x, RUINS.z)))) * 0.6)
 		path = maxf(path, (1.0 - smoothstep(7.0, 12.0, p.distance_to(Vector2(CRASH.x, CRASH.z)))) * 0.75)
 		path *= 0.75 + 0.5 * (hnoise2.get_noise_2d(x * 2.0, z * 2.0) * 0.5 + 0.5)
+		# nothing grows where she drags herself about
+		var lair := p.distance_to(Vector2(APEX.x, APEX.z)) + 5.0 * hnoise2.get_noise_2d(x * 0.9 + 40.0, z * 0.9)
+		path = maxf(path, 1.0 - smoothstep(14.0, 23.0, lair))
 	return [h, clampf(path, 0.0, 1.0), wet]
 
 
@@ -295,6 +303,11 @@ func _apex_arena() -> void:
 	nest.set_instance_shader_parameter("rate", 1.3)
 	for i in 14 * 3:   # what its rim used to take from this stream
 		ar.randf_range(0.0, 1.0)
+	# the Kestrel's crate, beside her with a hand on it: where her waking
+	# (scripts/cutscene/brood_wakes.gd) finds it, in the way she faces here
+	var facing := atan2(-1.0, 0.35)
+	var beside := Vector3(c.x, 0, c.z) + Basis(Vector3.UP, facing) * Vector3(2.85, 0, -3.95)
+	seed_crate = SeedCrate.build(deco, Vector3(beside.x, height_at(beside.x, beside.z) - 0.05, beside.z), facing + PI * 0.5 + deg_to_rad(62.0))
 	# egg clusters on the nest's edge, knee high
 	var spin := RandomNumberGenerator.new()
 	spin.seed = 4418
@@ -317,6 +330,7 @@ func _apex_arena() -> void:
 		l.omni_attenuation = 1.4
 		l.position = c + Vector3(cos(a) * 10.5, gy + 1.2, sin(a) * 10.5)
 		deco.add_child(l)
+	_lair_floor(c, gy)
 	# the old temple's pillars on the rim, some fallen; a gap to the east,
 	# where the trail from the pass comes in
 	for i in 16:
@@ -331,6 +345,7 @@ func _apex_arena() -> void:
 			_box(Vector3(1.1, 1.1, ar.randf_range(3.0, 4.5)), Vector3(p.x, py + 0.5, p.z), mats.stone, Vector3(0, -a + ar.randf_range(-0.4, 0.4), 0))
 			continue
 		var h := ar.randf_range(2.5, 7.0)
+		lair_pillars.append(Vector3(p.x, py, p.z))
 		_box(Vector3(1.3, 0.5, 1.3), Vector3(p.x, py + 0.25, p.z), mats.stone)
 		_box(Vector3(1.0, h, 1.0), Vector3(p.x, py + 0.5 + h / 2, p.z), mats.stone, Vector3(0, ar.randf() * 0.4, 0))
 		if h > 4.0:
@@ -339,6 +354,59 @@ func _apex_arena() -> void:
 		for v in ar.randi_range(1, 2):
 			var vl := ar.randf_range(1.0, h * 0.8)
 			_deco_mesh(m_cyl, mats.vine, Vector3(p.x + ar.randf_range(-0.5, 0.5), py + 0.5 + h - vl * 0.5, p.z + 0.52), Vector3(0.03, vl, 0.03), Vector3.ZERO, null, false)
+
+
+## What spreads from the nest: roots feeling their way over the bare earth, on
+## a random stream of their own.
+func _lair_floor(c: Vector3, gy: float) -> void:
+	var lr := RandomNumberGenerator.new()
+	lr.seed = 90210
+	var roots: Array[Transform3D] = []
+	for i in 22:
+		var a := TAU * (i + lr.randf_range(-0.3, 0.3)) / 22.0
+		if absf(angle_difference(a, -0.33)) < 0.3:   # the way in
+			continue
+		var out := Vector3(cos(a), 0, sin(a))
+		var size := lr.randf_range(0.8, 1.7)
+		var turn := Basis(Vector3.UP, atan2(out.x, out.z) + lr.randf_range(-0.6, 0.6))
+		roots.append(Transform3D(turn.scaled(Vector3(size, size * 0.8, size)), c + out * lr.randf_range(9.5, 15.0) + Vector3.UP * (gy - c.y + 0.02)))
+	Growth.scatter(deco, "tendril", Color(1.0, 0.3, 0.6), roots).set_instance_shader_parameter("rate", 0.8)
+
+
+## The big old trees that close the nest in.
+func _lair_trees() -> void:
+	if not plant_pass:
+		return
+	var c := APEX
+	var lr := RandomNumberGenerator.new()
+	lr.seed = 90211
+	for i in 26:
+		var a := TAU * (i + lr.randf_range(-0.35, 0.35)) / 26.0
+		if absf(angle_difference(a, -0.3)) < 0.45:
+			continue
+		var d := APEX_R + (9.5 if i % 2 == 0 else 14.5) + lr.randf_range(-0.8, 2.0)
+		var at := Vector3(c.x + cos(a) * d, 0.0, c.z + sin(a) * d)
+		if absf(at.x) > half - 2.0 or absf(at.z) > half - 2.0:
+			continue
+		# the nest keeps a square clear; past its circle, the corners are ours
+		var corner := absf(at.x - c.x) < APEX_R + 7.0 and absf(at.z - c.z) < APEX_R + 7.0
+		if not corner and not _is_free(Vector2(at.x, at.z), 2.0):
+			continue
+		at.y = height_at(at.x, at.z)
+		var r := lr.randf_range(0.7, 1.05)
+		var body := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var trunk := CylinderShape3D.new()
+		trunk.radius = r
+		trunk.height = 16.0
+		cs.shape = trunk
+		cs.position.y = 6.0
+		body.add_child(cs)
+		body.position = at
+		body.set_meta(&"surface", &"wood")
+		nav_region.add_child(body)
+		site.fig(at, r, lr.randf_range(1.15, 1.6), a)
+		_occupy(Vector2(at.x, at.z), Vector2(1.5, 1.5))
 
 
 ## Squads for campaign/director.gd (see campaign/squad.gd for the format).
@@ -499,7 +567,8 @@ func sites() -> Array:
 ## campaign/bosses/brood_mother.gd). Hidden until the Temple Recorder plays.
 func apex() -> Dictionary:
 	return {"id": "brood", "title": "The Brood Mother", "center": APEX, "radius": APEX_R, "boss": "brood_mother",
-		"yaw": atan2(-1.0, 0.35), "unlock": "brood_launcher", "cores": 10}
+		"yaw": atan2(-1.0, 0.35), "unlock": "brood_launcher", "cores": 10,
+		"scenes": {"start": "brood_wakes"}, "scene_props": {"crate": seed_crate, "pillars": lair_pillars}}
 
 
 ## Held from the start: the bunker and the landing pad.

@@ -15,7 +15,9 @@ extends "res://scripts/campaign/objective.gd"
 ##    campaign/bosses/, yaw (the way it faces at rest), unlock: catalogue id
 ##    and weapon id dropped, cores, squads: [squad ids] (guards, restored
 ##    when the fight resets)}; the boss gets the whole spec through its
-##   configure() if it has one (the Lancer Spire reads its pylons there).
+##    configure() if it has one (the Lancer Spire reads its pylons there);
+##    scenes: {start, end}, cutscenes by name (scripts/cutscene/), and
+##    scene_props, what they need besides the boss.
 ##
 ## The start and each phase have a radio line in callouts.gd, never a banner
 ## that explains them. Bosses can tailor retreat_text (or retreat_text()),
@@ -65,6 +67,8 @@ func _spawn_boss() -> void:
 	boss.tier = tier
 	if boss.has_method("configure"):
 		boss.configure(_spec)
+	if "guarded" in boss:
+		boss.guarded = _spec.get("scene_props", {}).get("crate")
 	if weakened and "weakened" in boss:
 		boss.weakened = true
 	add_child(boss)
@@ -112,11 +116,22 @@ func _engage() -> void:
 		return
 	reveal()
 	set_state("active")
+	var scene := _scene("start")
+	if scene != null:
+		await scene.finished
 	boss.engage()
 	print("APEX %s FIGHT STARTS" % id)
 	if campaign != null and campaign.main != null and campaign.main.hud != null:
 		campaign.main.hud.show_banner(str(boss.boss_name), "", 4.0)
 	_call(0)
+
+
+## The zone's cutscene for the fight's "start" or "end", if it has one to play.
+func _scene(moment: String) -> Node:
+	var sc: Dictionary = _spec.get("scenes", {})
+	if campaign == null or not sc.has(moment) or not is_instance_valid(boss):
+		return null
+	return campaign.play_scene(sc[moment], {"boss": boss}.merged(_spec.get("scene_props", {})))
 
 
 func _reset() -> void:
@@ -231,6 +246,11 @@ func _on_complete(loading: bool) -> void:
 			campaign.unlock(unlock_id)
 		campaign.pay(0, cores_reward, "%s down" % _short_name())
 	print("APEX %s DEFEATED" % id)
+	if _spec.has("scenes"):
+		# once she has hit the ground
+		get_tree().create_timer(2.6, false).timeout.connect(func():
+			if player != null and is_instance_valid(player) and player.is_alive():
+				_scene("end"))
 	if unlock_id != "" and Weapons.DEFS.has(unlock_id):
 		# the signature weapon, there and then (the stash keeps it too)
 		var p := WeaponPickup.new()

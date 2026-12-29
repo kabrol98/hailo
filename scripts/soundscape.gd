@@ -15,6 +15,8 @@ enum { EXPLORE, THEME, COMBAT, CLIMAX }
 
 var main: Node
 var tracks: Array[AudioStreamPlayer] = []
+## A cutscene is playing its own score: the zone's music waits.
+var scored := false
 var bed: AudioStreamPlayer
 var target := THEME
 ## Footsteps and bullet impacts by surface.
@@ -114,7 +116,7 @@ func intensity() -> int:
 
 
 func _process(delta: float) -> void:
-	var paused: bool = main.game_started and main.state not in ["playing", "dead", "ending"]
+	var paused: bool = main.game_started and main.state not in ["playing", "dead", "ending", "cutscene"]
 	if not paused:
 		_scan -= delta
 		_hold -= delta
@@ -138,6 +140,6 @@ func _process(delta: float) -> void:
 	_speech_eq.set_band_gain_db(3, -4.0 * reduction)
 	_speech_eq.set_band_gain_db(4, -5.5 * reduction)
 	for i in tracks.size():
-		var gain := (0.32 if paused else _duck) if i == target else 0.0
+		var gain := (0.32 if paused else _duck) if i == target and not scored else 0.0
 		tracks[i].volume_linear = lerpf(tracks[i].volume_linear, gain, blend)
-	bed.volume_linear = lerpf(bed.volume_linear, 1.0 if main.state == "playing" else 0.35, blend)
+	bed.volume_linear = lerpf(bed.volume_linear, 1.0 if main.state in ["playing", "cutscene"] else 0.35, blend)

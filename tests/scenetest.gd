@@ -1,0 +1,155 @@
+extends Node
+## Cutscenes (scripts/cutscene/): the Brood Mother's waking, played through and
+## skipped, from where the game starts it.
+##   tools/test.sh --only='^scenetest-jungle$'
+## Checks: each plays when it should and once only; the world, her and the clock
+## stand still meanwhile; the game gets back its camera, HUD, player, light,
+## crate and boss; holding interact skips.
+##
+## To see them: SCENE_SHOTS=<dir> saves a still a second (needs --embedded, as
+## in tools/shots.sh).
+
+const Cutscene = preload("res://scripts/cutscene/scene.gd")
+
+var main: Node
+var fails := 0
+var camp: Node
+var player: Node3D
+var shots := OS.get_environment("SCENE_SHOTS")
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_run.call_deferred()
+
+
+func _check(label: String, ok: bool, detail := "") -> void:
+	print("%s  %s%s" % ["PASS" if ok else "FAIL", label, "  (%s)" % detail if detail != "" else ""])
+	if not ok:
+		fails += 1
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+
+func _done() -> void:
+	Cutscene.forced = false
+	print("SCENETEST DONE: %d failure(s)" % fails)
+	main.test_finished(fails)
+
+
+func _playing() -> bool:
+	return main.state == "cutscene"
+
+
+## Wait for scene `id` to begin, then let it play, or skip it by hand.
+func _watch(id: String, skip := false) -> void:
+	for i in 600:
+		if _playing():
+			break
+		await get_tree().process_frame
+	_check(id + " begins", _playing() and camp.cutscene.get_script().resource_path.ends_with(id + ".gd"))
+	if not _playing():
+		return
+	var scene: Node = camp.cutscene
+	_check(id + ": the world waits", get_tree().paused and not main.hud.visible and not player.visible
+		and get_viewport().get_camera_3d() == scene.cam)
+	var lines: Array = scene.LINES
+	for line in lines:
+		_check(id + ": voiced", Cutscene.Radio.clip(line) != null, line)
+	if shots != "":
+		scene.voice.simulate = true   # frames come faster than sound
+	var clock: float = camp.clock.t
+	var at := player.global_position
+	var hp: float = player.health
+	var length: float = scene.length
+	var seen := 0.0
+	var every := float(OS.get_environment("SCENE_EVERY")) if OS.get_environment("SCENE_EVERY") != "" else 1.0
+	var next := 0.5
+	var spoken := {}
+	if skip:
+		Input.action_press("interact")
+	for i in 60 * 120:
+		if not _playing():
+			break
+		seen = scene.t
+		if not scene.voice.lines.is_empty():
+			spoken[scene.voice.lines[0]] = true
+		if shots != "" and seen >= next:
+			next += every
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("%s/%s_%05.1f.png" % [shots, id, seen])
+		await get_tree().process_frame
+	Input.action_release("interact")
+	if skip:
+		_check(id + ": holding interact skips it", seen < 1.5, "%.1f s" % seen)
+	else:
+		_check(id + ": plays to its end", seen > length - 0.3, "%.1f of %.1f s" % [seen, length])
+		_check(id + ": every line is heard", spoken.size() == lines.size(), str(spoken.size()))
+	_check(id + ": the game comes back", main.state == "playing" and not get_tree().paused and main.hud.visible
+		and player.visible and get_viewport().get_camera_3d() == player.camera)
+	# the waking puts the player down where it threw them
+	var stay := 30.0 if id == "brood_wakes" else 0.01
+	_check(id + ": nothing moved", player.global_position.distance_to(at) < stay and player.health == hp
+		and absf(camp.clock.t - clock) < 1e-6)
+	await _frames(2)
+	_check(id + ": the stage is struck", main.world.get_node_or_null("Stage") == null and main.get_node_or_null("Cutscene") == null)
+
+
+## Her charge at the crate goes past it, not through it.
+func _steers_round(boss: Node3D) -> void:
+	var was := boss.global_transform
+	var crate: Vector3 = boss.guarded.global_position
+	var ahead := -boss.global_transform.basis.z
+	var nearest := 9.0
+	boss.global_position = crate - ahead * 12.0 + boss.global_transform.basis.x * 0.4
+	for i in 100:
+		boss.global_position += ahead * boss.CHARGE_SPEED / 60.0
+		boss._step_clear(1.0 / 60.0, boss.CHARGE_SPEED)
+		var at: Vector3 = boss.global_transform.affine_inverse() * crate
+		nearest = minf(nearest, Vector2(at.x / boss.BERTH.x, at.z / boss.BERTH.y).length())
+	_check("she charges round the crate (%.2f of her berth)" % nearest, nearest > 0.75)
+	boss.global_transform = was
+
+
+func _run() -> void:
+	camp = main.campaign
+	player = main.player
+	camp.director.disable()
+	for m in main.arena.nav_maps:
+		while NavigationServer3D.map_get_iteration_id(m.map) == 0:
+			await get_tree().physics_frame
+	_check("a test sees no cutscene unless it asks", not Cutscene.allowed(main))
+	Cutscene.forced = true
+	player.godmode = true
+	var energy: float = main.atmosphere.sun.light_energy
+	main.start_game()
+	var apex: Node = camp.by_id["jungle.apex.brood"]
+	var boss: Node3D = apex.boss
+	var c: Vector3 = apex.center
+	player.global_position = Vector3(c.x + 22.7, c.y + 0.5, c.z - 7.8)
+	player.look_at(Vector3(c.x, player.global_position.y, c.z))
+	await _watch("brood_wakes")
+	_check("it leaves the light as it was", absf(main.atmosphere.sun.light_energy - energy) < 0.02)
+	_check("it plays once", camp.play_scene("brood_wakes") == null)
+	await _frames(30)
+	_check("the fight starts after it", apex.fighting())
+	_check("the zone's music comes back", not main.soundscape.scored)
+	_steers_round(boss)
+	camp.flags.erase("scene_brood_wakes")
+	camp.play_scene("brood_wakes", {"boss": boss}.merged(apex._spec.scene_props))
+	await _watch("brood_wakes", true)
+	_check("she is awake", boss._art == null or (boss._visual.can_process() and boss._art.eyes.emission_energy_multiplier > 0.0))
+	boss.take_damage(1e7, "explosive", boss.global_position)
+	for i in 10:
+		if not boss.alive:
+			break
+		for s in boss.sacs.duplicate():
+			if is_instance_valid(s):
+				s.take_damage(1e6, "explosive", s.global_position)
+		await get_tree().physics_frame
+		boss.take_damage(1e7, "explosive", boss.global_position)
+	_check("she is dead", not boss.alive and apex.is_complete())
+	_done()

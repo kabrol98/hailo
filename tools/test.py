@@ -110,6 +110,7 @@ def suite_jobs(tree):
     test("shearjawtest", "--level=jungle --difficulty=nightmare --deploy --wave=10")
     test("shearjawtest", "--models=procedural", job="shearjawtest-procedural")
     test("rostertest")
+    test("charactertest")
     test("rostertest", "--models=procedural", job="rostertest-procedural")
     test("ordnancetest")
     test("ordnancetest", "--models=procedural", job="ordnancetest-procedural")
@@ -148,7 +149,7 @@ def suite_jobs(tree):
     # its own; the shared systems run on the jungle's data.
     own = {
         "jungle": ["awaretest", "elitetest", "objtest", "savetest", "progtest", "fieldtest", "flytest", "apextest", "growthtest",
-                   "shottest",
+                   "shottest", "scenetest",
                    ("eventtest", "--clock=0.495")],   # from just before the first dusk
         "desert": ["desertsystems"],                  # sandstorms, sabotage, the Lancer Spire
         "frost": ["frosttest", "shottest"],           # the escort, the cold and blizzards, Rime; frost on his lake

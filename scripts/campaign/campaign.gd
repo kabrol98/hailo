@@ -31,6 +31,7 @@ const HiveScript = preload("res://scripts/campaign/hive.gd")
 const HoldoutScript = preload("res://scripts/campaign/holdout.gd")
 const UplinkScript = preload("res://scripts/campaign/uplink.gd")
 const SiteScript = preload("res://scripts/campaign/site.gd")
+const CutsceneScript = preload("res://scripts/cutscene/scene.gd")
 const Callouts = preload("res://scripts/campaign/callouts.gd")
 const EscortScript = preload("res://scripts/campaign/escort.gd")
 const Progression = preload("res://scripts/campaign/progression.gd")
@@ -632,6 +633,23 @@ func call_out(key: String, urgent := false) -> void:
 		return
 	_called[key] = true
 	transmission.enqueue(Callouts.LINES[key], urgent)
+
+
+var cutscene: Node
+
+
+## Play scripts/cutscene/<id>.gd, once a campaign, with `props` set on it.
+## Returns it (await its `finished`), or null when it doesn't play: bot runs,
+## tests, or already seen.
+func play_scene(id: String, props := {}) -> Node:
+	if flags.has("scene_" + id) or main.state != "playing" or not CutsceneScript.allowed(main):
+		return null
+	flags["scene_" + id] = true
+	cutscene = load("res://scripts/cutscene/%s.gd" % id).new()
+	for k in props:
+		cutscene.set(k, props[k])
+	cutscene.play(self)
+	return cutscene
 
 
 func play_intel(site: Node) -> void:

@@ -494,6 +494,9 @@ finale.
   pad fly to any zone whose route is open: the Desert and Frost need the
   jungle key, Meridian the Desert and Frost capstones (their main holdouts),
   and the Hulk all four keys.
+- **Cutscenes.** The Brood Mother's fight opens with one, seen through your own
+  eyes. The game waits while they play, and each plays once a
+  campaign. Hold E / X to skip, or press Esc / Start.
 - **Difficulty** is chosen when the campaign starts and can be changed at a
   terminal. The table above applies, plus salvage (1.25x on Easy), the chance
   of a night raid (15/25/35/45% times the fraction of hives left), whether an
@@ -821,6 +824,11 @@ scripts/campaign/membranes.gd the Hulk's hazards: membrane gates (their pylons o
 scripts/campaign/finale.gd    the Hulk's finale: locked until its main objectives are done; heart gates, the Thorn Colossus, the last stand, the ending
 scripts/campaign/bosses/colossus.gd  the Thorn Colossus: walks a circle round the heart; knees, topple, shield pylons, regeneration
 scripts/campaign/city_hazards.gd  Meridian's hazards: weak floors (collapse, navmesh rebake) and fires
+scripts/cutscene/scene.gd  the cutscene player: cameras, lines, fades, skipping, and putting the game back; each other scene there extends it
+scripts/cutscene/brood_wakes.gd  the Brood Mother's waking through the player's eyes, timed to the beats in her performance clip (docs/art/thorn/brood_scene.py)
+scripts/cutscene/dust.gd  dust, thrown earth and ground mist for cutscenes
+scripts/cutscene/marine.gd  Sergeant Okafor acting in a cutscene: his clips on its clock, and his gunfire
+scripts/cutscene/seed_crate.gd  the crate in the Brood Mother's nest
 tests/zonetest.gd    zone navmesh reach + edge check (godot --headless -- --test=zonetest --zone=<id>)
 tests/shottest.gd    Thorn shots: shared parts, draws and triangles, shader parameters, random draws, warm-up, colours, ground films, spore fuse, what a shell leaves (--test=shottest --level=jungle); with --zone=<id>, that nothing on the ground of the last fight hides the films
 tests/blasttest.gd   blasts and bursts: drawn where they happen, the look of every caller's burst, colours, draws, random draws, pool (--test=blasttest --level=jungle)
@@ -835,6 +843,8 @@ tests/blighttest.gd  the blight's look: veins where they always ran, on the grou
 tests/savetest.gd    campaign save round trip, the v1 fixture (tests/fixtures/), backup fallback
 tests/progtest.gd    catalogue, buying, upgrades on and off, mods, gadgets, every Phase 3 item, rewards, salvage case, economy save
 tests/apextest.gd    apex hunt: start, leash and death resets, weak points, brood, phases, payout, save; sticky spores
+tests/charactertest.gd  the cutscenes' marine (docs/art/okafor): bones, clips and lengths, triangles and materials, no foot slide, hands on the gun, loops that close (godot --headless --fixed-fps 60 -- --test=charactertest)
+tests/scenetest.gd   every cutscene played through and one skipped: when it starts, its voices, that nothing moves meanwhile and all of it comes back (godot --headless --fixed-fps 60 -- --test=scenetest --zone=jungle --at=landing; SCENE_SHOTS=<dir> saves stills)
 tests/elitetest.gd   elite modifiers, howlers and alarm spores, sentries, elite chance by tier (godot --headless --fixed-fps 60 -- --test=elitetest --zone=<id> --at=landing)
 tests/frosttest.gd   Frost: escorts, cold and blizzards, Rime (godot --headless --fixed-fps 60 -- --test=frosttest --zone=frost --at=landing)
 tests/spinetest.gd   the Spine: reveal, tower navmesh, roots and core, lashes, lancers, resets, phases, payout (--zone=meridian --at=landing)

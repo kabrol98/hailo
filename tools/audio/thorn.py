@@ -122,6 +122,8 @@ def motion(kind):
 
 
 def save(name, x, peak):
+    if name.startswith("brood_mother"):
+        return  # recorded: brood_mother.py
     x = norm(filt(x, 34, "highpass")) * peak
     x[:55] *= np.linspace(0, 1, 55)
     x[-700:] *= np.linspace(1, 0, 700)
