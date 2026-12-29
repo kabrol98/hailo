@@ -118,15 +118,15 @@ func pose(t: float, draw: float) -> void:
 	hand.origin += Vector3(-0.06, -0.13, 0.06) * draw
 	var poses := rig.poses
 	var grip: Array = poses.open.joints if id == "arc_caster" else poses.mag.joints
-	var camera := (get_parent() as Node3D).transform.affine_inverse()
+	var to_camera := (get_parent() as Node3D).transform
+	var camera := to_camera.affine_inverse()
 	var l_hand := gun.transform * hand
-	var l_elbow := Vector3(-0.18, -0.57, -0.12)
+	var r_hand := gun.transform * right
 	if _grenade >= 0.0:
 		var gw := Vk9.throw_weight(_grenade)
 		l_hand = l_hand.interpolate_with(camera * Vk9.throw_hand(_grenade), gw)
-		l_elbow = l_elbow.lerp(Vector3(-0.28, -0.56, -0.05), gw)
 		rig._fingers("l", poses.fore.joints, poses.open.joints, gw)
 	else:
 		rig._fingers("l", poses.fore.joints, grip, reach)
-	rig._place("r", gun.transform * right, camera * Vector3(0.38, -0.49, 0.08))
-	rig._place("l", l_hand, camera * l_elbow)
+	rig._place("r", r_hand, camera * Vk9.solve_elbow("r", to_camera * r_hand.origin), camera.basis)
+	rig._place("l", l_hand, camera * Vk9.solve_elbow("l", to_camera * l_hand.origin), camera.basis)

@@ -168,6 +168,7 @@ func _surface(name: String) -> StandardMaterial3D:
 	m.metallic_texture = orm
 	m.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
 	if name == "glove":
+		m.metallic_specular = 0.35
 		m.emission_enabled = true
 		m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
 		m.emission = Color.WHITE

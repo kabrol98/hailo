@@ -166,7 +166,8 @@ func _weigh(p: CharacterBody3D, delta: float) -> void:
 ## seconds since the last melee. `hot`: seconds of overheat left, and
 ## `vented` those behind it, or -1.
 func pose(draw: float, swing: float, hot: float, vented: float, stride: float) -> void:
-	var from_camera := (get_parent() as Node3D).transform.affine_inverse()
+	var to_camera := (get_parent() as Node3D).transform
+	var from_camera := to_camera.affine_inverse()
 	# how far the support hand is off a gun too hot to hold
 	var off := 0.0
 	if hot > 0.0:
@@ -175,10 +176,11 @@ func pose(draw: float, swing: float, hot: float, vented: float, stride: float) -
 	if _left.is_finite():
 		# The viewmodel swings back from a run in the very tick the shot leaves.
 		# Hold the muzzle in front of the shot, then let it catch up.
-		var gap := (get_parent() as Node3D).transform * gun.transform * _bore - _left
+		var gap := to_camera * gun.transform * _bore - _left
 		gap.z = 0.0
 		gun.transform.origin -= from_camera.basis * gap * (1.0 - Vk9._ease(_age[0], 0.02, 0.09))
-	_place("r", gun.transform * Grasps.grip_hold, from_camera * Vector3(0.36, -0.50, 0.09))
+	var r_hand := gun.transform * Grasps.grip_hold
+	_place("r", r_hand, from_camera * Vk9.solve_elbow("r", to_camera * r_hand.origin))
 	_fingers("r", Grasps.grip, Grasps.pull, _pull)
 	if _feel.one:
 		var stowed := from_camera * Transform3D(Basis.IDENTITY, Vector3(-0.3, -1.1, 0.0))
@@ -186,7 +188,7 @@ func pose(draw: float, swing: float, hot: float, vented: float, stride: float) -
 		if _grenade >= 0.0:
 			var gw := Vk9.throw_weight(_grenade)
 			stowed = stowed.interpolate_with(from_camera * Vk9.throw_hand(_grenade), gw)
-			stowed_elbow = stowed_elbow.lerp(Vector3(-0.28, -0.56, -0.05), gw)
+			stowed_elbow = stowed_elbow.lerp(Vk9.solve_elbow("l", to_camera * stowed.origin), gw)
 			_fingers("l", Grasps.loose, Grasps.loose, 0.0)
 		_place("l", stowed, from_camera * stowed_elbow)
 		return
@@ -204,14 +206,12 @@ func pose(draw: float, swing: float, hot: float, vented: float, stride: float) -
 		var late := Vk9._ease(draw, 0.10, 0.85)
 		loose = maxf(loose, Vk9._ease(draw, 0.10, 0.60))
 		hand = Vk9._back(hand, 0.045 * Vk9._ease(draw, 0.05, 0.40)).translated(Vector3(-0.08, -0.14, 0.08) * late)
-	var l_elbow := Vector3(lerpf(-0.22, -0.16, _aim), -0.58, -0.14)
 	if _grenade >= 0.0:
 		var gw := Vk9.throw_weight(_grenade)
 		hand = hand.interpolate_with(from_camera * Vk9.throw_hand(_grenade), gw)
-		l_elbow = l_elbow.lerp(Vector3(-0.28, -0.56, -0.05), gw)
 		loose = maxf(loose, gw)
 	_fingers("l", _keel, Grasps.loose, loose)
-	_place("l", hand, from_camera * l_elbow)
+	_place("l", hand, from_camera * Vk9.solve_elbow("l", to_camera * hand.origin))
 
 
 func _gun(draw: float, swing: float, hot: float, vented: float, stride: float) -> Transform3D:
@@ -290,15 +290,19 @@ func _fingers(side: String, a: Array[Quaternion], b: Array[Quaternion], w: float
 		arms.set_bone_pose_rotation(list[j], a[j].slerp(b[j], w))
 
 
-## As the VK-9's: the sleeve points at an elbow off screen and turns half way
-## with the wrist.
+## As the VK-9's: the forearm aims from the solved elbow and twists halfway
+## with the wrist so the layered radial flank stays oriented to the camera.
 func _place(side: String, hand: Transform3D, elbow: Vector3) -> void:
 	hand = hand.orthonormalized()
 	var i: int = _bone["hand_" + side]
 	arms.set_bone_pose_position(i, hand.origin)
 	arms.set_bone_pose_rotation(i, hand.basis.get_rotation_quaternion())
 	var y := (hand.origin - elbow).normalized()
-	var z := hand.basis.z
+	var here := get_parent() as Node3D
+	var natural := Vector3(-0.92 if side == "l" else 0.92, 0.28, 0.28).normalized()
+	if here != null:
+		natural = (here.transform.basis.inverse() * natural).normalized()
+	var z := hand.basis.z.lerp(natural, 0.38)
 	z = (z - y * z.dot(y)).normalized()
 	i = _bone["fore_" + side]
 	arms.set_bone_pose_position(i, hand.origin)
