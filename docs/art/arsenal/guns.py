@@ -591,7 +591,7 @@ SPEC = {
     "marksman": dict(make=marksman, muzzle=(0, 0.0220, -0.886), sight=(0, 0.1080, 0), action=((0, -0.012, -0.098), 5.0), bolt=((0, 0.0275, 0.030), 0)),
     "arc_caster": dict(make=arc_caster, muzzle=(0, 0.0250, -0.450), sight=(0, 0.1040, 0.05), action=((0, 0.0600, -0.110), 0), glow=(0.25, 0.80, 1.0)),
     "incinerator": dict(make=incinerator, muzzle=(0, 0.0290, -0.604), sight=(0, 0.0680, 0.17), action=((-0.0270, 0.0360, -0.060), 0), glow=(1.0, 0.45, 0.10)),
-    "railgun": dict(make=railgun, muzzle=(0, 0.0210, -0.964), sight=(0, 0.1050, 0), action=((0, -0.014, -0.112), 4.0), glow=(0.25, 0.80, 1.0)),
+    "railgun": dict(make=railgun, muzzle=(0, 0.0210, -0.964), sight=(0, 0.1050, 0.14), action=((0, -0.014, -0.112), 4.0), glow=(0.25, 0.80, 1.0)),
     "mauler": dict(make=mauler, muzzle=(0, 0.0465, -0.642), sight=(0, 0.1200, 0.06), action=((-0.0640, -0.030, -0.080), 0), spin=((0, 0.0200, 0), 0)),
     "shrike": dict(make=shrike, muzzle=(-0.043, 0.0500, -0.485), sight=(-0.0720, 0.1220, 0.12), action=((0, 0.0500, -0.154), 0), glow=(1.0, 0.55, 0.12)),
     "missile": dict(make=missile, muzzle=(0, 0, -0.17), sight=(0, 0, 0), glow=(1.0, 0.55, 0.12)),

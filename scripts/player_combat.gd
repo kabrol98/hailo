@@ -13,6 +13,7 @@ extends RefCounted
 
 const Effects = preload("res://scripts/effects.gd")
 const Sfx = preload("res://scripts/sfx.gd")
+const Shot = preload("res://scripts/thorn/shot.gd")
 const ProjectileScript = preload("res://scripts/projectile.gd")
 const GrenadeScript = preload("res://scripts/grenade.gd")
 const Decals = preload("res://scripts/decals.gd")
@@ -337,6 +338,9 @@ func _fire(w: Dictionary, charged := false) -> void:
 		"quill", "scatter", "heave", "missile":
 			for i in int(w.get("pellets", 1)):
 				_hurl(w, mz)
+			if w.mode == "scatter":
+				Shot.splash(player, mz, (_aim_ray(0.0).end - mz).normalized(), w.color, 14, 9.0, 0.22, 0.05)
+				Effects.flash(player, mz, w.color, 4.0, 5.0, 0.12)
 			var heavy: bool = w.has("blast")
 			Gamepad.rumble(0.5 if heavy else 0.2, 0.7 if heavy else 0.1, 0.2 if heavy else 0.05)
 			if w.mode == "missile":

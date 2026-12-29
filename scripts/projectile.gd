@@ -56,7 +56,10 @@ func _ready() -> void:
 			add_child(Quills.shape("barb", color))
 			_parts = [Shot.bolt(self, color, 0.045, 5.0)]
 		"shard":
-			add_child(Quills.shape("shard", color))
+			var shard := Quills.shape("shard", color)
+			shard.scale = Vector3.ONE * 1.7
+			add_child(shard)
+			_parts = [Shot.bolt(self, color, 0.032, 7.0)]
 		"missile":
 			add_child(Rocket.new())
 		"orb":

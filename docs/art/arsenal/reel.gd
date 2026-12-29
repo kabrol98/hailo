@@ -107,7 +107,7 @@ func _aim_at(e: Node3D, smooth := 1.0) -> void:
 
 func _fire(guns: PackedStringArray) -> void:
 	for id in guns:
-		var far: float = {"maw": 6.0, "breacher": 7.0, "shrike": 30.0, "gall_cannon": 22.0, "railgun": 26.0, "incinerator": 6.0}.get(id, 15.0)
+		var far: float = {"maw": 5.0, "breacher": 5.5, "shrike": 19.0, "gall_cannon": 13.0, "railgun": 13.0, "incinerator": 5.0}.get(id, 9.0)
 		var group := [_foe("trooper", "repeater", -1.6, far), _foe("bulwark", "spore_launcher", 1.8, far + 2.0)]
 		for e: Node3D in group:
 			e.set_physics_process(false)
@@ -117,6 +117,8 @@ func _fire(guns: PackedStringArray) -> void:
 		p.current = 0
 		p.viewmodel.refresh(p.weapons, 0)
 		p.switching = 0.45
+		p.reloading = 0.0
+		p.combat.fire_cd = 0.0
 		_aim_at(group[0])
 		await _wait(0.7)
 		var hold: bool = w.has("charge_time") and w.mode != "hitscan"
@@ -148,21 +150,35 @@ func _fire(guns: PackedStringArray) -> void:
 		await _wait(0.15)
 
 
+## The player holds their ground and shoots whoever is nearest, swapping between two guns.
 func _fight() -> void:
-	var squad := [["trooper", "repeater", -7, 20], ["trooper", "quillcaster", -2, 22], ["trooper", "maw", 3, 17], ["bulwark", "gall_cannon", 8, 30], ["stalker", "quillcaster", -10, 27]]
-	var kit := [Weapons.new_state("triad"), Weapons.new_state("rattler")]
-	p.weapons = kit
+	p.weapons = [Weapons.new_state("triad"), Weapons.new_state("rattler")]
 	p.current = 0
-	p.viewmodel.refresh(kit, 0)
-	for s: Array in squad:
-		_foe(s[0], s[1], s[2], s[3], true)
-	await _wait(3.5)
-	p.scripted = false
-	p.autobot = true
-	await _wait(12.0)
-	for s: Array in [["trooper", "maw", -4, 14], ["bulwark", "repeater", 5, 24], ["lancer", "gall_cannon", 0, 32], ["stalker", "maw", 6, 14]]:
-		_foe(s[0], s[1], s[2], s[3], true)
-	await _wait(12.0)
+	p.viewmodel.refresh(p.weapons, 0)
+	var live: Array = []
+	for s: Array in [["trooper", "repeater", -5, 13], ["trooper", "quillcaster", 0, 15], ["trooper", "maw", 4.5, 12]]:
+		live.append(_foe(s[0], s[1], s[2], s[3], true))
+	var more := [["bulwark", "gall_cannon", 3, 17], ["stalker", "maw", -5, 14], ["stalker", "quillcaster", 6, 14], ["bulwark", "repeater", -4, 18]]
+	for t in 26 * 60:
+		live = live.filter(func(e): return is_instance_valid(e) and e.is_alive())
+		if live.size() < 3 and not more.is_empty() and t > 420:
+			var s: Array = more.pop_front()
+			live.append(_foe(s[0], s[1], s[2], s[3], true))
+		var near: Node3D = null
+		for e: Node3D in live:
+			if near == null or e.global_position.distance_to(p.global_position) < near.global_position.distance_to(p.global_position):
+				near = e
+		if near:
+			_aim_at(near, 0.09)
+		# watch them for a few seconds before answering
+		var on := near != null and t > 330
+		p.in_aim = on and p.current == 0 and near.global_position.distance_to(p.global_position) > 9.0
+		p.in_fire = on and t % 90 < 62
+		p.in_fire_just = p.in_fire and t % 21 == 0
+		p.in_switch = t in [840, 1260]
+		p.in_move = Vector2(sin(t / 70.0) * 0.6, 0.0)
+		await physics_frame
+	p.in_fire = false
 
 
 func _line() -> void:

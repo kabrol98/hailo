@@ -4,6 +4,7 @@ extends RefCounted
 const Contact = preload("res://scripts/contact/contact.gd")
 const Effects = preload("res://scripts/effects.gd")
 const Sfx = preload("res://scripts/sfx.gd")
+const Shot = preload("res://scripts/thorn/shot.gd")
 const ProjectileScript = preload("res://scripts/projectile.gd")
 const Weapons = preload("res://scripts/weapons.gd")
 const Difficulty = preload("res://scripts/difficulty.gd")
@@ -136,6 +137,9 @@ static func _loose(actor: Enemy, style: Dictionary) -> void:
 				p.size = 0.09
 		actor.get_parent().add_child(p)
 		p.global_position = from
+	if id == "maw":
+		Shot.splash(actor, from, aim, color, 14, 9.0, 0.22, 0.06)
+		Effects.flash(actor, from, color, 4.0, 6.0, 0.14)
 	Sfx.play_at(actor, Weapons.DEFS[id].sfx, from, 2.0 if id != "repeater" else -2.0)
 	actor._anim_action("shoot", 0.3, 1.6)
 
