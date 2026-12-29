@@ -72,8 +72,8 @@ func _stage() -> void:
 	ok.gaze = [[0.0, core, 1.0], [_show + 2.0, func() -> Vector3: return keys.global_position, 0.9], [hale + 0.6, me, 1.0], [_throw - 0.2, core, 1.0], [_burn + 3.2, me, 1.0]]
 	var his_head := func() -> Vector3: return ok.bone("Head")
 	var middle := core + Vector3(0, -1.6, 0)
-	look = [[0.0, core, 62.0], [_show + 0.2, near.lerp(middle, 0.4) + Vector3(0, -1.7, 0), 58.0], [renn + 2.6, middle, 60.0], [hale + 0.3, func() -> Vector3: return (his_head.call() as Vector3) + Vector3(0.5, -0.1, 0), 52.0],
-		[b + 0.6, near.lerp(middle, 0.4) + Vector3(0, -1.5, 0), 56.0], [c + 1.2, func() -> Vector3: return (his_head.call() as Vector3) + Vector3(0.4, -0.1, 0), 50.0], [c + 2.9, middle, 58.0], [_burn + 3.4, func() -> Vector3: return (his_head.call() as Vector3) + Vector3(0.5, 0, 0), 56.0]]
+	look = [[0.0, core, 62.0], [_show + 0.2, near.lerp(middle, 0.4) + Vector3(0, -1.7, 0), 58.0], [renn + 2.6, middle, 60.0], [hale + 0.3, func() -> Vector3: return (his_head.call() as Vector3) + Vector3(1.25, -0.1, 0), 52.0],
+		[b + 0.6, near.lerp(middle, 0.4) + Vector3(0, -1.5, 0), 56.0], [c + 1.2, func() -> Vector3: return (his_head.call() as Vector3) + Vector3(1.2, -0.1, 0), 50.0], [c + 2.9, middle, 58.0], [_burn + 3.4, func() -> Vector3: return (his_head.call() as Vector3) + Vector3(0.5, 0, 0), 56.0]]
 	carry = [[0.0, 2.0], [_burn + 1.0, 2.0], [_burn + 2.2, 0.6], [length, 0.0]]
 	quick = 1.1
 	_hot = OmniLight3D.new()
