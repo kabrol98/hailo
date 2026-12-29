@@ -24,7 +24,7 @@ const FINISHES := {"brick": &"stone", "brick_dark": &"stone", "rubble": &"stone"
 	"auto": &"metal", "grate": &"metal", "corrugated": &"metal", "shutter": &"metal",
 	"solar": &"metal", "hoarding": &"wood", "yellow": &"metal",
 	"sidewalk": &"stone", "plaza": &"stone", "asphalt": &"stone",
-	"chitin": &"deck", "brood": &"deck", "corrode": &"metal", "conduit": &"metal",
+	"chitin": &"deck", "brood": &"deck", "flesh": &"deck", "corrode": &"metal", "conduit": &"metal",
 	"concrete": &"stone", "stone": &"stone", "rock": &"stone",
 	"metal": &"metal", "metal_dark": &"metal", "olive": &"metal", "clad": &"metal", "shed": &"metal",
 	"hull": &"metal", "orange": &"metal", "blue": &"metal", "glacier": &"ice",

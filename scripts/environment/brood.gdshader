@@ -3,10 +3,16 @@ uniform sampler2D cuticle : repeat_enable, filter_linear_mipmap_anisotropic;
 
 uniform sampler2D lenses : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform vec3 seam_color = vec3(0.86,0.025,0.527);
+// By default one seam colour everywhere and the hide as painted.
+#include "place.gdshaderinc"
+uniform float hide_gain = 1.0;
+uniform float hide_drain = 0.0;   // towards the grey of old bone
 uniform vec2 pulse = vec2(1.72, 0.0);
 varying float phase;
+varying vec2 at;
 
 void vertex() {
+	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
 	phase = dot(MODEL_MATRIX[3].xyz, vec3(0.512, 0.056, 0.128));
 }
 
@@ -27,13 +33,22 @@ void fragment() {
 	shell = mix(shell, vec3(0.339,0.234,0.191), wax*(0.308+0.644*glint));
 	shell += vec3(0.042,0.117,0.218)*fresnel*(0.47+film*0.5);
 	vec3 sac = mix(vec3(0.096,0.018,0.082),vec3(0.457,0.083,0.186),0.869*depth+0.131*film);
-	ALBEDO = mix(shell,sac,exposed)*pigment*COLOR.r;
+	ALBEDO = mix(shell,sac,exposed)*pigment*COLOR.r*hide_gain;
+	ALBEDO = mix(ALBEDO, dot(ALBEDO, vec3(0.3, 0.55, 0.15)) * vec3(1.06, 1.0, 0.92), hide_drain * (1.0 - 0.6 * exposed));
 	METALLIC = (1.0-exposed)*(0.282+glint*0.196);
 	ROUGHNESS = clamp(mix(0.367,0.224,exposed) + 0.245*(fine.a-0.53) + (0.45-film)*0.136,0.153,0.626);
 	vec2 slope = (fine.rg-0.5)*1.153+(strata.rg-0.5)*0.449;
 	slope = mix(slope+(cells.rg-0.5)*0.394,(cells.rg-0.5)*0.819 + slope*0.321,exposed);
 	NORMAL_MAP = vec3(0.5+slope*0.5,1.0);
 	NORMAL_MAP_DEPTH = 0.936-exposed*0.418;
-	vec3 light = mix(seam_color,vec3(1.0,0.294,0.515),depth*exposed);
-	EMISSION = light * COLOR.b * (0.264 + 0.223*beating + depth*0.844) * pigment + vec3(0.038,0.024,0.046)*wax*COLOR.r + vec3(0.883,0.438,0.231)*exposed*cells.a;
+	vec3 seam = seam_color;
+	vec3 core = vec3(1.0,0.294,0.515);
+	vec3 lit = vec3(0.883,0.438,0.231);
+	if (place_count > 0) {
+		seam = place_light(at, seam_color);
+		core = seam * 1.3 + 0.08;
+		lit = core * 0.8;
+	}
+	vec3 light = mix(seam,core,depth*exposed);
+	EMISSION = light * COLOR.b * (0.264 + 0.223*beating + depth*0.844) * pigment + vec3(0.038,0.024,0.046)*wax*COLOR.r + lit*exposed*cells.a;
 }

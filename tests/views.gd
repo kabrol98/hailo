@@ -162,6 +162,8 @@ func _run() -> void:
 				cam.fov = v[3]
 				cam.global_position = v[1]
 				cam.look_at(v[2], Vector3.UP)
+			if main.arena.has_method("breathe"):
+				main.arena.breathe()   # a zone whose air follows the camera, and is paused
 			if snow != null:
 				snow.global_position = get_viewport().get_camera_3d().global_position + wind_offset
 			await _settle(n)
