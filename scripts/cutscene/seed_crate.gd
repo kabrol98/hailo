@@ -1,8 +1,8 @@
 extends Node3D
-## A crate of what Command calls soil additive, burst open by what is growing
-## in it. The Brood Mother sleeps round this one.
+## One of our own supply crates, split open by what is growing in it. The
+## Brood Mother sleeps with a hand on this one.
 
-const SIZE := Vector3(1.9, 1.0, 1.2)
+const SIZE := Vector3(1.4, 0.8, 0.92)
 
 
 static func build(parent: Node, at: Vector3, yaw: float) -> Node3D:
@@ -10,30 +10,51 @@ static func build(parent: Node, at: Vector3, yaw: float) -> Node3D:
 	c.name = "SeedCrate"
 	parent.add_child(c)
 	c.position = at
-	c.rotation = Vector3(0.07, yaw, 0.09)
+	c.rotation.y = yaw
 	c._make()
 	return c
 
 
 func _make() -> void:
-	var shell := _mat(Color("56645a"), 0.5, 0.55)
+	var shell := _mat(Color("6b756c"), 0.55, 0.5)
 	var trim := _mat(Color("23282a"), 0.6, 0.5)
 	var stripe := _mat(Color("c98a35"), 0.1, 0.7)
-	_box(Vector3(SIZE.x, SIZE.y - 0.12, SIZE.z), Vector3(0, SIZE.y * 0.5, 0), shell)
+	var dark := _mat(Color("120f0c"), 0.0, 1.0)
+	var h := SIZE * 0.5
+	# a closed lid, so that her hand can lie on it
+	_box(Vector3(SIZE.x - 0.06, 0.1, SIZE.z - 0.04), Vector3(0, SIZE.y - 0.07, 0), shell)
+	_box(Vector3(SIZE.x - 0.3, 0.03, SIZE.z - 0.26), Vector3(0, SIZE.y - 0.012, 0), trim)
+	_box(Vector3(SIZE.x - 0.1, SIZE.y - 0.16, 0.05), Vector3(0, h.y - 0.02, -h.z + 0.05), shell)
+	_box(Vector3(SIZE.x - 0.1, 0.08, SIZE.z - 0.08), Vector3(0, 0.06, 0), shell)
 	for x in [-1.0, 1.0]:
-		_box(Vector3(0.12, SIZE.y + 0.04, SIZE.z + 0.08), Vector3(x * (SIZE.x * 0.5 - 0.05), SIZE.y * 0.5, 0), trim)
-		# the latches it burst
-		_box(Vector3(0.16, 0.2, 0.05), Vector3(x * 0.62, SIZE.y - 0.16, SIZE.z * 0.5 + 0.03), trim)
+		for z in [-0.28, 0.28]:
+			_box(Vector3(0.05, SIZE.y - 0.2, 0.07), Vector3(x * (h.x - 0.045), h.y - 0.02, z), shell)
+		_box(Vector3(0.05, SIZE.y - 0.16, SIZE.z - 0.08), Vector3(x * (h.x - 0.06), h.y - 0.02, 0), shell)
+		_box(Vector3(0.09, 0.22, 0.2), Vector3(x * (h.x - 0.015), h.y + 0.05, 0), trim)
+		for z in [-1.0, 1.0]:
+			_box(Vector3(0.1, SIZE.y - 0.02, 0.1), Vector3(x * (h.x - 0.05), h.y - 0.01, z * (h.z - 0.05)), trim)
+		for y in [0.05, SIZE.y - 0.05]:
+			_box(Vector3(0.085, 0.085, SIZE.z), Vector3(x * (h.x - 0.045), y, 0), trim)
 	for z in [-1.0, 1.0]:
-		_box(Vector3(SIZE.x + 0.02, 0.07, 0.03), Vector3(0, 0.2, z * SIZE.z * 0.5), stripe)
-	# the lid in two pieces, forced up from inside
-	_box(Vector3(SIZE.x * 0.52, 0.09, SIZE.z + 0.06), Vector3(-0.52, SIZE.y + 0.12, 0), shell, Vector3(0.0, 0.0, 0.34))
-	_box(Vector3(SIZE.x * 0.44, 0.09, SIZE.z + 0.06), Vector3(0.66, SIZE.y + 0.05, 0.05), shell, Vector3(0.05, 0.12, -0.42))
-	var soil := _mat(Color("1d140e"), 0.0, 1.0)
-	_box(Vector3(SIZE.x - 0.2, 0.1, SIZE.z - 0.14), Vector3(0, SIZE.y - 0.03, 0), soil)
-	_mark("SOIL ADDITIVE", 0.17, Vector3(0, 0.56, SIZE.z * 0.5 + 0.012))
-	_mark("COLONY COMMAND   ·   LOT 17   ·   DO NOT OPEN", 0.062, Vector3(0, 0.38, SIZE.z * 0.5 + 0.012))
+		for y in [0.05, SIZE.y - 0.05]:
+			_box(Vector3(SIZE.x, 0.085, 0.085), Vector3(0, y, z * (h.z - 0.045)), trim)
+	_box(Vector3(SIZE.x - 0.2, 0.05, 0.012), Vector3(0, SIZE.y - 0.16, -h.z + 0.02), stripe)
+	# the front has split from inside, and what is growing there comes out
+	_box(Vector3(SIZE.x - 0.16, SIZE.y - 0.2, 0.02), Vector3(0, h.y - 0.02, h.z - 0.2), dark)
+	_box(Vector3(0.5, SIZE.y - 0.2, 0.04), Vector3(-0.37, h.y - 0.02, h.z - 0.045), shell, Vector3(0.0, -0.16, 0.03))
+	_box(Vector3(0.42, SIZE.y - 0.2, 0.04), Vector3(0.42, h.y - 0.02, h.z - 0.04), shell, Vector3(0.0, 0.2, -0.05))
+	_box(Vector3(0.38, 0.05, 0.012), Vector3(-0.4, SIZE.y - 0.18, h.z - 0.015), stripe, Vector3(0.0, -0.16, 0.03))
 	_shoots()
+	# nobody walks through it
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = SIZE
+	cs.shape = bs
+	cs.position.y = h.y
+	body.add_child(cs)
+	body.set_meta(&"surface", &"metal")
+	add_child(body)
 
 
 func _box(size: Vector3, at: Vector3, mat: Material, rot := Vector3.ZERO) -> void:
@@ -55,45 +76,33 @@ func _mat(c: Color, metal: float, rough: float) -> StandardMaterial3D:
 	return m
 
 
-func _mark(text: String, height: float, at: Vector3) -> void:
-	var l := Label3D.new()
-	l.text = text
-	l.font_size = 64
-	l.pixel_size = height / 64.0
-	l.outline_size = 0
-	l.modulate = Color("d9d4b8")
-	l.shaded = true
-	l.double_sided = false
-	l.position = at
-	add_child(l)
-
-
 ## Bright, healthy seedlings: the first ordinary green thing in the nest.
 func _shoots() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 17
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 34:
-		var root := Vector3(rng.randf_range(-0.72, 0.72), SIZE.y, rng.randf_range(-0.42, 0.42))
-		var h := rng.randf_range(0.22, 0.62)
-		var lean := Vector3(rng.randf_range(-0.12, 0.12), h, rng.randf_range(-0.12, 0.12))
+	for i in 11:
+		# out through the split and up toward the light
+		var root := Vector3(rng.randf_range(-0.1, 0.18), rng.randf_range(0.12, 0.52), SIZE.z * 0.5 - 0.12)
+		var h := rng.randf_range(0.16, 0.42)
+		var lean := Vector3(rng.randf_range(-0.2, 0.2), h, rng.randf_range(0.14, 0.32))
 		var top := root + lean
 		_blade(st, root, top, 0.012)
 		var turn := rng.randf() * TAU
 		for k in 6:
 			# in pairs up the stem, smaller to the top
 			var a := turn + PI * (k % 2) + 0.9 * floorf(k * 0.5)
-			var reach := 0.17 - 0.018 * k
+			var reach := 0.27 - 0.03 * k
 			var from := root.lerp(top, 0.45 + 0.27 * floorf(k * 0.5))
 			_leaf(st, from, Vector3(cos(a), 0, sin(a)), reach)
 	st.generate_normals()
 	var m := MeshInstance3D.new()
 	m.mesh = st.commit()
-	var leaf := _mat(Color("5fae3a"), 0.0, 0.6)
+	var leaf := _mat(Color("3c5a26"), 0.0, 0.6)
 	leaf.cull_mode = BaseMaterial3D.CULL_DISABLED
 	leaf.backlight_enabled = true
-	leaf.backlight = Color("3c6a1c")
+	leaf.backlight = Color("1c300e")
 	m.material_override = leaf
 	add_child(m)
 

@@ -57,6 +57,8 @@ const APEX := Vector3(-138, 0, 146)
 const APEX_R := 26.0
 const SeedCrate = preload("res://scripts/cutscene/seed_crate.gd")
 var seed_crate: Node3D
+## The feet of the pillars still standing round her nest.
+var lair_pillars: Array[Vector3] = []
 
 ## Ridges as polylines [points], each with the passes cut through it.
 const RIDGE_H := 13.0
@@ -301,9 +303,11 @@ func _apex_arena() -> void:
 	nest.set_instance_shader_parameter("rate", 1.3)
 	for i in 14 * 3:   # what its rim used to take from this stream
 		ar.randf_range(0.0, 1.0)
-	# the Kestrel's crate she sleeps curled round. Her waking pulls it in under
-	# her (scripts/cutscene/brood_wakes.gd).
-	seed_crate = SeedCrate.build(deco, Vector3(c.x, gy - 0.05, c.z), atan2(1.0, -0.35))
+	# the Kestrel's crate, beside her with a hand on it: where her waking
+	# (scripts/cutscene/brood_wakes.gd) finds it, in the way she faces here
+	var facing := atan2(-1.0, 0.35)
+	var beside := Vector3(c.x, 0, c.z) + Basis(Vector3.UP, facing) * Vector3(2.85, 0, -3.95)
+	seed_crate = SeedCrate.build(deco, Vector3(beside.x, height_at(beside.x, beside.z) - 0.05, beside.z), facing + PI * 0.5 + deg_to_rad(62.0))
 	# egg clusters on the nest's edge, knee high
 	var spin := RandomNumberGenerator.new()
 	spin.seed = 4418
@@ -341,6 +345,7 @@ func _apex_arena() -> void:
 			_box(Vector3(1.1, 1.1, ar.randf_range(3.0, 4.5)), Vector3(p.x, py + 0.5, p.z), mats.stone, Vector3(0, -a + ar.randf_range(-0.4, 0.4), 0))
 			continue
 		var h := ar.randf_range(2.5, 7.0)
+		lair_pillars.append(Vector3(p.x, py, p.z))
 		_box(Vector3(1.3, 0.5, 1.3), Vector3(p.x, py + 0.25, p.z), mats.stone)
 		_box(Vector3(1.0, h, 1.0), Vector3(p.x, py + 0.5 + h / 2, p.z), mats.stone, Vector3(0, ar.randf() * 0.4, 0))
 		if h > 4.0:
@@ -563,7 +568,7 @@ func sites() -> Array:
 func apex() -> Dictionary:
 	return {"id": "brood", "title": "The Brood Mother", "center": APEX, "radius": APEX_R, "boss": "brood_mother",
 		"yaw": atan2(-1.0, 0.35), "unlock": "brood_launcher", "cores": 10,
-		"scenes": {"start": "brood_wakes", "end": "what_she_guarded"}, "scene_props": {"crate": seed_crate}}
+		"scenes": {"start": "brood_wakes", "end": "what_she_guarded"}, "scene_props": {"crate": seed_crate, "pillars": lair_pillars}}
 
 
 ## Held from the start: the bunker and the landing pad.

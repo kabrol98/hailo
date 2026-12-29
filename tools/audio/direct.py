@@ -46,8 +46,8 @@ DIRECTIONS = {
     "trailing off as he realises what he is looking at.",
     "OKAFOR: Back up. Slowly.": "A low, urgent murmur through his teeth, "
     "frightened but in control.",
-    "OKAFOR: Hey! Over here! Look at me!": "He bellows at the top of his lungs, "
-    "furious and desperate, drawing a monster away from his friend.",
+    "OKAFOR: Hey! Over here! Look at me!": "He roars it from deep in his chest, "
+    "low, hoarse and furious, drawing a monster away from his friend.",
     "OKAFOR: I'm fine! Shoot it!": "He shouts hoarsely through "
     "pain, winded, breathing hard, angry.",
     "KESTREL: Kestrel to Verdant Hold. Two minutes out. Put the kettle on.": "He "

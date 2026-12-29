@@ -161,6 +161,7 @@ func score(clip: String, bus: StringName, vol_db := 0.0) -> void:
 	p.finished.connect(p.queue_free)
 	add_child(p)
 	_scores.append(p)
+	main.soundscape.scored = true
 	if DisplayServer.get_name() != "headless":
 		p.play()
 
@@ -236,6 +237,7 @@ func end() -> void:
 	if _done:
 		return
 	_done = true
+	main.soundscape.scored = false
 	if t >= length:   # the last chord rings on into the fight
 		for p in _scores:
 			if is_instance_valid(p) and p.playing:

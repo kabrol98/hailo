@@ -79,6 +79,10 @@ var arena: Node
 var home := Vector3.ZERO
 var home_yaw := 0.0
 var arena_r := 22.0
+## The crate she keeps by her. She steps round it.
+var guarded: Node3D
+## Half her width and half her length, legs and the crate's corner included.
+const BERTH := Vector2(3.5, 5.6)
 var tier := 1
 var max_health := BASE_HP
 var health := BASE_HP
@@ -483,7 +487,23 @@ func _fight(delta: float) -> float:
 			off = off.limit_length(arena_r)
 			next = Vector3(home.x + off.x, next.y, home.z + off.y)
 		global_position = _ground(next)
+	_step_clear(delta, speed)
 	return speed
+
+
+## Sideways off the crate when her walk, charge or turn would put her on it.
+func _step_clear(delta: float, speed: float) -> void:
+	if guarded == null or not is_instance_valid(guarded):
+		return
+	var at := global_transform.affine_inverse() * guarded.global_position
+	var along := at.z / BERTH.y
+	if absf(along) >= 1.0:
+		return
+	var short := BERTH.x * sqrt(1.0 - along * along) - absf(at.x)
+	if short <= 0.0:
+		return
+	var step := minf(short, maxf(speed * 1.5, 3.0) * delta)
+	global_position = _ground(global_position - global_transform.basis.x * step * (1.0 if at.x >= 0.0 else -1.0))
 
 
 func _turn_to(to: Vector3, rate: float, delta: float) -> void:

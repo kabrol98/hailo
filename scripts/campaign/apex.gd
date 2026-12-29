@@ -67,6 +67,8 @@ func _spawn_boss() -> void:
 	boss.tier = tier
 	if boss.has_method("configure"):
 		boss.configure(_spec)
+	if "guarded" in boss:
+		boss.guarded = _spec.get("scene_props", {}).get("crate")
 	if weakened and "weakened" in boss:
 		boss.weakened = true
 	add_child(boss)

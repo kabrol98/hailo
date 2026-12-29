@@ -99,6 +99,22 @@ func _watch(id: String, skip := false) -> void:
 	_check(id + ": the stage is struck", main.world.get_node_or_null("Stage") == null and main.get_node_or_null("Cutscene") == null)
 
 
+## Her charge at the crate goes past it, not through it.
+func _steers_round(boss: Node3D) -> void:
+	var was := boss.global_transform
+	var crate: Vector3 = boss.guarded.global_position
+	var ahead := -boss.global_transform.basis.z
+	var nearest := 9.0
+	boss.global_position = crate - ahead * 12.0 + boss.global_transform.basis.x * 0.4
+	for i in 100:
+		boss.global_position += ahead * boss.CHARGE_SPEED / 60.0
+		boss._step_clear(1.0 / 60.0, boss.CHARGE_SPEED)
+		var at: Vector3 = boss.global_transform.affine_inverse() * crate
+		nearest = minf(nearest, Vector2(at.x / boss.BERTH.x, at.z / boss.BERTH.y).length())
+	_check("she charges round the crate (%.2f of her berth)" % nearest, nearest > 0.75)
+	boss.global_transform = was
+
+
 func _run() -> void:
 	camp = main.campaign
 	player = main.player
@@ -136,6 +152,8 @@ func _run() -> void:
 		await _watch("brood_wakes")
 	await _frames(30)
 	_check("the fight starts after it", apex.fighting())
+	_check("the zone's music comes back", not main.soundscape.scored)
+	_steers_round(boss)
 	if only == "brood_wakes":
 		_done()
 		return

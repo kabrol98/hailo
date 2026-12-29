@@ -41,8 +41,10 @@ BEATS = dict(
     hush=16.7, charge=17.15, rear=18.72, slam=19.3, loom=20.2, breath=21.5, shot=22.75, turn=23.2, swipe=24.05,
     hit=24.27, back=25.1, end=LENGTH,
 )
-# where the crate is, sleeping and after she has pulled it in: (x, y, yaw deg)
-CRATE = [(9.0, 3.45, -1.25, 78.0), (10.45, 3.45, -1.25, 78.0), (11.75, 0.95, -0.25, 96.0)]
+# Where the crate is, sleeping and after she has raked it in beside her:
+# (time, x, y, yaw deg). Her hand lies on its lid and they move as one.
+CRATE = [(9.0, 3.95, -2.85, 62.0), (10.45, 3.95, -2.85, 62.0), (11.75, 1.9, -3.12, 12.0)]
+LID = 0.74
 
 
 def hermite(keys, ts):
@@ -168,15 +170,15 @@ class Take:
                         (b.roar + 1.3, -9.0), (b.hush, 4.0), (b.charge, 13.0), (b.rear, 4.0), (b.rear + 0.35, -13.0), (b.slam, 17.0),
                         (b.loom, 7.0), (b.breath, 15.0), (b.shot, 14.0), (b.shot + 0.2, 0.0), (b.turn, -5.0), (b.hit, 3.0),
                         (b.back, 0.0), (b.end - 0.9, 5.0), (b.end, 0.0)) + drag(self.pitch, 1.6, 0.4)
-        self.necky = key(2.1, 0.62, (0, 13.0), (b.eyes + 0.3, 13.0), (b.lift + 0.6, 2.0), (b.hook - 0.2, 0.0), (b.drag, -11.0),
-                         (b.dragged, -8.0), (b.rise + 0.7, 3.0), (b.inhale, 0), (b.slam, 0), (b.loom + 0.3, 4.0), (b.breath, -1.0),
+        self.necky = key(2.1, 0.62, (0, 13.0), (b.eyes + 0.3, 13.0), (b.lift + 0.6, 2.0), (b.hook - 0.2, 0.0), (b.drag, -5.0),
+                         (b.dragged, -1.0), (b.rise + 0.7, 3.0), (b.inhale, 0), (b.slam, 0), (b.loom + 0.3, 4.0), (b.breath, -1.0),
                          (b.shot, 0.0), (b.shot + 0.17, 7.0), (b.turn + 0.12, -19.0), (b.hit, -19.0), (b.back - 0.1, -12.0),
                          (b.back + 0.6, 9.0), (b.end - 0.3, 0.0), (b.end, 0.0))
         self.skull = key(3.1, 0.58, (0, 6.0), (b.eyes, 6.0), (b.lift + 0.5, -4.0), (b.drag, 7.0), (b.dragged, 0.0), (b.rise + 1.0, 4.0),
                          (b.inhale, 0.0), (b.roar - 0.12, -17.0), (b.roar + 0.15, -15.0), (b.roar + 1.2, -18.0), (b.hush, 2.0),
                          (b.charge, 8.0), (b.rear + 0.3, -9.0), (b.slam, 9.0), (b.loom, 6.0), (b.breath, -5.0), (b.shot, -6.0),
                          (b.shot + 0.15, -12.0), (b.turn, 0.0), (b.hit, 4.0), (b.end, 0.0)) + 1.5 * tremor + drag(self.neck, 2.2, 0.35)
-        self.skully = key(3.0, 0.55, (0, 7.0), (b.eyes, 7.0), (b.lift + 0.4, -3.0), (b.hook, -7.0), (b.drag + 0.4, -11.0),
+        self.skully = key(3.0, 0.55, (0, 7.0), (b.eyes, 7.0), (b.lift + 0.4, -3.0), (b.hook, -7.0), (b.drag + 0.4, -3.0),
                           (b.dragged + 0.1, 0.0), (b.slam, 0.0), (b.loom + 0.5, -5.0), (b.breath, 3.0), (b.shot, 2.0), (b.shot + 0.15, 9.0),
                           (b.turn + 0.1, -17.0), (b.hit, -13.0), (b.back, -4.0), (b.back + 0.55, 6.0), (b.end, 0.0)) + 0.8 * tremor
         self.cant = key(2.4, 0.55, (0, 9.0), (b.eyes, 9.0), (b.lift + 0.5, -7.0), (b.hook, -3.0), (b.dragged, 0.0), (b.loom, 0.0),
@@ -220,8 +222,8 @@ class Take:
 
         # ---- feet: (start, land, x, y, height). They stay put in between.
         F, H = {}, {}
-        F[".R"] = [(None, 0, 3.75, -2.75, 0), (b.hook - 0.55, b.hook + 0.1, 5.0, -1.25, 1.0), ("pull", b.drag, b.dragged, 2.05, -0.75),
-                   (b.dragged + 0.12, b.rise + 0.5, 2.7, -1.85, 0.35)]
+        F[".R"] = [(None, 0, *CRATE[0][1:3], 0, LID), (b.hook - 0.4, b.hook, *CRATE[1][1:3], 0.42, LID),
+                   ("pull", b.drag, b.dragged, *CRATE[2][1:3]), (b.dragged + 0.12, b.rise + 0.6, 2.75, -1.85, 0.5)]
         F[".L"] = [(None, 0, 3.0, 2.2, 0), (b.rise + 0.35, b.rise + 0.8, 2.85, 1.8, 0.3)]
         H[".R"] = [(None, 0, -1.55, -2.95, 0), (b.rise + 0.75, b.rise + 1.15, -1.95, -2.5, 0.28)]
         H[".L"] = [(None, 0, -1.2, 3.0, 0), (b.rise + 0.95, b.rise + 1.4, -1.95, 2.5, 0.3)]
@@ -254,7 +256,7 @@ class Take:
         """Foot path and how far through a swing it is."""
         n = len(self.ts)
         pos, lift = np.zeros((n, 3)), np.zeros(n)
-        at = np.array([steps[0][2], steps[0][3], 0.0])
+        at = np.array([steps[0][2], steps[0][3], steps[0][5] if len(steps[0]) > 5 else 0.0])
         i = 0
         for s in steps[1:]:
             if s[0] == "pull":
@@ -262,10 +264,11 @@ class Take:
             elif s[0] == "swipe":
                 _, a, c, x, y = s
             else:
-                a, c, x, y, h = s
+                a, c, x, y, h = s[:5]
             k0, k1 = round(a * FPS), round(c * FPS)
             pos[i:k0] = at
-            to = np.array([x, y, 0.0])
+            z = at[2] if s[0] == "pull" else s[5] if s[0] != "swipe" and len(s) > 5 else 0.0
+            to = np.array([x, y, z])
             for k in range(k0, k1 + 1):
                 u = (k - k0) / max(1, k1 - k0)
                 if s[0] == "pull":
