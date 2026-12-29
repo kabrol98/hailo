@@ -354,13 +354,15 @@ func _tutorial() -> void:
 	camp.economy_changed.emit()
 	_check("tutorial: the first upgrade is explained", bool(camp.flags.get("tut_upgrade", false)) and camp.radio.size() == n + 1)
 	camp.unlocks = kept
-	# the opening line names where the player actually is (any zone can start)
+	# any zone can come first, so the opening lines mustn't name a place
 	var tut: Node = camp.get_node("Tutorial")
 	camp.radio.clear()
 	camp._place_player(camp.outpost("landing").at)
 	tut._fire("start")
-	_check("tutorial: the opening names the outpost you're at", str(camp.radio[0][1]).contains("Landing Zone"),
-		str(camp.radio[0][1]))
+	var opening := " ".join(PackedStringArray(preload("res://scripts/campaign/tutorial.gd").STEPS["start"]))
+	var places: Array = camp.outposts.map(func(o: Variant) -> String: return str(o.name))
+	_check("tutorial: the opening plays and names no outpost", camp.radio.size() > 0 and not places.is_empty()
+		and not places.any(func(p: String) -> bool: return opening.contains(p)), str(places))
 	T.force = false
 
 
