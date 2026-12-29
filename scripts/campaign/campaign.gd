@@ -347,7 +347,7 @@ func _build_outposts() -> void:
 	if arena.has_method("outposts"):
 		for spec in arena.outposts():
 			outposts.append({"id": spec.id, "name": spec.name, "at": _ground(spec.at), "captured": true, "from": "",
-				"pad": bool(spec.get("pad", false))})
+				"pad": bool(spec.get("pad", false)), "said": spec.get("said", spec.name)})
 	for o in objectives:
 		if not o.outpost.is_empty():
 			outposts.append({"id": o.id, "name": o.outpost.name, "at": _ground(o.outpost.at), "captured": false, "from": o.id,
@@ -1249,7 +1249,7 @@ func state_dict() -> Dictionary:
 			"play_time": play_time, "clock": clock.t, "kills": kills_before + director.kills,
 			"day": clock.day, "completion": completion(), "created": flags.get("created", Time.get_datetime_string_from_system())},
 		"player": {"zone": zone, "position": player.global_position, "health": player.health, "grenades": player.grenades,
-			"weapons": weapons, "outpost": _at_outpost},
+			"weapons": weapons, "outpost": _at_outpost, "map": _map_version()},
 		"zone." + zone: {"objectives": objs, "squads": sqs, "tracked": tracked.id if tracked != null else "",
 			"events": events.save_state() if events != null else {}, "blight": blight.save_state() if blight != null else {}},
 		"log": {"intel": intel_read, "flags": flags},
@@ -1316,7 +1316,14 @@ func _load(d: Dictionary) -> void:
 	if str(pl.get("zone", zone)) == zone and not _has_arg("--at="):
 		var op := _at_outpost
 		var pos = pl.get("position", null)
-		if pos is Vector3:
+		if pos is Vector3 and int(pl.get("map", 1)) != _map_version():
+			# saved before the zone was rebuilt: that spot may be rock now
+			var back := outpost(op if not outpost(op).is_empty() else "landing")
+			if not back.is_empty():
+				_place_player(back.at)
+				if not death_case.is_empty():
+					death_case.position = back.at
+		elif pos is Vector3:
 			# exactly where it was saved (above the ground, so it settles)
 			player.global_position = Vector3(pos.x, maxf(pos.y, arena.height_at(pos.x, pos.z) + 0.1), pos.z)
 			player.velocity = Vector3.ZERO
@@ -1324,8 +1331,8 @@ func _load(d: Dictionary) -> void:
 			_place_player(outpost(op).at)
 	elif str(pl.get("zone", zone)) != zone and not _has_arg("--at=") and not outpost("landing").is_empty():
 		# off the dropship
-		_place_player(outpost("landing").at)
-		_at_outpost = "landing"
+		_at_outpost = _arrival()
+		_place_player(outpost(_at_outpost).at)
 		_left_outpost = false
 	player.health = clampf(float(pl.get("health", player.max_health)), 1.0, player.max_health)
 	player.grenades = int(pl.get("grenades", player.grenades))
@@ -1346,6 +1353,22 @@ func _load(d: Dictionary) -> void:
 			player.combat.refresh_viewmodels()
 			player.combat.select_weapon(0, true)
 	print("Campaign save loaded: %d%% complete, %d min played" % [completion(), int(play_time / 60.0)])
+
+
+## Counts up when a zone's ground is rebuilt (its script's MAP_VERSION), so an
+## older save's position there isn't used.
+func _map_version() -> int:
+	return int(arena.get_script().get_script_constant_map().get("MAP_VERSION", 1))
+
+
+## Where a flight sets down: the zone's landing zone, or where that has no pad
+## (the Desert's is a crash site) a pad the player has taken, if any.
+func _arrival() -> String:
+	if not outpost("landing").get("pad", false):
+		for o in outposts:
+			if o.captured and o.get("pad", false):
+				return o.id
+	return "landing"
 
 
 static func _has_arg(prefix: String) -> bool:
