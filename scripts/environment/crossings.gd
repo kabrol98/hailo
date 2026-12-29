@@ -206,6 +206,11 @@ func fallen_tree(foot: Vector3, tip: Vector3, r: float) -> void:
 			cs.transform = Transform3D(frame, c + up * float(s[1]))
 			body.add_child(cs)
 	land.nav_region.add_child(body)
+	# the garrison's way home: poles lashed along both edges of its back
+	var m := Masonry.new(land, Transform3D.IDENTITY, &"wood")
+	for s: float in [-1.0, 1.0]:
+		_wood_rail(m, foot.lerp(tip, 0.06) + side * s * r * 0.64, foot.lerp(tip, 0.94) + side * s * r * 0.58)
+	m.finish()
 	for i in 12:
 		var c := foot.lerp(tip, (i + 0.5) / 12.0)
 		land._deck(c, Vector2(length / 12.0 + 0.2, r * 1.2), atan2(-axis.z, axis.x))
