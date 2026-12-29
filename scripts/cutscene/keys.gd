@@ -19,6 +19,15 @@ static func build(parent: Node, count := 4) -> Node3D:
 	return k
 
 
+## The four strapped together, to be carried: no tray.
+static func bundle(parent: Node) -> Node3D:
+	var k: Node3D = load("res://scripts/cutscene/keys.gd").new()
+	k.name = "Keys"
+	parent.add_child(k)
+	k._make(4, true)
+	return k
+
+
 class Tray extends "res://scripts/environment/weathered_kit.gd":
 	func fill(parent: Node) -> void:
 		frame = Transform3D(Basis(Vector3.RIGHT, -PI / 2), Vector3.ZERO)
@@ -33,16 +42,35 @@ class Tray extends "res://scripts/environment/weathered_kit.gd":
 		parent.add_child(m)
 
 
-func _make(count: int) -> void:
-	Tray.new().fill(self)
+func _make(count: int, tied := false) -> void:
+	if not tied:
+		Tray.new().fill(self)
 	for i in count:
 		var n := Node3D.new()
 		add_child(n)
 		n.position = Vector3(0.0, 0.115, (i - (count - 1) * 0.5) * 0.18)
 		n.rotation = Vector3(0, [0.08, -0.05, 0.1, -0.1][i % 4] + (PI if i % 2 else 0.0), [0.4, 1.9, 3.3, 5.0][i % 4] * 0.0)
+		if tied:
+			n.position = Vector3(0.02 * (i - 1.5), 0.036 if i < 2 else -0.030, 0.040 if i % 2 else -0.040)
+			n.rotation = Vector3(0, 0.05 * (i - 1.5) + (PI if i % 2 else 0.0), 0.03 * (i - 1.5))
 		_spine(n, i)
 		spines.append(n)
 		_rest.append(n.transform)
+	if tied:
+		for x: float in [-0.075, 0.075]:
+			var band := MeshInstance3D.new()
+			var ring := TorusMesh.new()
+			ring.inner_radius = 0.078
+			ring.outer_radius = 0.092
+			band.mesh = ring
+			var web := StandardMaterial3D.new()
+			web.albedo_color = Color(0.09, 0.085, 0.07)
+			web.roughness = 0.9
+			band.material_override = web
+			band.position.x = x
+			band.rotation.z = PI / 2
+			band.scale = Vector3(1, 1.6, 1)
+			add_child(band)
 	_light = OmniLight3D.new()
 	_light.position = Vector3(0, 0.42, 0)
 	_light.light_color = Color(0.8, 0.55, 1.0)
