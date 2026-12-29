@@ -1684,7 +1684,7 @@ func uplinks() -> Array:
 			"waves": [["stalker", "stalker", "lancer"], ["trooper", "stalker", "lancer"], ["trooper", "trooper", "lancer", "stalker"]]},
 		{"id": "east", "title": "East Uplink", "center": UPLINK_E, "revealed": true, "leg": 5,
 			"reveals": ["hive.crater", "intel.crater", "pod.street", "intel.precinct"],
-			"approaches": [Vector3(30, 0, 100), Vector3(-30, 6.3, 44.2), Vector3(22, 5.5, 74)],
+			"approaches": [Vector3(29, 0, 105), Vector3(-30, 6.3, 44.2), Vector3(22, 5.5, 74)],
 			"waves": [["stalker", "stalker", "lancer"], ["trooper", "stalker", "lancer"], ["trooper", "trooper", "lancer", "stalker"]]},
 	]
 

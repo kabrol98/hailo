@@ -97,7 +97,7 @@ const ZONES := {
 				"ambient": Color(0.42, 0.44, 0.54)},
 			"night": {"fog_density": 0.0035}},
 		"views": [
-			["landing", Vector3(6, 1.7, 160), Vector3(-40, -2.0, 138)],
+			["landing", Vector3(13, 2.0, 161), Vector3(-9, 35.5, 138)],
 			["overlook", Vector3(8, 2.6, 133.5), Vector3(50, 3.0, 20)],
 			["park", Vector3(-46, 1.8, 160), Vector3(-76, 3.0, 128)],
 			["galleria", Vector3(-74, 23.8, 92), Vector3(-58, 5.0, 76)],
