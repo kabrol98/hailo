@@ -61,6 +61,8 @@ void fragment() {
 
 
 static func build(arena: Node, level: String) -> void:
+	if arena.has_method("scorch"):
+		return   # the Hulk draws its own plain (carcass.gd)
 	var radius := float(arena.half) * 1.48 + 14.0
 	if level in ["city", "ship"]:
 		_spires(arena, radius, level == "ship")

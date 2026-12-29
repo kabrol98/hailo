@@ -79,6 +79,8 @@ var nav_region: NavigationRegion3D
 var deco: Node3D
 var spawn_points: Array = []
 var player_spawn := Vector3(0, 0.5, 10)
+## Which way the player faces there (0: -z).
+var player_yaw := 0.0
 var rng := RandomNumberGenerator.new()
 ## Fixed so a level is laid out the same way every run.
 var level_seed := 7741

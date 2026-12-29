@@ -194,6 +194,7 @@ func _ready() -> void:
 	player.name = "Player"
 	world.add_child(player)
 	player.global_position = arena.player_spawn + Vector3.UP * arena.height_at(arena.player_spawn.x, arena.player_spawn.z)
+	player.rotation.y = arena.player_yaw
 	player.autobot = autotest
 	if autotest:
 		stuck_watch = load("res://scripts/stuck_watch.gd").new()
@@ -296,6 +297,7 @@ func _zone_spawn_point(args: PackedStringArray) -> void:
 		var pois: Dictionary = arena.pois()
 		if pois.has(at):
 			arena.player_spawn = pois[at]
+			arena.player_yaw = 0.0
 		else:
 			push_error("zone '%s' has no point '%s' (it has: %s)" % [Zones.current, at, ", ".join(pois.keys())])
 
