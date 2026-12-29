@@ -29,7 +29,7 @@ func _init(a: Node, centre: Vector3, half_size: Vector2, seed_id: int, turn := 0
 	yaw = turn
 	half = half_size
 	rng.seed = seed_id
-	m = Masonry.new(a, Transform3D(Basis(Vector3.UP, turn), centre), &"concrete")
+	m = Masonry.new(a, Transform3D(Basis(Vector3.UP, turn), centre), &"stone")
 
 
 func world(p: Vector3) -> Vector3:

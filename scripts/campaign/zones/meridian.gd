@@ -165,7 +165,7 @@ const HEIGHTS := [
 	["uplink", 16.5, [Vector2(-154, 98), Vector2(-126, 98), Vector2(-126, 121), Vector2(-154, 121)]],
 ]
 ## The ramp up to the depot's upper yard (x falls as it climbs).
-const YARD_RAMP := Rect2(-126, 99, 13, 6)
+const YARD_RAMP := Rect2(-126, 99, 11, 6)
 ## Bridges off the evacuation roof, and between the garden and the Galleria.
 const BRIDGES := [
 	[Vector3(-21.6, 36, 148), Vector3(-42, 27.5, 146.5), 5.0],
@@ -217,6 +217,11 @@ var _kerb := PackedFloat32Array()
 var _street_polys: Array = []
 var _road_polys: Array = []
 var _asphalt: Material
+
+
+## A point as main.gd wants a spawn: its height over the ground there.
+func above_ground(p: Vector3) -> Vector3:
+	return Vector3(p.x, floor_at(p) - height_at(p.x, p.z) + 0.5, p.z)
 
 
 func _init() -> void:
@@ -388,6 +393,11 @@ func _survey() -> void:
 					if x + t >= 0 and x + t < _n:
 						d = minf(d, beyond[i + s * _n + t] + CELL * 1.414)
 			beyond[i] = d
+
+
+## Open ground with nothing built on it (blight.gd's veins).
+func bare(p: Vector2) -> bool:
+	return near_open(p, 2.0) and fabric.lot_at(p) < 0
 
 
 func near_open(p: Vector2, r: float) -> bool:
@@ -666,6 +676,22 @@ func _pave() -> void:
 		for q: PackedVector2Array in Fabric.less(s.poly, over + below):
 			_slab(q, mats.sidewalk)
 		over.append(s)
+	# the squares' paving in strips, for what is laid over it (vessels.gd)
+	for p: Array in PLACES:
+		if p[1] == "plaza":
+			var box := Fabric.box_of(PackedVector2Array(p[2]))
+			for i in int(box.size.y / 2.0):
+				var z := box.position.y + i * 2.0
+				var span := Vector2(-1e9, 1e9)
+				for u: float in [z, z + 1.0, z + 2.0]:
+					var at := Vector2(1e9, -1e9)
+					for q: PackedVector2Array in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([Vector2(-300, u), Vector2(300, u)]), PackedVector2Array(p[2])):
+						for v in q:
+							at = Vector2(minf(at.x, v.x), maxf(at.y, v.x))
+					if at.y > at.x:
+						span = Vector2(maxf(span.x, at.x), minf(span.y, at.y))
+				if span.y - span.x > 1.0 and span.y < 1e8:
+					slabs.append([Rect2(span.x, z, span.y - span.x, 2.0), mats.plaza])
 	# the street on the metro's roof
 	for s: Dictionary in _street_polys:
 		for q: PackedVector2Array in Geometry2D.intersect_polygons(s.poly, _rect_part(HALL).poly):
@@ -797,7 +823,7 @@ func _evacuation_roof() -> void:
 
 func _solid_box(size: Vector3, at: Vector3) -> void:
 	var body := StaticBody3D.new()
-	body.set_meta(&"surface", &"concrete")
+	body.set_meta(&"surface", &"stone")
 	var cs := CollisionShape3D.new()
 	var sh := BoxShape3D.new()
 	sh.size = size
@@ -907,7 +933,7 @@ func _depot() -> void:
 	for p: Vector3 in [Vector3(-134, 15.2, 87), Vector3(-144, 15.2, 87)]:
 		_glow(p, Color(1.0, 0.8, 0.55), 1.4, 12.0)
 	_lamp_posts([Vector3(-151, 16.5, 101), Vector3(-114, 11, 117)], Color(1.0, 0.75, 0.45))
-	_ammo_cache("human", Vector3(-113, 11.0, 108.0), -PI / 2)
+	_ammo_cache("human", Vector3(-121, 11.0, 107.6), 0.0)
 
 
 ## The frame's yard: hoarding, crane, cabins, what a site leaves about.

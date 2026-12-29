@@ -108,12 +108,12 @@ func galleria(c: Vector3, half: Vector2) -> void:
 	b.plate(0.05, inner, [], "concrete", "marble")
 	for k in range(0, 5):
 		var y := k * S
-		b.m.part(&"concrete")
+		b.m.part(&"stone")
 		var foot: Vector2 = way[k % 2][0]
 		var dir: Vector2 = way[k % 2][1]
 		b.flight(Vector3(foot.x, y, foot.y), dir)
 		b.plate(y + S, inner, [hall, HighRise.well(foot, dir)], "concrete", "marble" if k < 4 else "roofing")
-		b.m.part(&"concrete")
+		b.m.part(&"stone")
 		var doors := {0: [], 1: [], 2: [], 3: []}
 		if k == 0:
 			doors[0] = [[0.0, 7.0, 4.2]]
@@ -122,7 +122,7 @@ func galleria(c: Vector3, half: Vector2) -> void:
 			doors[3] = [[0.0, 6.0, 4.2]]
 		for side in 4:
 			b.outer(side, y, S, doors[side], [], 5.6, "stone", "plaster_a", 0.95, 4.2)
-		b.m.part(&"concrete")
+		b.m.part(&"stone")
 		# the balcony round the atrium, and columns up its corners
 		if k > 0:
 			for s: float in [-1.0, 1.0]:
@@ -149,7 +149,7 @@ func galleria(c: Vector3, half: Vector2) -> void:
 		for p: Vector2 in [Vector2(-15, -13), Vector2(15, 13), Vector2(-5, 13.5), Vector2(6, -13.5)]:
 			if b.rng.randf() < (0.9 if life else 0.55):
 				b.lamp(Vector3(p.x, y + S - 0.42, p.y), Color(1.0, 0.86, 0.66) if life else Color(0.82, 0.92, 1.0), 1.5, 12.0)
-	b.m.part(&"concrete")
+	b.m.part(&"stone")
 	# the walkway that hung across the second floor, down in the hall
 	b.m.ramp("concrete", Vector3(0, 0.02, 9.6), Vector3(0, 0, -1), 19.6, S * 2, 5.0, 0.5)
 	for s: float in [-1.0, 1.0]:
@@ -236,12 +236,12 @@ func garage(c: Vector3, half: Vector2) -> void:
 			cols.append(Vector2(x, z))
 	for k in range(0, 5):
 		var y := k * S
-		b.m.part(&"concrete")
+		b.m.part(&"stone")
 		var foot: Vector2 = way[k % 2][0]
 		var dir: Vector2 = way[k % 2][1]
 		b.flight(Vector3(foot.x, y, foot.y), dir)
 		b.plate(y + S, area, [light, HighRise.well(foot, dir)], "concrete", "" if k < 4 else "roofing")
-		b.m.part(&"concrete")
+		b.m.part(&"stone")
 		b.columns(cols, y, S - 0.4, 0.7)
 		for x: float in [-8.0, 8.0]:   # beams
 			b.m.box("concrete", Vector3(x, y + S - 0.62, 0), Vector3(0.5, 0.45, half.y * 2), Basis.IDENTITY, false, 0.03)
@@ -267,7 +267,7 @@ func garage(c: Vector3, half: Vector2) -> void:
 		for p: Vector2 in [Vector2(0, -13), Vector2(0, 13), Vector2(-15, -13), Vector2(15, 13)]:
 			if b.rng.randf() < 0.7:
 				b.lamp(Vector3(p.x, y + S - 0.42, p.y), Color(1.0, 0.8, 0.52), 1.3, 12.0)
-	b.m.part(&"concrete")
+	b.m.part(&"stone")
 	var r := S * 5
 	for s: float in [-1.0, 1.0]:
 		b.m.rail(Vector2(s * 5.1, -6), Vector2(s * 5.1, 6), r)
@@ -303,20 +303,20 @@ func offices(c: Vector3, half: Vector2, lip: Array) -> void:
 	b.plate(0.05, Rect2(-half.x, lip[0], half.x * 2, half.y - lip[0]), [], "concrete", "carpet")
 	for k in range(0, 4):
 		var y := k * S
-		b.m.part(&"concrete")
+		b.m.part(&"stone")
 		var foot: Vector2 = way[k % 2][0]
 		var dir: Vector2 = way[k % 2][1]
 		b.flight(Vector3(foot.x, y, foot.y), dir)
 		var edge: float = lip[k + 1]
 		b.plate(y + S, Rect2(-half.x + 0.25, edge, half.x * 2 - 0.5, half.y - 0.25 - edge), [HighRise.well(foot, dir)], "concrete", "carpet" if k < 3 else "roofing")
 		b.torn(Vector2(-half.x + 0.3, edge), Vector2(half.x - 0.3, edge), y + S, Vector2(0, -1), 1.9)
-		b.m.part(&"concrete")
+		b.m.part(&"stone")
 		var back: float = maxf(lip[k], lip[k + 1])
 		var tear := [[-half.y - 1.0, back + b.rng.randf_range(0.2, 2.0)]]
 		b.outer(1, y, S, [], tear, 5.2, "plaster_b", "lining")
 		b.outer(2, y, S, [[0.0, 6.0, 4.0]] if k == 0 else [], [], 5.2, "plaster_b", "lining")
 		b.outer(3, y, S, [[arena.OFFICE_DOOR, 9.0, 4.6]] if k == 3 else ([[-2.0, 5.0, 4.0]] if k == 0 else []), tear, 5.2, "plaster_b", "lining")
-		b.m.part(&"concrete")
+		b.m.part(&"stone")
 		var cols: Array = []
 		for x: float in [-6.5, 0.0, 6.5]:
 			for z: float in [-12.0, -4.0, 4.0, 12.0]:
@@ -336,7 +336,7 @@ func offices(c: Vector3, half: Vector2, lip: Array) -> void:
 		for p: Vector2 in [Vector2(-3, 8), Vector2(6, 2), Vector2(-9, 15)]:
 			if b.rng.randf() < 0.6:
 				b.lamp(Vector3(p.x, y + S - 0.42, p.y), Color(0.82, 0.92, 1.0), 1.2, 10.0)
-	b.m.part(&"concrete")
+	b.m.part(&"stone")
 	var r := S * 4
 	_roof_edge(b, r, [[[0.0, half.x * 2]], [[-half.y + (lip[4] + half.y) * 0.5, lip[4] + half.y]], [], [[-half.y + (lip[4] + half.y) * 0.5, lip[4] + half.y]]], "plaster_b")
 	_plant(b, Vector3(12.0, r, 15.0), Vector3(4.6, 1.7, 2.8))
@@ -359,7 +359,7 @@ func fallen(foot: Vector3, head: Vector3, width: float) -> void:
 	# from here on, z runs back down the hull and y is off its flank
 	var tilt := Basis(Vector3.RIGHT, atan2(rise, run.length()))
 	b.m.frame = b.m.frame * Transform3D(tilt, Vector3.ZERO)
-	b.m.part(&"concrete")
+	b.m.part(&"stone")
 	var thick := 5.2
 	var w := width * 0.5
 	b.m.box("plaster_c", Vector3(0, -0.25, -length * 0.5), Vector3(width, 0.5, length + 0.4), Basis.IDENTITY, true, 0.05)
@@ -449,7 +449,7 @@ func bridge(a: Vector3, e: Vector3, width: float, seed_id: int, burst := true) -
 
 ## The elevated line: a ballasted deck on piers along `pts` (all at height y).
 func viaduct(pts: Array, y: float, width: float, piers := true) -> void:
-	var m := Masonry.new(arena, Transform3D.IDENTITY, &"concrete")
+	var m := Masonry.new(arena, Transform3D.IDENTITY, &"stone")
 	for i in pts.size() - 1:
 		var a: Vector2 = pts[i]
 		var e: Vector2 = pts[i + 1]
@@ -458,7 +458,7 @@ func viaduct(pts: Array, y: float, width: float, piers := true) -> void:
 		var rot := Basis(Vector3.UP, atan2(-d.x, -d.y))
 		var c := (a + e) * 0.5
 		var extra := 2.4 if pts.size() > 2 else 0.0
-		m.part(&"concrete")
+		m.part(&"stone")
 		m.box("concrete", Vector3(c.x, y - 0.35, c.y), Vector3(width, 0.7, length + extra), rot, true, 0.04)
 		arena._deck(Vector3(c.x, y, c.y), Vector2(width, length), atan2(-d.x, -d.y))
 		var side := Vector2(d.y, -d.x)
@@ -518,12 +518,12 @@ func precinct(c: Vector3, half: Vector2) -> void:
 	b.plate(0.16, inner, [], "concrete", "tile")
 	for k in range(0, 3):
 		var y := k * S + (0.16 if k == 0 else 0.0)
-		b.m.part(&"concrete")
+		b.m.part(&"stone")
 		var foot: Vector2 = way[k % 2][0]
 		var dir: Vector2 = way[k % 2][1]
 		b.flight(Vector3(foot.x, y, foot.y), dir, (k + 1) * S - y)
 		b.plate((k + 1) * S, inner, [HighRise.well(foot, dir)], "concrete", "tile" if k < 2 else "roofing")
-		b.m.part(&"concrete")
+		b.m.part(&"stone")
 		b.outer(0, k * S, S, [], [], 4.4, "concrete", "lining", 1.2, 3.4)
 		b.outer(1, k * S, S, [[0.0, 4.6, 3.9]] if k == 0 else [], [], 4.4, "concrete", "lining", 1.2, 3.4)
 		b.outer(2, k * S, S, [[-7.5, 5.0, 3.9]] if k == 0 else [], [], 4.4, "concrete", "lining", 1.2, 3.4)
@@ -537,7 +537,7 @@ func precinct(c: Vector3, half: Vector2) -> void:
 		b.m.box("blue_band", Vector3(0, (k + 1) * S - 0.55, -half.y - 0.27), Vector3(half.x * 2 + 0.5, 0.5, 0.06), Basis.IDENTITY, false, 0.0)
 		for p: Vector2 in [Vector2(-9, -2), Vector2(9, 2)]:
 			b.lamp(Vector3(p.x, (k + 1) * S - 0.42, p.y), Color(0.9, 0.94, 1.0), 1.5, 12.0)
-	b.m.part(&"concrete")
+	b.m.part(&"stone")
 	var r := S * 3
 	_roof_edge(b, r, [[], [], [], []], "concrete")
 	_plant(b, Vector3(9.0, r, -4.0), Vector3(3.6, 1.5, 2.4))
@@ -562,14 +562,14 @@ func skeleton(c: Vector3, half: Vector2, shaft: Rect2, rail_x: float) -> void:
 			cols.append(p)
 	for k in range(0, 3):
 		var y := k * S
-		b.m.part(&"concrete")
+		b.m.part(&"stone")
 		var foot: Vector2 = way[k % 2][0]
 		var dir: Vector2 = way[k % 2][1]
 		var full := Rect2(-half.x, -half.y, half.x * 2, half.y * 2)
 		var area := full if k < 2 else Rect2(-half.x, -half.y, half.x * 2, half.y + 7.0)
 		b.flight(Vector3(foot.x, y, foot.y), dir)
 		b.plate(y + S, area, [shaft, HighRise.well(foot, dir)])
-		b.m.part(&"concrete")
+		b.m.part(&"stone")
 		b.columns(cols, y, S - 0.4, 0.62)
 		var g := y + S
 		for s: float in [-1.0, 1.0]:
@@ -617,14 +617,14 @@ func galleries(c: Vector3, half: Vector2, wing_w: float, wing_e: float) -> void:
 	b.plate(0.15, area, [], "concrete", "tile")
 	for k in range(0, 3):
 		var y := k * S + (0.15 if k == 0 else 0.0)
-		b.m.part(&"concrete")
+		b.m.part(&"stone")
 		if k < 2:
 			var foot: Vector2 = way[k][0]
 			b.flight(Vector3(foot.x, y, foot.y), way[k][1], (k + 1) * S - y)
 			b.plate((k + 1) * S, area, [HighRise.well(foot, way[k][1])], "concrete", "tile")
 		else:
 			b.plate((k + 1) * S, area, [], "concrete", "roofing")
-		b.m.part(&"concrete")
+		b.m.part(&"stone")
 		b.outer(0, k * S, S, [], [], 6.0, "stone", "plaster_a", 1.1, 3.8)
 		if k > 0:
 			b.outer(1, k * S, S, [], [], 6.0, "stone", "plaster_a", 1.1, 3.8)
@@ -648,7 +648,7 @@ func galleries(c: Vector3, half: Vector2, wing_w: float, wing_e: float) -> void:
 		var plan := Rect2(-5.0, -hz, 10.0, hz * 2)
 		w.plate(0.15, plan, [], "concrete", "tile")
 		for k in range(0, 3):
-			w.m.part(&"concrete")
+			w.m.part(&"stone")
 			w.plate((k + 1) * S, plan, [], "concrete", "tile" if k < 2 else "roofing")
 			var out := 1 if s > 0.0 else 3
 			w.outer(out, k * S, S, [], [], 6.0, "stone", "plaster_a", 1.1, 3.8)
@@ -729,7 +729,7 @@ func metro(r: Rect2, y0: float, mouths: Array) -> void:
 				var m: Vector2 = a + d * (float(g[0]) + float(g[1])) * 0.5
 				b.m.box("glaze", Vector3(m.x, top - 0.55, m.y) + Vector3(inward.x, 0, inward.y) * 0.4, Vector3(g[1] - g[0], 1.1, 1.0), rot, true, 0.03)
 			from = g[1]
-	b.m.part(&"concrete")
+	b.m.part(&"stone")
 	# ribs and rows of columns down the hall
 	var n := int(hx * 2 / 7.0)
 	for i in n:

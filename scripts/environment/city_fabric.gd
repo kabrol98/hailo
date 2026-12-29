@@ -193,7 +193,7 @@ func block(poly: PackedVector2Array, y0: float, y1: float, mat: Material, collid
 	var key := Vector2i(floori(mid.x / CHUNK), floori(mid.y / CHUNK))
 	if not _bodies.has(key):
 		var body := StaticBody3D.new()
-		body.set_meta(&"surface", &"concrete")
+		body.set_meta(&"surface", &"stone")
 		city.nav_region.add_child(body)
 		_bodies[key] = body
 	for part: PackedVector2Array in Geometry2D.decompose_polygon_in_convex(poly):
@@ -249,7 +249,32 @@ func build(wound: Dictionary) -> void:
 ## A building sliced through: its foundation, then bare floors with the rooms'
 ## paint on the wall behind, party walls, and what hangs out of it.
 func _cutaway(p: PackedVector2Array, l: Dictionary, wound: PackedVector2Array) -> void:
-	block(p, DEEP, 0.0, city.mats.rubble)
+	block(p, DEEP, -5.4, city.mats.rubble)   # made ground, then the cellars
+	block(p, -5.4, -2.9, city.mats.brick)
+	block(p, -2.9, -2.45, city.mats.concrete)
+	block(p, -2.45, 0.0, l.mat if rng.randf() < 0.5 else city.mats.concrete)
+	for i in p.size():
+		var a := p[i]
+		var b := p[(i + 1) % p.size()]
+		var n := outward(p, i)
+		if a.distance_to(b) < 3.0 or not Geometry2D.is_point_in_polygon((a + b) * 0.5 + n * 0.4, wound):
+			continue
+		var out := Vector3(n.x, 0, n.y)
+		var t := Vector3.UP.cross(out)
+		for k in int(a.distance_to(b) / 3.4):   # what ran under the street, sheared
+			var q := a.lerp(b, rng.randf_range(0.06, 0.94))
+			var y := rng.randf_range(-6.8, -0.8)
+			var at := Vector3(q.x, y, q.y)
+			match rng.randi() % 4:
+				0:
+					city._rod(at - out * 0.4, at + out * rng.randf_range(0.5, 1.6), rng.randf_range(0.14, 0.34), city.mats.rust, false)
+				1:
+					city._batch(city.m_box, city.mats.fabric_dark, city._fxf(Vector3(rng.randf_range(0.9, 1.8), 1.7, 0.1), Vector3(q.x, -1.3, q.y) + out * 0.02, t, out), Color.WHITE, false)
+				2:
+					city._batch(city.m_box, city.mats.concrete, city._fxf(Vector3(0.7, 6.0, 0.5), Vector3(q.x, -6.2, q.y) + out * 0.2, t, out))
+				_:
+					for j in 3:
+						city._rod(at + t * (j * 0.16), at + t * (j * 0.16) + out * rng.randf_range(0.3, 1.0) + Vector3.DOWN * rng.randf_range(0.6, 2.2), 0.022, city.mats.fabric_dark, false)
 	var y := 3.9
 	while y < l.h - 1.0:
 		var q := p
