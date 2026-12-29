@@ -44,6 +44,52 @@ full package. This default also applies to older art handoffs.
   lock around these tools. For a standalone renderer use
   `python3 tools/gpu.py picture <command> ...`. Use distinct `--out` paths for concurrent jobs.
 
+## Worktree cleanup
+
+Worktrees and their `build/` folders have filled this Mac's disk, which breaks
+test runs partway through.
+
+**When.** Check at the start of a thread, before a bench or render batch, and
+after your PR merges:
+
+```bash
+df -h /System/Volumes/Data    # under 50 GB free: tell Karan before large work
+git worktree list             # includes frozen trees under build/bench/trees
+```
+
+**Your own worktree: clean up before you finish.** Delete what a tool can make
+again: `build/bench/trees` (`git worktree remove` each registered tree),
+`build/bench/home`, `build/test-runs/*/tree`, exported apps and raw frames.
+Don't touch these while a test or bench is running. Keep anything still under
+review.
+
+**Save source art first.** `build/` is ignored, so git never warns about it.
+Copy `.blend`, `.glb`, `.ply`, maps, generated audio and scripts that exist only
+there to the art archive (`~/Documents/Verdant-Hold-Art`, repo `hailo-art`) and
+compare checksums. A matching file name isn't proof: the archive can hold an
+older version.
+
+**Other worktrees: report, don't delete.** Give Karan a list with sizes, and
+remove only what Karan approves. A worktree is a candidate when all of these hold:
+
+1. No running thread or process uses it.
+2. `git -C <worktree> status --short` is empty, and so is the status of any
+   worktree nested in its `build/`.
+3. Its work landed. PRs are squash-merged, so `git branch --merged` and "ahead
+   of main" are wrong here. Compare `git -C <worktree> rev-parse HEAD` with
+   `gh pr list --state merged --head <branch> --json number,headRefOid`. No
+   match means unproven: diff it against the PR.
+4. You looked through `build/` and saved what exists only there.
+
+To remove one, run `git worktree remove <path>`, then `git worktree prune`.
+It succeeds even when `build/` holds unsaved art or a nested worktree with edits.
+If it refuses, find out why instead of adding `--force`. Keep the local branch
+unless Karan says otherwise: some hold the only copy of unlanded work.
+
+`du` counts APFS clones in full, so compare `df` before and after. Never delete
+through `assets/third_party/` with a trailing slash or wildcard: in some older
+worktrees it is a symlink to the main checkout's packs.
+
 ## Testing: use `tools/test.sh`
 
 ```bash
