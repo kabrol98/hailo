@@ -12,7 +12,7 @@ path = sys.argv[-1]
 data = dict(np.load(path))
 bpy.ops.wm.read_factory_settings(use_empty=True)
 for key in [k[:-2] for k in data if k.endswith("|v")]:
-    v, f, want = data[key + "|v"], data[key + "|f"], int(data[key + "|t"])
+    v, f, want = data[key + "|v"], data[key + "|f"], int(data[key + "|t"] * .98)      # leaves room under 70,000
     me = bpy.data.meshes.new(key)
     me.from_pydata(v.tolist(), [], f.tolist())
     ob = bpy.data.objects.new(key, me)

@@ -84,15 +84,31 @@ func _run() -> void:
 	label.visible = plan.has("film")
 	root.add_child(label)
 	var first := true
+	var home := actor.position
+	if plan.has("wall"):   # something to lean on
+		var wall := MeshInstance3D.new()
+		var slab := BoxMesh.new()
+		slab.size = Vector3(2.6, .82, .5)
+		wall.mesh = slab
+		var stone := StandardMaterial3D.new()
+		stone.albedo_color = Color(.23, .22, .19)
+		stone.roughness = .95
+		wall.material_override = stone
+		actor.add_child(wall)
+		wall.position = Vector3(-.2, .36, float(plan.wall) + .25)
 	for s: Dictionary in plan.shots:
+		if s.has("along"):
+			actor.position = home + forward * float(s.along)
+			actor.position.y = main.arena.height_at(actor.position.x, actor.position.z)
 		player.play(s.clip)
 		player.seek(s.t, true)
 		player.pause()
 		label.text = s.get("label", "")
 		cam.fov = s.fov
-		var eye := actor.global_transform * Vector3(s.eye[0], s.eye[1], s.eye[2])
+		var stand := Transform3D(actor.global_basis, home) if s.get("still", false) else actor.global_transform
+		var eye := stand * Vector3(s.eye[0], s.eye[1], s.eye[2])
 		eye.y = maxf(eye.y, main.arena.height_at(eye.x, eye.z) + 0.12)
-		cam.look_at_from_position(eye, actor.global_transform * Vector3(s.at[0], s.at[1], s.at[2]))
+		cam.look_at_from_position(eye, stand * Vector3(s.at[0], s.at[1], s.at[2]))
 		for i in (40 if first else int(plan.get("settle", 6))):
 			await RenderingServer.frame_post_draw
 		first = false

@@ -110,6 +110,7 @@ def suite_jobs(tree):
     test("shearjawtest", "--level=jungle --difficulty=nightmare --deploy --wave=10")
     test("shearjawtest", "--models=procedural", job="shearjawtest-procedural")
     test("rostertest")
+    test("charactertest")
     test("rostertest", "--models=procedural", job="rostertest-procedural")
     test("ordnancetest")
     test("ordnancetest", "--models=procedural", job="ordnancetest-procedural")

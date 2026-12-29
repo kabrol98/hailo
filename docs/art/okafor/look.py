@@ -24,6 +24,18 @@ ARGS = sys.argv[1:]
 opt = lambda k, d="": next((a.split("=", 1)[1] for a in ARGS if a.startswith(f"--{k}=")), d)
 VIEWS = dict(front=(1.5, 1.35, -4.6), side=(4.9, 1.15, -.4), left=(-4.9, 1.15, -.4), quarter=(-3.3, 1.45, -3.3), back=(2.2, 1.6, 4.3), high=(2.5, 3.6, -3.6))
 
+# how the film looks at each clip; walkers cross in front of a camera that stays
+CAMERA = dict(
+    Idle=dict(eye=(-1.9, 1.5, -3.0), at=(0, 1.0, 0), fov=36),
+    Creep=dict(eye=(3.5, 1.15, -1.2), at=(0, .85, 0), fov=58, still=True),
+    Hold=dict(eye=(-1.9, 1.3, -3.6), at=(0, .85, 0), fov=34),
+    Look=dict(eye=(2.7, 1.35, -1.9), at=(0, .95, 0), fov=36),
+    Fire=dict(eye=(-2.5, 1.5, -2.9), at=(0, 1.05, -.1), fov=36),
+    Backpedal=dict(eye=(3.3, 1.25, -2.4), at=(0, .95, 0), fov=62, still=True),
+    Thrown=dict(eye=(-1.3, 1.45, -4.7), at=(-2.55, .8, 0), fov=52, stage=dict(turn=90, over=[-5, 0, .5])),
+    Hurt=dict(eye=(1.0, 1.15, -3.3), at=(.05, .38, 0), fov=32, stage=dict(wall=.70)),
+    Help=dict(eye=(3.3, 1.35, -3.0), at=(0, .85, -.25), fov=36))
+
 
 def shot(clip, t, eye, at, fov, **kw):
     return dict(clip=clip, t=t, eye=list(eye), at=list(at), fov=fov, **kw)
@@ -95,17 +107,30 @@ def main():
         run(dict(shots=plan), tods[0], size)
         sheet([p["out"] for p in plan], [p["name"] for p in plan], out, int(opt("columns", str(min(3, len(plan))))), int(opt("width", "1280")))
     elif kind == "film":
-        fps, shots = 30, []
-        for c in opt("clips", ",".join(clips)).split(","):
-            e = clips[c]
-            length = max(e["length"] * (round(3 / e["length"]) or 1), e["length"]) if e["loop"] else e["length"] + .7
-            cam = e.get("camera") or dict(eye=VIEWS["quarter"], at=(0, .95, 0), fov=32)
+        # every clip in a scene of its own, three at a time, then joined
+        from concurrent.futures import ThreadPoolExecutor
+        fps = 60
+        ff = subprocess.run(["which", "ffmpeg"], capture_output=True, text=True).stdout.strip()
+
+        def one(c):
+            e, cam = clips[c], {**dict(eye=VIEWS["quarter"], at=(0, .95, 0), fov=32), **CAMERA.get(c, {})}
+            length = max(1, round(3.4 / e["length"])) * e["length"] if e["loop"] else e["length"] + .5
+            speed, shots = e.get("speed", 0.0), []
             for i in range(round(length * fps)):
                 t = i / fps
-                t = t % e["length"] if e["loop"] else min(t, e["length"])
-                shots.append(shot(c, t, cam["eye"], cam["at"], cam["fov"], label=f"{c}   {t:.2f} s"))
-        ff = subprocess.run(["which", "ffmpeg"], capture_output=True, text=True).stdout.strip()
-        run(dict(shots=shots, settle=1, film=str(out), fps=fps, ffmpeg=ff, crf=int(opt("crf", "21"))), tods[0], opt("size", "1280x720"))
+                at = t % e["length"] if e["loop"] else min(t, e["length"])
+                x = dict(along=speed * (t - length / 2), still=cam.get("still", False)) if speed else {}
+                shots.append(shot(c, at, cam["eye"], cam["at"], cam["fov"], label=f"{c}   {at:.2f} s", **x))
+            part = out.parent / f".{out.stem}-{c}.mp4"
+            run(dict(shots=shots, settle=1, film=str(part), fps=fps, ffmpeg=ff, crf=int(opt("crf", "20")), **cam.get("stage", {})), tods[0], opt("size", "1280x720"))
+            return part
+        with ThreadPoolExecutor(3) as pool:
+            parts = list(pool.map(one, opt("clips", ",".join(CAMERA)).split(",")))
+        names = out.parent / f".{out.stem}.txt"
+        names.write_text("".join(f"file '{p}'\n" for p in parts))
+        subprocess.run([ff, "-nostdin", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(names), "-c", "copy", "-movflags", "+faststart", str(out)], check=True)
+        for p in [*parts, names]:
+            p.unlink()
     print(out)
 
 

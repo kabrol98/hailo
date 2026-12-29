@@ -840,6 +840,7 @@ tests/blighttest.gd  the blight's look: veins where they always ran, on the grou
 tests/savetest.gd    campaign save round trip, the v1 fixture (tests/fixtures/), backup fallback
 tests/progtest.gd    catalogue, buying, upgrades on and off, mods, gadgets, every Phase 3 item, rewards, salvage case, economy save
 tests/apextest.gd    apex hunt: start, leash and death resets, weak points, brood, phases, payout, save; sticky spores
+tests/charactertest.gd  the cutscenes' marine (docs/art/okafor): bones, clips and lengths, triangles and materials, no foot slide, hands on the gun, loops that close (godot --headless --fixed-fps 60 -- --test=charactertest)
 tests/scenetest.gd   every cutscene played through and one skipped: when it starts, its voices, that nothing moves meanwhile and all of it comes back (godot --headless --fixed-fps 60 -- --test=scenetest --zone=jungle --at=landing; SCENE_SHOTS=<dir> saves stills)
 tests/elitetest.gd   elite modifiers, howlers and alarm spores, sentries, elite chance by tier (godot --headless --fixed-fps 60 -- --test=elitetest --zone=<id> --at=landing)
 tests/frosttest.gd   Frost: escorts, cold and blizzards, Rime (godot --headless --fixed-fps 60 -- --test=frosttest --zone=frost --at=landing)

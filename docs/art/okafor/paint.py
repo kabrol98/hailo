@@ -157,7 +157,7 @@ def shade(name, p, n, fin, curv, ao):
 
     # paint chipped to primer, primer worn to steel
     edge = sat(curv / 420)
-    worn = edge * .74 + (mid - .5) * 1.45 + (small - .5) * .95 + (big - .5) * 1.5
+    worn = edge * .69 + (mid - .5) * 1.60 + (small - .5) * .95 + (big - .5) * 1.5
     primer = step(.50, .58, worn) * chip * (edge > .06)
     steel = step(.70, .80, worn) * chip * (edge > .06)
     streak = noise(p, 95, 41, (1, .10, 1)) * .5 + noise(p, 310, 42, (.16, 1, .16)) * .5
@@ -185,15 +185,18 @@ def shade(name, p, n, fin, curv, ao):
     # soil: heavy on the boots, thinning out at the knees; dust above that
     y = p[:, 1]
     soak = step(.60, -.04, y + .20 * (big - .5) + .12 * (mid - .5))
-    clods = step(.60, .42, small * .50 + (1 - soak) * .95 + .16 * edge - .30 * corner + .55 * (mid - .5))
+    boots = step(.30, .16, y)
+    clods = step(.60, .42, small * .50 + (1 - soak) * .95 + (.16 + .16 * boots) * edge - .30 * corner + (.55 + .75 * boots) * (mid - .5) - .04 * boots + boots * .55 * (big - .5))
     film = sat(soak * 1.05 - .10) * (.55 + .5 * mid)
     dust = sat(n[:, 1]) * (.05 + .13 * big) * ~glass
     knees = np.exp(-((y - .53) / .10) ** 2) * sat(-n[:, 2]) * step(.42, .62, mid) * .55
     soil = np.array([.108, .076, .045], np.float32) * (.72 + .5 * mid)[:, None]
+    wet = step(.085, .015, y + .10 * (mid - .5))            # still wet round the sole
+    soil = soil * (1 - .48 * wet)[:, None]
     m = sat(np.maximum.reduce([film * .34, clods * .84, dust, knees])) * solid
     col = col + (soil - col) * m[:, None]
     metal *= 1 - m
-    rough = rough + (.94 - rough) * m
+    rough = rough + (.94 - .30 * wet - rough) * m
     # a visor is wiped with a sleeve: faint arcs, no dirt
     if glass.any():
         rough[glass] = .055 + .10 * step(.45, .85, fbm(p[glass], 24, 4, 61, (1, .3, 1))) + .10 * step(.80, .84, noise(p[glass], 260, 62, (.12, 1, .12)))

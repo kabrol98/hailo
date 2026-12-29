@@ -139,6 +139,7 @@ def idle(t):
     """Low ready: the gun hangs across him, weight on one leg then the other."""
     w = tau * t / 4.0
     p = Pose()
+    p.planted = {"R": True, "L": True}
     breath = sin(w * 1 - .5) + .18 * sin(2 * w)          # one deep breath a loop
     late = sin(w - 1.15) + .18 * sin(2 * w - .9)
     shift = sin(w + .9)
@@ -165,6 +166,7 @@ CREEP = dict(T=.96, speed=1.4, duty=.62)
 def creep_pose(t):
     T, speed, duty = CREEP["T"], CREEP["speed"], CREEP["duty"]
     p = Pose()
+    p.planted = {"R": True, "L": True}
     stride(p, t, T, speed, duty, .118, .085, centre=.035, heel=40)
     w = tau * t / T                                  # right heel down at 0
     # lowest just after each heel, highest as the other leg passes
@@ -308,7 +310,7 @@ def hold(t):
     p.lift["L"] = 0.0
     p.planted = {"R": True, "L": t > .14}
     # the fist: off the gun, a small dip, then up past its mark and back
-    p.on["L"] = 1 - ease(t, .20, .40)
+    p.on["L"] = 1 - ease(t, .14, .44)
     path = Key((.20, (-.10, .985, -.50)), (.36, (-.200, .930, -.420)), (.58, (-.400, 1.080, -.300)), (.80, (-.402, 1.340, -.140)),
                (.96, (-.394, 1.297, -.153)), (1.14, (-.395, 1.305, -.150)))
     p.hand["L"] = path(t) + v(0, b.hand["L"][1] - 1.305, 0)
@@ -387,7 +389,7 @@ def thrown(t):
     p.lift = {"R": 0.0, "L": 0.0}
     p.knee = {"R": v(.45, 0, -1), "L": v(-.35, 0, -1)}
     # arms: the blow tears both hands off the gun; they lag the spin and slap down after him
-    off = ease(t, HIT, HIT + .10)
+    off = ease(t, HIT - .01, HIT + .20)
     p.on = {"R": 1 - off, "L": 1 - off}
     p.hands_in = go
     R = Key((HIT, (.10, .06, -.42)), (.22, (.34, .24, -.34)), (.44, (.56, .20, .02)), (.70, (.50, .32, -.24)), (.92, (.44, .30, -.30)), (1.06, (.56, .02, .06)), (1.35, (.53, .00, .08)), (1.7, (.42, -.06, -.12)), (2.2, (.41, -.08, -.14)))
@@ -396,13 +398,16 @@ def thrown(t):
     p.palm = {"R": (unit(v(.7, .25 - .6 * limp, -.35)), unit(v(.25, .30, 1.0 - 1.4 * limp))), "L": (unit(v(-.8, .25 - .3 * limp, -.25)), unit(v(-.2, .30, 1.0 - 1.5 * limp)))}
     flat_ = ease(t, .92, 1.12)
     p.elbow = {"R": v(.6, -.7, .5 - .6 * flat_), "L": v(-.6, -.7, .5 - 1.5 * flat_)}
+    p.slack = {"R": ease(t, HIT + .02, HIT + .30), "L": ease(t, HIT + .02, HIT + .30)}
+    whip = Key((HIT, 0), (.24, -30), (.48, 26), (LAND, 10), (1.0, -28), (1.3, 8), (1.8, 0), (2.2, 0))
+    p.droop = {"R": whip(t), "L": whip(t - .03)}
     loosen = ease(t, HIT, .34)
     p.grip = {"R": ("grip", "limp", loosen), "L": ("fore", "limp", loosen)}
     p.lie = {
         "footR": (ease(t, 1.12, 1.62), v(.83, .200, .13), v(48, 48, -30)),
         "footL": (ease(t, 1.04, 1.50), v(.50, .030, -.20), v(80, 0, -8)),
-        "handR": (ease(t, 1.34, 1.80), v(-.34, .055, .62), v(.50, -.06, .80), v(0, 1, .06)),
-        "handL": (ease(t, .96, 1.20), v(-.74, .070, -.52), v(-.35, -.06, -.90), v(0, 1, -.06))}
+        "handR": (ease(t, 1.34, 1.80), v(-.34, .125, .62), v(.50, -.06, .80), v(0, 1, .06)),
+        "handL": (ease(t, .96, 1.20), v(-.74, .095, -.52), v(-.35, -.06, -.90), v(0, 1, -.06))}
     p.clav = {"R": v(4, 8 * (1 - limp)), "L": v(10, 8 * (1 - limp))}
     p.trigger = 0.0
     # the gun goes its own way: over and over, one bounce, flat on its side
@@ -478,7 +483,7 @@ def help_(t):
     p.foot = {"R": v(.150, 0, .215), "L": v(-.145, .085 * sin(pi * step_) ** 2, .38 + (-.345 - .38) * step_)}
     p.foot_e = {"R": v(16, 0, 0), "L": v(-7, 11 * sin(pi * min(1, max(0, (t - .30) / .32))), 0)}
     p.foot["L"][1] += .222 * sin(np.radians(p.foot_e["L"][1]))
-    p.lift = {"R": Key((0, 0), (.25, 3), (.55, 20), (.95, 32), (1.44, 34), (1.95, 8), (2.2, 0))(t), "L": Key((0, 30), (.14, 34), (.40, 0))(t)}
+    p.lift = {"R": Key((0, 0), (.25, 3), (.55, 28), (.95, 38), (1.44, 40), (1.95, 8), (2.2, 0))(t), "L": Key((0, 30), (.14, 34), (.40, 0))(t)}
     p.knee = {"R": v(.30, 0, -1), "L": v(-.28, 0, -1)}
     p.planted = {"R": True, "L": t > .64}
     # right hand: out and down, open; closes on theirs; hauls back to his hip
@@ -507,7 +512,7 @@ def bake(name):
     c = CLIPS[name]
     n = round(c["length"] * FPS) + 1
     rots, root, hips, gun, world, miss = [], [], [], [], [], []
-    planted = {s: [] for s in body.SIDES}
+    planted, held = ({s: [] for s in body.SIDES} for _ in range(2))
     times = np.linspace(0, c["length"], n)
     poses = [c["fn"](t) for t in times]
     if "floor" in c:
@@ -519,6 +524,7 @@ def bake(name):
         rots.append(a), root.append(b), hips.append(h), gun.append(g)
         for s in body.SIDES:
             planted[s].append(bool(p.planted[s]))
+            held[s].append(not p.loose and (p.sling == 1 if p.sling else p.on[s] == 1) and (s == "L" or not p.sling))
         world.append((np.stack([R[k] for k in rig.NAMES]), np.stack([P[k] for k in rig.NAMES])))
     q = np.stack([body.quats(r) for r in np.stack(rots)])       # frame, bone, xyzw
     for i in range(1, n):                                       # shortest way round
@@ -531,11 +537,11 @@ def bake(name):
     worst = {k: float(max(abs(m[k]) for m in miss)) for k in keys}
     note = [f"{k} {x * 1000:.0f}mm" for k, x in worst.items() if not k.startswith("wrist") and x > .001] + [f"{k} {x:.0f}deg" for k, x in worst.items() if k.startswith("wrist") and x > 60]
     print(f"{name:10s} {c['length']:.2f}s", "; ".join(note) or "every hand and foot reached")
-    return dict(q=q.astype(np.float32), root=np.array(root, np.float32), hips=np.array(hips, np.float32), gun=np.array(gun, np.float32), times=times, planted=spans(planted, times), world=world, miss=miss)
+    return dict(q=q.astype(np.float32), root=np.array(root, np.float32), hips=np.array(hips, np.float32), gun=np.array(gun, np.float32), times=times, planted=spans(planted, times), held=spans(held, times), world=world, miss=miss)
 
 
 def spans(planted, times):
-    """[start, end] of every stretch a foot is on the ground."""
+    """[start, end] of every stretch a foot is on the ground, or a hand on the gun."""
     out = {}
     for s, on in planted.items():
         out[s], start = [], None
@@ -559,13 +565,13 @@ def main():
     for name in only:
         b = bake(name)
         e = {k: x for k, x in CLIPS[name].items() if k != "fn"}
-        e["planted"] = b["planted"]
+        e["planted"], e["held"] = b["planted"], b["held"]
         for k in ("q", "root", "hips", "gun"):
             e[k] = [len(blob), b[k].nbytes]
             blob += b[k].tobytes()
         index[name] = e
     (OUT / "clips.bin").write_bytes(blob)
-    data = dict(fps=FPS, clips=index, bones=[dict(name=n, parent=int(p), rest=[float(x) for x in q], at=[float(x) for x in t])
+    data = dict(fps=FPS, clips=index, grip={s: [float(x) for x in body.HOLD[s][1]] for s in body.SIDES}, bones=[dict(name=n, parent=int(p), rest=[float(x) for x in q], at=[float(x) for x in t])
                                              for n, (p, _, t), q in zip(rig.NAMES, rig.rest_local(), rest_quats())])
     (OUT / "rig.json").write_text(json.dumps(data))
     if (OUT / "mesh.npz").exists():

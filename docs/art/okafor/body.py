@@ -96,15 +96,20 @@ class Pose:
         s.loose = None               # (share, position, rotation): the gun on its own, in root space
         s.sling = 0.0                # share of the gun that the left hand carries by itself
         s.feet_in = s.hands_in = 0.0  # 1: feet follow the hips, hands follow the chest
+        s.slack = {"R": 0.0, "L": 0.0}                   # share of the hand that just follows the forearm
+        s.droop = {"R": 0.0, "L": 0.0}                   # and how far it hangs back (+) or closes (-)
         s.lie = {}                   # limbs lying where they fell, in root space: footR: (share, ball, angles), handR: (share, wrist, fingers, back)
         s.planted = {"R": False, "L": False}
 
 
-def two_bone(a, target, l1, l2, pole):
+def two_bone(a, target, l1, l2, pole, soft=0.0):
+    """soft: the last few centimetres of reach come slower and slower, so a limb never snaps straight."""
     d = target - a
     dist = np.linalg.norm(d)
     n = d / max(dist, 1e-6)
     reach = np.clip(dist, abs(l1 - l2) + 1e-3, l1 + l2 - 6e-4)
+    if soft and dist > l1 + l2 - soft:
+        reach = min(reach, l1 + l2 - soft * np.exp(-(dist - (l1 + l2 - soft)) / soft))
     along = (l1 * l1 - l2 * l2 + reach * reach) / (2 * reach)
     side = np.asarray(pole, float) - n * (n @ pole)
     side = unit(side)
@@ -138,7 +143,13 @@ ANKLE = {s: JOINTS["Foot." + s][1].T @ (JOINTS["Foot." + s][2] - JOINTS["Toe." +
 BALL = JOINTS["Toe.R"][2][1]
 FLAT = {s: rotm(Y, 9 if s == "R" else -9) @ JOINTS["Foot." + s][1] for s in SIDES}      # the foot's frame pointing at -Z
 UPPER_REST = {s: JOINTS["Clavicle." + s][1].T @ JOINTS["UpperArm." + s][1] for s in SIDES}
-PLATE_TURN = 48.0
+
+
+def plate_turn(t, most=48.0):
+    """Follows t, levels off at `most`, and is back at nothing by half a turn, where left and right meet."""
+    return most * np.tanh(t / most) * (1 - np.clip((abs(t) - 100) / 80, 0, 1) ** 2 * (3 - 2 * np.clip((abs(t) - 100) / 80, 0, 1)))
+
+
 HAND_REST = {s: JOINTS["Forearm." + s][1].T @ JOINTS["Hand." + s][1] for s in SIDES}
 
 
@@ -220,7 +231,7 @@ def solve(p, report=None):
         w = p.on[s]
         goal_r = on_r if w >= 1 else free_r if w <= 0 else slerp(free_r, on_r, w)
         goal_p = on_p * w + free_p * (1 - w)
-        e, h, m = two_bone(sh, goal_p, *ARM, dr(p.elbow[s]) * (1 - p.hands_in) + R["Chest"] @ p.elbow[s] * p.hands_in)
+        e, h, m = two_bone(sh, goal_p, *ARM, dr(p.elbow[s]) * (1 - p.hands_in) + R["Chest"] @ p.elbow[s] * p.hands_in, .035)
         miss["hand" + s] = m
         d1, d2 = unit(e - sh), unit(h - e)
         n = bend(d1, d2)
@@ -228,8 +239,11 @@ def solve(p, report=None):
         # a shoulder plate floats: it takes a small turn of the arm in full and a large one only in part
         t = np.degrees(twist(UPPER_REST[s].T @ R[cl].T @ ur, Y))
         t = (t + 180) % 360 - 180
-        put("UpperArm." + s, ur @ rotm(Y, PLATE_TURN * np.tanh(t / PLATE_TURN) - t), sh)
+        put("UpperArm." + s, ur @ rotm(Y, plate_turn(t) - t), sh)
         fr = np.column_stack([d2, n, np.cross(d2, n)]) @ REST_BEND["Forearm" + s]
+        if p.slack[s]:
+            # nothing holds the hand: it hangs from the wrist
+            goal_r = slerp(goal_r, fr @ HAND_REST[s] @ rotm(X, p.droop[s]), p.slack[s])
         # the forearm carries part of the hand's turn, the wrist the rest
         t = twist(HAND_REST[s].T @ (fr.T @ goal_r), Y)
         t = (t + np.pi) % (2 * np.pi) - np.pi

@@ -44,14 +44,19 @@ func _build() -> void:
 	## Metres per second the floor moves back under a clip that walks on the spot.
 	library.set_meta("ground_speed", speeds)
 	var planted := {}
+	var held := {}
 	var shots := {}
 	for clip: String in rig.clips:
 		planted[clip] = rig.clips[clip].planted
+		held[clip] = rig.clips[clip].held
 		if rig.clips[clip].has("shot"):
 			shots[clip] = rig.clips[clip].shot
 	## Per clip and foot, the [start, end] times it is on the ground; and the seconds between shots.
 	library.set_meta("planted", planted)
 	library.set_meta("shot_interval", shots)
+	## The same for each hand on the gun, and where a hand on it is, in the gun's space.
+	library.set_meta("held", held)
+	library.set_meta("grip", rig.grip)
 	var err := ResourceSaver.save(library, folder + "okafor_clips.res", ResourceSaver.FLAG_COMPRESS)
 	if err != OK:
 		push_error(error_string(err))
