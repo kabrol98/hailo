@@ -48,6 +48,18 @@ func _until(cond: Callable, limit: float) -> float:
 	return -1.0
 
 
+## Waits up to 10 s of real time for `cond` to hold on every navigation map: at a
+## fixed frame rate the frames outrun the thread that syncs them. The checks
+## after it say so if it never does.
+func _synced(cond: Callable) -> void:
+	for m in arena.nav_maps:
+		for i in 2000:
+			if cond.call(m.map):
+				break
+			OS.delay_msec(5)
+			await get_tree().physics_frame
+
+
 func _teleport(p: Vector3) -> void:
 	player.global_position = Vector3(p.x, arena.height_at(p.x, p.z), p.z) + Vector3.UP * 0.5
 	player.velocity = Vector3.ZERO
@@ -110,9 +122,9 @@ func _run() -> void:
 	camp.director.disable()
 	main.start_game()
 	player.godmode = true
-	for m in arena.nav_maps:
-		while NavigationServer3D.map_get_iteration_id(m.map) == 0:
-			await get_tree().physics_frame
+	# a map counts its first sync before the navmesh is in it, and answers zero
+	await _synced(func(map: RID): return NavigationServer3D.map_get_iteration_id(map) > 0 \
+		and NavigationServer3D.map_get_closest_point(map, arena.player_spawn) != Vector3.ZERO)
 	await _secs(1.0)
 	hz = camp.hazards.city if camp.hazards != null else null
 	_check("the city hazards are up: 5 weak floors, 4 fires", hz != null and hz.floors.size() == 5 and hz.fires.size() == 4,
@@ -186,6 +198,7 @@ func _bulwark_floor() -> void:
 	_check("the navmesh rebakes without the slab", t >= 0.0, "after %.1f s (wall clock)" % t)
 	await _secs(0.5)
 	var bottom := Vector3(c.x, -arena.WEAK_DEPTH, c.z) - along * 1.0
+	await _synced(func(map: RID): return NavigationServer3D.map_get_closest_point(map, bottom).y < -1.5)
 	for m in arena.nav_maps:
 		var tag := "r %.2f: " % (m.mesh as NavigationMesh).agent_radius
 		var on := NavigationServer3D.map_get_closest_point(m.map, bottom)
