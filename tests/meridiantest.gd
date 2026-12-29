@@ -141,7 +141,7 @@ func _posts() -> void:
 			var map: RID = arena.nav_maps[arena.nav_maps.size() - 1 if big else 0].map
 			for pp in [mem.post] + (mem.get("route", []) as Array):
 				var p: Vector3 = pp
-				p.y = arena.height_at(p.x, p.z)
+				p.y = arena.floor_at(p)
 				var c := NavigationServer3D.map_get_closest_point(map, p)
 				if Vector2(c.x - p.x, c.z - p.z).length() > 0.75 or absf(c.y - p.y) > 1.5:
 					off.append("%s %s at (%.1f, %.1f)" % [sq.id, mem.type, p.x, p.z])
@@ -250,10 +250,10 @@ func _fire() -> void:
 	e.queue_free()
 
 
-## The arcade: the third way between the centre and Meridian Square.
+## The arcade: a way from the precinct's street to the underpass.
 func _arcade() -> void:
-	var a := Vector3(44, 0.2, -66)
-	var b := Vector3(44, 0.2, -110)
+	var a := Vector3(-72, 0.2, 5)
+	var b := Vector3(-72, 0.2, -37)
 	for m in arena.nav_maps:
 		var res: Array = _path(m.map, a, b)
 		var end: Vector3 = res[0]
@@ -269,7 +269,7 @@ func _recorder() -> void:
 	var recorder: Node = camp.by_id["meridian.intel.square"]
 	recorder.reveal()
 	camp.track(recorder)
-	await _teleport(Vector3(-9.75, 0, -137.2))
+	await _teleport(Vector3(-9.75, 0, -125.2))
 	player.rotation.y = PI
 	player.autobot = true
 	var elapsed := await _until(recorder.is_complete, 15.0)

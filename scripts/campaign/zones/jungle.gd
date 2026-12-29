@@ -630,6 +630,11 @@ func pois() -> Dictionary:
 	return d
 
 
+## A point of the above as main.gd starts the player at one: over the ground.
+func above_ground(p: Vector3) -> Vector3:
+	return Vector3(p.x, maxf(p.y - height_at(p.x, p.z), 0.0), p.z)
+
+
 ## Places only the smaller enemies' navmesh reaches.
 func small_pois() -> Dictionary:
 	return {"nest platform": Vector3(-49, NEST_DECK, -87), "nest lookout": Vector3(-31, NEST_DECK, -83), "perch": PERCHES[0] + Vector3(0, 0, -3), "far perch": PERCHES[1] + Vector3(0, 0, 3)}

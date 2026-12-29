@@ -47,9 +47,9 @@ func _until(cond: Callable, limit: float) -> float:
 	return -1.0
 
 
-## Onto the ground (y < 0) or onto a point as given (a tower floor).
+## Onto a point as given (a tower floor), or the ground if that is higher.
 func _teleport(p: Vector3) -> void:
-	var y: float = arena.height_at(p.x, p.z) if p.y < 0.0 else p.y
+	var y: float = maxf(arena.height_at(p.x, p.z), p.y)
 	player.global_position = Vector3(p.x, y, p.z) + Vector3.UP * 0.5
 	player.velocity = Vector3.ZERO
 	await _secs(0.3)

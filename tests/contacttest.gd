@@ -93,6 +93,8 @@ func _survey() -> void:
 		_place("relay grate", Vector3(0, 0, 5.07), &"metal")
 		_place("beyond the grate", Vector3(0, 0, 5.6), &"sand")
 	var spawn: Vector3 = main.arena.player_spawn
+	if main.Zones.current == "meridian":   # it starts on a roof
+		_lift = main.arena.height_at(spawn.x, spawn.z)
 	var at := Vector2(spawn.x, spawn.z)
 	await _stand(at, at + Vector2.UP)
 	var foot: Vector3 = player.global_position

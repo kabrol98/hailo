@@ -41,7 +41,8 @@ void fragment() {
 		ink = mix(low, high, smoothstep(0.06, 0.19, h));
 		ink = mix(ink, vec3(0.22, 0.5, 0.42), path);
 		ink = mix(ink, vec3(0.55, 0.43, 0.34), wet * 0.7);
-		ink += 0.17 * smoothstep(0.25, 2.0, h);
+		ink += 0.17 * smoothstep(0.25, 2.0, h) + 0.2 * smoothstep(8.0, rise.y, h) * step(9.0, rise.y);
+		ink = mix(ink, low * 0.42 + vec3(0.05, 0.0, 0.055), smoothstep(-1.0, -8.0, h));   // the wound
 	} else {
 		ink += vec3(0.35, 0.51, 0.48) * (band(h * 1.33 + 0.25) * 0.26 + band(h * 0.333 + 0.0625) * 0.25);
 		ink = mix(ink, vec3(0.055, 0.10, 0.12), smoothstep(0.38, 0.61, path) * 0.48);
