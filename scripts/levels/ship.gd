@@ -52,6 +52,12 @@ uniform vec3 vein_color : source_color = vec3(1.0, 0.2, 0.8);
 uniform float vein_energy = 0.6;
 uniform vec3 pool_color : source_color = vec3(0.8, 0.18, 0.85);
 uniform float pool_energy = 0.9;
+// the zone's: a paler deck, and pools that are hot only near the core
+uniform vec3 deck_gain = vec3(1.0);
+uniform float deck_drain = 0.0;
+uniform vec3 spark_tint = vec3(1.0);
+uniform float hot_core = 0.0;
+uniform vec3 hot_pool : source_color = vec3(0.75, 0.2, 0.1);
 uniform vec2 core_xz = vec2(34.0, -32.0);
 uniform vec2 base_xz = vec2(0.0, -4.0);
 uniform float base_clear = 22.0;
@@ -77,12 +83,13 @@ const TERRAIN_GLOW := """
 		float vfade = 1.0 - smoothstep(35.0, 75.0, length(VERTEX));
 		float v = ridge * patchy * (0.3 + 0.7 * flow) * (1.0 - GLOW_TRAIL * 0.9) * GLOW_CRACK * vfade;
 		float shimmer = 0.7 + 0.3 * sin(TIME * 0.9 + xz.x * 0.4 + xz.y * 0.3);
-		EMISSION = vein_color * v * vein_energy;
-		EMISSION += pool_light(xz,GLOW_POOL,shimmer,pool_color*pool_energy,ROUGHNESS,NORMAL,mat3(VIEW_MATRIX));
+		EMISSION = mix(vein_color,hot_pool,hot_core * (1.0 - smoothstep(30.0, 60.0, dcore))) * v * vein_energy;
+		float hot = hot_core * (1.0 - smoothstep(30.0, 60.0, dcore));
+		EMISSION += pool_light(xz,GLOW_POOL,shimmer,mix(pool_color,hot_pool,hot)*pool_energy,ROUGHNESS,NORMAL,mat3(VIEW_MATRIX)) * mix(spark_tint,vec3(1.0),hot);
 		// Very dim blue light in the cuticle separates the walkable
 		// plates from the wet seams at night. Keep pools magenta.
 		EMISSION += vec3(0.007,0.009,0.017) * shell.b * (1.0 - GLOW_POOL) * (1.0 - GLOW_TRAIL * 0.8);
-		ALBEDO *= 1.0 - GLOW_POOL * 0.6;
+		ALBEDO = mix(ALBEDO, vec3(dot(ALBEDO, vec3(0.3, 0.55, 0.15))), deck_drain) * deck_gain * (1.0 - GLOW_POOL * 0.6);
 		// The tow marks trail from the two hot nacelles. Let the
 		// ridges catch more soot and the recessed seams stay wet.
 		vec2 rel = xz - impact.xy;
@@ -143,6 +150,9 @@ void fragment() {
 }
 """
 
+## What rises off the hatchery's pools, and what they throw on the eggs.
+var brood_spores := Color(2.2, 0.7, 1.9)
+var brood_light := Color(1.0, 0.3, 0.75)
 var spawn_dirs: Array = []
 var pools: Array = []
 var floor_noise := FastNoiseLite.new()
@@ -1007,7 +1017,7 @@ func _hatchery(c := HATCH) -> void:
 	sm.rings = 3
 	var smat := StandardMaterial3D.new()
 	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	smat.albedo_color = Color(2.2, 0.7, 1.9)
+	smat.albedo_color = brood_spores
 	sm.material = smat
 	sp.mesh = sm
 	sp.scale_amount_min = 0.5
@@ -1015,7 +1025,7 @@ func _hatchery(c := HATCH) -> void:
 	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	sp.position = Vector3(c.x, height_at(c.x, c.z) + 0.3, c.z)
 	deco.add_child(sp)
-	_glow_light(Vector3(c.x, height_at(c.x, c.z) + 2.5, c.z), Color(1.0, 0.3, 0.75), 1.5, 15.0)
+	_glow_light(Vector3(c.x, height_at(c.x, c.z) + 2.5, c.z), brood_light, 1.5, 15.0)
 
 
 ## The dropship that flew the base in, nose-down where it overshot the

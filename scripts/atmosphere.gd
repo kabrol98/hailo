@@ -244,6 +244,9 @@ func _apply(t: Dictionary, name: String) -> void:
 	sun.rotation = Vector3(deg_to_rad(r.x), deg_to_rad(r.y), deg_to_rad(r.z))
 	sun.light_color = t.sun_color
 	sun.light_energy = t.sun_energy
+	sun.visible = float(t.sun_energy) > 0.0
+	if t.has("planet"):
+		sky_mat.set_shader_parameter("planet", t.planet)
 	sky_mat.set_shader_parameter("top_color", t.top)
 	sky_mat.set_shader_parameter("horizon_color", t.horizon)
 	sky_mat.set_shader_parameter("ground_color", t.ground)
@@ -288,6 +291,11 @@ func _tod_values(name: String) -> Dictionary:
 	var t: Dictionary = TOD[name].duplicate()
 	t.merge(overrides.get("*", {}), true)
 	t.merge(overrides.get(name, {}), true)
+	if overrides.has("indoors"):
+		# the same whatever the hour, and not graded: inside a ship there is no
+		# day (the Hulk, which also sets its own air, hulk.gd's _process())
+		t.merge(overrides.indoors, true)
+		return t
 	# Grade the endpoints before blending. Storms and the campaign clock
 	# both read these same values, including while fading back to clear air.
 	t.fog_height_density *= 0.2

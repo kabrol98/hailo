@@ -254,7 +254,11 @@ func _drawn(x: float, z: float) -> float:
 ## if arena._terrain_mesh() ever cuts it the other way, both it and
 ## Vessels.ground() are wrong.
 func _ground() -> void:
-	var mesh: ArrayMesh = main.arena._terrain_mesh(0, 0, 1, 1)
+	# a square that is drawn on every level: the one you start on (the Hulk
+	# leaves out what is inside its walls)
+	var ix: int = floori(main.arena.player_spawn.x) + int(main.arena.grid_half)
+	var iz: int = floori(main.arena.player_spawn.z) + int(main.arena.grid_half)
+	var mesh: ArrayMesh = main.arena._terrain_mesh(ix, iz, ix + 1, iz + 1)
 	var arr := mesh.surface_get_arrays(0)
 	_check("the terrain is cut the way the veins take it to be", Array(arr[Mesh.ARRAY_INDEX]) == [0, 1, 2, 1, 3, 2])
 

@@ -258,6 +258,31 @@ func _splitter() -> void:
 	_check("they come out fighting", kids.all(func(x): return x.awareness == "combat"))
 	_check("the campaign director counts them", main.director.extras.size() >= extras_before + 3,
 		"%d -> %d" % [extras_before, main.director.extras.size()])
+	await _clear()
+	# against a face too steep to stand on, with nothing behind it to land on,
+	# like the walls of the Hulk's height field
+	var foot: Vector3 = _ground(pp + Vector3(0, 0, -22))
+	var face := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var sh := ConcavePolygonShape3D.new()
+	var quad := [Vector3(0, -1, 12), Vector3(0, -1, -12), Vector3(0.2, 8, -12), Vector3(0.2, 8, 12)]
+	sh.set_faces(PackedVector3Array([quad[0], quad[1], quad[2], quad[0], quad[2], quad[3]]))
+	cs.shape = sh
+	face.add_child(cs)
+	face.position = foot
+	main.world.add_child(face)
+	e = _spawn("stalker", foot + Vector3(-0.62, 0, 0), 0.0, "splitter", main.campaign)
+	await _secs(0.3)
+	at = e.global_position
+	e.take_damage(1e6, "ballistic", pp, null)
+	await get_tree().physics_frame
+	kids = get_tree().get_nodes_in_group("enemy").filter(func(x): return x.minion)
+	var worst := -INF
+	for x in kids:
+		worst = maxf(worst, x.global_position.x - (foot.x + (x.global_position.y - foot.y + 1.0) / 45.0))
+	_check("none of them starts inside the wall it died against", kids.size() == 3 and at.x > foot.x - 1.2 and worst < -0.15,
+		"%d minions, parent %.2f m off, worst %.2f m" % [kids.size(), foot.x - at.x, -worst])
+	face.queue_free()
 	_check("splitter is a stalker-only modifier", EnemyScript.elite_mods_for("stalker").has("splitter")
 		and not EnemyScript.elite_mods_for("trooper").has("splitter"))
 	await _clear()

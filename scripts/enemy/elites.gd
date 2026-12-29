@@ -165,6 +165,7 @@ static func split(actor: Enemy) -> void:
 	var c := actor.global_position + Vector3.UP * 0.6
 	Effects.burst(actor, c, Vector3.UP, Enemy.ELITE_GOLD, 24, 7.0, 0.6, 0.08, 9.8, 180.0, 3.0, Effects.Blast.Look.WET)
 	Sfx.play_at(actor, "screech", c, 3.0, 1.7)
+	var from := actor.global_position + Vector3.UP * 0.6
 	for i in Enemy.SPLIT_COUNT:
 		var e = actor.get_script().new()
 		e.setup("stalker", actor.wave)
@@ -176,13 +177,24 @@ static func split(actor: Enemy) -> void:
 		e.leash_home = actor.leash_home
 		var a := TAU * i / Enemy.SPLIT_COUNT + randf() * 0.6
 		var out := Vector3(cos(a), 0.0, sin(a))
-		e.post = actor.global_position + out * 1.5
+		# A parent that dies against a wall has less room than this on that side.
+		# Past the face of a steep slope is under the ground, which stops nothing
+		# from below: the small one would fall out of the world.
+		var room: float = _room(actor, from, out, 1.5 + e.radius) - e.radius
+		e.post = actor.global_position + out * clampf(room, 0.0, 1.5)
 		parent.add_child(e)
-		e.global_position = actor.global_position + out * 0.9 + Vector3.UP * 0.4
+		e.global_position = actor.global_position + out * clampf(room, 0.0, 0.9) + Vector3.UP * 0.4
 		e.velocity = out * 4.0 + Vector3.UP * 3.0
 		e.known_pos = actor.player.global_position if actor.player != null and is_instance_valid(actor.player) else actor.global_position
 		if parent.has_method("enemy_spawned"):
 			parent.enemy_spawned(e)   # campaign.gd: the director counts it
+
+
+## How far it is from `from` along `dir` to the first solid thing, up to `reach`.
+static func _room(actor: Enemy, from: Vector3, dir: Vector3, reach: float) -> float:
+	var q := PhysicsRayQueryParameters3D.create(from, from + dir * reach, 1)
+	var hit := actor.get_world_3d().direct_space_state.intersect_ray(q)
+	return reach if hit.is_empty() else from.distance_to(hit.position)
 
 
 static func arm_volatile(actor: Enemy) -> void:
