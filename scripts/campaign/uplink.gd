@@ -105,7 +105,7 @@ func _send_wave(i: int) -> void:
 		e.leash_home = center
 		e.awareness = "combat"
 		var p := from + Vector3(randf_range(-3.0, 3.0), 0.0, randf_range(-3.0, 3.0))
-		p.y = arena.height_at(p.x, p.z)
+		p.y = arena.floor_at(p)
 		if NavigationServer3D.map_get_iteration_id(map) > 0:
 			p = NavigationServer3D.map_get_closest_point(map, p)
 		e.post = p

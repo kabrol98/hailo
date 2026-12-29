@@ -363,7 +363,7 @@ func _build_outposts() -> void:
 
 
 func _ground(p: Vector3) -> Vector3:
-	return Vector3(p.x, arena.height_at(p.x, p.z), p.z)
+	return Vector3(p.x, arena.floor_at(p), p.z)
 
 
 ## An objective spawned an enemy outside its squads (pods, uplink waves).
@@ -574,8 +574,11 @@ func open_objectives() -> Array:
 	var out := objectives.filter(func(o): return o.revealed and not o.is_complete() and not (o.has_method("locked") and o.locked()))
 	# nearest first, but the zone's big fights after the rest: the capstone
 	# holdout and the apex (a fresh arrival following the tracker otherwise
-	# met the capstone first, as it sits mid-zone), and the finale last
+	# met the capstone first, as it sits mid-zone), and the finale last. A zone
+	# that is one journey numbers its stretches instead (`leg` in the specs)
 	out.sort_custom(func(a, b):
+		if a.leg != b.leg:
+			return a.leg < b.leg
 		if _track_rank(a) != _track_rank(b):
 			return _track_rank(a) < _track_rank(b)
 		return _flat(a.center, pp) < _flat(b.center, pp))
@@ -792,7 +795,7 @@ func _build_outpost(o: Dictionary) -> void:
 	cache.family = "human"
 	add_child(cache)
 	cache.global_position = at + Vector3(3.0, 0.0, 0.0)
-	cache.global_position.y = arena.height_at(cache.global_position.x, cache.global_position.z)
+	cache.global_position.y = arena.floor_at(cache.global_position)
 	_cache_nodes.append(cache)
 	if dressings.has(o.id):
 		dressings[o.id].adopt(screen)
@@ -1135,7 +1138,7 @@ func _clear_case() -> void:
 
 func _drop_case_node() -> void:
 	var at: Vector3 = death_case.position
-	at.y = arena.height_at(at.x, at.z)
+	at.y = arena.floor_at(at)
 	var holder := SiteScript.new()   # for its _post() builder
 	holder.name = "SalvageCase"
 	add_child(holder)

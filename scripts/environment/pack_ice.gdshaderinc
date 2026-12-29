@@ -2,8 +2,11 @@
 #include "res://scripts/environment/shore.gdshaderinc"
 // Each entry holds the start in XZ, a unit axis, length and odometer.
 uniform int road_count = 0;
-uniform vec4 road[12];
-uniform vec2 span[12];
+uniform vec4 road[28];
+uniform vec2 span[28];
+// Zones: bare rock's tone, and how much rime and blown snow clings to it.
+uniform vec3 rock_tone = vec3(1.0);
+uniform float rime = 0.0;
 
 void ground_finish(vec3 world, vec3 geom, vec2 paint, vec2 layers, inout vec3 base, inout vec3 relief, inout float rough) {
 	vec2 p = world.xz;
@@ -25,6 +28,15 @@ void ground_finish(vec3 world, vec3 geom, vec2 paint, vec2 layers, inout vec3 ba
 	vec3 snow = mix(powder_color,pressed_color,hard);
 	base = mix(base,snow,(1.0 - wall) * (0.63 + 0.18 * scrub));
 	base *= 1.0 + (drift.b - 0.5) * (0.26 - hard * 0.21);
+	if (rime > 0.0 && wall > 0.0) {
+		base *= mix(vec3(1.0),rock_tone,wall);
+		// blown snow lodges along the bedding and in the hollows
+		vec4 seam = texture(powder,vec2(world.x + world.z,world.y * 1.5 + 0.31 * world.x) * 0.027);
+		vec4 fleck = texture(powder,vec2(world.x - world.z,world.y * 1.6) * 0.11);
+		float lodged = smoothstep(0.5,0.74,seam.b * 0.5 + fleck.b * 0.48 + (geom.y - 0.35) * 0.55);
+		base = mix(base,powder_color * 0.93,lodged * wall * rime);
+		rough = mix(rough,0.9,lodged * wall * rime);
+	}
 	vec2 slope = WIND * (drift.r-0.5) + ACROSS * (drift.g-0.5);
 	relief.xy *= mix(0.48,0.94,wall);
 	relief.xy += (slope * (1.37 - hard) + (crystals.rg-0.5) * 0.54) * (1.0 - wall);

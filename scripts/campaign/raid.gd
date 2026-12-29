@@ -4,6 +4,7 @@ extends RefCounted
 ## A raid stays simulated outside the normal streaming radius so an intercepted
 ## column cannot respawn at its destination.
 const Squad = preload("res://scripts/campaign/squad.gd")
+const LongPath = preload("res://scripts/long_path.gd")
 const CAPTURE_RADIUS := 14.0
 const CAPTURE_TIME := 45.0
 const MAX_MARCH := 210.0
@@ -44,8 +45,8 @@ func setup(ev: Node, op: Dictionary, hive: Node, intro: bool, saved: Dictionary 
 	for i in 13:
 		var a := bearing + TAU * i / 12.0
 		var start := origin if i == 0 else origin + Vector3(cos(a), 0, sin(a)) * 18.0
-		start.y = ev.arena.height_at(start.x, start.z)
-		route = NavigationServer3D.map_get_path(_map, start, target, true)
+		start.y = ev.arena.floor_at(start)
+		route = LongPath.between(_map, start, target)
 		if route.size() >= 2 and route[-1].distance_to(target) < 12.0:
 			origin = route[0]
 			break
@@ -60,7 +61,7 @@ func setup(ev: Node, op: Dictionary, hive: Node, intro: bool, saved: Dictionary 
 			left -= route[i].distance_to(route[i - 1])
 			if left <= 0.0:
 				break
-		route = NavigationServer3D.map_get_path(_map, origin, target, true)
+		route = LongPath.between(_map, origin, target)
 	count = int(saved.get("count", 3 if intro else clampi(4 + ev.threat(), 5, 7)))
 	prep = float(saved.get("prep", 8.0 if intro else 15.0))
 	age = float(saved.get("age", 0.0))
@@ -114,7 +115,7 @@ func advance(ev: Node, dt: float) -> String:
 		if d < CAPTURE_RADIUS:
 			inside += 1
 	if route.is_empty() or front.distance_to(route[0]) > 6.0:
-		route = NavigationServer3D.map_get_path(_map, front, target, true)
+		route = LongPath.between(_map, front, target)
 	# Two attackers are within a garrison's strength. Break up the column
 	# en route and the outpost can finish the defense without the player.
 	if not training and party.size() <= GARRISON:

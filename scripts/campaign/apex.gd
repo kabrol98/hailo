@@ -261,7 +261,7 @@ func _on_complete(loading: bool) -> void:
 			to_player = player.global_position - at
 			to_player.y = 0.0
 		var drop := at + to_player.normalized() * 5.5 if to_player.length() > 6.0 else at + Vector3(0, 0, 5.5)
-		p.global_position = Vector3(drop.x, arena.height_at(drop.x, drop.z) + 1.5, drop.z)
+		p.global_position = Vector3(drop.x, arena.floor_at(drop) + 1.5, drop.z)
 		p.drop_velocity = Vector3.UP * 2.0
 
 

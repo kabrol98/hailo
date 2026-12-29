@@ -166,7 +166,7 @@ func _part(k: String, p: Vector3, a: Node, sz: float, hp: float, col: Color) -> 
 	n.color = col
 	n.name = "%s_%s" % [id.replace(".", "_"), k]
 	add_child(n)
-	n.global_position = Vector3(p.x, a.height_at(p.x, p.z) - 0.2, p.z)
+	n.global_position = Vector3(p.x, a.floor_at(p) - 0.2, p.z)
 	return n
 
 

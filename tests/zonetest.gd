@@ -13,7 +13,7 @@ const EnemyScript = preload("res://scripts/enemy.gd")
 const SEED_SITES := {
 	"meridian": Vector3(45.6, 0, 59.25),
 	"desert": Vector3(10.59966, 0, 96.2113),
-	"frost": Vector3(53, 0, 110),
+	"frost": Vector3(20, 0, -122),
 }
 
 var main: Node
@@ -126,7 +126,7 @@ func _check_posts(arena: Node) -> void:
 			capsule.radius = guard.radius
 			capsule.height = guard.height
 			var p: Vector3 = member.post
-			p.y = arena.height_at(p.x, p.z)
+			p.y = arena.floor_at(p)
 			var label := "%s %s at %s" % [sq.id, member.type, p]
 			query.transform = Transform3D(Basis.IDENTITY, p + Vector3.UP * (0.3 + guard.height * 0.5))
 			var hits := world.direct_space_state.intersect_shape(query, 1)
