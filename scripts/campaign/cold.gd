@@ -12,6 +12,9 @@ extends Node
 ##   blows, the fog thickens to BLIZ_FOG times its density, the snowfall
 ##   thickens and speeds up, and enemy sight ranges drop to BLIZ_SIGHT
 ##   (hazards.weather_sight(); director.gd applies it).
+## - A zone can open in one (blizzards()'s `opening`, seconds): the first
+##   arrival, with nothing done yet and nobody far from the start, is into a
+##   whiteout that clears as you set out. It isn't called out.
 ##
 ## Flags: --blizzard starts one at once (it lasts until the run ends),
 ## --no-blizzard never rolls one, --blizzard-odds=<0..1> sets the roll's chance.
@@ -49,13 +52,14 @@ var _told := false
 var _snow_base := {}
 var _applied := 0.0
 var _sky_base := -1.0
+var _opened := false
 
 
 func setup() -> void:
 	arena = campaign.arena
 	for s in arena.heat_sources():
 		var p: Vector3 = s[0]
-		sources.append({"at": Vector3(p.x, arena.height_at(p.x, p.z), p.z), "r": float(s[1])})
+		sources.append({"at": Vector3(p.x, arena.floor_at(p), p.z), "r": float(s[1])})
 	if arena.has_method("blizzards"):
 		cfg.merge(arena.blizzards(), true)
 	_roll_t = float(cfg.every)
@@ -108,6 +112,17 @@ func start_blizzard(secs := -1.0) -> void:
 		campaign.call_out("blizzard")
 
 
+## Nothing in the zone is started or done, and the player stands at the start.
+func _first_arrival() -> bool:
+	if campaign.director == null or not campaign.director.enabled or campaign.player == null:
+		return false
+	for o in campaign.objectives:
+		if o.state != "dormant":
+			return false
+	var at: Vector3 = arena.LANDING
+	return Vector2(campaign.player.global_position.x - at.x, campaign.player.global_position.z - at.z).length() < 30.0
+
+
 func stop_blizzard() -> void:
 	bliz_left = 0.0
 
@@ -115,6 +130,11 @@ func stop_blizzard() -> void:
 func _physics_process(delta: float) -> void:
 	if campaign == null:
 		return
+	if not _opened:
+		_opened = true
+		if cfg.has("opening") and not _no_blizzard and not _forever and _first_arrival():
+			bliz_left = float(cfg.opening)
+			blizzard = 1.0
 	# blizzard: roll, blow, ramp
 	if bliz_left > 0.0:
 		if not _forever:

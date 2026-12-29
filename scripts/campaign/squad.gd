@@ -189,12 +189,12 @@ func spawn(parent: Node, player: Node3D, arena: Node) -> void:
 		if owner_obj != null and owner_obj.has_method("tune_guard"):
 			owner_obj.tune_guard(e)
 		var p: Vector3 = m.post
-		e.post = Vector3(p.x, arena.height_at(p.x, p.z), p.z)
+		e.post = Vector3(p.x, arena.floor_at(p), p.z)
 		e.post_yaw = float(m.get("yaw", 0.0))
 		var route: Array = m.get("route", [])
 		e.route = []
 		for r in route:
-			e.route.append(Vector3(r.x, arena.height_at(r.x, r.z), r.z))
+			e.route.append(Vector3(r.x, arena.floor_at(r), r.z))
 		e.awareness = "patrol" if not e.route.is_empty() else "guard"
 		var at: Vector3 = e.post
 		if m.has("hp"):

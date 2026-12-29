@@ -6,6 +6,7 @@ extends RefCounted
 const Weapons = preload("res://scripts/weapons.gd")
 const Pickup = preload("res://scripts/pickup.gd")
 const WeaponPickup = preload("res://scripts/weapon_pickup.gd")
+const LongPath = preload("res://scripts/long_path.gd")
 const PATROL := [Vector3(48, 0, 48), Vector3(-48, 0, 48), Vector3(-48, 0, -48), Vector3(48, 0, -48)]
 const REACTION := 0.20
 
@@ -382,7 +383,7 @@ func _follow(goal: Vector3, delta: float) -> Vector3:
 			# metro). If a second gained little ground, follow the bends closely.
 			_tight_turn = not _tight_turn and _path_start.distance_squared_to(p.global_position) < 1.0
 			_path_start = p.global_position
-			_path = NavigationServer3D.map_get_path(map, p.global_position, goal, true)
+			_path = LongPath.between(map, p.global_position, goal)
 			_path_i = 0
 	var reach := 0.3 if _tight_turn else 1.5
 	while _path_i < _path.size() - 1 and Vector2(_path[_path_i].x - p.global_position.x, _path[_path_i].z - p.global_position.z).length() < reach:

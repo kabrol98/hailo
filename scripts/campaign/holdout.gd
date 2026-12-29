@@ -339,9 +339,9 @@ func _raise_walls() -> void:
 		if not breach_points.is_empty():
 			# the zone placed them (the Desert relay's gaps)
 			bp = breach_points[i % breach_points.size()]
-			breaches.append(Vector3(bp.x, arena.height_at(bp.x, bp.z), bp.z))
+			breaches.append(Vector3(bp.x, arena.floor_at(bp), bp.z))
 		else:
-			breaches.append(_walkable_breach(Vector3(bp.x, arena.height_at(bp.x, bp.z), bp.z), a))
+			breaches.append(_walkable_breach(Vector3(bp.x, arena.floor_at(bp), bp.z), a))
 	for i in n:
 		var a := TAU * i / n
 		var p := center + Vector3(cos(a), 0, sin(a)) * radius
@@ -397,7 +397,7 @@ func _walkable_breach(bp: Vector3, a: float) -> Vector3:
 			var b: float = a + s * step * deg_to_rad(5.0)
 			for r in [radius - 4.0, radius - 7.0, radius - 10.0]:
 				var p := center + Vector3(cos(b), 0, sin(b)) * maxf(r, 3.0)
-				p.y = arena.height_at(p.x, p.z)
+				p.y = arena.floor_at(p)
 				if _breach_ok(map, p):
 					return p
 	return bp
@@ -409,7 +409,7 @@ func _breach_ok(map: RID, p: Vector3) -> bool:
 	var q := NavigationServer3D.map_get_closest_point(map, p)
 	if Vector2(q.x - p.x, q.z - p.z).length() > 1.0 or absf(q.y - p.y) > 1.2:
 		return false
-	var goal := NavigationServer3D.map_get_closest_point(map, Vector3(center.x, arena.height_at(center.x, center.z), center.z))
+	var goal := NavigationServer3D.map_get_closest_point(map, Vector3(center.x, arena.floor_at(center), center.z))
 	for o in [Vector3.ZERO, Vector3(2.5, 0, 0), Vector3(-2.5, 0, 0), Vector3(0, 0, 2.5), Vector3(0, 0, -2.5)]:
 		var s := NavigationServer3D.map_get_closest_point(map, q + o)
 		var path := NavigationServer3D.map_get_path(map, s, goal, true)

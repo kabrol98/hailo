@@ -126,7 +126,7 @@ func setup(op: Dictionary, arena: Node) -> void:
 	var bay := hull * Transform3D(Basis.IDENTITY, site.bay)
 	_service_bay(kit, bay)
 	var term: Vector3 = op.at + TERMINAL
-	term.y = arena.height_at(term.x, term.z)
+	term.y = arena.floor_at(term)
 	_gantry(kit, op.at)
 	_screens(kit, op.at)
 	_thorn(hull, site, op.at, term)
