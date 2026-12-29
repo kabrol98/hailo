@@ -102,12 +102,20 @@ def knock(name, a, b, rate=1.0, low=80):
 
 
 reload("sidearm", 1.3, (0.6, knock("mag_pistol", 0.08, 0.30)), (0.8, knock("mag_pistol", 0.58, 0.85)), (1.0, knock("mag_pistol", 1.02, 1.5)))
+# vk9.gd plays the seat, the bolt and the grip itself
+cue("reload", 1.2, 0.5, (0.42, 1.0, knock("mag_rifle", 0.24, 0.60, 1.05, 150)), (0.89, 0.6, knock("clicks", 2.79, 3.0, 0.95, 150)), fade=0.05)
 reload("rattler", 1.6, (0.7, knock("clicks", 2.17, 2.45)), (0.9, knock("clicks", 2.79, 3.1)), (0.8, knock("clicks", 3.27, 3.55, 1.1)))
 reload("triad", 2.1, (0.7, knock("clicks", 3.72, 4.1, 1.1, 150)), (0.9, knock("clicks", 4.29, 4.7, 1.05, 150)), (0.9, knock("mag_pistol", 1.02, 1.5, 0.9)))
 reload("marksman", 2.6, (0.7, knock("mag_rifle", 0.24, 0.60, 1.0, 200)), (0.8, knock("clicks", 2.79, 3.1, 0.95, 200)), (1.0, knock("mag_rifle", 1.19, 1.56, 1.0, 200)))
 reload("railgun", 2.8, (0.8, knock("clicks", 3.72, 4.1, 0.8)), (1.0, knock("clicks", 4.29, 4.7, 0.75)), (0.5, knock("sparks", 0.03, 0.22, 0.9, 700)))
 reload("mauler", 4.2, (0.9, knock("metal_slam_01", 0.0, 0.5, 1.5, 200)), (1.0, knock("metal_slam_01", 0.0, 0.6, 1.2, 100)), (0.8, knock("mag_rifle", 1.19, 1.56, 0.8)))
 reload("shrike", 3.2, (0.8, knock("pump", 0.03, 0.47, 0.7)), (1.0, knock("metal_slam_01", 0.0, 0.5, 1.35, 120)), (0.8, knock("pump", 0.18, 0.47, 0.8)))
+cue("empty", 0.13, 0.49, (0, 1.0, knock("clicks", 2.86, 2.99, 1.1, 300)), fade=0.03)
+cue("switch", 0.33, 0.42, (0, 0.5, knock("mag_pistol", 0.08, 0.20, 0.9)), (0.14, 1.0, knock("clicks", 3.27, 3.46, 0.9, 150)), fade=0.05)
+cue("overheat", 0.83, 0.50, (0, 1.0, shaped(cut("burst", 2.2, 3.03, 1.0, 700, 6500), (0, 0), (0.06, 1), (0.4, 0.45), (1, 0))), (0, 0.4, tail(shot("burst_0", 0.055, rate=0.9, high=2500), 0.08)), fade=0.2)
+cue("vk9_seat", 0.30, 0.56, (0, 1.0, knock("clicks", 4.29, 4.6, 1.0, 100)), (0, 0.5, tail(shot("slap_1", rate=0.8, high=500), 0.05)), fade=0.05)
+cue("vk9_bolt", 0.34, 0.50, (0, 1.0, knock("pump", 0.10, 0.47, 1.1, 250)), fade=0.05)
+cue("vk9_grip", 0.20, 0.17, (0, 1.0, knock("slap_1", 0.0, 0.25, 1.2, 150)), (0.01, 0.4, knock("clicks", 2.86, 3.0, 0.9, 300)), fade=0.05)
 # the shells come one at a time from the hand (human.gd plays shell_in), so only the pump is here
 cue("reload_breacher", 2.4, 0.5, (0.86 * 2.4, 1.0, knock("pump", 0.0, 0.47)), fade=0.05)
 cue("shell_in", 0.34, 0.42, (0, 1.0, knock("shell_in", 0.04, 0.40)), fade=0.05)
