@@ -141,6 +141,11 @@ func _run() -> void:
 	await _check_posts(arena)
 	_chunk_bakes(arena)
 	await _hollows(arena)
+	if main.Zones.current == "jungle":
+		# off the gorge's rim, on a knob of its wall: the bot jumped at the rim
+		# 11 m up until the run ended, with the river below it
+		var step: Vector3 = preload("res://scripts/nav.gd").foothold(arena.nav_maps[0].map, Vector3(57, -1, -63))
+		_check("from the gorge's wall the way on is down to the river", step.y < -10.0, str(step))
 	print("ZONETEST DONE: %d failure(s)" % fails)
 	main.test_finished(fails)
 
