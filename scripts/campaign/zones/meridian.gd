@@ -1719,27 +1719,11 @@ func uplinks() -> Array:
 func sites() -> Array:
 	return [
 		{"id": "landing", "leg": 1, "kind": "intel", "title": "Landing Zone Recorder", "center": INTEL_LZ, "revealed": true,
-			"reveals": ["nest.garage", "cache.garage"], "text": [
-				"COMMAND: Meridian, this is Command. You're on the ground in what's left of the city.",
-				"COMMAND: Precinct 14 still has the only long-range array for two hundred klicks. Hold it and we can track the Hulk.",
-				"COMMAND: Thorn on every rooftop. Their lancers own the high ground here, so take it back a roof at a time.",
-				"COMMAND: And watch the streets over the metro. They're hollow. Anything heavy goes straight through."]},
-		{"id": "precinct", "leg": 4, "kind": "intel", "title": "Precinct Duty Log", "center": INTEL_PRECINCT, "text": [
-			"LT. ABARA: Precinct 14, duty log. We held the yard four nights. The fifth they came up the streets all at once.",
-			"LT. ABARA: The array caught it before the power went: a contact in high orbit, kilometres long. Thorn. Alive.",
-			"LT. ABARA: It's steering. Every pod that comes down is a seed off that thing. If anyone hears this, it's called the Hulk."]},
-		{"id": "site", "leg": 3, "kind": "intel", "title": "Foreman's Recorder", "center": INTEL_SITE, "reveals": ["cache.depot"], "text": [
-			"FOREMAN DIAS: Crane cab, day three. They nest in the frame now. Can't get down.",
-			"FOREMAN DIAS: The heavy ones won't cross the road by the depot. Ground's hollow, metro under it. They know.",
-			"FOREMAN DIAS: Left the depot keys on the roof. Supplies up there, if you can get past what's watching it."]},
-		{"id": "square", "leg": 5, "kind": "intel", "title": "Square Recorder", "center": INTEL_SQUARE, "text": [
-			"PARAMEDIC LIN: We set up triage in the square. The pod came down east of here and the sky went pink.",
-			"PARAMEDIC LIN: Something big passed over at dawn, low enough to block the sun. No engines. It was breathing.",
-			"PARAMEDIC LIN: They're carrying people toward the crater. I don't know what for. I'm going after them."]},
-		{"id": "crater", "leg": 6, "kind": "intel", "title": "Crater Survey", "center": INTEL_CRATER, "reveals": ["apex.spine"], "text": [
-			"DR. OKONJO: Survey of the impact site. The seed drove a root into the Halvorsen tower and it's climbing.",
-			"DR. OKONJO: We're calling it the Spine. It's a mast: it's signalling up, to the Hulk, on a cycle. Feeding it a map.",
-			"DR. OKONJO: The core's at the top. The tendrils guard each floor. Cut the roots and the core is soft. Kill it and the Hulk goes deaf here."]},
+			"reveals": ["nest.garage", "cache.garage"]},
+		{"id": "precinct", "leg": 4, "kind": "intel", "title": "Precinct Duty Log", "center": INTEL_PRECINCT},
+		{"id": "site", "leg": 3, "kind": "intel", "title": "Foreman's Recorder", "center": INTEL_SITE, "reveals": ["cache.depot"]},
+		{"id": "square", "leg": 5, "kind": "intel", "title": "Square Recorder", "center": INTEL_SQUARE},
+		{"id": "crater", "leg": 6, "kind": "intel", "title": "Crater Survey", "center": INTEL_CRATER, "reveals": ["apex.spine"]},
 		{"id": "garage", "leg": 2, "kind": "nest", "title": "Garage Lancer Nest", "center": NEST_GARAGE, "squads": ["nest_garage"]},
 		{"id": "depot", "leg": 3, "kind": "nest", "title": "Depot Lancer Nest", "center": NEST_DEPOT, "squads": ["nest_depot"]},
 		{"id": "street", "leg": 2, "kind": "pod", "title": "Street Seed Pod", "center": POD_STREET, "squads": ["pod_guard"]},
