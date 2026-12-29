@@ -8,27 +8,26 @@ extends Node
 
 const STEPS := {
 	"start": [
-		"COMMAND: Verdant Hold, Command. You're at the {where}, the last position we hold.",
-		"COMMAND: The compass up top marks what we know about. The tracker says what to do next; N or D-pad down picks another.",
-		"COMMAND: M or View opens the map. Start with the landing zone recorder and the uplinks.",
+		"OKAFOR: Compass marks what we know about. Press N, or down on the pad, if you'd sooner do another job first.",
+		"OKAFOR: Map's on M, or View. I'd start with that recorder, and then the uplinks.",
 	],
 	"spotted": [
-		"COMMAND: Contact. Out here the Thorn don't know where you are until they see or hear you.",
-		"COMMAND: The marker over their heads fills as they notice you. Crouch, keep to the undergrowth, and pick your fight.",
+		"OKAFOR: Thorn. They don't know we're here till they see us or hear us.",
+		"OKAFOR: If one of them starts to look your way, get down and stay down. Pick your fight.",
 	],
 	"salvage": [
-		"COMMAND: That's salvage. You carry it until you reach an outpost, where it's banked.",
-		"COMMAND: Go down out there and you drop it. Walk back to the case to get it.",
+		"OKAFOR: Hang on to that. It's scrap till we get it to an outpost. Then it's money.",
+		"OKAFOR: Go down out there and you'll drop the lot. It'll still be lying where you fell.",
 	],
 	"terminal": [
-		"COMMAND: Every outpost has a terminal. Hold E or X at it to swap weapons from the stash and buy upgrades.",
+		"OKAFOR: Terminal's yours. Hold E, or X, to change guns and spend what you've banked.",
 	],
 	"upgrade": [
-		"COMMAND: Upgrades take effect at once. Thorn cores buy the heavy stuff, and you never lose them.",
+		"OKAFOR: That works straight away. The heavy stuff costs cores, and nobody can take those off you.",
 	],
 	"outpost": [
-		"COMMAND: Hive's down and the ground is ours. It's an outpost now: ammo, a terminal, and a fast-travel beacon.",
-		"COMMAND: The Thorn will want it back. Keep an eye on it after dark.",
+		"OKAFOR: Nest's down, so it's ours. Ammo, a terminal, and a beacon to fly from.",
+		"OKAFOR: They'll want it back. Look in on it after dark.",
 	],
 }
 
@@ -76,24 +75,7 @@ func _done(step: String) -> bool:
 ## Play a step's lines on the radio (after any already playing) and mark it.
 func _fire(step: String) -> void:
 	campaign.flags["tut_" + step] = true
-	var lines: Array = []
-	for l in STEPS[step]:
-		lines.append(str(l).replace("{where}", _where()))
-	campaign.say(lines)
-
-
-## The captured outpost nearest the player (the start may be in any zone).
-func _where() -> String:
-	var best := "%s landing zone" % str(campaign.main.Zones.info().name).trim_prefix("The ")
-	var bd := 1e9
-	var pp: Vector3 = campaign.player.global_position
-	for o in campaign.outposts:
-		var d := Vector2(o.at.x - pp.x, o.at.z - pp.z).length()
-		if o.captured and d < bd and d < 60.0:
-			bd = d
-			# (`said`: what Command calls it, where no line has its name)
-			best = str(o.get("said", o.name))
-	return best
+	campaign.say(STEPS[step])
 
 
 func _on_economy() -> void:

@@ -8,12 +8,15 @@ extends "res://scripts/campaign/objective.gd"
 ##          the objectives in `reveals`
 ## Nests and pods reset when the player dies while fighting them.
 ##
+## What a recorder says is in recordings.gd.
+##
 ## Spec (from the zone script's sites()):
 ##   {id, kind, title, center: Vector3, squads: [squad ids] (nest, pod),
-##    text: [lines] (intel), reveals: [objective ids]}
+##    reveals: [objective ids]}
 
 const HivePart = preload("res://scripts/campaign/hive_part.gd")
 const Weapons = preload("res://scripts/weapons.gd")
+const Recordings = preload("res://scripts/campaign/recordings.gd")
 
 const OPEN_TIME := 1.0
 const POD_HP := 400.0
@@ -27,7 +30,7 @@ var _prop: Node3D
 
 func _build(spec: Dictionary) -> void:
 	kind = str(spec.kind)
-	text = spec.get("text", [])
+	text = Recordings.LINES.get(id.replace(".intel.", "."), spec.get("text", []))
 	match kind:
 		"pod":
 			_grow_pod()

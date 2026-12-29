@@ -41,6 +41,13 @@ CUTS = {
     "ice_2": ("LedasLuzta33.ogg", 0, 1.32),
     "ice_3": ("LedasLuzta4.ogg", 0, 1.03),
     "ice_4": ("LedasLuzta5.ogg", 0, 0.84),
+    "bison": ("bison_yell-YELLMM8K2005914Bison.mp3", 0, 10.5),
+    "bison_far": ("bison_yell-YELLMM8K2005918Bison.mp3", 6, 11.2),
+    "elk_2": ("elk_yell-ElkBugle2.mp3", 2.3, 5.2),
+    "elk_calf": ("elk_yell-YELLMJ23ElkCalf20051116.mp3", 0, 9),
+    "eagle": ("goldeneagle_yell-YELLBAEA20160912T07ms.mp3", 47.8, 50.0),
+    "raven": ("raven_yell-RavenBlackSandBasin.mp3", 4.8, 9.0),
+    "fox": ("redfox_yell-YELLMJ23200837redfox.mp3", 0.4, 8.2),
 }
 only = sys.argv[2:]
 OUT = Path(__file__).parent / "field"

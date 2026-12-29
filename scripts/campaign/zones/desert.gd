@@ -959,7 +959,7 @@ func hollows() -> Array:
 
 ## Held from the start: the crash site. Nothing can land there.
 func outposts() -> Array:
-	return [{"id": "landing", "name": "Crash Site", "said": "Desert landing zone", "at": LANDING}]
+	return [{"id": "landing", "name": "Crash Site", "at": LANDING}]
 
 
 # ---------------------------------------------------------------- world events
