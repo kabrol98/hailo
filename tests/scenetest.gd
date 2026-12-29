@@ -8,7 +8,7 @@ extends Node
 ##
 ## To see them: SCENE_SHOTS=<dir> saves a still a second (needs --embedded, as
 ## in tools/shots.sh). SCENE_ONLY=<name> plays that one alone and stops.
-## SCENE_GUNS=1 puts another gun in hand for each still.
+## SCENE_GUNS=1 puts another gun in hand for each still, SCENE_GUNS=sidearm,maw those.
 
 const Cutscene = preload("res://scripts/cutscene/scene.gd")
 const Weapons = preload("res://scripts/weapons.gd")
@@ -88,6 +88,8 @@ func _watch(id: String, skip := false) -> void:
 			next += every
 			if OS.get_environment("SCENE_GUNS") != "":   # another gun for each still
 				var ids: Array = Weapons.DEFS.keys()
+				if OS.get_environment("SCENE_GUNS") != "1":
+					ids = Array(OS.get_environment("SCENE_GUNS").split(","))
 				player.weapons = [Weapons.new_state(ids[_gun % ids.size()])]
 				player.current = 0
 				player.viewmodel.refresh(player.weapons, 0)

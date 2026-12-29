@@ -17,6 +17,9 @@ const AIM_POS := Vector3(0.0, -0.105, -0.28)
 ## Carried low in a scene: across the body, muzzle down, both arms still in the picture.
 const LOW := Vector3(-0.045, -0.012, 0.0)
 const LOW_TURN := Vector3(-0.05, 0.27, 0.22)
+## In a scene, how much higher and further off a gun held like a pistol is, for
+## the hand on it to be in the picture.
+const PISTOL_UP := Vector3(-0.03, 0.08, -0.08)
 
 var weapon_models: Array = []
 var muzzles: Array = []
@@ -346,6 +349,8 @@ func carry(p: CharacterBody3D, at: Transform3D, delta: float, away := Transform3
 	var lens := get_parent() as Camera3D
 	if lens != null:
 		at.origin.z *= lerpf(1.0, tan(deg_to_rad(37.5)) / tan(deg_to_rad(clampf(lens.fov, 40.0, 75.0) * 0.5)), 0.45)
+	if w.id in ["sidearm", "spitter"]:   # held by the grip alone, which is low on them
+		at.origin += PISTOL_UP
 	transform = at
 	# the arms again, from where the gun now is
 	if vk9 != null and w.id == "carbine":
