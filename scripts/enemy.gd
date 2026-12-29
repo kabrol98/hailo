@@ -21,7 +21,6 @@ const Difficulty = preload("res://scripts/difficulty.gd")
 const WeaponPickup = preload("res://scripts/weapon_pickup.gd")
 const Weapons = preload("res://scripts/weapons.gd")
 const ModelKit = preload("res://scripts/model_kit.gd")
-const Nav = preload("res://scripts/nav.gd")
 const Contact = preload("res://scripts/contact/contact.gd")
 const Movement = preload("res://scripts/enemy/movement.gd")
 const Specialists = preload("res://scripts/enemy/specialists.gd")
@@ -187,7 +186,7 @@ func _ready() -> void:
 	agent.radius = radius
 	agent.height = height
 	agent.path_max_distance = 4.0
-	agent.path_search_max_polygons = Nav.MAX_POLYGONS
+	agent.path_search_max_polygons = 0   # no limit, as in long_path.gd
 	agent.set_navigation_map(nav_map_for(get_world_3d(), radius, height))
 	add_child(agent)
 	_build_visual()

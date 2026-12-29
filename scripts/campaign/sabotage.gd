@@ -76,7 +76,7 @@ func _build(spec: Dictionary) -> void:
 	_charge_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_charge_mat.albedo_color = Color(3.0, 0.2, 0.1)
 	for p in spec.get("targets", []):
-		var at := Vector3(p.x, arena.height_at(p.x, p.z), p.z)
+		var at := Vector3(p.x, arena.floor_at(p), p.z)
 		targets.append({"at": at, "node": null, "planted": false, "charge": null})
 	_grow()
 
@@ -281,7 +281,8 @@ func _send_wave(i: int) -> void:
 		e.leash_home = center
 		e.awareness = "combat"
 		var p := from + Vector3(randf_range(-3.0, 3.0), 0.0, randf_range(-3.0, 3.0))
-		p = Nav.landing(map, arena.stand_at(p), arena.stand_at(from))
+		p.y = arena.floor_at(p)
+		p = Nav.landing(map, p, Vector3(from.x, arena.floor_at(from), from.z))
 		e.post = p
 		get_parent().add_child(e)
 		e.global_position = p + Vector3.UP * 0.3

@@ -34,6 +34,9 @@ var _city: Node
 var sheet := &""
 var sheet_y := -INF
 var sheet_area := Rect2()
+## The sheet is the ellipse inside sheet_area, not all of it: a valley beside a
+## lake can lie below its ice.
+var sheet_oval := false
 var _plates: Array[Dictionary] = []
 var _faces: Array[Dictionary] = []
 var _finishes := {}
@@ -71,8 +74,9 @@ static func survey(arena: Node) -> RefCounted:
 		var basin: Vector4 = arena.mats.ice.get_shader_parameter("basin")
 		var rim := Vector2(basin.z, basin.w) * 1.08
 		found.sheet = &"ice"
-		found.sheet_y = arena.ICE_Y + 0.01
+		found.sheet_y = arena.ice_y + 0.01
 		found.sheet_area = Rect2(Vector2(basin.x, basin.y) - rim, rim * 2.0)
+		found.sheet_oval = true
 	# Non-solid deck plates, including landing pads.
 	for part: Node in arena.deco.get_children():
 		var laid := (part.get_child(0) if part.get_child_count() == 1 else null) as MeshInstance3D
@@ -100,7 +104,11 @@ func face(box: AABB, id: StringName, proud: float, frame := Transform3D.IDENTITY
 ## How far below the sheet a boot at `foot` stands, or 0.
 func depth_at(foot: Vector3) -> float:
 	var depth := sheet_y - foot.y
-	return depth if depth > WET and sheet_area.has_point(Vector2(foot.x, foot.z)) else 0.0
+	if depth <= WET or not sheet_area.has_point(Vector2(foot.x, foot.z)):
+		return 0.0
+	if sheet_oval and ((Vector2(foot.x, foot.z) - sheet_area.get_center()) / (sheet_area.size * 0.5)).length() > 1.0:
+		return 0.0
+	return depth
 
 
 ## The sheet or plate covering `foot`, or "" for solid ground. No queries, so

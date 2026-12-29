@@ -190,7 +190,7 @@ func _watch() -> void:
 	await _until(func(): return w.state == "lock", 20.0)
 	var side: Vector3 = (w.eye() - player.global_position).cross(Vector3.UP).normalized() * 7.0
 	var from := player.global_position
-	player.global_position = arena.stand_at(from + side) + Vector3.UP * 0.2
+	player.global_position = Vector3(from.x + side.x, arena.floor_at(from + side) + 0.2, from.z + side.z)
 	await _until(func(): return w.shots == 2, 2.0)
 	await _secs(0.05)
 	_check("out of the light it misses", w.shots == 2 and w.hits == 1, "%d shots, %d hits" % [w.shots, w.hits])

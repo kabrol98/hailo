@@ -737,7 +737,7 @@ func pois() -> Dictionary:
 
 ## Squads for campaign/director.gd (see campaign/squad.gd for the format).
 ## Facing: yaw 0 looks north (-z), PI south. A post's y counts only on a deck
-## above the ground (arena.stand_at()). Tier 2: heavier than the jungle's, with
+## above the ground (arena.floor_at()). Tier 2: heavier than the jungle's, with
 ## more lancers, bulwarks, sentries and howlers.
 func squads() -> Array:
 	var h := WRECK_HEART

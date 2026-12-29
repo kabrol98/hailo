@@ -42,6 +42,11 @@ func open() -> void:
 	relief.set_shader_parameter("span", span)
 	relief.set_shader_parameter("city", city)
 	relief.set_shader_parameter("arid", campaign.zone == "desert")
+	# a zone that climbs: its shades run over its own heights, and ground out
+	# of the player's reach (`beyond`, see Frost) falls back into the dark
+	if arena.get("relief_range") != null:
+		relief.set_shader_parameter("rise", arena.relief_range)
+		relief.set_shader_parameter("beyond", _field(roundi(sqrt(arena.beyond.size())), arena.beyond))
 	relief.set_shader_parameter("elevation", _field(n, arena.heights))
 	relief.set_shader_parameter("trail", _field(n, arena.wet_mask if city else arena.path_mask))
 	relief.set_shader_parameter("water", _field(n, arena.path_mask if city else arena.wet_mask))

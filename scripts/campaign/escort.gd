@@ -92,7 +92,7 @@ func _build(spec: Dictionary) -> void:
 	ambushes = spec.get("ambushes", [])
 	road.clear()
 	for p in spec.road:
-		road.append(Vector3(p.x, arena.height_at(p.x, p.z), p.z))
+		road.append(Vector3(p.x, arena.floor_at(p), p.z))
 	_cum = [0.0]
 	for i in range(1, road.size()):
 		_cum.append(float(_cum[i - 1]) + _flat(road[i - 1], road[i]))
@@ -118,7 +118,7 @@ func road_at(d: float) -> Array:
 			var t := clampf((d - float(_cum[i - 1])) / maxf(seg, 0.001), 0.0, 1.0)
 			var p := a.lerp(b, t)
 			var dir := Vector3(b.x - a.x, 0, b.z - a.z).normalized()
-			return [Vector3(p.x, arena.height_at(p.x, p.z), p.z), dir]
+			return [Vector3(p.x, arena.floor_at(p), p.z), dir]
 	return [road[0], Vector3.FORWARD]
 
 
@@ -128,11 +128,11 @@ func _place(d: float, snap := false) -> void:
 	var at: Array = road_at(d)
 	var p: Vector3 = at[0]
 	var dir: Vector3 = at[1]
-	var hf: float = arena.height_at(p.x + dir.x * 2.4, p.z + dir.z * 2.4)
-	var hb: float = arena.height_at(p.x - dir.x * 2.4, p.z - dir.z * 2.4)
+	var hf: float = arena.floor_at(p + dir * 2.4)
+	var hb: float = arena.floor_at(p - dir * 2.4)
 	var side := Vector3(-dir.z, 0, dir.x)
-	var hl: float = arena.height_at(p.x + side.x * 1.3, p.z + side.z * 1.3)
-	var hr: float = arena.height_at(p.x - side.x * 1.3, p.z - side.z * 1.3)
+	var hl: float = arena.floor_at(p + side * 1.3)
+	var hr: float = arena.floor_at(p - side * 1.3)
 	var yaw := atan2(-dir.x, -dir.z)
 	var pitch := atan2(hf - hb, 4.8)
 	var roll := atan2(hr - hl, 2.6)
@@ -321,7 +321,7 @@ func _ambush(i: int) -> void:
 		e.leash_home = vehicle.global_position
 		e.awareness = "combat"
 		var p := src + Vector3(randf_range(-3.0, 3.0), 0.0, randf_range(-3.0, 3.0))
-		p.y = arena.height_at(p.x, p.z)
+		p.y = arena.floor_at(p)
 		if NavigationServer3D.map_get_iteration_id(map) > 0:
 			p = NavigationServer3D.map_get_closest_point(map, p)
 		e.post = p

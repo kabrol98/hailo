@@ -61,7 +61,7 @@ func _until(cond: Callable, limit: float) -> float:
 
 
 func _put(p: Vector3) -> void:
-	player.global_position = Vector3(p.x, arena.height_at(p.x, p.z), p.z) + Vector3.UP * 0.5
+	player.global_position = Vector3(p.x, arena.floor_at(p), p.z) + Vector3.UP * 0.5
 	player.velocity = Vector3.ZERO
 
 
@@ -285,7 +285,7 @@ func _cold() -> void:
 		return
 	camp.clock.set_time(0.2)
 	var spot := Vector3.ZERO
-	for c in [Vector3(60, 0, 120), Vector3(-40, 0, 60), Vector3(100, 0, -40), Vector3(-30, 0, -100)]:
+	for c in [Vector3(24, 0, 146), Vector3(-70, 0, 4), Vector3(84, 0, -114), Vector3(-90, 0, -118)]:
 		if not cold.warm_at(Vector3(c.x, arena.height_at(c.x, c.z), c.z)):
 			spot = c
 			break

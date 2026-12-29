@@ -57,7 +57,7 @@ func _trigger(o: Node) -> void:
 	var at: Vector3 = o.nav_point()
 	var off := Vector3(0, 0, 4.0) if o.kind == "escort" else Vector3(1.9, 0, 0)
 	var p := at + off
-	player.global_position = arena.stand_at(p) + Vector3.UP * 0.3
+	player.global_position = Vector3(p.x, arena.floor_at(p) + 0.3, p.z)
 	player.velocity = Vector3.ZERO
 	await _secs(0.7)
 	var shown := 0

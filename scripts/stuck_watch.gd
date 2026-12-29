@@ -28,7 +28,7 @@ extends Node
 ## reaches the player. Typical causes: a doorway or overhang lower than the
 ## enemy, a gap narrower than it, a prop it climbed, or a navmesh island.
 
-const Nav = preload("res://scripts/nav.gd")
+const LongPath = preload("res://scripts/long_path.gd")
 const Weapons = preload("res://scripts/weapons.gd")
 
 const SAMPLE := 0.5
@@ -223,7 +223,7 @@ func _nav_note(e: Node) -> String:
 	var note := "offnav=%.1f m" % on.distance_to(e.global_position)
 	if _alive_player():
 		var goal := NavigationServer3D.map_get_closest_point(map, player.global_position)
-		var path := Nav.path(map, on, goal)
+		var path := LongPath.between(map, on, goal)
 		var ok := not path.is_empty() and path[path.size() - 1].distance_to(goal) < 1.5
 		note += ", path to player %s" % ("ok" if ok else "NONE")
 	return note

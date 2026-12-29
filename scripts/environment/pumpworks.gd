@@ -118,6 +118,7 @@ func _column(foot: Vector3, h: float, mat: Material, w := 0.6) -> void:
 func _deck(x0: float, x1: float, z0: float, z1: float, y: float, mat: Material) -> void:
 	var size := Vector3(x1 - x0, DECK_T, z1 - z0)
 	var mid := at + Vector3((x0 + x1) * 0.5, y - DECK_T * 0.5, (z0 + z1) * 0.5)
+	arena._deck(mid + Vector3.UP * DECK_T * 0.5, Vector2(size.x, size.z))
 	arena._box(size, mid, mat)
 	for side in 4:
 		var turn := Basis(Vector3.UP, side * PI / 2)

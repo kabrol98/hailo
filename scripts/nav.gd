@@ -1,23 +1,7 @@
 extends RefCounted
-## Paths across a whole navmesh. NavigationServer3D.map_get_path() gives up
-## after 4096 polygons and hands back a path to wherever it had got to. A
-## campaign zone has two or three times that, and where the way to a place
-## starts by leading away from it (up onto a cliff path, over an arch) the
-## search spends them all at the foot of the wall below it.
-
-## More than any zone's navmesh has; enemies' agents use it too (enemy.gd).
-const MAX_POLYGONS := 32768
-
-
-static func path(map: RID, from: Vector3, to: Vector3) -> PackedVector3Array:
-	var q := NavigationPathQueryParameters3D.new()
-	q.map = map
-	q.start_position = from
-	q.target_position = to
-	q.path_search_max_polygons = MAX_POLYGONS
-	var res := NavigationPathQueryResult3D.new()
-	NavigationServer3D.query_path(q, res)
-	return res.path
+## Finding a place on the navmesh of ground with cliffs and floors above
+## floors, where the nearest point may be on the wrong one. (Paths of any
+## length: long_path.gd.)
 
 
 ## Where on the navmesh an enemy sent in at `at`, near `from`, lands: there, or

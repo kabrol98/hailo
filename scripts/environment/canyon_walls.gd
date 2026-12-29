@@ -409,6 +409,10 @@ func arch(a: Vector3, b: Vector3, wide: float, rise: float, slim := 1.7) -> void
 				q.x += 0.35 * sin(q.y * 3.1) * cos(ang)
 			ring.append(at + side * q.x + Vector3.UP * q.y)
 		rings.append(ring)
+		if i < steps:
+			var m := (i + 0.5) / steps
+			arena._deck(a.lerp(b, m) + Vector3.UP * rise * 4.0 * m * (1.0 - m), Vector2(wide, run.length() / steps + 0.1),
+				PI / 2 - Vector2(dir.x, dir.z).angle())
 	var verts := PackedVector3Array()
 	var norms := PackedVector3Array()
 	var colors := PackedColorArray()

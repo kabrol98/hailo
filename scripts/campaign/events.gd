@@ -26,8 +26,8 @@ extends Node
 ## phases grow pods and bring patrols back, but roll nothing new. All state
 ## saves under zone.<id>.events.
 
-const Nav = preload("res://scripts/nav.gd")
 const Raid = preload("res://scripts/campaign/raid.gd")
+const LongPath = preload("res://scripts/long_path.gd")
 const SquadScript = preload("res://scripts/campaign/squad.gd")
 const EnemyScript = preload("res://scripts/enemy.gd")
 const HivePart = preload("res://scripts/campaign/hive_part.gd")
@@ -247,7 +247,7 @@ func first_night_base() -> String:
 
 func fn_center() -> Vector3:
 	var c: Vector3 = cfg.first_night.center
-	return Vector3(c.x, arena.height_at(c.x, c.z), c.z)
+	return Vector3(c.x, arena.floor_at(c), c.z)
 
 
 func _routes_ready() -> bool:
@@ -535,7 +535,7 @@ func drop_pod(at = null) -> bool:
 	if spot == Vector3.INF:
 		print("EVENT pod drop: no spot")
 		return false
-	spot.y = arena.height_at(spot.x, spot.z)
+	spot.y = arena.floor_at(spot)
 	var pod := {"at": spot, "age": 0.0, "node": null}
 	pods.append(pod)
 	_streak(spot, func(): _land_pod(pod, -1.0))
@@ -563,11 +563,11 @@ func pod_spot() -> Vector3:
 		var p := pp + Vector3(sin(a), 0, cos(a)) * rng.randf_range(45.0, 110.0)
 		if absf(p.x) > arena.half - 20.0 or absf(p.z) > arena.half - 20.0:
 			continue
-		p.y = arena.height_at(p.x, p.z)
+		p.y = arena.floor_at(p)
 		var q := NavigationServer3D.map_get_closest_point(map, p)
 		if _flat(q, p) > 1.5 or absf(q.y - p.y) > 1.5 or _crowded(q):
 			continue
-		var path := Nav.path(map, from, q)
+		var path := LongPath.between(map, from, q)
 		if path.is_empty() or _flat(path[path.size() - 1], q) > 2.0:
 			continue
 		return q
@@ -632,7 +632,7 @@ func _land_pod(pod: Dictionary, hp: float) -> void:
 	_serial += 1
 	n.name = "EventPod%d" % _serial
 	add_child(n)
-	n.global_position = Vector3(at.x, arena.height_at(at.x, at.z) - 0.2, at.z)
+	n.global_position = Vector3(at.x, arena.floor_at(at) - 0.2, at.z)
 	if hp > 0.0:
 		n.health = minf(hp, n.max_health)
 	n.destroyed.connect(_on_pod_destroyed.bind(pod))
@@ -676,7 +676,7 @@ func _add_grown(at: Vector3, heart_hp: float, roster, id: String) -> Dictionary:
 		h.color = Color(0.9, 0.2, 0.6)
 		h.name = id.replace(".", "_")
 		add_child(h)
-		h.global_position = Vector3(at.x, arena.height_at(at.x, at.z) - 0.2, at.z)
+		h.global_position = Vector3(at.x, arena.floor_at(at) - 0.2, at.z)
 		if heart_hp > 0.0:
 			h.health = minf(heart_hp, h.max_health)
 		h.destroyed.connect(func(_n): g.heart = null)
@@ -724,7 +724,7 @@ func _guard_can_return(post: Vector3, at: Vector3, clearance: float, query: Phys
 	if _flat(post, at) < clearance:
 		return false
 	# Match Squad.spawn's actual height even if the snap found a roof.
-	post.y = arena.height_at(post.x, post.z)
+	post.y = arena.floor_at(post)
 	if not _on_navmesh(post):
 		return false
 	var shape := query.shape as CapsuleShape3D
@@ -733,7 +733,7 @@ func _guard_can_return(post: Vector3, at: Vector3, clearance: float, query: Phys
 		return false
 	var map: RID = arena.nav_maps[0].map
 	var home := NavigationServer3D.map_get_closest_point(map, at)
-	var path := Nav.path(map, post, home)
+	var path := LongPath.between(map, post, home)
 	return not path.is_empty() and path[-1].distance_to(home) < 0.5
 
 
@@ -898,7 +898,7 @@ func _snap(p: Vector3, big: bool) -> Vector3:
 	if maps.is_empty():
 		return p
 	var map: RID = maps[maps.size() - 1].map if big else maps[0].map
-	var q := NavigationServer3D.map_get_closest_point(map, Vector3(p.x, arena.height_at(p.x, p.z), p.z))
+	var q := NavigationServer3D.map_get_closest_point(map, Vector3(p.x, arena.floor_at(p), p.z))
 	return q if _flat(q, p) < 4.0 else p
 
 

@@ -25,6 +25,9 @@ var revealed := false
 var center := Vector3.ZERO
 var radius := 10.0
 var tier := 1
+## The stretch of the journey it belongs to: the tracker goes through a zone's
+## legs in order (campaign.gd open_objectives()). 0 everywhere by default.
+var leg := 0
 var player: Node3D
 var arena: Node
 ## The campaign controller (campaign.gd); null in tests that build one alone.
@@ -44,12 +47,13 @@ func setup(spec: Dictionary, a: Node) -> void:
 	id = str(spec.id)
 	title = str(spec.get("title", id))
 	tier = int(spec.get("tier", 1))
+	leg = int(spec.get("leg", 0))
 	radius = float(spec.get("radius", radius))
 	revealed = bool(spec.get("revealed", false))
 	reveals = spec.get("reveals", [])
 	outpost = spec.get("outpost", {})
 	var c: Vector3 = spec.center
-	center = arena.stand_at(c)
+	center = Vector3(c.x, arena.floor_at(c), c.z)
 	_build(spec)
 
 

@@ -156,7 +156,12 @@ func _clips() -> void:
 
 # ---------------------------------------------------------------- places
 
+## How far up the ground this test walks on lies (a zone can climb).
+var _lift := 0.0
+
+
 func _top(x: float, z: float, from := 12.0) -> Vector3:
+	from += _lift
 	var q := PhysicsRayQueryParameters3D.create(Vector3(x, from, z), Vector3(x, -5.0, z), 1)
 	var hit := player.get_world_3d().direct_space_state.intersect_ray(q)
 	return hit.position if not hit.is_empty() else Vector3(x, -99.0, z)
@@ -225,12 +230,15 @@ func _frost() -> void:
 	var s: RefCounted = contact.surfaces
 	var lake: Vector2 = s.sheet_area.get_center()
 	var rim: Vector2 = s.sheet_area.size * 0.5
-	_place("the duty floor", _top(0.4, -3.0, 2.0), &"deck")
-	_place("the snow outside", _top(-3.0, 17.0, 3.0), &"snow")
 	if main.campaign:
-		var pad: Vector3 = main.arena.LANDING
-		_place("the landing pad", _top(pad.x + 3.0, pad.z - 2.0, 3.0), &"deck")
-		_place("off the landing pad", _top(pad.x + 9.4, pad.z, 3.0), &"snow")
+		var st: Vector3 = main.arena.STATION
+		_place("the station's upper floor", _top(st.x + 9.0, st.z + 6.0, main.arena.FLOORS[1] + 2.0), &"deck")
+		var pad: Vector3 = main.arena.PAD
+		_place("the landing pad", _top(pad.x + 3.0, pad.z - 2.0, pad.y + 3.0), &"deck")
+		_place("off the landing pad", _top(pad.x + 9.4, pad.z, pad.y + 3.0), &"snow")
+	else:
+		_place("the duty floor", _top(0.4, -3.0, 2.0), &"deck")
+		_place("the snow outside", _top(-3.0, 17.0, 3.0), &"snow")
 	var strays := 0
 	var half := int(main.arena.half)
 	for x in range(-half, half, 2):
@@ -242,14 +250,15 @@ func _frost() -> void:
 	# A way out from the north shore clear of the ship, ridges and stores.
 	var way := Vector2(0.0, -rim.y) if main.campaign else Vector2(rim.x * 0.5, rim.y * -0.866)
 	var shore := lake + way * 1.2
+	_lift = s.sheet_y + 0.39
 	var out_there := lake + way * 0.57
 	for gait: String in ["walk", "crouch", "sprint"]:
 		await _cross("snow and lake ice", shore, out_there, [&"snow", &"ice"], gait)
 	_check("nothing splashes on ice", contact.spray._sheets.ripple.until == 0.0)
-	var eye := Vector3(out_there.x, 1.4, out_there.y)
+	var eye := Vector3(out_there.x, s.sheet_y + 1.8, out_there.y)
 	var crack := _strike(eye, Vector3(out_there.x + 1.0, s.sheet_y, out_there.y))
 	_check("a shot into the lake stops on the ice", crack.get("id") == &"ice" and absf(crack.at.y - s.sheet_y) < 0.001, str(crack))
-	var bank := _top(shore.x, shore.y)
+	var bank := _top(shore.x, shore.y, 12.0)
 	var drift := _strike(bank + Vector3(0.0, 1.6, 0.0), bank + Vector3(1.0, 0.0, 0.0))
 	_check("a shot into the shore is snow", drift.get("id") == &"snow", str(drift))
 

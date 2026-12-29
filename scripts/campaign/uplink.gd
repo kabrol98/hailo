@@ -106,7 +106,8 @@ func _send_wave(i: int) -> void:
 		e.leash_home = center
 		e.awareness = "combat"
 		var p := from + Vector3(randf_range(-3.0, 3.0), 0.0, randf_range(-3.0, 3.0))
-		p = Nav.landing(map, arena.stand_at(p), arena.stand_at(from))
+		p.y = arena.floor_at(p)
+		p = Nav.landing(map, p, Vector3(from.x, arena.floor_at(from), from.z))
 		e.post = p
 		get_parent().add_child(e)
 		e.global_position = p + Vector3.UP * 0.3

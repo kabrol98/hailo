@@ -7,6 +7,7 @@ const Nav = preload("res://scripts/nav.gd")
 const Weapons = preload("res://scripts/weapons.gd")
 const Pickup = preload("res://scripts/pickup.gd")
 const WeaponPickup = preload("res://scripts/weapon_pickup.gd")
+const LongPath = preload("res://scripts/long_path.gd")
 const PATROL := [Vector3(48, 0, 48), Vector3(-48, 0, 48), Vector3(-48, 0, -48), Vector3(48, 0, -48)]
 const REACTION := 0.20
 
@@ -405,7 +406,7 @@ func _follow(goal: Vector3, delta: float) -> Vector3:
 			# metro). If a second gained little ground, follow the bends closely.
 			_tight_turn = not _tight_turn and _path_start.distance_squared_to(p.global_position) < 1.0
 			_path_start = p.global_position
-			_path = Nav.path(map, Nav.foothold(map, p.global_position), goal)
+			_path = LongPath.between(map, Nav.foothold(map, p.global_position), goal)
 			_path_i = 0
 	if p.global_position.distance_squared_to(_held_at) > 4.0 and _held_t < 3.0 or _held_t > 8.0:
 		_held_at = p.global_position

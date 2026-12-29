@@ -746,6 +746,12 @@ scripts/levels.gd    level registry (names, card images, menu camera, atmosphere
 scripts/levels/jungle.gd  the Jungle Outpost level
 scripts/levels/desert.gd  the Desert Relay level
 scripts/levels/arctic.gd  the Frost Array level
+scripts/environment/ice_station.gd  Frost's station (three storeys, a shaft, a broken dome) and the gorge bridge
+scripts/environment/icebreaker.gd   the Aurora, the ship over the icefall
+scripts/environment/ice_vault.gd    ice roofs over a cut in the ground
+scripts/environment/masonry.gd      builds a large structure as merged meshes with box colliders
+scripts/environment/far_lights.gd   lit windows, glows and floodlights that show from far off at night
+scripts/long_path.gd      navigation paths with no limit on the search (the engine's gives up on long ones)
 scripts/levels/ship.gd    the Thorn Hulk level (alien ship)
 scripts/levels/city.gd    Meridian Block layout and terrain
 scripts/levels/city/      shared materials and batching, buildings, precinct, streets, public space, construction and wreckage shared with campaign Meridian
@@ -821,7 +827,7 @@ scripts/campaign/hazards.gd   biome hazards: the jungle's spore fog (halves sigh
 scripts/campaign/sabotage.gd  sabotage: charge three Thorn structures, hold 45 s, weaken the hive or apex they feed
 scripts/campaign/zones/desert.gd  the Desert zone (tier 2): one forked canyon, relay capstone, three hives, the Lancer Spire, sandstorms
 scripts/campaign/spire_watch.gd  the Spire shooting down the canyon at whoever crosses open ground
-scripts/nav.gd  paths across a whole zone's navmesh (map_get_path stops at 4096 polygons)
+scripts/nav.gd  places on a navmesh with cliffs and floors above floors: trimming unreachable scraps, landing spots, footholds
 scripts/campaign/membranes.gd the Hulk's hazards: membrane gates (their pylons open them; navmesh links across) and acid pools
 scripts/campaign/finale.gd    the Hulk's finale: locked until its main objectives are done; heart gates, the Thorn Colossus, the last stand, the ending
 scripts/campaign/bosses/colossus.gd  the Thorn Colossus: walks a circle round the heart; knees, topple, shield pylons, regeneration
@@ -1401,12 +1407,22 @@ lancer's (break line of sight); at 60% it fires faster, at 30% twin beams.
 The kill pays the desert key, 10 cores and the Hive Lance unlock.
 `desertsystems-desert` (`tools/test.sh`) runs the scripted cases.
 
-Frost (`--zone=frost`, tier 3, built on the arctic level) is a 400 m ice shelf
-split by ice ridges and seracs into five pockets: the Frost Array (the
-capstone holdout) in the middle, the landing zone on the south edge, the fuel
-depot hive to the east, the mast field hive to the north-east and the seed
-hive in the north-west glacier, the frozen lake and its icebreaker to the
-south-west. It adds:
+Frost (`--zone=frost`, tier 3, built on the arctic level) is one narrow valley
+that folds back on itself twice and climbs 60 m, from the glacier's foot in the
+south-east to the Frost Array, a station of three storeys and a roof, at its
+head. You start on foot, in a whiteout that clears as you set out. The convoy
+climbs the first stretch, under the icefall and the icebreaker at its lip, to
+the fuel depot hive. The road turns back over the gorge bridge to the frozen
+lake, where Rime waits by the ship, then up past the mast field hive to the
+station and the seed hive behind it. Side ways: the gorge under the bridge, an
+ice cave, the west gully's ice tunnel, and ledges up to the uplinks and lancer
+nests. The capstone holdout is fought across the station's floors, round a
+shaft open to the sky. The only landing pad is the station's, so until you
+hold it there is no flight out. Terrain is still a height field; the floors,
+the bridge, the ship's deck and the ice roofs are geometry on it, registered
+with `arena._deck()` so posts, objectives and drops can stand on them
+(`arena.floor_at()`: give a spec the storey's height as its y, or 0 for the
+ground). It adds:
 - Escorts (`scripts/campaign/escort.gd`, a zone's `escorts()`): hold E / X by
   the vehicle to start it; it drives its road at 4 m/s, stops while you're
   more than 30 m off or standing in front of it, and Thorn ambushes spring
@@ -1421,11 +1437,11 @@ south-west. It adds:
   burning wrecks, heaters, captured outposts), your shields recharge 30%
   slower; the HUD shows COLD or WARM by the compass. Blizzards (`blizzards()`:
   odds, roll interval, length) thicken the fog and snow and cut enemy sight
-  to 55%. `--blizzard` holds one for the whole run, `--no-blizzard` turns
+  to 55%; a zone can open in one (`opening`). `--blizzard` holds one for the whole run, `--no-blizzard` turns
   them off, `--blizzard-odds=<0..1>` sets the roll.
 - Rime, the Siege Bulwark (`bosses/rime.gd`, `--at=apex_approach`): a 1.6x
-  bulwark on the frozen lake, hidden until the Glaciologist's Recorder in the
-  seed hive. Four armour plates (shoulders and chest) keep its body at a
+  bulwark on the frozen lake, hidden until the Glaciologist's Recorder by
+  the lake road. Four armour plates (shoulders and chest) keep its body at a
   tenth of the damage; each one shot off bares a weak point that takes double.
   Its slam sends a shockwave ring across the ice that you jump; at 50% each
   slam sends two, at 25% it adds mortar volleys (marked where they land). The

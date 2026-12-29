@@ -92,6 +92,7 @@ func heron(at: Vector3, yaw: float) -> void:
 	arena.deco.add_child(names)
 	# floor, and the tail ramp let down on the sand
 	_part(Vector3(HOLD.x + 0.6, 0.5, HOLD.z), pose * _pose(0, 0, 0, Vector3(0, DECK - 0.25, 0)), "metal_dark")
+	arena._deck(at + Vector3.UP * DECK, Vector2(HOLD.x, HOLD.z), yaw)
 	var run := 4.4
 	arena._ramp(pose * Vector3(0, -0.05, hz + run), pose.basis * Vector3(0, 0, -1), run, DECK + 0.05, 5.0, arena.mats.metal_dark)
 	# walls: six bays a side, two torn out so daylight falls across the crates
