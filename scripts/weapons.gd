@@ -323,7 +323,7 @@ static func model(id: String) -> Node3D:
 		root = _human_proc(id)
 	else:
 		root = _alien(id)
-	if animated() and id in ["sidearm", "breacher", "marksman", "arc_caster"]:
+	if animated() and id in ["sidearm", "breacher", "marksman", "arc_caster", "incinerator", "railgun", "mauler"]:
 		_furniture(root, id)
 	root.name = id
 	return root
@@ -402,6 +402,18 @@ static func _furniture(root: Node3D, id: String) -> void:
 				var z := -0.061 * i
 				_part(action, "cyl", steel, Vector3(0, -0.036, z), Vector3(0.072, 0.048, 0.072), Vector3(PI / 2, 0, 0))
 				_part(action, "cyl", _glow(Color(0.1, 0.65, 1)), Vector3(0, -0.036, z - 0.026), Vector3(0.069, 0.005, 0.069), Vector3(PI / 2, 0, 0))
+		"incinerator":
+			action.position = Vector3(0, -0.09, -0.16)
+		"railgun":
+			action.position = Vector3(0, -0.078, -0.16)
+			_part(action, "box", steel, Vector3.ZERO, Vector3(0.046, 0.088, 0.090))
+			_part(action, "box", rubber, Vector3.DOWN * 0.044, Vector3(0.052, 0.012, 0.096))
+			for s in [-1.0, 1.0]:
+				_part(action, "box", _glow(Color(0.25, 0.80, 1.0), 2.2), Vector3(0.024 * s, 0.006, 0.0), Vector3(0.003, 0.046, 0.012))
+		"mauler":
+			action.position = Vector3(-0.08, -0.04, -0.08)
+			_part(action, "box", _std(Color(0.55, 0.45, 0.2), 0.5, 0.6), Vector3.ZERO, Vector3(0.05, 0.08, 0.18))
+			_part(action, "box", steel, Vector3(0, 0.042, 0), Vector3(0.054, 0.010, 0.186))
 
 
 ## Simple box-and-cylinder guns for when the asset packs aren't downloaded.
@@ -540,7 +552,8 @@ static func _campaign_proc(id: String) -> Node3D:
 				_part(r, "cyl", gun, Vector3(cos(a) * 0.032, 0.01 + sin(a) * 0.032, -0.5), Vector3(0.02, 0.44, 0.02), Vector3(PI / 2, 0, 0))
 			for z in [-0.34, -0.66]:
 				_part(r, "cyl", gun, Vector3(0, 0.01, z), Vector3(0.1, 0.03, 0.1), Vector3(PI / 2, 0, 0))
-			_part(r, "box", _std(Color(0.55, 0.45, 0.2), 0.5, 0.6), Vector3(-0.08, -0.04, -0.08), Vector3(0.05, 0.08, 0.18))
+			if not animated():
+				_part(r, "box", _std(Color(0.55, 0.45, 0.2), 0.5, 0.6), Vector3(-0.08, -0.04, -0.08), Vector3(0.05, 0.08, 0.18))
 			_part(r, "box", grip, Vector3(0, -0.12, 0.0), Vector3(0.045, 0.16, 0.06), Vector3(0.25, 0, 0))
 			_part(r, "box", grip, Vector3(0, 0.1, -0.12), Vector3(0.03, 0.06, 0.16))
 			muzzle = Vector3(0, 0.01, -0.73)

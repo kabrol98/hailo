@@ -8,9 +8,10 @@ the baked maps. `scripts/firstperson/vk9.gd` poses it. The rack, dropped weapons
 | --- | --- |
 | `anatomy.py` | Dimensions of the gun and hand, joint limits, simple solids, and the solver that closes each finger on them |
 | `blockout.py` | First pass: capsule gloves and a box gun, to try the reload before any modelling |
-| `sculpt.py` | Glove and sleeve as distance fields, meshed at 0.55 mm |
+| `sculpt.py` | Flexible dark techsuit undersuit hand and wrist bellows as distance fields, meshed at 0.55 mm |
+| `armour.py` | Powered-armour gauntlets, finger plates, wrist collar, broad vambrace and elbow cowling (Blender) |
 | `gun.py` | Receiver, magazine, handle, sights and markings (Blender) |
-| `bake.py` | Reduces the glove, unwraps, skins and bakes the maps (Blender, Cycles on the processor) |
+| `bake.py` | Joins undersuit and armour, unwraps, skins rigidly per plate and bakes color/ORM/normal/emit maps (Blender, Cycles on CPU) |
 | `package.gd` | Compresses the maps and writes the scene, then reopens it and checks it |
 | `unpack.gd`, `holds.py` | The same gloves on the Thorn's guns: grasps for `scripts/firstperson/held.gd`, written to `grasps.gd` |
 | `look.gd`, `look.py`, `contact.py` | Record the real viewmodel headless, draw it without a graphics card, and measure how far the gloves sink into anything |

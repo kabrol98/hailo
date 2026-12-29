@@ -8,12 +8,18 @@ const GRIP := {
 	"breacher": Vector3(0, -0.042, -0.064),
 	"marksman": Vector3(0, -0.04, 0.012),
 	"arc_caster": Vector3(0, -0.018, -0.106),
+	"incinerator": Vector3(0, -0.028, -0.032),
+	"railgun": Vector3(0, -0.028, -0.052),
+	"mauler": Vector3(0, -0.036, -0.032),
 }
 const SUPPORT := {
 	"sidearm": Vector3(0, -0.078, 0.043),
 	"breacher": Vector3(0, -0.079, -0.108),
 	"marksman": Vector3(0, -0.061, -0.040),
 	"arc_caster": Vector3(0, -0.057, 0.0),
+	"incinerator": Vector3(-0.004, -0.062, -0.132),
+	"railgun": Vector3(-0.012, -0.048, -0.068),
+	"mauler": Vector3(-0.038, -0.058, -0.025),
 }
 
 var rig: Vk9
@@ -22,6 +28,7 @@ var action: Node3D
 var rest: Transform3D
 var age := 10.0
 var shells := 1
+var _grenade := -1.0
 
 
 func _init() -> void:
@@ -40,6 +47,7 @@ func hold(model: Node3D) -> void:
 	gun = model
 	visible = gun != null
 	age = 10.0
+	_grenade = -1.0
 	if gun:
 		action = gun.get_node("Action")
 		rest = action.transform
@@ -53,6 +61,8 @@ func animate(p: CharacterBody3D, w: Dictionary, delta: float) -> void:
 		shells = maxi(1, mini(w.mag - w.ammo, w.reserve))
 	if w.id == "arc_caster" and w.overheated > 0.0:
 		t = 1.0 - w.overheated / w.overheat_time
+	var gcd: float = float(p.combat.get("grenade_cd", 0.0)) if p.combat is Dictionary else float(p.combat.grenade_cd)
+	_grenade = 0.9 - gcd if gcd > 0.45 and t < 0.0 and p.switching <= 0.0 else -1.0
 	pose(t, p.switching / 0.45)
 
 
@@ -70,9 +80,9 @@ func pose(t: float, draw: float) -> void:
 	var target: Transform3D = rig.poses.mag.hold
 	action.transform = rest
 	match id:
-		"sidearm", "marksman":
+		"sidearm", "marksman", "railgun":
 			# Short pistol magazine through the heel, box magazine ahead
-			# of the trigger on the rifle. Withdraw before swinging out.
+			# of the trigger on the rifles. Withdraw before swinging out.
 			action.position += Vector3(-0.07 * pull * pull, -0.26 * pull, 0.045 * pull)
 			target = target.translated(action.position + Vector3(0, 0.058, 0))
 			if id == "marksman":
@@ -80,6 +90,10 @@ func pose(t: float, draw: float) -> void:
 				var bolt := gun.get_node("Bolt") as Node3D
 				bolt.position.z = 0.08 + cycle * 0.074
 				right.origin += Vector3(0.035, 0.055, 0.074) * cycle
+		"mauler":
+			# Detach the left-side 100-round ammo box outward and down, then slam a fresh box home.
+			action.position += Vector3(-0.14 * pull, -0.20 * pull, 0.04 * pull)
+			target = target.translated(action.position + Vector3(-0.015, 0.030, 0.020))
 		"breacher":
 			# Thumb a shell into the loading port, then rack the pump.
 			var rack := smoothstep(0.79, 0.86, t) * (1.0 - smoothstep(0.86, 0.97, t))
@@ -104,7 +118,15 @@ func pose(t: float, draw: float) -> void:
 	hand.origin += Vector3(-0.06, -0.13, 0.06) * draw
 	var poses := rig.poses
 	var grip: Array = poses.open.joints if id == "arc_caster" else poses.mag.joints
-	rig._fingers("l", poses.fore.joints, grip, reach)
-	var camera := (get_parent() as Node3D).transform.affine_inverse()
-	rig._place("r", gun.transform * right, camera * Vector3(0.36, -0.50, 0.06))
-	rig._place("l", gun.transform * hand, camera * Vector3(-0.16, -0.59, -0.15))
+	var to_camera := (get_parent() as Node3D).transform
+	var camera := to_camera.affine_inverse()
+	var l_hand := gun.transform * hand
+	var r_hand := gun.transform * right
+	if _grenade >= 0.0:
+		var gw := Vk9.throw_weight(_grenade)
+		l_hand = l_hand.interpolate_with(camera * Vk9.throw_hand(_grenade), gw)
+		rig._fingers("l", poses.fore.joints, poses.open.joints, gw)
+	else:
+		rig._fingers("l", poses.fore.joints, grip, reach)
+	rig._place("r", r_hand, camera * Vk9.solve_elbow("r", to_camera * r_hand.origin), camera.basis)
+	rig._place("l", l_hand, camera * Vk9.solve_elbow("l", to_camera * l_hand.origin), camera.basis)

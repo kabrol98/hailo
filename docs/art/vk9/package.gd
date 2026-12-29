@@ -6,7 +6,7 @@ extends SceneTree
 
 const IN := "res://build/vk9/"
 const DIGITS := ["index", "middle", "ring", "pinky", "thumb"]
-const SIZE := {"gun_color": 2048, "gun_normal": 2048, "gun_orm": 1024, "glove_color": 1024, "glove_normal": 1024, "glove_orm": 1024}
+const SIZE := {"gun_color": 2048, "gun_normal": 2048, "gun_orm": 1024, "glove_color": 1024, "glove_normal": 1024, "glove_orm": 1024, "glove_emit": 512}
 const FLAT := {"Body": Color(0.13, 0.135, 0.13), "Magazine": Color(0.2, 0.17, 0.12), "Handle": Color(0.5, 0.5, 0.48),
 	"Gloves": Color(0.2, 0.21, 0.17), "Round": Color(0.7, 0.45, 0.2), "Dots": Color(0.6, 1.0, 0.45)}
 
@@ -164,12 +164,16 @@ func _surface(name: String) -> StandardMaterial3D:
 	m.ao_enabled = true
 	m.ao_texture = orm
 	m.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
-	if name == "gun":
-		m.metallic = 1.0
-		m.metallic_texture = orm
-		m.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
-	else:
-		m.metallic_specular = 0.3  # worn cloth: no sheen under the flashlight
+	m.metallic = 1.0
+	m.metallic_texture = orm
+	m.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
+	if name == "glove":
+		m.metallic_specular = 0.35
+		m.emission_enabled = true
+		m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+		m.emission = Color.WHITE
+		m.emission_texture = _map("glove_emit")
+		m.emission_energy_multiplier = 2.4
 	m.normal_enabled = true
 	m.normal_texture = _map(name + "_normal", true)
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
