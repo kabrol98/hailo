@@ -43,6 +43,15 @@ func _build() -> void:
 			speeds[clip] = rig.clips[clip].speed
 	## Metres per second the floor moves back under a clip that walks on the spot.
 	library.set_meta("ground_speed", speeds)
+	var planted := {}
+	var shots := {}
+	for clip: String in rig.clips:
+		planted[clip] = rig.clips[clip].planted
+		if rig.clips[clip].has("shot"):
+			shots[clip] = rig.clips[clip].shot
+	## Per clip and foot, the [start, end] times it is on the ground; and the seconds between shots.
+	library.set_meta("planted", planted)
+	library.set_meta("shot_interval", shots)
 	var err := ResourceSaver.save(library, folder + "okafor_clips.res", ResourceSaver.FLAG_COMPRESS)
 	if err != OK:
 		push_error(error_string(err))
@@ -216,12 +225,12 @@ func _clips(rig: Dictionary) -> AnimationLibrary:
 			a.track_set_path(t, path)
 			for f in frames:
 				var k := 4 * (f * bones + i)
-				a.rotation_track_insert_key(t, f / float(rig.fps), Quaternion(q[k], q[k + 1], q[k + 2], q[k + 3]).normalized())
-			if rig.bones[i].name in ["Root", "Hips"]:
-				var at := _part(blob, src.root if i == 0 else src.hips).to_vector3_array()
+				a.rotation_track_insert_key(t, a.length * f / (frames - 1), Quaternion(q[k], q[k + 1], q[k + 2], q[k + 3]).normalized())
+			if rig.bones[i].name in ["Root", "Hips", "Weapon"]:
+				var at := _part(blob, src[{"Root": "root", "Hips": "hips", "Weapon": "gun"}[rig.bones[i].name]]).to_vector3_array()
 				t = a.add_track(Animation.TYPE_POSITION_3D)
 				a.track_set_path(t, path)
 				for f in frames:
-					a.position_track_insert_key(t, f / float(rig.fps), at[f])
+					a.position_track_insert_key(t, a.length * f / (frames - 1), at[f])
 		library.add_animation(clip, a)
 	return library

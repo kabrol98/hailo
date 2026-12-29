@@ -83,7 +83,7 @@ def main():
         at = [float(x) for x in opt("at", "0,.95,0").split(",")]
         ts = np.linspace(a, b, n, endpoint=not clips[c]["loop"])
         plan = [shot(c, float(t), np.array(e) + [at[0], 0, at[2]], at, float(opt("fov", "30")), out=stem(i)) for i, t in enumerate(ts)]
-        run(dict(shots=plan, settle=4), tods[0], opt("size", "800x900"))
+        run(dict(shots=plan, settle=4, turn=float(opt("turn", "0")), **({"over": [float(x) for x in opt("over").split(",")]} if opt("over") else {})), tods[0], opt("size", "800x900"))
         sheet([p["out"] for p in plan], [f"{c} {t:.2f}s" for t in ts], out, int(opt("columns", str(min(n, 4)))), int(opt("width", "600")))
     elif kind == "shots":
         plan = []

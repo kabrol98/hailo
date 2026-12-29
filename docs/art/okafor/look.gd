@@ -44,7 +44,23 @@ func _run() -> void:
 	var spot := SPOT + forward * 22.0
 	spot.y = main.arena.height_at(spot.x, spot.z)
 	# He faces the camera side of the clearing. Offsets below are in his space.
+	forward = forward.rotated(Vector3.UP, deg_to_rad(float(plan.get("turn", 0))))
 	actor.look_at_from_position(spot, spot + forward)
+	if plan.has("over"):   # a clip that ends elsewhere: stand him where start and end are level
+		var best := 9.0
+		for i in 1600:
+			var at := spot + Vector3((i % 40) * .5 - 10, 0, floorf(i / 40.0) * .5 - 10)
+			var low := INF
+			var high := -INF
+			for k in 7:
+				var q := at + actor.global_basis * Vector3(plan.over[0], 0, plan.over[2]) * (k / 6.0)
+				var h: float = main.arena.height_at(q.x, q.z)
+				low = minf(low, h)
+				high = maxf(high, h)
+			if high - low < best - .002:
+				best = high - low
+				actor.position = Vector3(at.x, main.arena.height_at(at.x, at.z), at.z)
+		print("LOOK level within ", best, " at ", actor.position)
 	var other: Node3D
 	if plan.get("beside", "") != "":
 		other = (load(plan.beside) as PackedScene).instantiate()

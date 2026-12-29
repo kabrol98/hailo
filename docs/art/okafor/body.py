@@ -91,6 +91,13 @@ class Pose:
         s.grip = {"R": ("grip", "grip", 0.0), "L": ("fore", "fore", 0.0)}
         s.carry = 1.0                                    # 1: the gun leads the hand; 0: the hand carries it
         s.trigger = 0.0
+        s.spin = (0.0, 0.0)
+        s.press = None               # left hand held to the chest: (wrist, fingers, back) in the chest's frame
+        s.loose = None               # (share, position, rotation): the gun on its own, in root space
+        s.sling = 0.0                # share of the gun that the left hand carries by itself
+        s.feet_in = s.hands_in = 0.0  # 1: feet follow the hips, hands follow the chest
+        s.lie = {}                   # limbs lying where they fell, in root space: footR: (share, ball, angles), handR: (share, wrist, fingers, back)
+        s.planted = {"R": False, "L": False}
 
 
 def two_bone(a, target, l1, l2, pole):
@@ -130,6 +137,8 @@ LEG = (rig.THIGH, rig.SHIN)
 ANKLE = {s: JOINTS["Foot." + s][1].T @ (JOINTS["Foot." + s][2] - JOINTS["Toe." + s][2]) for s in SIDES}
 BALL = JOINTS["Toe.R"][2][1]
 FLAT = {s: rotm(Y, 9 if s == "R" else -9) @ JOINTS["Foot." + s][1] for s in SIDES}      # the foot's frame pointing at -Z
+UPPER_REST = {s: JOINTS["Clavicle." + s][1].T @ JOINTS["UpperArm." + s][1] for s in SIDES}
+PLATE_TURN = 48.0
 HAND_REST = {s: JOINTS["Forearm." + s][1].T @ JOINTS["Hand." + s][1] for s in SIDES}
 
 
@@ -142,7 +151,8 @@ def solve(p, report=None):
     put("Root", p.root_r, p.root)
     wr = lambda v: p.root + p.root_r @ np.asarray(v, float)
     dr = lambda v: p.root_r @ np.asarray(v, float)
-    put("Hips", p.root_r @ euler(p.hips_e), wr(p.hips))
+    yaw, tilt = p.spin                    # a body in the air: over to his left, round its own spine
+    put("Hips", p.root_r @ rotm(Z, tilt) @ rotm(Y, -yaw) @ euler(p.hips_e), wr(p.hips))
     put("Spine", R["Hips"] @ euler(p.spine), P["Hips"] + R["Hips"] @ off("Spine", "Hips"))
     put("Chest", R["Spine"] @ euler(p.chest), P["Spine"] + R["Spine"] @ off("Chest", "Spine"))
     goal = p.root_r @ euler(p.head)
@@ -151,6 +161,14 @@ def solve(p, report=None):
     put("Neck", slerp(R["Chest"], goal, .42), P["Chest"] + R["Chest"] @ off("Neck", "Chest"))
     put("Head", goal, P["Neck"] + R["Neck"] @ off("Head", "Neck"))
     miss = {}
+
+    def carried(share, r, o, bone):
+        """A target given in a bone's frame instead of the root's."""
+        if share <= 0:
+            return r, o
+        r2 = R[bone] @ (p.root_r.T @ r)
+        o2 = P[bone] + R[bone] @ (p.root_r.T @ (o - p.root))
+        return slerp(r, r2, share), o * (1 - share) + o2 * share
     # legs
     for s in SIDES:
         yaw, tilt, roll = p.foot_e[s]
@@ -159,9 +177,16 @@ def solve(p, report=None):
         # the ball turns about the sole's own plane
         ball = wr(p.foot[s]) + base @ np.array([0, BALL, 0])
         foot = base @ rotm(X, -p.lift[s]) @ FLAT[s]
+        if p.feet_in:
+            foot, _ = carried(p.feet_in, foot, ball, "Hips")
+            toe, ball = carried(p.feet_in, toe, ball, "Hips")
+        if "foot" + s in p.lie:
+            q, at, (yaw, tilt, roll) = p.lie["foot" + s]
+            lie = p.root_r @ rotm(Y, -yaw) @ rotm(X, tilt) @ rotm(Z, -roll) @ FLAT[s]
+            foot, toe, ball = slerp(foot, lie, q), slerp(toe, lie, q), ball * (1 - q) + wr(at) * q
         ankle = ball + foot @ ANKLE[s]
         hip = P["Hips"] + R["Hips"] @ off("Thigh." + s, "Hips")
-        k, e, m = two_bone(hip, ankle, *LEG, dr(p.knee[s]))
+        k, e, m = two_bone(hip, ankle, *LEG, dr(p.knee[s]) * (1 - p.feet_in) + R["Hips"] @ p.knee[s] * p.feet_in)
         miss["foot" + s] = m
         d1, d2 = unit(k - hip), unit(e - k)
         n = bend(d1, d2)
@@ -186,14 +211,24 @@ def solve(p, report=None):
         on_r, on_p = gun_r @ hr, gun_p + gun_r @ hp
         y, z = p.palm[s]
         free_r, free_p = p.root_r @ frame(y, z), wr(p.hand[s])
+        free_r, free_p = carried(p.hands_in, free_r, free_p, "Chest")
+        if s == "L" and p.press:
+            free_r, free_p = R["Chest"] @ frame(p.press[1], p.press[2]), P["Chest"] + R["Chest"] @ p.press[0]
+        if "hand" + s in p.lie:
+            q, at, y, z = p.lie["hand" + s]
+            free_r, free_p = slerp(free_r, p.root_r @ frame(unit(y), unit(z)), q), free_p * (1 - q) + wr(at) * q
         w = p.on[s]
         goal_r = on_r if w >= 1 else free_r if w <= 0 else slerp(free_r, on_r, w)
         goal_p = on_p * w + free_p * (1 - w)
-        e, h, m = two_bone(sh, goal_p, *ARM, dr(p.elbow[s]))
+        e, h, m = two_bone(sh, goal_p, *ARM, dr(p.elbow[s]) * (1 - p.hands_in) + R["Chest"] @ p.elbow[s] * p.hands_in)
         miss["hand" + s] = m
         d1, d2 = unit(e - sh), unit(h - e)
         n = bend(d1, d2)
-        put("UpperArm." + s, np.column_stack([d1, n, np.cross(d1, n)]) @ REST_BEND["UpperArm" + s], sh)
+        ur = np.column_stack([d1, n, np.cross(d1, n)]) @ REST_BEND["UpperArm" + s]
+        # a shoulder plate floats: it takes a small turn of the arm in full and a large one only in part
+        t = np.degrees(twist(UPPER_REST[s].T @ R[cl].T @ ur, Y))
+        t = (t + 180) % 360 - 180
+        put("UpperArm." + s, ur @ rotm(Y, PLATE_TURN * np.tanh(t / PLATE_TURN) - t), sh)
         fr = np.column_stack([d2, n, np.cross(d2, n)]) @ REST_BEND["Forearm" + s]
         # the forearm carries part of the hand's turn, the wrist the rest
         t = twist(HAND_REST[s].T @ (fr.T @ goal_r), Y)
@@ -221,7 +256,15 @@ def solve(p, report=None):
                 put(name, r, o)
     gr, gp = HOLD["R"]
     g2 = R["Hand.R"] @ gr.T
-    put("Weapon", g2, P["Hand.R"] - g2 @ gp)
+    g2, o = g2, P["Hand.R"] - g2 @ gp
+    if p.sling:
+        lr, lp = HOLD["L"]
+        l2 = R["Hand.L"] @ lr.T
+        g2, o = slerp(g2, l2, p.sling), o * (1 - p.sling) + (P["Hand.L"] - l2 @ lp) * p.sling
+    if p.loose:
+        k, at, r = p.loose
+        g2, o = slerp(g2, p.root_r @ r, k), o * (1 - k) + wr(at) * k
+    put("Weapon", g2, o)
     if report is not None:
         report.append(miss)
     return R, P
@@ -239,4 +282,4 @@ def locals_of(R, P):
     for i, name in enumerate(NAMES):
         parent = JOINTS[name][0]
         out[i] = R[name] if parent is None else R[parent].T @ R[name]
-    return out, P["Root"], R["Root"].T @ (P["Hips"] - P["Root"])
+    return out, P["Root"], R["Root"].T @ (P["Hips"] - P["Root"]), R["Hand.R"].T @ (P["Weapon"] - P["Hand.R"])
