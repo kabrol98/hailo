@@ -1469,7 +1469,14 @@ bridge, and the throat goes down to the reactor chamber at 0 m.
 (`ways`) and the ship's own height field for the roof (`_lid()`);
 `scripts/environment/carcass.gd` draws the skin, the ribs, the flank and the
 plain from it. A place on a slab over the floor goes in `upper_pois()`. Light doesn't follow the hour in
-there (`indoors` in `zones.gd`); the air follows the camera. Its hazards
+there (`indoors` in `zones.gd`). Each place has its own, with a reason for it:
+daylight down the wound and the tears in the skin (`holes`), green off the
+hatchery's pools, the company's blue-white lamps and flares along the way they
+went, pale growth in the cleft, violet round the spine; red is kept for the
+heart and the way down to it. `PLACES` colours the seams and veins, `AIRS` the
+air and ambient light by where the camera is, `_lights()` the rest, `FLARES`
+marks the mouth of each way on. A dead-end room off the vent pocket
+(`SURVIVORS`) is kept flat, clear and shut to enemies for the cutscenes. Its hazards
 (`scripts/campaign/membranes.gd`): acid pools burn the player (12 a second);
 membrane gates block a pass or the corridor (movement, shots and the navmesh)
 until the pylons feeding them fall, then open for good (saved; links carry
