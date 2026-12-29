@@ -12,7 +12,7 @@ extends "res://scripts/levels/ship.gd"
 ##   with the forward base in it, and the fallen deck: from it a bridge crosses
 ##   the cleft you walk under later on the way to the Heart Gate.
 ## - 10 m: the Bulkhead and Spine hives, either side of the cleft; the vent
-##   pocket (6 m); then the throat, down through three membrane gates to
+##   pocket (6 m), with the room off it where the survivors hide; then the throat, down through three membrane gates to
 ## - 0 m: the reactor chamber.
 ##
 ## The floor is one height field (height_at()), so every objective stands on
@@ -20,6 +20,12 @@ extends "res://scripts/levels/ship.gd"
 ## shaft) is solid slabs from _span(). A second height field, _lid(), is the
 ## ship's skin overhead; scripts/environment/carcass.gd draws it, the ribs under
 ## it, the flank outside and the plain.
+##
+## Each place has a light of its own, and the way on shows the next one's:
+## daylight down the wound and the tears in the skin, green off the hatchery's
+## pools, the company's blue-white lamps along the way down and round the base,
+## pale things growing in the cleft, violet round the spine. Red is the heart's
+## (PLACES, AIRS, _lights()).
 ##
 ## There is no main installation. The finale (campaign/finale.gd) opens once
 ## the three hives are burned, both uplinks are up and the forward base is
@@ -94,6 +100,11 @@ const HEART_HOLD_R := 18.0
 ## Where the Colossus lies folded in the cutscenes, and where you and the
 ## sergeant stand in the last one: no props, no acid, flat.
 const FOLDED := Vector3(-25, 0, -177)
+## Where the survivors hide: the middle of a dead-end room off the vent pocket,
+## with 14 x 12 m of flat floor (x by z) kept clear round it, and the way they
+## face, to its only mouth. No enemy can come in (_extend_nav_source()).
+const SURVIVORS := Vector3(-95, 8, -80)
+const SURVIVORS_YAW := -PI * 0.5
 
 ## Chambers: [centre x, z, radius x, z, floor, wall height at the edge, height
 ## of the vault over its middle, how ragged the outline is in metres].
@@ -110,8 +121,11 @@ const CHAMBERS := [
 	[0.0, -36.0, 22.0, 18.0, 10.0, 18.0, 25.0, 1.5],      # the cleft
 	[-58.0, -75.0, 16.0, 13.0, 6.0, 5.0, 9.0, 1.5],       # the vent pocket
 	[0.0, -150.0, CHAMBER_R, CHAMBER_R, 0.0, 15.0, 38.0, 0.0],   # the reactor
+	[-95.0, -80.0, 13.5, 11.5, 8.0, 4.6, 7.5, 0.8],       # the survivors' room
 ]
 const SHAFT := 1
+## Those that scatter and growths may land in: not the reactor, nor what's after.
+const LITTERED := 11
 ## The landing zone: a hollow in the ploughed-up plain, open to the sky.
 const OUTSIDE := [-146.0, 166.0, 36.0, 27.0]
 ## Ways between them and ledges in them, [from, to, half width, wall height at
@@ -140,6 +154,7 @@ var ways: Array = [
 	[Vector3(16, 10, -38), Vector3(42, 10, -44), 6.0, 19.0, 23.0],       # the cleft, east
 	[Vector3(-64, 10, -52), Vector3(-60, 6, -68), 5.0, 5.0, 8.0],        # the bulkhead to the vent
 	[Vector3(-46, 6, -72), Vector3(-14, 10, -45), 4.5, 5.0, 7.5],        # the vent to the cleft
+	[Vector3(-70, 6, -76), Vector3(-86, 8, -79.5), 2.6, 3.8, 5.0],       # the vent to the survivors
 	[Vector3(0, 10, -48), Vector3(0, 10, -68), 10.0, 10.0, 15.0],        # the throat
 	[Vector3(0, 0, -95), Vector3(0, 0, -106), 10.0, 11.0, 16.0],
 	[Vector3(0, 10, -68), Vector3(0, 0, -95), 10.0, 10.0, 15.0],         # last: the slope wins over the flat's round end
@@ -155,7 +170,7 @@ var acid: Array = []
 ## Membrane gates: id -> {body, mesh, spec} (campaign/membranes.gd opens them).
 var gates := {}
 ## Holes in the skin overhead: [x, z, radius].
-var holes: Array = [[-74.0, 170.0, 7.0], [30.0, 152.0, 6.0], [6.0, 66.0, 7.5], [66.0, 36.0, 5.0]]
+var holes: Array = [[-74.0, 170.0, 7.0], [30.0, 152.0, 6.0], [6.0, 66.0, 7.5], [66.0, 36.0, 5.0], [-76.0, -10.0, 6.5]]
 var deck_noise := FastNoiseLite.new()
 ## cinders.gd scorches a road under its flames; the deck here is black already.
 var roads: Object = self
@@ -182,10 +197,14 @@ func _layout() -> void:
 	_terrain()
 	deck_skin.set_shader_parameter("core_xz", Vector2(HEART.x, HEART.z))
 	deck_skin.set_shader_parameter("base_xz", Vector2(FWD.x, FWD.z - 18.0))
-	deck_skin.set_shader_parameter("vein_color", VEIN)
-	deck_skin.set_shader_parameter("vein_energy", 0.35)
-	deck_skin.set_shader_parameter("pool_color", Color(0.75, 0.2, 0.1))
-	deck_skin.set_shader_parameter("pool_energy", 0.55)
+	deck_skin.set_shader_parameter("vein_color", Color(0.45, 0.32, 0.27))
+	deck_skin.set_shader_parameter("vein_energy", 0.14)
+	deck_skin.set_shader_parameter("pool_color", BILE)
+	deck_skin.set_shader_parameter("spark_tint", Vector3(0.35, 1.7, 0.5))
+	deck_skin.set_shader_parameter("pool_energy", 0.7)
+	deck_skin.set_shader_parameter("hot_core", 1.0)
+	deck_skin.set_shader_parameter("deck_gain", Vector3(2.75, 2.75, 2.75))
+	deck_skin.set_shader_parameter("deck_drain", 0.65)
 	_bounds()
 	_shifted(BASE_OFF, _base)
 	_landing_pad()
@@ -198,6 +217,8 @@ func _layout() -> void:
 	_chamber()
 	_gates()
 	_uplink_masts()
+	_wreckage()
+	_survivors_room()
 	_objective_sites()
 	_fallen_ribs([[Vector3(-84, 38, 146), 9.0, 0.4], [Vector3(14, 22, 136), 9.0, 1.2],
 		[Vector3(-100, 10, -30), 9.0, 0.2], [Vector3(104, 10, -26), 9.0, 2.6], [Vector3(66, 22, 60), 8.0, 1.9]])
@@ -207,6 +228,7 @@ func _layout() -> void:
 	_zone_growths()
 	_zone_scatter()
 	Carcass.new().build(self)
+	add_child(Air.new())
 	_lights()
 	_flush_batches()
 
@@ -238,6 +260,7 @@ func _define_zones() -> void:
 		[Vector2(UPLINK_W.x, UPLINK_W.z), 11.0], [Vector2(UPLINK_E.x, UPLINK_E.z), 11.0],
 		[Vector2(POD_DRIFT.x, POD_DRIFT.z), 7.0], [Vector2(POD_VENT.x, POD_VENT.z), 7.0], [Vector2(NEST_G.x, NEST_G.z), 8.0],
 		[Vector2(HEART.x, HEART.z), 50.0], [Vector2(0, -52), 10.0],
+		[Vector2(SURVIVORS.x, SURVIVORS.z), 13.0],
 	]
 	trails = [
 		[Vector2(-138, 164), Vector2(-80, 162)], [Vector2(-80, 162), Vector2(-20, 156)], [Vector2(-20, 156), Vector2(4, 143)],
@@ -546,21 +569,58 @@ func _mask_at(arr: PackedFloat32Array, x: float, z: float) -> float:
 
 # ---------------------------------------------------------------- materials
 
-## The ship's own light: embers under a black crust. The magenta of the wave
-## map stays on what the Thorn grow on it.
+## Embers under a black crust: the heart, and the last way down to it.
 const VEIN := Color(1.0, 0.13, 0.035)
-const COLD := Color(0.32, 0.5, 0.85)
+## Day through a tear, the company's lamps, the hatchery's pools, what grows in
+## the cleft, the spine, and the lamp the survivors have.
+const DAY := Color(0.70, 0.83, 1.0)
+const LAMP := Color(0.80, 0.90, 1.0)
+const BILE := Color(0.42, 0.95, 0.20)
+const BONE := Color(0.86, 0.95, 0.80)
+const VIOLET := Color(0.60, 0.34, 1.0)
+const WARM := Color(1.0, 0.62, 0.27)
+## What the ship's own seams and veins carry, by place: [x, z, how far it
+## holds, how far it reaches, colour] (scripts/environment/place.gdshaderinc).
+const PLACES := [
+	[-54.0, 86.0, 34.0, 52.0, Vector3(0.16, 0.42, 0.07)],
+	[80.0, -48.0, 34.0, 52.0, Vector3(0.36, 0.14, 0.86)],
+	[0.0, -34.0, 20.0, 36.0, Vector3(0.40, 0.50, 0.38)],
+	[0.0, -150.0, 64.0, 98.0, Vector3(1.0, 0.13, 0.035)],
+]
 
 
 func _make_materials() -> void:
 	super()
 	for key in ["hull", "corrode", "chitin"]:
 		var m: ShaderMaterial = mats[key]
-		m.set_shader_parameter("vein_color", VEIN)
-		m.set_shader_parameter("vein_energy", 0.55)
-	(mats.brood as ShaderMaterial).set_shader_parameter("seam_color", Vector3(0.9, 0.075, 0.03))
+		m.set_shader_parameter("vein_color", Color(0.45, 0.24, 0.2))
+		m.set_shader_parameter("vein_energy", 0.3)
 	mats["flesh"] = Carcass.flesh()
-	(mats.conduit as ShaderMaterial).set_shader_parameter("living", Vector3(0.75, 0.075, 0.02))
+	(mats.brood as ShaderMaterial).set_shader_parameter("seam_color", Vector3(0.22, 0.095, 0.07))
+	(mats.brood as ShaderMaterial).set_shader_parameter("hide_gain", 2.6)
+	(mats.brood as ShaderMaterial).set_shader_parameter("hide_drain", 0.8)
+	var where := PackedVector4Array()
+	var what := PackedVector3Array()
+	for pl in PLACES:
+		where.append(Vector4(pl[0], pl[1], pl[2], pl[3]))
+		what.append(pl[4])
+	where.resize(6)
+	what.resize(6)
+	for m: ShaderMaterial in [mats.brood, mats.flesh]:
+		m.set_shader_parameter("place_count", PLACES.size())
+		m.set_shader_parameter("places", where)
+		m.set_shader_parameter("place_glow", what)
+	# arteries run hot at the heart only
+	mats["artery"] = mats.conduit.duplicate()
+	(mats.artery as ShaderMaterial).set_shader_parameter("living", Vector3(0.75, 0.075, 0.02))
+	(mats.conduit as ShaderMaterial).set_shader_parameter("living", Vector3(0.16, 0.10, 0.22))
+	for k in [["flare", Color(4.0, 5.0, 6.5)], ["pale", Color(1.5, 1.75, 1.35)], ["ember_lamp", Color(5.0, 2.7, 0.9)]]:
+		var lit := StandardMaterial3D.new()
+		lit.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		lit.albedo_color = k[1]
+		mats[k[0]] = lit
+	brood_spores = Color(0.9, 1.7, 0.4)
+	brood_light = Color(0.45, 1.0, 0.22)
 	var burning := ShaderMaterial.new()
 	burning.shader = preload("res://scripts/environment/burning_heart.gdshader")
 	burning.set_shader_parameter("cuticle", load("res://assets/environment/cuticle.png"))
@@ -738,7 +798,7 @@ func _chamber() -> void:
 			var q := (c + dir * 6.4 * s).lerp(far, st / 12.0)
 			q.y = height_at(q.x, q.z) - 0.27
 			cpts.append(q)
-		_cable(cpts, 0.45, mats.conduit)
+		_cable(cpts, 0.45, mats.artery)
 	# arteries up into the vault: thick where they leave the heart, spreading
 	# as they climb
 	for k in 9:
@@ -763,7 +823,7 @@ func _chamber() -> void:
 		var a := TAU * k / 9.0 + 0.3
 		var p := c + Vector3(cos(a), 0, sin(a)) * 47.0
 		p.y = height_at(p.x, p.z)
-		_glow_light(p + Vector3.UP * 3.0, VEIN, 0.9, 17.0)
+		_glow_light(p + Vector3.UP * 3.0, Color(1.0, 0.30, 0.08), 3.4, 20.0)
 	for k in 14:
 		var a := rng.randf() * TAU
 		var p := c + Vector3(cos(a), 0, sin(a)) * rng.randf_range(12.0, 15.0)
@@ -906,20 +966,55 @@ func _work_light(x: float, z: float, y := INF, energy := 2.6) -> void:
 	var p := Vector3(x, height_at(x, z) if y == INF else y, z)
 	_batch(m_box, mats.metal_dark, Transform3D(Basis().scaled(Vector3(0.5, 0.06, 0.5)), p + Vector3.UP * 0.03), false)
 	_rod(p, p + Vector3.UP * 1.5, 0.03, mats.metal_dark)
-	_light(p + Vector3.UP * 1.55, Color(1.0, 0.8, 0.55), energy, 17.0)
+	_light(p + Vector3.UP * 1.55, LAMP, energy, 17.0)
 
 
-## Evening through a hole in the skin: a shaft of it, and the patch it makes.
+## A flare on the ground, burning at the mouth of a way they went down.
+func _flare(x: float, z: float) -> void:
+	var p := Vector3(x, height_at(x, z) + 0.06, z)
+	_batch(m_cyl, mats.flare, Transform3D(Basis.from_euler(Vector3(PI * 0.5, x * 1.7, 0)).scaled_local(Vector3(0.035, 0.32, 0.035)), p), false)
+	_glow_light(p + Vector3.UP * 0.5, LAMP, 3.6, 15.0)
+
+
+## What grows in the cleft and gives it its light: clusters of pale bulbs up
+## both walls and hung from the vault, thickest over the way to the gate.
+func _pale_growth() -> void:
+	var own := RandomNumberGenerator.new()
+	own.seed = 88
+	for k in 46:
+		var a := own.randf() * TAU
+		var at := Vector2(cos(a) * own.randf_range(17.0, 25.0), -36.0 + sin(a) * own.randf_range(14.0, 21.0))
+		var foot := height_at(at.x, at.y)
+		if foot < 11.0 or foot > 30.0:
+			continue
+		for i in own.randi_range(4, 9):
+			var o := Vector2(own.randf_range(-1.6, 1.6), own.randf_range(-1.6, 1.6))
+			var g := height_at(at.x + o.x, at.y + o.y)
+			if g > 34.0:
+				continue
+			var r := own.randf_range(0.07, 0.26)
+			_sbatch(m_blister, mats.pale, Transform3D(Basis().scaled(Vector3.ONE * r), Vector3(at.x + o.x, g + r * 0.3, at.y + o.y)))
+	for k in 20:
+		var at := Vector2(own.randf_range(-15, 15), own.randf_range(-49, -24))
+		var top := _lid(at.x, at.y)
+		if top <= SHUT or top >= OPEN:
+			continue
+		var drop := own.randf_range(1.5, 6.0)
+		_rod(Vector3(at.x, top + 0.5, at.y), Vector3(at.x, top - drop, at.y), 0.025, mats.metal_dark)
+		_batch(m_blister, mats.pale, Transform3D(Basis().scaled(Vector3.ONE * own.randf_range(0.16, 0.34)), Vector3(at.x, top - drop, at.y)), false)
+
+
+## Day through a hole in the skin: a shaft of it, and the patch it makes.
 func _shaft_of_light(x: float, z: float, r: float, energy: float) -> void:
 	var top := _lid(x, z) + 5.0
 	var foot := height_at(x, z)
 	var sl := SpotLight3D.new()
-	sl.light_color = Color(1.0, 0.47, 0.2)
+	sl.light_color = DAY
 	sl.light_energy = energy
 	sl.spot_range = (top - foot) * 1.5
 	sl.spot_angle = rad_to_deg(atan2(r + 1.0, 5.0)) * 0.5
 	sl.spot_attenuation = 0.35
-	sl.light_volumetric_fog_energy = 5.0
+	sl.light_volumetric_fog_energy = 2.6
 	sl.position = Vector3(x + 2.0, top, z)
 	sl.add_to_group("lamp")
 	sl.set_meta("base_energy", energy)
@@ -928,11 +1023,14 @@ func _shaft_of_light(x: float, z: float, r: float, energy: float) -> void:
 	sl.look_at(Vector3(x - 3.0, foot, z + 2.0), Vector3.FORWARD)
 
 
+const FLARES := [[-20, 157], [9, 146], [58, 116], [31, 106], [9, 121], [-24, 82], [-79, 66], [24, 3], [-11, 37], [71, 33], [-10, -31], [-62, -56], [-3, -46]]
+
+
 func _lights() -> void:
-	# the evening through the wound, and what of it reaches into the hall
+	# the day through the wound, and what of it reaches into the hall
 	for l in [[Vector3(-132, 60, 176), Vector3(-86, 38, 158), 9.0, 95.0, 24.0], [Vector3(-168, 66, 190), Vector3(-114, 46, 160), 6.0, 95.0, 34.0]]:
 		var sl := SpotLight3D.new()
-		sl.light_color = Color(1.0, 0.46, 0.2)
+		sl.light_color = DAY
 		sl.light_energy = l[2]
 		sl.spot_range = l[3]
 		sl.spot_angle = l[4]
@@ -945,12 +1043,12 @@ func _lights() -> void:
 		deco.add_child(sl)
 		sl.look_at(l[1], Vector3.UP)
 	for h in holes:
-		_shaft_of_light(h[0], h[1], h[2], 9.0)
+		_shaft_of_light(h[0], h[1], h[2], 12.0)
 	# a wash over each chamber, so that its walls and vault can be made out: the
 	# colour tells you which one you're in
-	for w in [[0, Color(1.0, 0.5, 0.3), 1.5], [SHAFT, Color(0.42, 0.6, 1.0), 2.6], [2, Color(0.5, 0.65, 1.0), 1.5], [3, Color(1.0, 0.4, 0.22), 1.4],
-			[4, Color(1.0, 0.52, 0.2), 2.0], [5, Color(1.0, 0.36, 0.2), 2.2], [6, Color(0.5, 0.65, 1.0), 1.5], [7, Color(1.0, 0.27, 0.14), 2.4],
-			[8, Color(0.4, 0.55, 1.0), 2.4], [9, Color(1.0, 0.33, 0.18), 1.8], [10, Color(1.0, 0.4, 0.2), 1.3], [11, Color(1.0, 0.2, 0.09), 2.6]]:
+	for w in [[0, Color(0.62, 0.74, 0.92), 2.2], [SHAFT, Color(0.52, 0.72, 0.86), 3.2], [2, Color(0.55, 0.72, 1.0), 2.0], [3, Color(0.70, 0.74, 0.80), 1.8],
+			[4, Color(0.52, 0.82, 0.34), 3.2], [5, Color(0.66, 0.76, 0.92), 3.0], [6, Color(0.55, 0.72, 1.0), 2.0], [7, Color(0.80, 0.78, 0.58), 2.8],
+			[8, Color(0.54, 0.40, 1.0), 4.8], [9, Color(0.78, 0.92, 0.78), 2.8], [10, Color(0.62, 0.70, 0.66), 1.6], [11, Color(1.0, 0.36, 0.15), 8.0]]:
 		var c: Array = CHAMBERS[w[0]]
 		var room: float = float(c[6])
 		var wash := OmniLight3D.new()
@@ -971,31 +1069,52 @@ func _lights() -> void:
 	# on the fallen deck and its bridge
 	for p in [Vector3(-37, 22, 6.5), Vector3(-34, 22, -20.5), Vector3(0, 22, -32.3), Vector3(42, 22, -41.5)]:
 		_work_light(p.x, p.z, p.y, 2.0)
-	# the ship's: cold down in the shaft, embers further on
-	for l in [[36, 140, 4.0, COLD, 1.6, 26.0], [52, 120, 3.0, COLD, 0.9, 16.0], [24, 146, 1.5, VEIN, 1.4, 12.0], [36, 168, 6.0, COLD, 0.8, 16.0],
-			[-60, 128, 3.0, VEIN, 0.8, 12.0], [-78, 90, 4.0, VEIN, 1.0, 17.0], [-36, 108, 4.0, VEIN, 1.0, 16.0], [-57, 64, 5.0, VEIN, 1.0, 16.0],
-			[-10, 50, 6.0, VEIN, 0.8, 18.0], [68, 20, 5.0, VEIN, 0.9, 16.0], [52, 92, 6.0, COLD, 0.7, 20.0], [70, 64, 5.0, VEIN, 0.8, 14.0],
-			[97, 108, 4.0, VEIN, 0.9, 12.0], [100, 90, 5.0, VEIN, 1.2, 15.0], [106, 138, 5.0, COLD, 1.0, 17.0],
-			[-108, 26, 5.0, COLD, 1.0, 17.0], [-96, -6, 4.0, VEIN, 1.0, 16.0], [-70, -46, 5.0, VEIN, 1.7, 20.0], [-52, 2, 4.0, VEIN, 1.0, 15.0], [-94, -30, 3.0, VEIN, 0.7, 14.0],
-			[-60, 34, 5.0, VEIN, 0.8, 13.0], [62, 0, 5.0, VEIN, 0.8, 13.0], [-60, -76, 4.0, VEIN, 1.3, 14.0], [-28, -60, 4.0, VEIN, 0.8, 12.0],
-			[56, -30, 5.0, COLD, 1.0, 18.0], [80, -62, 6.0, COLD, 1.6, 22.0], [104, -44, 5.0, COLD, 1.0, 18.0], [28, -42, 4.0, VEIN, 0.9, 13.0], [-24, -27, 4.0, VEIN, 0.9, 13.0],
-			[0, -36, 5.0, VEIN, 0.9, 16.0], [0, -70, 7.0, VEIN, 1.2, 14.0], [0, -88, 6.5, VEIN, 1.5, 14.0], [0, -104, 7.0, VEIN, 1.8, 16.0]]:
+	# where a way goes down, a flare in the mouth of it
+	for p in FLARES:
+		_flare(p[0], p[1])
+	_pale_growth()
+	# the ship's own, and in each way a little of what lies at the end of it
+	for l in [[-106, 164, 7.0, DAY, 2.6, 20.0], [36, 140, 5.0, DAY, 1.6, 26.0], [52, 120, 3.0, DAY, 0.9, 16.0], [24, 146, 1.5, BILE, 1.2, 12.0], [36, 168, 6.0, DAY, 0.8, 16.0],
+			[-59, 128, 3.0, BILE, 1.0, 13.0], [-62, 84, 1.6, BILE, 2.4, 24.0], [-46, 96, 1.4, BILE, 2.0, 20.0], [-84, 74, 1.4, BILE, 1.8, 18.0], [-57, 64, 5.0, BILE, 1.0, 16.0],
+			[-4, 112, 3.5, BILE, 1.5, 15.0], [-12, 74, 4.0, LAMP, 0.9, 14.0], [30, 60, 7.0, LAMP, 2.0, 26.0], [68, 20, 5.0, VIOLET, 0.9, 16.0], [52, 92, 6.0, LAMP, 0.8, 20.0], [70, 64, 5.0, DAY, 0.8, 14.0],
+			[97, 108, 4.0, DAY, 0.9, 12.0], [100, 90, 5.0, DAY, 1.2, 15.0], [106, 138, 5.0, LAMP, 1.0, 17.0],
+			[-108, 26, 5.0, LAMP, 1.0, 17.0], [-96, -6, 4.0, BILE, 0.8, 16.0], [-70, -46, 5.0, BONE, 1.4, 20.0], [-52, 2, 4.0, DAY, 1.0, 15.0], [-94, -30, 1.4, BILE, 1.6, 17.0],
+			[-60, 34, 5.0, BILE, 0.8, 13.0], [62, 0, 5.0, VIOLET, 1.0, 13.0], [-60, -76, 4.0, BONE, 0.9, 14.0], [-28, -60, 4.0, BONE, 0.9, 12.0],
+			[52, -56, 4.0, VIOLET, 2.0, 20.0], [80, -62, 6.0, VIOLET, 2.2, 24.0], [106, -44, 3.0, VIOLET, 2.8, 20.0], [32, -43, 4.0, VIOLET, 1.1, 14.0], [-24, -27, 4.0, BONE, 1.0, 14.0],
+			[0, -36, 5.0, BONE, 1.5, 18.0], [12, -20, 5.0, BONE, 1.3, 15.0], [0, -56, 5.0, VEIN, 1.3, 13.0], [0, -72, 7.0, VEIN, 1.6, 15.0], [0, -88, 6.5, VEIN, 1.9, 15.0], [0, -104, 7.0, VEIN, 2.2, 17.0]]:
 		_glow_light(Vector3(l[0], height_at(l[0], l[1]) + float(l[2]), l[1]), l[3], float(l[4]) * 2.2, float(l[5]) * 1.25)
 
 
-## The air by where the camera stands: evening outside, near-black and close in
-## the ship, red in the chamber. [middle, radius it holds to, radius it's gone
-## by, fog colour, fog density, ambient colour, ambient energy].
+## The air by where the camera stands. It is lighter than what stands in it, so
+## that shapes stay readable to 40 m and beyond. [middle x, z, radius it holds
+## to, radius it's gone by, fog colour, fog density, ambient colour, energy].
 const AIRS := [
-	[Vector3(-150, 45, 166), 42.0, 86.0, Color(0.46, 0.22, 0.13), 0.0042, Color(0.62, 0.42, 0.36), 0.8],
-	[Vector3(0, 10, -150), 50.0, 78.0, Color(0.075, 0.013, 0.008), 0.0065, Color(0.5, 0.3, 0.28), 0.8],
-	[Vector3(36, 30, 140), 32.0, 50.0, Color(0.012, 0.018, 0.034), 0.008, Color(0.36, 0.45, 0.62), 1.5],
-	[Vector3(80, 15, -46), 34.0, 52.0, Color(0.014, 0.016, 0.032), 0.009, Color(0.38, 0.43, 0.62), 1.5],
+	[-150.0, 166.0, 42.0, 80.0, Color(0.40, 0.36, 0.37), 0.0060, Color(0.60, 0.65, 0.76), 0.45],     # outside
+	[-58.0, 162.0, 34.0, 56.0, Color(0.27, 0.32, 0.38), 0.0070, Color(0.56, 0.62, 0.72), 0.38],      # the wound hall
+	[36.0, 140.0, 34.0, 50.0, Color(0.22, 0.30, 0.34), 0.0085, Color(0.46, 0.59, 0.66), 0.45],       # the shaft
+	[-54.0, 90.0, 42.0, 54.0, Color(0.18, 0.26, 0.13), 0.0095, Color(0.52, 0.61, 0.44), 0.5],       # the hatchery
+	[30.0, 50.0, 46.0, 60.0, Color(0.25, 0.29, 0.35), 0.0095, Color(0.54, 0.60, 0.68), 0.46],        # the hold
+	[-66.0, -20.0, 38.0, 54.0, Color(0.29, 0.29, 0.21), 0.0105, Color(0.62, 0.60, 0.48), 0.46],      # the bulkhead
+	[80.0, -46.0, 38.0, 54.0, Color(0.32, 0.25, 0.48), 0.0110, Color(0.58, 0.53, 0.76), 0.55],       # the spine
+	[0.0, -34.0, 24.0, 38.0, Color(0.30, 0.35, 0.30), 0.0105, Color(0.62, 0.68, 0.61), 0.46],        # the cleft
+	[-95.0, -80.0, 13.0, 20.0, Color(0.20, 0.13, 0.07), 0.0080, Color(0.72, 0.58, 0.44), 0.55],      # the survivors
+	[0.0, -150.0, 62.0, 90.0, Color(0.44, 0.14, 0.06), 0.0085, Color(0.72, 0.46, 0.37), 0.55],     # the heart
 ]
-const AIR := [Color(0.03, 0.013, 0.012), 0.0085, Color(0.46, 0.4, 0.44), 1.5]
+const AIR := [Color(0.18, 0.20, 0.22), 0.0085, Color(0.54, 0.57, 0.61), 0.45]
 
 
-func _process(_delta: float) -> void:
+## Keeps the air going while the game is paused, for tests/views.gd (which
+## pauses it before it takes its pictures) as much as for photo mode.
+class Air extends Node:
+	func _init() -> void:
+		name = "Air"
+		process_mode = Node.PROCESS_MODE_ALWAYS
+
+	func _process(_delta: float) -> void:
+		get_parent()._breathe()
+
+
+func _breathe() -> void:
 	var env := get_world_3d().environment
 	var cam := get_viewport().get_camera_3d()
 	if env == null or cam == null:
@@ -1006,17 +1125,110 @@ func _process(_delta: float) -> void:
 	var amb: Color = AIR[2]
 	var energy: float = AIR[3]
 	for a in AIRS:
-		var f := 1.0 - smoothstep(a[1], a[2], Vector2(p.x - a[0].x, p.z - a[0].z).length())
+		var f := 1.0 - smoothstep(a[2], a[3], Vector2(p.x - a[0], p.z - a[1]).length())
 		if f <= 0.0:
 			continue
-		fog = fog.lerp(a[3], f)
-		density = lerpf(density, a[4], f)
-		amb = amb.lerp(a[5], f)
-		energy = lerpf(energy, a[6], f)
+		fog = fog.lerp(a[4], f)
+		density = lerpf(density, a[5], f)
+		amb = amb.lerp(a[6], f)
+		energy = lerpf(energy, a[7], f)
 	env.fog_light_color = fog
 	env.fog_density = density * (0.6 if env.volumetric_fog_enabled else 1.0)
 	env.ambient_light_color = amb
 	env.ambient_light_energy = energy
+
+
+# ---------------------------------------------------------------- where people have been
+
+## The survivors' room: a lantern in the middle of the back wall and one by the
+## mouth, warm where nothing else in the ship is, and what they carried in along
+## the walls. The floor stays clear.
+func _survivors_room() -> void:
+	var c := SURVIVORS
+	_occupy(Vector2(c.x, c.z), Vector2(14, 12))
+	_occupy(Vector2(-80, -78), Vector2(7, 4))
+	for p: Vector3 in [Vector3(-104.5, 8, -78), Vector3(-83.5, 8, -76.9)]:
+		var y := height_at(p.x, p.z)
+		_box(Vector3(0.7, 0.55, 0.5), Vector3(p.x, y + 0.27, p.z), mats.crate, Vector3(0, 0.3, 0))
+		_batch(m_cyl, mats.ember_lamp, Transform3D(Basis().scaled(Vector3(0.07, 0.2, 0.07)), Vector3(p.x, y + 0.67, p.z)), false)
+	_glow_light(c + Vector3(-8.6, 1.9, 1.6), WARM, 9.0, 24.0)
+	_glow_light(c + Vector3(0, 4.6, 0), WARM, 5.0, 18.0)
+	_glow_light(Vector3(-79.5, 9.6, -77.6), WARM, 8.0, 22.0)
+	for p: Vector3 in [Vector3(-104.0, 0, -86.0), Vector3(-101.0, 0, -87.8), Vector3(-92.0, 0, -89.6), Vector3(-90.2, 0, -89.7), Vector3(-100.0, 0, -71.4)]:
+		_box(Vector3(1.1, 0.7, 0.8), Vector3(p.x, height_at(p.x, p.z) + 0.35, p.z), mats.crate, Vector3(0, p.x, 0))
+	# nothing on the enemies' layer gets past the mouth
+	var guard := StaticBody3D.new()
+	guard.name = "SurvivorsGuard"
+	guard.collision_layer = EnemyScript.ENEMY_ONLY_LAYER
+	guard.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	var sh := BoxShape3D.new()
+	sh.size = Vector3(1.0, 7.0, 9.0)
+	cs.shape = sh
+	guard.add_child(cs)
+	guard.position = Vector3(-77.5, 9.0, -77.6)
+	guard.rotation.y = 0.2
+	add_child(guard)
+
+
+## Off both navmeshes: the survivors' room and the way into it.
+func _extend_nav_source(src: NavigationMeshSourceGeometryData3D) -> void:
+	src.add_projected_obstruction(PackedVector3Array([Vector3(-112, 0, -96), Vector3(-76.5, 0, -96), Vector3(-76.5, 0, -66), Vector3(-112, 0, -66)]), 2.0, 16.0, true)
+
+
+## Whether `p` is somewhere enemies are kept out of on purpose.
+func off_nav(p: Vector3) -> bool:
+	return p.x < -75.0 and p.x > -112.0 and p.z < -66.0 and p.z > -96.0
+
+
+## What the company lost on the way in, along the way they went: containers off
+## a sled at the wound, a hauler that went over the edge of the shaft and still
+## has its lamps on, plates and crates down to the cleft.
+func _wreckage() -> void:
+	var lost := RandomNumberGenerator.new()
+	lost.seed = 515
+	_container(Vector3(-84, 38, 151), 0.5, mats.olive)
+	_occupy(Vector2(-84, 151), Vector2(4, 4))
+	_hauler(Vector3(24.5, 22, 126), -2.5)
+	_container(Vector3(59, 22, 72), 1.25, mats.olive)
+	_occupy(Vector2(59, 72), Vector2(4, 4))
+	_crate_stacks([Vector3(-31, 38, 151), Vector3(44, 22, 112), Vector3(17, 22, 98), Vector3(-27, 22, 101), Vector3(-47, 10, 6), Vector3(16, 10, -28)], false)
+	# wing skin and hull plate off the dropship, dropped where they were dragged
+	for p: Vector2 in [Vector2(-70, 170), Vector2(-20, 163), Vector2(48, 160), Vector2(14, 128), Vector2(-14, 92), Vector2(44, 82), Vector2(12, 76), Vector2(-52, 12), Vector2(9, -26), Vector2(58, -22)]:
+		if not _roomy(p, 2.0):
+			continue
+		for k in 3:
+			var o := p + Vector2(lost.randf_range(-2.4, 2.4), lost.randf_range(-2.4, 2.4))
+			var size := Vector3(lost.randf_range(0.9, 2.6), 0.07, lost.randf_range(0.7, 1.7))
+			_batch(m_box, [mats.olive, mats.metal, mats.metal_dark][k], Transform3D(Basis.from_euler(Vector3(lost.randf_range(-0.12, 0.12), lost.randf() * TAU, lost.randf_range(-0.16, 0.16))).scaled_local(size), Vector3(o.x, height_at(o.x, o.y) + 0.1, o.y)))
+		_occupy(p, Vector2(2, 2))
+
+
+## A hauler on its side with one pair of lamps still burning.
+func _hauler(pos: Vector3, yaw: float) -> void:
+	var b := Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, 0.14)
+	var rot := b.get_euler()
+	_box(Vector3(2.3, 1.9, 2.0), pos + b * Vector3(0, 1.45, 2.6), mats.olive, rot)
+	_box(Vector3(2.4, 0.5, 4.6), pos + b * Vector3(0, 0.9, -0.9), mats.olive, rot)
+	_box(Vector3(2.4, 1.2, 0.12), pos + b * Vector3(0, 1.7, -3.1), mats.olive, rot)
+	for z: float in [2.4, -0.4, -2.2]:
+		for s in [-1.0, 1.0]:
+			_deco_mesh(m_cyl, mats.tyre, pos + b * Vector3(s * 1.1, 0.4, z), Vector3(0.5, 0.35, 0.5), (b * Basis(Vector3.BACK, PI * 0.5)).get_euler())
+	for s in [-0.8, 0.8]:
+		_deco_mesh(m_box, mats.flare, pos + b * Vector3(s, 1.2, 3.62), Vector3(0.3, 0.2, 0.05), rot, null, false)
+	Salvage.new().truck(deco, Transform3D(b, pos))
+	_occupy(Vector2(pos.x, pos.z), Vector2(4, 4))
+	var beam := SpotLight3D.new()
+	beam.light_color = LAMP
+	beam.light_energy = 7.0
+	beam.spot_range = 34.0
+	beam.spot_angle = 26.0
+	beam.light_volumetric_fog_energy = 3.0
+	beam.position = pos + b * Vector3(0, 1.2, 3.9)
+	beam.add_to_group("lamp")
+	beam.set_meta("base_energy", 7.0)
+	deco.add_child(beam)
+	beam.look_at(beam.position + b * Vector3(0, -0.12, 1), Vector3.UP)
 
 
 # ---------------------------------------------------------------- objective props
@@ -1059,7 +1271,7 @@ func _objective_sites() -> void:
 ## A point somewhere in the ship's rooms, `margin` m from the walls and off
 ## the ways, or INF.
 func _spot(margin: float) -> Vector2:
-	var c: Array = CHAMBERS[rng.randi_range(0, CHAMBERS.size() - 2)]
+	var c: Array = CHAMBERS[rng.randi_range(0, LITTERED - 1)]
 	var p := Vector2(rng.randf_range(c[0] - c[2], c[0] + c[2]), rng.randf_range(c[1] - c[3], c[1] + c[3]))
 	return p if _roomy(p, margin) else Vector2.INF
 

@@ -119,6 +119,8 @@ func _run() -> void:
 					_check("%s: the %s can reach %s on its route" % [sq.id, m.type, r.round()], false, "%.1f m off the navmesh" % off)
 	if arena.has_method("standable"):
 		_no_traps(arena)
+	if arena.get("SURVIVORS") != null:
+		_survivors(arena)
 	await _check_posts(arena)
 	_chunk_bakes(arena)
 	await _hollows(arena)
@@ -138,7 +140,7 @@ func _no_traps(arena: Node) -> void:
 		for x in range(-half, half):
 			var h: float = arena.height_at(x, z)
 			var p := Vector3(x, h, z)
-			if not arena.standable(p):
+			if not arena.standable(p) or (arena.has_method("off_nav") and arena.off_nav(p)):
 				continue
 			var hollow := true
 			for o: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
@@ -149,6 +151,50 @@ func _no_traps(arena: Node) -> void:
 			if NavigationServer3D.map_get_closest_point(map, p).distance_to(p) > 2.5:
 				traps.append(p.round())
 	_check("no crevice to fall into and not get out of (%d m² looked at)" % seen, seen > 0 and traps.is_empty(), str(traps.slice(0, 12)))
+
+
+## The Hulk's side room: flat and clear for the people in it, open to someone on
+## foot, and closed to every enemy.
+func _survivors(arena: Node) -> void:
+	var c: Vector3 = arena.SURVIVORS
+	var space: PhysicsDirectSpaceState3D = main.get_viewport().world_3d.direct_space_state
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = CapsuleShape3D.new()
+	(q.shape as CapsuleShape3D).radius = 0.4
+	(q.shape as CapsuleShape3D).height = 1.8
+	q.collision_mask = 1
+	var lowest := INF
+	var highest := -INF
+	var blocked: Array = []
+	for x in range(-7, 8):
+		for z in range(-6, 7):
+			var p := Vector3(c.x + x, arena.height_at(c.x + x, c.z + z), c.z + z)
+			lowest = minf(lowest, p.y)
+			highest = maxf(highest, p.y)
+			q.transform = Transform3D(Basis.IDENTITY, p + Vector3.UP * 1.05)
+			if not space.intersect_shape(q, 1).is_empty():
+				blocked.append(p.round())
+	_check("the survivors' room has 14 x 12 m of flat, clear floor", highest - lowest < 0.3 and absf(lowest - c.y) < 0.3 and blocked.is_empty(),
+		"%.2f to %.2f m, blocked %s" % [lowest, highest, blocked.slice(0, 5)])
+	# down the middle of the way in from the vent pocket
+	var steep := 0.0
+	var shut: Array = []
+	var from := Vector2(-70, -76)
+	var to := Vector2(c.x, c.z)
+	var last := INF
+	for i in 53:
+		var at := from.lerp(to, i / 52.0)
+		var y: float = arena.height_at(at.x, at.y)
+		if last < INF:
+			steep = maxf(steep, absf(y - last) / (from.distance_to(to) / 52.0))
+		last = y
+		q.transform = Transform3D(Basis.IDENTITY, Vector3(at.x, y + 1.15, at.y))
+		if not space.intersect_shape(q, 1).is_empty():
+			shut.append(Vector3(at.x, y, at.y).round())
+	_check("you can walk into it", steep < 0.6 and shut.is_empty(), "steepest %.2f, blocked %s" % [steep, shut.slice(0, 5)])
+	for n in arena.nav_maps:
+		var near := NavigationServer3D.map_get_closest_point(n.map, c)
+		_check("no enemy can walk to it", near.distance_to(c) > 12.0, "%.1f m" % near.distance_to(c))
 
 
 ## A path to the nearest navmesh point can look valid even when the
