@@ -228,7 +228,6 @@ func _layout() -> void:
 	_zone_growths()
 	_zone_scatter()
 	Carcass.new().build(self)
-	add_child(Air.new())
 	_lights()
 	_flush_batches()
 
@@ -1076,7 +1075,7 @@ func _lights() -> void:
 	# the ship's own, and in each way a little of what lies at the end of it
 	for l in [[-106, 164, 7.0, DAY, 2.6, 20.0], [36, 140, 5.0, DAY, 1.6, 26.0], [52, 120, 3.0, DAY, 0.9, 16.0], [24, 146, 1.5, BILE, 1.2, 12.0], [36, 168, 6.0, DAY, 0.8, 16.0],
 			[-59, 128, 3.0, BILE, 1.0, 13.0], [-62, 84, 1.6, BILE, 2.4, 24.0], [-46, 96, 1.4, BILE, 2.0, 20.0], [-84, 74, 1.4, BILE, 1.8, 18.0], [-57, 64, 5.0, BILE, 1.0, 16.0],
-			[-4, 112, 3.5, BILE, 1.5, 15.0], [-12, 74, 4.0, LAMP, 0.9, 14.0], [30, 60, 7.0, LAMP, 2.0, 26.0], [68, 20, 5.0, VIOLET, 0.9, 16.0], [52, 92, 6.0, LAMP, 0.8, 20.0], [70, 64, 5.0, DAY, 0.8, 14.0],
+			[-4, 112, 3.5, BILE, 1.5, 15.0], [-12, 74, 4.0, LAMP, 0.9, 14.0], [30, 60, 7.0, LAMP, 2.0, 26.0], [30, 101, 6.0, LAMP, 4.0, 19.0], [-22, 23, 5.0, DAY, 1.8, 16.0], [68, 20, 5.0, VIOLET, 0.9, 16.0], [52, 92, 6.0, LAMP, 0.8, 20.0], [70, 64, 5.0, DAY, 0.8, 14.0],
 			[97, 108, 4.0, DAY, 0.9, 12.0], [100, 90, 5.0, DAY, 1.2, 15.0], [106, 138, 5.0, LAMP, 1.0, 17.0],
 			[-108, 26, 5.0, LAMP, 1.0, 17.0], [-96, -6, 4.0, BILE, 0.8, 16.0], [-70, -46, 5.0, BONE, 1.4, 20.0], [-52, 2, 4.0, DAY, 1.0, 15.0], [-94, -30, 1.4, BILE, 1.6, 17.0],
 			[-60, 34, 5.0, BILE, 0.8, 13.0], [62, 0, 5.0, VIOLET, 1.0, 13.0], [-60, -76, 4.0, BONE, 0.9, 14.0], [-28, -60, 4.0, BONE, 0.9, 12.0],
@@ -1103,18 +1102,13 @@ const AIRS := [
 const AIR := [Color(0.18, 0.20, 0.22), 0.0085, Color(0.54, 0.57, 0.61), 0.45]
 
 
-## Keeps the air going while the game is paused, for tests/views.gd (which
-## pauses it before it takes its pictures) as much as for photo mode.
-class Air extends Node:
-	func _init() -> void:
-		name = "Air"
-		process_mode = Node.PROCESS_MODE_ALWAYS
-
-	func _process(_delta: float) -> void:
-		get_parent()._breathe()
+func _process(_delta: float) -> void:
+	breathe()
 
 
-func _breathe() -> void:
+## The air for where the camera is now (tests/views.gd asks for it too: it takes
+## its pictures with the game paused).
+func breathe() -> void:
 	var env := get_world_3d().environment
 	var cam := get_viewport().get_camera_3d()
 	if env == null or cam == null:
@@ -1189,7 +1183,7 @@ func _wreckage() -> void:
 	lost.seed = 515
 	_container(Vector3(-84, 38, 151), 0.5, mats.olive)
 	_occupy(Vector2(-84, 151), Vector2(4, 4))
-	_hauler(Vector3(24.5, 22, 126), -2.5)
+	_hauler(Vector3(24.5, 22, 126), 2.84)
 	_container(Vector3(59, 22, 72), 1.25, mats.olive)
 	_occupy(Vector2(59, 72), Vector2(4, 4))
 	_crate_stacks([Vector3(-31, 38, 151), Vector3(44, 22, 112), Vector3(17, 22, 98), Vector3(-27, 22, 101), Vector3(-47, 10, 6), Vector3(16, 10, -28)], false)
