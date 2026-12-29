@@ -532,7 +532,9 @@ func _define_ground() -> void:
 		var a: Vector2 = d[1]
 		var b: Vector2 = d[2]
 		var length := a.distance_to(b)
-		_each(_strip_poly(a - (b - a).normalized(), b, d[0]), func(x: int, z: int, k: int) -> void:
+		# (one that climbs runs on under the walls beside it, or its last metre
+		# would fall away and leave a slot to be wedged in)
+		_each(_strip_poly(a - (b - a).normalized(), b, d[0] + (1.6 if d[4] > 0.0 else 0.0)), func(x: int, z: int, k: int) -> void:
 			var t := clampf((Vector2(x, z) - a).dot(b - a) / length / length, 0.0, 1.0)
 			var y := lerpf(d[3], d[4], t)
 			g_h[k] = y if d[4] > 0.0 or g_h[k] > y or t < 0.98 else g_h[k]
@@ -818,7 +820,7 @@ func _evacuation_roof() -> void:
 	for b: Array in [[-16.5, -11.5, 5.0, 3.2, 4.2], [13.5, -12.5, 2.8, 2.0, 2.2], [17.1, -9.1, 2.8, 2.0, 2.2], [13.5, -5.7, 2.8, 2.0, 2.2], [17.0, -2.5, 0.7, 1.1, 9.0],
 			[18.6, 10.0, 1.6, 1.0, 1.6], [-15.0, 11.0, 3.0, 6.2, 3.0], [-9.0, 14.6, 3.4, 0.7, 0.5], [4.0, 15.4, 3.9, 0.7, 0.5], [19.0, 4.0, 0.5, 0.7, 3.4]]:
 		_solid_box(Vector3(b[2], b[3], b[4]), AT + Vector3(b[0], b[3] * 0.5, b[1]))
-	Evacuation.build(evac_roof, self)
+	Evacuation.build(evac_roof)
 
 
 func _solid_box(size: Vector3, at: Vector3) -> void:
@@ -967,6 +969,26 @@ func _underpass() -> void:
 		var p := Vector2(DESCENTS[0][1]) + side * s * 4.6
 		_sawhorse(Vector3(p.x, 0, p.y), 1.4 * s, s > 0.0)
 	_car(Vector3(-83, 0, -36.8), 1.75, paints[3], "burnt")
+	# what holds the streets back either side of the ways down
+	for i in 4:
+		var d: Array = DESCENTS[i]
+		var from: Vector2 = d[1]
+		var to: Vector2 = d[2]
+		var along := (to - from).normalized()
+		var n := ceili(from.distance_to(to) / 3.0)
+		for s: float in [-1.0, 1.0]:
+			var out := along.orthogonal() * s
+			for k in n:
+				var mid := from.lerp(to, (k + 0.5) / n) + out * (float(d[0]) - 0.1)
+				if fabric.lot_at(mid + out * 1.2) < 0:
+					continue
+				var w := from.distance_to(to) / n
+				_batch(m_box, mats.glaze if i == 1 else mats.concrete, _fxf(Vector3(w, 9.4, 0.24), Vector3(mid.x, -4.6, mid.y), Vector3(along.x, 0, along.y), Vector3(-out.x, 0, -out.y)), Color.WHITE, false)
+				_batch(m_box, mats.stone, _fxf(Vector3(0.5, 9.8, 0.46), Vector3(mid.x, -4.6, mid.y) + Vector3(along.x, 0, along.y) * w * 0.5, Vector3(along.x, 0, along.y), Vector3(-out.x, 0, -out.y)))
+	# what came down the crater's ramp ahead of you: cover on the way in
+	for b: Array in [[Vector3(107.5, -2.6, -70.6), Vector3(3.2, 1.7, 1.5), 0.5], [Vector3(113.6, -5.6, -63.0), Vector3(2.8, 1.8, 1.7), -0.4], [Vector3(117.6, LOW + 0.55, -51.5), Vector3(3.4, 1.5, 1.6), 0.9], [Vector3(107.2, LOW + 0.55, -52.6), Vector3(3.0, 1.5, 1.8), -0.3]]:
+		_box(b[1], b[0], mats.concrete, Vector3(0.06, b[2], 0.1))
+		_occupy(Vector2(b[0].x, b[0].z), Vector2(2.2, 2.2))
 	# station lamps down the stair, and the sign over it
 	for p: Vector3 in [Vector3(2.5, -0.9, -70), Vector3(2.5, -4.4, -61)]:
 		_glow(p, Color(0.75, 0.93, 1.0), 1.5, 10.0)
@@ -1536,7 +1558,7 @@ func squads() -> Array:
 			_m("stalker", Vector3(-103, 0, -26), -PI * 0.5), _m("stalker", Vector3(-112, 0, 2), PI),
 			_m("howler", Vector3(-110, 0, -46), 0.0)]},
 		{"id": "site_roof", "home": Vector3(-128, 11, -30), "leash": 40.0, "members": [
-			_m("lancer", Vector3(-121, 11, -37.5), -PI * 0.3), _m("lancer", Vector3(-115.8, 5.5, -36), -PI * 0.5),
+			_m("lancer", Vector3(-121, 11, -37.5), -PI * 0.3), _m("lancer", Vector3(-136, 5.5, -37), 0.0),
 			_m("lancer", Vector3(-121, 16.5, -36), -PI * 0.5), _m("trooper", Vector3(-134, 5.5, -11), PI)]},
 		{"id": "site_patrol", "home": SITE_C, "leash": 45.0, "members": _patrol(["stalker", "trooper", "lancer"], [
 			Vector3(-109, 0, -12), Vector3(-110, 0, -48), Vector3(-130, 0, -47), Vector3(-110, 0, -48)])},
@@ -1569,7 +1591,7 @@ func squads() -> Array:
 			_m("howler", Vector3(106, 0, -16), PI * 0.5)]},
 		{"id": "crater_lancers", "home": Vector3(130, -9, -40), "leash": 40.0, "members": [
 			_m("lancer", Vector3(131, 0, -38), PI * 0.5), _m("lancer", Vector3(130, 0, -10), PI * 0.7),
-			_m("lancer", Vector3(118, 0, -45), PI * 0.4)]},
+			_m("lancer", Vector3(127, 0, -26), PI * 0.6)]},
 		{"id": "crater_core", "home": CRATER_HEART, "leash": 45.0, "members": [
 			_m("bulwark", CRATER_HEART + Vector3(-9, 0, 5), PI * 0.6),
 			_m("trooper", CRATER_HEART + Vector3(4, 0, 4), PI * 0.8).merged({"elite": "regenerating"}),

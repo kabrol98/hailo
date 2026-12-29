@@ -9,6 +9,27 @@ var gaps: Array = []
 var _rng := RandomNumberGenerator.new()
 
 
+## Hides the zone's own roof and the campaign's gear (consoles, beacons, rings)
+## on the roofs round `at` while a scene plays there; put_back() what it returns.
+static func clear(campaign: Node, scene: Node, at: Vector3) -> Array:
+	var gone: Array = []
+	if campaign.arena.get("evac_roof") != null:
+		gone.append(campaign.arena.evac_roof)
+	for n: Node3D in campaign.find_children("*", "VisualInstance3D", true, false):
+		var p := n.global_position
+		if n.visible and p.y > at.y - 18.0 and Vector2(p.x - at.x, p.z - at.z).length() < 110.0 and not scene.is_ancestor_of(n):
+			gone.append(n)
+	for n: Node3D in gone:
+		n.visible = false
+	return gone
+
+
+static func put_back(gone: Array) -> void:
+	for n: Variant in gone:
+		if is_instance_valid(n):
+			n.visible = true
+
+
 ## `gaps` in the parapet, where bridges come over it: [side (-1 west, 1 east),
 ## z, width].
 static func build(parent: Node, at: Vector3, gaps: Array = []) -> Node3D:

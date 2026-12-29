@@ -13,17 +13,15 @@ const PEOPLE := [
 ]
 const NEAR := 42.0
 
-var arena: Node
 var _people: Array = []
 var _t := 0.0
 
 
-static func build(roof: Node3D, city: Node) -> void:
+static func build(roof: Node3D) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 	var e: Node3D = load("res://scripts/environment/evacuation.gd").new()
 	e.name = "Evacuation"
-	e.arena = city
 	roof.add_child(e)
 	for p: Array in PEOPLE:
 		var c := Civilian.build(e, p[0])
@@ -38,10 +36,17 @@ func _process(delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or not is_visible_in_tree() or cam.global_position.distance_to(global_position) > NEAR:
 		return
+	if _gone():
+		queue_free()
+		return
 	_t += delta
 	for c: Node3D in _people:
 		c.act(_t, delta)
 
 
-func leave() -> void:
-	queue_free()
+func _gone() -> bool:
+	var campaign: Node = get_tree().current_scene.get("campaign")
+	if campaign == null:
+		return false
+	var spine: Node = campaign.by_id.get("meridian.apex.spine")
+	return spine != null and spine.is_complete()
