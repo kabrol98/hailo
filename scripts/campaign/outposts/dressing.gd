@@ -33,10 +33,12 @@ const Fall = preload("res://assets/audio/thorn/shell_fall.wav")
 
 const SITES := {
 	"jungle.hive.crash": {
-		"hull": [Vector3(118, 1.4, 118), Vector3(0, 0.55, 0.12)],
-		"aerial": Vector3(-0.2, 2.16, 4.1), "bay": Vector3(0, 0.3, 6.7),
-		"claws": [[Vector3(2.1, 1.9, 4.9), 104, 8.4, 4.6, 0.62], [Vector3(-1.9, 1.9, -2.6), -76, 6.4, 4.2, 0.48],
-			[Vector3(-2.3, 1.9, 2.9), 0, 5.2, 3.2, 0.4], [Vector3(2.3, 1.9, 0.6), 180, 4.4, 3.3, 0.36]],
+		# the bay hangs on the hull's north flank, by the cargo door: seen from
+		# there the roof runs left and right, and her keel lies 3 m behind
+		"hull": [Vector3(100.6, 1.613, 127.245), Vector3(-0.05, PI, 0)],
+		"aerial": Vector3(-0.4, 2.16, 4.4), "bay": Vector3(0, 0.3, 6.7),
+		"claws": [[Vector3(2.1, 1.9, 5.3), 104, 8.4, 4.6, 0.62], [Vector3(1.6, 1.9, 1.7), -76, 6.4, 4.2, 0.48],
+			[Vector3(-1.0, 1.9, 2.4), 0, 5.2, 3.2, 0.4], [Vector3(4.6, 1.9, 3.6), 180, 4.4, 3.3, 0.36]],
 	},
 }
 

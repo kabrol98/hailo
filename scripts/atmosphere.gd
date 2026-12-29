@@ -260,6 +260,7 @@ func _apply(t: Dictionary, name: String) -> void:
 	env.ambient_light_sky_contribution = t.sky_contrib
 	env.fog_light_color = t.fog
 	env.fog_height_density = t.fog_height_density
+	env.fog_height = t.get("fog_height", -1.0)   # a zone whose ground lies deeper sets its own
 	env.fog_sun_scatter = t.sun_scatter
 	env.volumetric_fog_density = t.vfog_density
 	env.volumetric_fog_albedo = t.vfog_albedo

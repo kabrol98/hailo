@@ -169,7 +169,8 @@ func _veins(pk: Dictionary, near: Vector3, rng: RandomNumberGenerator) -> void:
 			p = Vector2(rng.randf_range(lo.x, hi.x), rng.randf_range(lo.y, hi.y))
 		if absf(p.x) > arena.half - 2.0 or absf(p.y) > arena.half - 2.0 or not Geometry2D.is_point_in_polygon(p, poly):
 			continue
-		if arena.height_at(p.x, p.y) < -0.4:
+		var water: float = arena.surfaces.sheet_y if arena.get("surfaces") != null and arena.surfaces.sheet == &"water" else -0.34
+		if arena.height_at(p.x, p.y) < water - 0.06:
 			continue   # not in the creek's water
 		paths.append(_path(p, rng))
 	if paths.is_empty():
