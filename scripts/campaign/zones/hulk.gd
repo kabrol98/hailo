@@ -1,97 +1,179 @@
 extends "res://scripts/levels/ship.gd"
-## Campaign zone: the Thorn Hulk, the finale, 400 m across. The inside of the
-## mothership: a chitin deck under colossal ribs, walled in by the hull and
-## split by torn bulkheads into five pockets.
+## Campaign zone: the Thorn Hulk, the finale. The inside of the seed-ship that
+## fell on Meridian: 420 m of it lying along z, blind and still beating. You
+## come in by the wound in its left side and go down along the spine to the
+## heart, 38 m lower. Four decks:
 ##
-## - South: the landing zone on the south edge, the hatchery (the Hatchery
-##   Hive) to the west and the burning dropship to the east.
-## - Middle: the wave map's forward base (a holdout), and the two uplinks.
-## - North-west and north-east: the Bulkhead Hive (the wave map's collapsed
-##   bulkhead) and the Spine Hive (a fallen segment of the ship's spine).
-## - North: the reactor chamber, sealed. One corridor leads to it from the
-##   middle pocket, through three membrane gates.
+## - 38 m: the burning plain outside (the landing zone), the wound hall with
+##   the wrecked dropship in it, a ledge over the hatchery, the top of the shaft.
+## - 30 m: the shaft's middle landing, the east uplink, the lancers' gantry and
+##   the gallery along the hold.
+## - 22 m: the bottom of the shaft, the hatchery (the Hatchery Hive), the hold
+##   with the forward base in it, and the fallen deck: from it a bridge crosses
+##   the cleft you walk under later on the way to the Heart Gate.
+## - 10 m: the Bulkhead and Spine hives, either side of the cleft; the vent
+##   pocket (6 m), with the room off it where the survivors hide; then the throat, down through three membrane gates to
+## - 0 m: the reactor chamber.
 ##
-## There is no main installation. The finale (campaign/finale.gd) is a
-## linear assault up that corridor to the reactor heart and the Thorn
-## Colossus. It opens once the three hives are burned, both uplinks are up
-## and the forward base is retaken.
+## The floor is one height field (height_at()), so every objective stands on
+## it. What passes over it (the fallen deck, the bridge, the broken span in the
+## shaft) is solid slabs from _span(). A second height field, _lid(), is the
+## ship's skin overhead; scripts/environment/carcass.gd draws it, the ribs under
+## it, the flank outside and the plain.
+##
+## Each place has a light of its own, and the way on shows the next one's:
+## daylight down the wound and the tears in the skin, green off the hatchery's
+## pools, the company's blue-white lamps along the way down and round the base,
+## pale things growing in the cleft, violet round the spine. Red is the heart's
+## (PLACES, AIRS, _lights()).
+##
+## There is no main installation. The finale (campaign/finale.gd) opens once
+## the three hives are burned, both uplinks are up and the forward base is
+## retaken.
 ##
 ## Hazards (campaign/membranes.gd): acid pools that burn, and membrane gates
 ## that seal passes until the pylons next to them fall. Two gates close
-## shortcuts in the open zone; three seal the corridor.
+## shortcuts between decks; three seal the throat.
 
 const EnemyScript = preload("res://scripts/enemy.gd")
+const Carcass = preload("res://scripts/environment/carcass.gd")
+const Cinders = preload("res://scripts/environment/cinders.gd")
+## The ground was rebuilt as this descent (campaign.gd _map_version()).
+const MAP_VERSION := 2
 const ZONE_HALF := 200.0
 const ZONE_GRID_HALF := 240
-## The outer hull rises ZWALL_TOP m over ZWALL_RUN m past the zone's edge.
-const ZWALL_TOP := 22.0
-const ZWALL_RUN := 14.0
+## What isn't ship: the height field goes up to here, over nav_y, so nothing
+## is ever baked on top of a wall.
+const SOLID := 92.0
+## The burning plain, and the edge of what the ship's flank stands in.
+const PLAIN_Y := 27.0
+const FLANK_X := -112.0
+## The hole in the flank: (z, y) of its middle, and its half-sizes.
+const WOUND := Vector2(164, 45)
+const WOUND_R := Vector2(16.5, 14.0)
 
-const LANDING := Vector3(0, 0, 172)
-## The forward base (the wave map's, built at ship.gd's BASE in the middle):
-## its outpost is the yard in front of the command post; the holdout ring
-## sits on the open deck south of its blast walls, where the trail from the
-## landing zone comes down.
-const FWD := Vector3(0, 0, 14)
-const HOLD := Vector3(0, 0, 39)
+const LANDING := Vector3(-146, 38, 166)
+const DROPSHIP := Vector3(-42, 38, 172)
+## The Hatchery Hive, grown round the wave map's hatchery.
+const HATCHERY := Vector3(-56, 22, 88)
+const HATCH_HEART := Vector3(-57, 22, 66)
+const HATCH_PODS := [Vector3(-33, 22, 106), Vector3(-80, 22, 88), Vector3(-76, 22, 106)]
+const HATCH_ALARMS := [Vector3(-69, 22, 70), Vector3(-42, 22, 74)]
+## The forward base: the wave map's, moved to the hold. Its outpost is the yard
+## in front of the command post; the holdout ring is on the open deck by the
+## way in from the shaft.
+const BASE_OFF := Vector3(30, 22, 36)
+const FWD := Vector3(30, 22, 50)
+const HOLD := Vector3(30, 22, 75)
 const HOLD_R := 18.0
-## The Hatchery Hive (south-west), grown round the wave map's hatchery.
-const HATCHERY := Vector3(-125, 0, 120)
-const HATCH_HEART := Vector3(-126, 0, 98)
-const HATCH_PODS := [Vector3(-105, 0, 128), Vector3(-147, 0, 118), Vector3(-119, 0, 142)]
-const HATCH_ALARMS := [Vector3(-138, 0, 102), Vector3(-111, 0, 106)]
-## The Bulkhead Hive (north-west): the wave map's collapsed bulkhead, its
-## heart behind the torn wall.
-const BULKHEAD := Vector3(-120, 0, -124)
-const BULK_HEART := Vector3(-120, 0, -144)
-const BULK_PODS := [Vector3(-142, 0, -118), Vector3(-98, 0, -112), Vector3(-138, 0, -152)]
-const BULK_ALARMS := [Vector3(-104, 0, -146), Vector3(-136, 0, -136)]
-## The Spine Hive (north-east): a snapped length of the ship's spine.
-const SPINE := Vector3(125, 0, -122)
-const SPINE_HEART := Vector3(125, 0, -138)
-const SPINE_PODS := [Vector3(146, 0, -116), Vector3(104, 0, -112), Vector3(132, 0, -158)]
-const SPINE_ALARMS := [Vector3(112, 0, -146), Vector3(140, 0, -138)]
-## The dropship that flew the forward base in, burning in the south-east.
-const DROPSHIP := Vector3(118, 0, 126)
-const UPLINK_W := Vector3(-150, 0, -12)
-const UPLINK_E := Vector3(150, 0, 16)
+## The Bulkhead Hive, its heart behind the torn wall.
+const BULKHEAD := Vector3(-70, 10, -24)
+const BULK_HEART := Vector3(-70, 10, -44)
+const BULK_PODS := [Vector3(-92, 10, -14), Vector3(-54, 10, 0), Vector3(-88, 10, -44)]
+const BULK_ALARMS := [Vector3(-56, 10, -46), Vector3(-84, 10, -34)]
+## The Spine Hive: a snapped length of the ship's spine.
+const SPINE := Vector3(80, 10, -44)
+const SPINE_HEART := Vector3(80, 10, -60)
+const SPINE_PODS := [Vector3(101, 10, -38), Vector3(60, 10, -34), Vector3(93, 10, -70)]
+const SPINE_ALARMS := [Vector3(67, 10, -67), Vector3(95, 10, -58)]
+const UPLINK_W := Vector3(-104, 16, 30)
+const UPLINK_E := Vector3(98, 30, 134)
 ## Minor sites.
-const POD_DRIFT := Vector3(50, 0, 112)
-const POD_VENT := Vector3(-72, 0, -112)
-const NEST_G := Vector3(84, 0, -32)
-const CACHE_DROP := Vector3(100, 0, 134)
-const CACHE_W := Vector3(-172, 0, 44)
-const INTEL_LZ := Vector3(12, 0, 164)
-const INTEL_BASE := Vector3(-9, 0, 4)
-const INTEL_HATCH := Vector3(-98, 0, 104)
-const INTEL_DROP := Vector3(132, 0, 110)
-const INTEL_BULK := Vector3(-100, 0, -128)
-const INTEL_GATE := Vector3(14, 0, -44)
-## The reactor chamber: the heart in the middle of a round floor, walled in
-## (CHAMBER_R is the wall's line; the floor is open to about 42 m).
+const POD_DRIFT := Vector3(46, 22, 146)
+const POD_VENT := Vector3(-60, 6, -75)
+const NEST_G := Vector3(97, 30, 92)
+const CACHE_DROP := Vector3(-64, 38, 178)
+const CACHE_W := Vector3(-115, 16, 24)
+const INTEL_LZ := Vector3(-134, 38, 158)
+const INTEL_BASE := Vector3(21, 22, 40)
+const INTEL_HATCH := Vector3(-28, 22, 90)
+const INTEL_DROP := Vector3(-32, 38, 158)
+const INTEL_BULK := Vector3(-50, 10, -28)
+const INTEL_GATE := Vector3(14, 10, -44)
+## The reactor chamber: the heart in the middle of a round floor.
 const HEART := Vector3(0, 0, -150)
-const CHAMBER_R := 54.0
+const CHAMBER_R := 51.0
 ## The Colossus walks a circle of this radius round the heart; the last
 ## holdout's ring is HEART_HOLD_R.
 const COLOSSUS_R := 32.0
 const HEART_HOLD_R := 18.0
-## The corridor from the middle pocket to the chamber: walls on x = ±CORR_X.
-const CORR_X := 18.0
-const CORR_Z0 := -56.0
-## Where the corridor meets the chamber wall.
-const CORR_Z1 := -99.1
+## Where the Colossus lies folded in the cutscenes, and where you and the
+## sergeant stand in the last one: no props, no acid, flat.
+const FOLDED := Vector3(-25, 0, -177)
+## Where the survivors hide: the middle of a dead-end room off the vent pocket,
+## with 14 x 12 m of flat floor (x by z) kept clear round it, and the way they
+## face, to its only mouth. No enemy can come in (_extend_nav_source()).
+const SURVIVORS := Vector3(-95, 8, -80)
+const SURVIVORS_YAW := -PI * 0.5
 
-## Walls (bulkheads) as polylines, each with the passes cut through them.
-const RIDGE_H := 13.0
-var ridges: Array = []
-var passes: Array = []
+## Chambers: [centre x, z, radius x, z, floor, wall height at the edge, height
+## of the vault over its middle, how ragged the outline is in metres].
+const CHAMBERS := [
+	[-58.0, 162.0, 46.0, 28.0, 38.0, 9.0, 21.0, 3.0],     # the wound hall
+	[36.0, 140.0, 36.0, 36.0, 22.0, 24.0, 38.0, 0.0],     # the shaft
+	[98.0, 134.0, 20.0, 18.0, 30.0, 7.0, 13.0, 1.5],      # the east uplink
+	[96.0, 91.0, 14.0, 13.0, 30.0, 6.0, 10.0, 1.5],       # the gantry
+	[-54.0, 84.0, 42.0, 36.0, 22.0, 17.0, 27.0, 3.0],      # the hatchery
+	[30.0, 50.0, 46.0, 52.0, 22.0, 14.0, 31.0, 2.5],      # the hold
+	[-104.0, 30.0, 19.0, 17.0, 16.0, 6.0, 12.0, 1.5],     # the west uplink
+	[-66.0, -20.0, 40.0, 40.0, 10.0, 18.0, 29.0, 2.5],    # the bulkhead
+	[76.0, -46.0, 40.0, 36.0, 10.0, 18.0, 27.0, 2.5],     # the spine
+	[0.0, -36.0, 22.0, 18.0, 10.0, 18.0, 25.0, 1.5],      # the cleft
+	[-58.0, -75.0, 16.0, 13.0, 6.0, 5.0, 9.0, 1.5],       # the vent pocket
+	[0.0, -150.0, CHAMBER_R, CHAMBER_R, 0.0, 15.0, 38.0, 0.0],   # the reactor
+	[-95.0, -80.0, 13.5, 11.5, 8.0, 4.6, 7.5, 0.8],       # the survivors' room
+]
+const SHAFT := 1
+## Those that scatter and growths may land in: not the reactor, nor what's after.
+const LITTERED := 11
+## The landing zone: a hollow in the ploughed-up plain, open to the sky.
+const OUTSIDE := [-146.0, 166.0, 36.0, 27.0]
+## Ways between them and ledges in them, [from, to, half width, wall height at
+## the edge, height of the vault over the middle]. The floor runs straight from
+## one end's height to the other's.
+var ways: Array = [
+	[Vector3(-118, 38, 164), Vector3(-96, 38, 164), 13.0, 11.0, 19.0],   # through the wound
+	[Vector3(-60, 38, 140), Vector3(-58, 38, 122), 9.0, 6.0, 12.0],      # the ledge over the hatchery
+	[Vector3(-18, 38, 156), Vector3(6, 38, 142), 7.0, 7.0, 13.0],        # to the shaft
+	[Vector3(66, 30, 138), Vector3(82, 30, 135), 6.0, 6.0, 9.0],         # to the east uplink
+	[Vector3(97, 30, 118), Vector3(96, 30, 98), 5.0, 5.0, 8.0],          # to the gantry
+	[Vector3(86, 30, 86), Vector3(70, 30, 74), 5.0, 6.0, 10.0],          # to the gallery
+	[Vector3(70, 30, 74), Vector3(73, 30, 54), 7.0, 8.0, 14.0],          # the gallery in the hold
+	[Vector3(73, 30, 54), Vector3(66, 22, 27), 8.0, 8.0, 14.0],          # and down from it
+	[Vector3(12, 22, 124), Vector3(-20, 22, 100), 6.0, 6.0, 10.0],       # the shaft to the hatchery
+	[Vector3(30, 22, 110), Vector3(30, 22, 92), 7.0, 7.0, 12.0],         # the shaft to the hold
+	[Vector3(-20, 22, 80), Vector3(-6, 22, 68), 6.0, 6.0, 10.0],         # the hatchery to the hold
+	[Vector3(-82, 22, 62), Vector3(-99, 16, 42), 5.0, 5.5, 9.0],         # the hatchery to the west uplink
+	[Vector3(-101, 16, 20), Vector3(-92, 10, -6), 5.0, 5.5, 9.0],        # the west uplink to the bulkhead
+	[Vector3(-60, 22, 52), Vector3(-60, 10, 16), 6.0, 7.0, 11.0],        # hatchery pass (gated)
+	[Vector3(-8, 22, 34), Vector3(-32, 22, 14), 5.0, 6.0, 9.0],          # the hold to the fallen deck
+	[Vector3(-32, 22, 14), Vector3(-40, 22, 4), 5.5, 6.0, 9.0],          # its root, out through the Bulkhead's wall
+	[Vector3(26, 22, 6), Vector3(7, 10, -28), 7.0, 9.0, 16.0],           # the hold to the cleft
+	[Vector3(62, 22, 16), Vector3(62, 10, -18), 6.0, 7.0, 11.0],         # spine pass (gated)
+	[Vector3(-14, 10, -32), Vector3(-36, 10, -20), 6.0, 19.0, 23.0],     # the cleft, west
+	[Vector3(16, 10, -38), Vector3(42, 10, -44), 6.0, 19.0, 23.0],       # the cleft, east
+	[Vector3(-64, 10, -52), Vector3(-60, 6, -68), 5.0, 5.0, 8.0],        # the bulkhead to the vent
+	[Vector3(-46, 6, -72), Vector3(-14, 10, -45), 4.5, 5.0, 7.5],        # the vent to the cleft
+	[Vector3(-70, 6, -76), Vector3(-86, 8, -79.5), 2.6, 3.8, 5.0],       # the vent to the survivors
+	[Vector3(0, 10, -48), Vector3(0, 10, -68), 10.0, 10.0, 15.0],        # the throat
+	[Vector3(0, 0, -95), Vector3(0, 0, -106), 10.0, 11.0, 16.0],
+	[Vector3(0, 10, -68), Vector3(0, 0, -95), 10.0, 10.0, 15.0],         # last: the slope wins over the flat's round end
+]
+## The ledge that winds down the shaft's wall.
+const LEDGE_R := 32.0
+const LEDGE_W := 7.5
+
 ## [from, to] trodden paths.
 var trails: Array = []
 ## [centre, radius] acid pools (campaign/membranes.gd burns the player in them).
 var acid: Array = []
 ## Membrane gates: id -> {body, mesh, spec} (campaign/membranes.gd opens them).
 var gates := {}
+## Holes in the skin overhead: [x, z, radius].
+var holes: Array = [[-74.0, 170.0, 7.0], [30.0, 152.0, 6.0], [6.0, 66.0, 7.5], [66.0, 36.0, 5.0], [-76.0, -10.0, 6.5]]
 var deck_noise := FastNoiseLite.new()
+## cinders.gd scorches a road under its flames; the deck here is black already.
+var roads: Object = self
 
 
 func _init() -> void:
@@ -100,102 +182,110 @@ func _init() -> void:
 	half = ZONE_HALF
 	grid_half = ZONE_GRID_HALF
 	chunk_size = 64.0
-	nav_y = Vector2(-4.0, 18.0)
+	nav_y = Vector2(-4.0, 60.0)
 	grass_scale = 0.5
-	player_spawn = LANDING + Vector3(0, 0.5, -6)
+	player_spawn = Vector3(LANDING.x + 12.0, 0.5, LANDING.z - 5.0)
+	player_yaw = -PI * 0.5   # into the wound
+
+
+func scorch(_at: Vector3, _r: float) -> void:
+	pass
 
 
 func _layout() -> void:
 	_define_zones()
 	_terrain()
 	deck_skin.set_shader_parameter("core_xz", Vector2(HEART.x, HEART.z))
+	deck_skin.set_shader_parameter("base_xz", Vector2(FWD.x, FWD.z - 18.0))
+	deck_skin.set_shader_parameter("vein_color", Color(0.45, 0.32, 0.27))
+	deck_skin.set_shader_parameter("vein_energy", 0.14)
+	deck_skin.set_shader_parameter("pool_color", BILE)
+	deck_skin.set_shader_parameter("spark_tint", Vector3(0.35, 1.7, 0.5))
+	deck_skin.set_shader_parameter("pool_energy", 0.7)
+	deck_skin.set_shader_parameter("hot_core", 1.0)
+	deck_skin.set_shader_parameter("deck_gain", Vector3(2.75, 2.75, 2.75))
+	deck_skin.set_shader_parameter("deck_drain", 0.65)
 	_bounds()
-	_zone_hull()
-	_great_ribs()
-	_base()
+	_shifted(BASE_OFF, _base)
 	_landing_pad()
 	_hatchery(HATCHERY)
-	_bulkhead(BULKHEAD)
+	_shifted(Vector3(0, BULKHEAD.y, 0), _bulkhead.bind(Vector3(BULKHEAD.x, 0, BULKHEAD.z)))
 	_spine(SPINE)
 	_dropship(DROPSHIP)
-	_corridor()
+	_fallen_deck()
+	_broken_span()
 	_chamber()
 	_gates()
 	_uplink_masts()
+	_wreckage()
+	_survivors_room()
 	_objective_sites()
-	_fallen_ribs([[Vector3(-60, 0, 36), 12.0, 0.4], [Vector3(62, 0, -20), 11.0, 2.0], [Vector3(-30, 0, 128), 12.0, -0.6],
-		[Vector3(160, 0, 80), 11.0, 1.2], [Vector3(-170, 0, -60), 10.0, 0.9], [Vector3(70, 0, -150), 11.0, 2.6]])
-	_barrels_at([Vector3(-8, 0, 15), Vector3(10.5, 0, 14.5), Vector3(-18, 0, -9), Vector3(17.5, 0, -10), Vector3(8, 0, 160),
-		Vector3(-10, 0, 158)])
+	_fallen_ribs([[Vector3(-84, 38, 146), 9.0, 0.4], [Vector3(14, 22, 136), 9.0, 1.2],
+		[Vector3(-100, 10, -30), 9.0, 0.2], [Vector3(104, 10, -26), 9.0, 2.6], [Vector3(66, 22, 60), 8.0, 1.9]])
+	_shifted(BASE_OFF, _barrels_at.bind([Vector3(-8, 0, 15), Vector3(10.5, 0, 14.5), Vector3(-18, 0, -9), Vector3(17.5, 0, -10)]))
+	_barrels_at([LANDING + Vector3(-8, 0, -14), DROPSHIP + Vector3(-10, 0, 7)])
 	_zone_shards()
 	_zone_growths()
 	_zone_scatter()
+	Carcass.new().build(self)
+	_lights()
 	_flush_batches()
 
 
 # ---------------------------------------------------------------- terrain
 
 func _define_zones() -> void:
+	# the ledge winds from the way in on the west, round by the stern side to
+	# the middle landing on the east, and on down to the floor on the south
+	var c: Array = CHAMBERS[SHAFT]
+	var prev := Vector3.ZERO
+	for i in 19:
+		var th := lerpf(PI, -PI * 0.44, i / 18.0)
+		var y := lerpf(38.0, 30.0, clampf((PI - th) / (PI * 0.94), 0.0, 1.0))
+		if th < 0.0:
+			y = lerpf(30.0, 22.0, clampf((-0.12 - th) / (PI * 0.44 - 0.12), 0.0, 1.0))
+		var p := Vector3(float(c[0]) + cos(th) * LEDGE_R, y, float(c[1]) + sin(th) * LEDGE_R)
+		if i > 0:
+			ways.append([prev, p, LEDGE_W, 9.0, 14.0])
+		prev = p
+	_index()
 	flat_zones = [
-		[Vector2(LANDING.x, LANDING.z), 16.0],
-		[Vector2(0, -4), 30.0],
+		[Vector2(LANDING.x, LANDING.z), 18.0], [Vector2(-107, 164), 12.0],
+		[Vector2(BASE_OFF.x, BASE_OFF.z - 4.0), 30.0], [Vector2(HOLD.x, HOLD.z), HOLD_R + 2.0],
 		[Vector2(HATCHERY.x, HATCHERY.z), 16.0], [Vector2(HATCH_HEART.x, HATCH_HEART.z), 8.0],
-		[Vector2(BULKHEAD.x, BULKHEAD.z), 14.0], [Vector2(BULKHEAD.x, BULKHEAD.z + 16.0), 8.0],
+		[Vector2(BULKHEAD.x, BULKHEAD.z), 16.0], [Vector2(BULKHEAD.x, BULKHEAD.z + 16.0), 8.0],
 		[Vector2(BULKHEAD.x + 14.0, BULKHEAD.z - 1.5), 8.0], [Vector2(BULK_HEART.x, BULK_HEART.z), 9.0],
-		[Vector2(SPINE.x, SPINE.z), 22.0],
-		[Vector2(DROPSHIP.x, DROPSHIP.z), 13.0],
+		[Vector2(SPINE.x, SPINE.z), 26.0], [Vector2(DROPSHIP.x, DROPSHIP.z), 13.0],
 		[Vector2(UPLINK_W.x, UPLINK_W.z), 11.0], [Vector2(UPLINK_E.x, UPLINK_E.z), 11.0],
 		[Vector2(POD_DRIFT.x, POD_DRIFT.z), 7.0], [Vector2(POD_VENT.x, POD_VENT.z), 7.0], [Vector2(NEST_G.x, NEST_G.z), 8.0],
-		[Vector2(HEART.x, HEART.z), 46.0],
-		[Vector2(0, -50), 8.0],
-		[Vector2(HOLD.x, HOLD.z), HOLD_R + 2.0],
-	]
-	# the bulkheads: one across the south, one across the north that turns
-	# into the corridor's walls, and the chamber's round wall
-	var ring: Array = []
-	var gap := asin(CORR_X / CHAMBER_R)
-	for i in 41:
-		var th := lerpf(gap, TAU - gap, i / 40.0)
-		ring.append(Vector2(HEART.x + sin(th) * CHAMBER_R, HEART.z + cos(th) * CHAMBER_R))
-	ridges = [
-		[Vector2(-215, 62), Vector2(-100, 58), Vector2(0, 64), Vector2(100, 58), Vector2(215, 62)],
-		[Vector2(-215, -62), Vector2(-60, -58), Vector2(-CORR_X, CORR_Z0), Vector2(-CORR_X, CORR_Z1)],
-		[Vector2(215, -62), Vector2(60, -58), Vector2(CORR_X, CORR_Z0), Vector2(CORR_X, CORR_Z1)],
-		ring,
-	]
-	passes = [
-		[Vector2(-125, 60), 9.0], [Vector2(0, 64), 11.0], [Vector2(130, 60), 10.0],
-		[Vector2(-150, -60), 10.0], [Vector2(-95, -59), 9.0], [Vector2(95, -59), 9.0], [Vector2(150, -60), 9.0],
+		[Vector2(HEART.x, HEART.z), 50.0], [Vector2(0, -52), 10.0],
+		[Vector2(SURVIVORS.x, SURVIVORS.z), 13.0],
 	]
 	trails = [
-		[Vector2(LANDING.x, LANDING.z), Vector2(0, 64)], [Vector2(0, 64), Vector2(0, 24)],
-		[Vector2(0, 150), Vector2(-60, 120)], [Vector2(-60, 120), Vector2(HATCHERY.x + 18, HATCHERY.z - 6)],
-		[Vector2(0, 150), Vector2(70, 130)], [Vector2(70, 130), Vector2(130, 60)],
-		[Vector2(0, -26), Vector2(0, -56)], [Vector2(-22, -6), Vector2(UPLINK_W.x + 12, UPLINK_W.z)],
-		[Vector2(22, -6), Vector2(UPLINK_E.x - 12, UPLINK_E.z)], [Vector2(-60, -20), Vector2(-95, -59)],
-		[Vector2(-95, -59), Vector2(BULKHEAD.x + 10, BULKHEAD.z + 20)], [Vector2(60, -20), Vector2(95, -59)],
-		[Vector2(95, -59), Vector2(SPINE.x - 10, SPINE.z + 20)], [Vector2(-125, 60), Vector2(-140, 20)],
-		[Vector2(0, -56), Vector2(0, -108)],
+		[Vector2(-138, 164), Vector2(-80, 162)], [Vector2(-80, 162), Vector2(-20, 156)], [Vector2(-20, 156), Vector2(4, 143)],
+		[Vector2(-62, 158), Vector2(-59, 124)], [Vector2(28, 112), Vector2(30, 58)], [Vector2(12, 124), Vector2(-34, 90)],
+		[Vector2(-20, 80), Vector2(6, 60)], [Vector2(28, 8), Vector2(6, -30)], [Vector2(0, -34), Vector2(0, -106)],
+		[Vector2(-14, -32), Vector2(-52, -14)], [Vector2(16, -38), Vector2(62, -38)], [Vector2(-82, 62), Vector2(-104, 30)],
+		[Vector2(-101, 20), Vector2(-90, -8)], [Vector2(-62, -54), Vector2(-60, -72)], [Vector2(66, 137), Vector2(94, 134)],
+		[Vector2(97, 118), Vector2(96, 92)], [Vector2(96, 92), Vector2(70, 74)], [Vector2(-8, 34), Vector2(-32, 14)],
 	]
-	acid = [[Vector3(-62, 0, 92), 9.0], [Vector3(42, 0, 146), 8.0], [Vector3(-58, 0, 22), 8.0], [Vector3(66, 0, 2), 9.0],
-		[Vector3(-160, 0, -92), 10.0], [Vector3(96, 0, -92), 9.0], [Vector3(0, 0, -84), 4.0],
-		[Vector3(-30, 0, -176), 6.0], [Vector3(20, 0, -122), 4.0], [Vector3(170, 0, 150), 8.0]]
-	# far-edge entrances in the hull (wave spawns in tests)
-	for p in [Vector3(-190, 0, 120), Vector3(190, 0, 120), Vector3(-190, 0, -20), Vector3(190, 0, -20)]:
+	acid = [[Vector3(-84, 0, 74), 5.0], [Vector3(8, 0, 140), 0.0], [Vector3(-94, 0, -30), 5.5], [Vector3(104, 0, -30), 5.5],
+		[Vector3(48, 0, 126), 6.0], [Vector3(34, 0, -174), 5.0], [Vector3(22, 0, -122), 4.0]]
+	acid.remove_at(1)
+	for p in [Vector3(-90, 38, 160), Vector3(36, 22, 120), Vector3(-84, 22, 96), Vector3(66, 22, 40), Vector3(-90, 10, 0), Vector3(104, 10, -50)]:
 		spawn_points.append(p)
 		spawn_dirs.append(Vector2(signf(p.x), 0))
-		flat_zones.append([Vector2(p.x, p.z), 6.0])
 	# glowing fluid: the hatchery's pools first (ship._hatchery() rings them
 	# with egg pods), then the reactor bowl and a few on the deck
 	pools = [[Vector2(HATCHERY.x, HATCHERY.z), 5.5], [Vector2(HATCHERY.x + 8, HATCHERY.z + 6), 3.4],
 		[Vector2(HATCHERY.x - 6, HATCHERY.z - 8), 3.0], [Vector2(HATCHERY.x - 8, HATCHERY.z + 6), 3.0],
-		[Vector2(HEART.x, HEART.z), 6.0], [Vector2(SPINE_HEART.x + 6, SPINE_HEART.z - 6), 3.0],
-		[Vector2(-40, -30), 3.0], [Vector2(44, 70), 2.8], [Vector2(150, -150), 3.2], [Vector2(-160, 150), 3.0]]
+		[Vector2(HEART.x, HEART.z), 6.0], [Vector2(SPINE_HEART.x + 7, SPINE_HEART.z - 8), 2.6],
+		[Vector2(24, 146), 4.0], [Vector2(-66, -82), 2.4]]
 	floor_noise.seed = 23
 	floor_noise.frequency = 0.035
 	floor_noise.fractal_octaves = 3
 	deck_noise.seed = 311
-	deck_noise.frequency = 0.009
+	deck_noise.frequency = 0.045
 	deck_noise.fractal_octaves = 2
 	hnoise2.seed = 8
 	hnoise2.frequency = 0.2
@@ -204,77 +294,343 @@ func _define_zones() -> void:
 	hull_noise.fractal_octaves = 3
 
 
-func _ridge_height(p: Vector2) -> float:
+## Which chambers and ways lie near each 16 m cell: the height field asks for
+## 231,000 points and most of them are solid ship.
+const BIN := 16.0
+var _bins := {}
+
+
+func _index() -> void:
+	_bins.clear()
+	for i in CHAMBERS.size():
+		var c: Array = CHAMBERS[i]
+		_bin(Rect2(c[0] - c[2], c[1] - c[3], c[2] * 2.0, c[3] * 2.0), [c, null])
+	for w in ways:
+		var a := Vector2(w[0].x, w[0].z)
+		_bin(Rect2(a, Vector2.ZERO).expand(Vector2(w[1].x, w[1].z)).grow(w[2]), [null, w])
+
+
+func _bin(r: Rect2, what: Array) -> void:
+	r = r.grow(9.0)
+	for cz in range(floori(r.position.y / BIN), floori(r.end.y / BIN) + 1):
+		for cx in range(floori(r.position.x / BIN), floori(r.end.x / BIN) + 1):
+			var key := Vector2i(cx, cz)
+			if not _bins.has(key):
+				_bins[key] = [[], []]
+			if what[0] != null:
+				_bins[key][0].append(what[0])
+			else:
+				_bins[key][1].append(what[1])
+
+
+## How far `p` is outside chamber `c` (negative inside), its outline worn
+## ragged by `c[7]` metres.
+func _chamber_dist(c: Array, p: Vector2) -> float:
+	var k := Vector2((p.x - c[0]) / c[2], (p.y - c[1]) / c[3]).length()
+	var d := (k - 1.0) * minf(c[2], c[3])
+	if c[7] > 0.0 and d > -12.0:
+		d += deck_noise.get_noise_2d(p.x, p.y) * c[7] * 1.6
+	return d
+
+
+## [the floor's height there, metres outside the ship's rooms (negative
+## inside), metres outside the nearest way] at `p`. The last way in the list
+## that covers a point decides its floor; it blends over 2 m, which draws a
+## clean edge on the 1 m grid.
+func _floor_at(p: Vector2) -> Array:
+	var near: Array = _bins.get(Vector2i(floori(p.x / BIN), floori(p.y / BIN)), [])
+	if near.is_empty():
+		return [SOLID, 99.0, 99.0]
 	var h := 0.0
-	for r in ridges:
-		var d := 1e9
-		for i in r.size() - 1:
-			d = minf(d, _seg_dist(p, r[i], r[i + 1]))
-		h = maxf(h, RIDGE_H * (1.0 - smoothstep(3.0, 13.0, d)))
-	if h <= 0.0:
-		return 0.0
-	for ps in passes:
-		var c: Vector2 = ps[0]
-		var w: float = ps[1]
-		h *= smoothstep(w, w + 14.0, p.distance_to(c))
-	return h
+	var best := 99.0
+	for c in near[0]:
+		var d := _chamber_dist(c, p)
+		if d < best:
+			best = d
+			h = c[4]
+	var way := 99.0
+	for w in near[1]:
+		var a := Vector2(w[0].x, w[0].z)
+		var ab := Vector2(w[1].x, w[1].z) - a
+		var t := clampf((p - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
+		var d := p.distance_to(a + ab * t) - float(w[2])
+		way = minf(way, d)
+		var y := lerpf(w[0].y, w[1].y, t)
+		if d >= best and best > 0.0:
+			continue
+		if best > 90.0:
+			h = y
+		elif best > 0.0:
+			h = y if d < best else h
+		else:
+			h = lerpf(y, h, smoothstep(-0.6, 1.4, d))
+		best = minf(best, d)
+	return [h, best, way]
+
+
+## Out on the plain, where the wound is; further on the ship lies over it.
+func _outdoors(x: float, z: float) -> bool:
+	return x < FLANK_X and z > 60.0
 
 
 func _raw_height(x: float, z: float) -> Array:
 	var p := Vector2(x, z)
-	var edge := maxf(absf(x), absf(z))
-	# the chitin deck: low swells between the plates, on long slow rises
-	var h := floor_noise.get_noise_2d(x, z) * 0.9 + hnoise2.get_noise_2d(x, z) * 0.08 + (deck_noise.get_noise_2d(x, z) * 0.5 + 0.5) * 3.0
-	var mask := 1.0
+	if _outdoors(x, z):
+		return _raw_outside(p)
+	var f := _floor_at(p)
+	var d: float = f[1]
+	if d > 8.0:
+		return [SOLID, 0.0, 0.0]
+	var h: float = f[0]
+	if d > 0.0:
+		return [minf(h + 0.8 * d + 2.4 * d * d, SOLID), 0.0, 0.0]
+	# the chitin deck: low swells between the plates, none on the ways
+	var mask := clampf(float(f[2]) / 5.0, 0.0, 1.0) * smoothstep(0.0, 4.0, -d)
 	for fz in flat_zones:
-		mask = minf(mask, smoothstep(fz[1], fz[1] + 12.0, p.distance_to(fz[0])))
-	h *= mask
-	h += _ridge_height(p) * (0.88 + 0.24 * (hull_noise.get_noise_2d(x * 0.5, z * 0.5) * 0.5 + 0.5))
-	# the reactor sits in a shallow bowl
-	h -= 1.0 * (1.0 - smoothstep(7.0, 15.0, p.distance_to(Vector2(HEART.x, HEART.z))))
+		mask = minf(mask, smoothstep(fz[1], fz[1] + 9.0, p.distance_to(fz[0])))
+	if mask > 0.0:
+		h += (floor_noise.get_noise_2d(x, z) * 0.9 + hnoise2.get_noise_2d(x, z) * 0.08) * mask
+	# the reactor sits in a shallow bowl, level again before the claws' feet
+	h -= 1.0 * (1.0 - smoothstep(5.0, 10.5, p.distance_to(Vector2(HEART.x, HEART.z))))
 	var wet := 0.0
 	for pl in pools:
 		var r: float = pl[1]
-		var d := p.distance_to(pl[0])
-		if d < r * 1.2:
-			h -= 0.4 * (1.0 - smoothstep(r * 0.6, r * 1.1, d))
-			wet = maxf(wet, 1.0 - smoothstep(r * 0.7, r * 0.95, d))
+		var pd := p.distance_to(pl[0])
+		if pd < r * 1.2:
+			h -= 0.4 * (1.0 - smoothstep(r * 0.6, r * 1.1, pd))
+			wet = maxf(wet, 1.0 - smoothstep(r * 0.7, r * 0.95, pd))
 	# acid sits in shallow dips (membranes.gd draws the acid)
 	for a in acid:
-		var c: Vector3 = a[0]
 		var r: float = a[1]
-		var d := p.distance_to(Vector2(c.x, c.z))
-		if d < r + 4.0:
-			h -= 0.35 * (1.0 - smoothstep(r * 0.6, r + 3.0, d))
-	# the hull all round: a steep wall with a torn top edge
-	if edge > half + 1.0:
-		var t := clampf((edge - half - 1.0) / ZWALL_RUN, 0.0, 1.0)
-		var wall := ZWALL_TOP * (1.0 - sqrt(1.0 - t * t)) + hull_noise.get_noise_2d(x, z) * (0.4 + 2.5 * t * t)
-		if edge > half + 1.0 + ZWALL_RUN:
-			wall = ZWALL_TOP + hull_noise.get_noise_2d(x * 0.4, z * 0.4) * 3.0 - maxf(edge - half - ZWALL_RUN - 4.0, 0.0) * 1.2
-		var gap := 0.0
-		for i in spawn_points.size():
-			var sp: Vector3 = spawn_points[i]
-			var dir: Vector2 = spawn_dirs[i]
-			var along := p.dot(dir)
-			if along > 185.0 and along < 225.0:
-				var across := absf(z - sp.z) if absf(dir.x) > 0.5 else absf(x - sp.x)
-				gap = maxf(gap, (1.0 - smoothstep(4.0, 6.5, across)) * (1.0 - smoothstep(214.0, 220.0, along)))
-		h = maxf(h, wall * (1.0 - gap))
+		var ad := p.distance_to(Vector2(a[0].x, a[0].z))
+		if ad < r + 4.0:
+			h -= 0.35 * (1.0 - smoothstep(r * 0.6, r + 3.0, ad))
+	return [h, _trodden(p), wet]
+
+
+func _trodden(p: Vector2) -> float:
 	var path := 0.0
-	if edge < half + 4.0:
-		for t2 in trails:
-			path = maxf(path, (1.0 - smoothstep(1.0, 3.0, _seg_dist(p, t2[0], t2[1]))) * 0.7)
-		path = maxf(path, (1.0 - smoothstep(19.0, 27.0, p.distance_to(Vector2(0, -4)))) * 0.75)
-		path = maxf(path, (1.0 - smoothstep(9.0, 15.0, p.distance_to(Vector2(LANDING.x, LANDING.z)))) * 0.6)
-		path *= 0.4 + 1.0 * (hnoise2.get_noise_2d(x * 1.5, z * 1.5) * 0.5 + 0.5)
-	return [h, clampf(path, 0.0, 1.0), wet]
+	for t in trails:
+		path = maxf(path, (1.0 - smoothstep(1.0, 3.2, _seg_dist(p, t[0], t[1]))) * 0.7)
+	path = maxf(path, (1.0 - smoothstep(19.0, 27.0, p.distance_to(Vector2(BASE_OFF.x, BASE_OFF.z - 4.0)))) * 0.75)
+	path = maxf(path, (1.0 - smoothstep(9.0, 15.0, p.distance_to(Vector2(LANDING.x, LANDING.z)))) * 0.6)
+	return clampf(path * (0.4 + 1.0 * (hnoise2.get_noise_2d(p.x * 1.5, p.y * 1.5) * 0.5 + 0.5)), 0.0, 1.0)
 
 
-# ---------------------------------------------------------------- the hull
+## The plain the ship ploughed up: the landing zone is a hollow against its
+## flank, inside a bank of thrown earth that opens to the west, where the
+## ship's own torn ribs close it (carcass.gd).
+func _raw_outside(p: Vector2) -> Array:
+	var k := Vector2((p.x - OUTSIDE[0]) / OUTSIDE[2], (p.y - OUTSIDE[1]) / OUTSIDE[3])
+	var d := (k.length() - 1.0) * float(OUTSIDE[3])
+	var wound := _seg_dist(p, Vector2(-118, 164), Vector2(-96, 164)) - 13.0
+	d = minf(d, wound)
+	var h := 38.0
+	var swell := floor_noise.get_noise_2d(p.x, p.y)
+	var flat := minf(smoothstep(18.0, 27.0, p.distance_to(Vector2(LANDING.x, LANDING.z))), smoothstep(0.0, 6.0, wound))
+	if d <= 0.0:
+		return [h + swell * 0.7 * flat, maxf(_trodden(p), 0.55), 0.0]
+	var gap := smoothstep(0.80, 0.95, -k.normalized().x)
+	var bank := lerpf(6.0 + swell * 3.0, 1.0, gap)
+	h += minf(1.1 * d + 0.9 * d * d, bank)
+	h = lerpf(h, PLAIN_Y + swell * 2.0, smoothstep(4.0, 26.0, d))
+	# against the flank it banks up, and the flank covers the rest
+	h = maxf(h, 38.0 + 7.0 * smoothstep(-126.0, FLANK_X, p.x) * smoothstep(0.0, 6.0, d))
+	if p.x > FLANK_X - 3.0 and d > 1.0:
+		h = SOLID
+	return [h, 0.8, 0.0]
 
-## Zone batches: small detail draws only near the camera (layer 2, like the
-## jungle's small vegetation), everything else per 64 m cell.
+
+## The skin of the ship over (x, z): the height of its underside, OPEN under
+## the sky, SHUT where there's no room.
+const OPEN := 500.0
+const SHUT := -500.0
+
+
+func _lid(x: float, z: float) -> float:
+	if _outdoors(x, z):
+		return OPEN
+	var p := Vector2(x, z)
+	var near: Array = _bins.get(Vector2i(floori(x / BIN), floori(z / BIN)), [])
+	var top := SHUT
+	if near.is_empty():
+		return top
+	for c in near[0]:
+		var d := _chamber_dist(c, p)
+		if d > 6.0:
+			continue
+		var k := clampf(1.0 + d / minf(c[2], c[3]), 0.0, 1.0)
+		top = maxf(top, float(c[4]) + float(c[5]) + (float(c[6]) - float(c[5])) * sqrt(1.0 - k * k) - 2.5 * maxf(d, 0.0))
+	for w in near[1]:
+		var a := Vector2(w[0].x, w[0].z)
+		var ab := Vector2(w[1].x, w[1].z) - a
+		var t := clampf((p - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
+		var r := p.distance_to(a + ab * t)
+		var d := r - float(w[2])
+		if d > 6.0:
+			continue
+		var k := clampf(r / float(w[2]), 0.0, 1.0)
+		top = maxf(top, lerpf(w[0].y, w[1].y, t) + float(w[3]) + (float(w[4]) - float(w[3])) * sqrt(1.0 - k * k) - 2.5 * maxf(d, 0.0))
+	return top
+
+
+## Whether (x, z) is floor at least `margin` m from any wall and off the ways.
+func _roomy(p: Vector2, margin := 3.0) -> bool:
+	if _outdoors(p.x, p.y):
+		return false
+	var f := _floor_at(p)
+	return float(f[1]) < -margin and float(f[2]) > 1.5
+
+
+## No quads where the terrain is inside the ship's body, over the skin.
+func _terrain_mesh(ix0: int, iz0: int, ix1: int, iz1: int) -> ArrayMesh:
+	var mesh := super(ix0, iz0, ix1, iz1)
+	var arrays := mesh.surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var keep := PackedInt32Array()
+	var solid := PackedByteArray()
+	solid.resize(verts.size())
+	for i in verts.size():
+		var v := verts[i]
+		# the wall behind the flank would stand out through it higher up
+		if v.z > 60.0 and v.x > FLANK_X - 6.0 and v.y > 52.0 and v.x < FLANK_X:
+			solid[i] = 3
+			continue
+		# nor may the height field's own edge, across the plain
+		if v.x < FLANK_X and v.z > 55.0 and v.z <= 61.0 and v.y >= SOLID - 0.1:
+			solid[i] = 3
+			continue
+		solid[i] = 1 if v.y >= SOLID - 0.1 or (not _outdoors(v.x, v.z) and v.y > _lid(v.x, v.z) + 5.0) else 0
+	for i in range(0, idx.size(), 3):
+		if solid[idx[i]] + solid[idx[i + 1]] + solid[idx[i + 2]] < 3:
+			keep.append(idx[i])
+			keep.append(idx[i + 1])
+			keep.append(idx[i + 2])
+	if keep.is_empty():
+		return ArrayMesh.new()
+	arrays[Mesh.ARRAY_INDEX] = keep
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return out
+
+
+## Nobody walks on the plain past the landing zone's bank.
+func _nav_mesh(agent: Dictionary) -> NavigationMesh:
+	var nm := super(agent)
+	var box := nm.filter_baking_aabb
+	box.position.x = -183.0
+	box.size.x = half + 183.0
+	nm.filter_baking_aabb = box
+	return nm
+
+
+# ---------------------------------------------------------------- building off the ground
+
+var _off := Vector3.ZERO
+
+
+## Run a builder written for a deck at y 0 round the origin as if the origin
+## were at `off`: it reads the ground there, and what it built moves there.
+func _shifted(off: Vector3, build_it: Callable) -> void:
+	var parents := {deco: deco.get_child_count(), nav_region: nav_region.get_child_count()}
+	var lists := [cargo_trim, freight_trim, lamp_trim]
+	var had := lists.map(func(l: Array) -> int: return l.size())
+	var batched := {}
+	for key in batches:
+		batched[key] = batches[key].xf.size()
+	_off = off
+	build_it.call()
+	_off = Vector3.ZERO
+	for parent: Node in parents:
+		for i in range(parents[parent], parent.get_child_count()):
+			(parent.get_child(i) as Node3D).position += off
+	for i in lists.size():
+		for k in range(had[i], lists[i].size()):
+			lists[i][k] = (lists[i][k] as Transform3D).translated(off)
+	for key in batches:
+		var xf: Array = batches[key].xf
+		for k in range(batched.get(key, 0), xf.size()):
+			xf[k] = (xf[k] as Transform3D).translated(off)
+
+
+func height_at(x: float, z: float) -> float:
+	return super(x + _off.x, z + _off.z) - _off.y
+
+
+func _occupy(center: Vector2, extent: Vector2) -> void:
+	super(center + Vector2(_off.x, _off.z), extent)
+
+
+func _mask_at(arr: PackedFloat32Array, x: float, z: float) -> float:
+	return super(arr, x + _off.x, z + _off.z)
+
+
+# ---------------------------------------------------------------- materials
+
+## Embers under a black crust: the heart, and the last way down to it.
+const VEIN := Color(1.0, 0.13, 0.035)
+## Day through a tear, the company's lamps, the hatchery's pools, what grows in
+## the cleft, the spine, and the lamp the survivors have.
+const DAY := Color(0.70, 0.83, 1.0)
+const LAMP := Color(0.80, 0.90, 1.0)
+const BILE := Color(0.42, 0.95, 0.20)
+const BONE := Color(0.86, 0.95, 0.80)
+const VIOLET := Color(0.60, 0.34, 1.0)
+const WARM := Color(1.0, 0.62, 0.27)
+## What the ship's own seams and veins carry, by place: [x, z, how far it
+## holds, how far it reaches, colour] (scripts/environment/place.gdshaderinc).
+const PLACES := [
+	[-54.0, 86.0, 34.0, 52.0, Vector3(0.16, 0.42, 0.07)],
+	[80.0, -48.0, 34.0, 52.0, Vector3(0.36, 0.14, 0.86)],
+	[0.0, -34.0, 20.0, 36.0, Vector3(0.40, 0.50, 0.38)],
+	[0.0, -150.0, 64.0, 98.0, Vector3(1.0, 0.13, 0.035)],
+]
+
+
+func _make_materials() -> void:
+	super()
+	for key in ["hull", "corrode", "chitin"]:
+		var m: ShaderMaterial = mats[key]
+		m.set_shader_parameter("vein_color", Color(0.45, 0.24, 0.2))
+		m.set_shader_parameter("vein_energy", 0.3)
+	mats["flesh"] = Carcass.flesh()
+	(mats.brood as ShaderMaterial).set_shader_parameter("seam_color", Vector3(0.22, 0.095, 0.07))
+	(mats.brood as ShaderMaterial).set_shader_parameter("hide_gain", 2.6)
+	(mats.brood as ShaderMaterial).set_shader_parameter("hide_drain", 0.8)
+	var where := PackedVector4Array()
+	var what := PackedVector3Array()
+	for pl in PLACES:
+		where.append(Vector4(pl[0], pl[1], pl[2], pl[3]))
+		what.append(pl[4])
+	where.resize(6)
+	what.resize(6)
+	for m: ShaderMaterial in [mats.brood, mats.flesh]:
+		m.set_shader_parameter("place_count", PLACES.size())
+		m.set_shader_parameter("places", where)
+		m.set_shader_parameter("place_glow", what)
+	# arteries run hot at the heart only
+	mats["artery"] = mats.conduit.duplicate()
+	(mats.artery as ShaderMaterial).set_shader_parameter("living", Vector3(0.75, 0.075, 0.02))
+	(mats.conduit as ShaderMaterial).set_shader_parameter("living", Vector3(0.16, 0.10, 0.22))
+	for k in [["flare", Color(4.0, 5.0, 6.5)], ["pale", Color(1.5, 1.75, 1.35)], ["ember_lamp", Color(5.0, 2.7, 0.9)]]:
+		var lit := StandardMaterial3D.new()
+		lit.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		lit.albedo_color = k[1]
+		mats[k[0]] = lit
+	brood_spores = Color(0.9, 1.7, 0.4)
+	brood_light = Color(0.45, 1.0, 0.22)
+	var burning := ShaderMaterial.new()
+	burning.shader = preload("res://scripts/environment/burning_heart.gdshader")
+	burning.set_shader_parameter("cuticle", load("res://assets/environment/cuticle.png"))
+	burning.set_shader_parameter("cells", load("res://assets/environment/froth.png"))
+	mats["core"] = burning
+
+
+# ---------------------------------------------------------------- batches
+
+## Small detail draws only near the camera (layer 2, like the jungle's small
+## vegetation), everything else per 64 m cell.
 var small_batches := {}
 
 
@@ -293,90 +649,70 @@ func _flush_batches() -> void:
 	small_batches.clear()
 
 
-## Frames up the hull walls every 16 m, the corridor entrances in them, and
-## torn plates along the top.
-func _zone_hull() -> void:
-	var n := int(half * 2.0 / 16.0)
-	for i in n + 1:
-		var t := -half + i * 16.0
-		for side in 4:
-			var dir: Vector2 = [Vector2(0, 1), Vector2(0, -1), Vector2(1, 0), Vector2(-1, 0)][side]
-			var along: Vector2 = Vector2(absf(dir.y), absf(dir.x))
-			var foot: Vector2 = along * t + dir * (half + 1.5)
-			var near := false
-			for sp in spawn_points:
-				if Vector2(sp.x, sp.z).distance_to(foot) < 14.0:
-					near = true
-			if near:
-				continue
-			var pts: Array = []
-			var e := half + 1.5
-			while e <= half + ZWALL_RUN + 1.01:
-				var q: Vector2 = along * t + dir * e
-				pts.append(Vector3(q.x, height_at(q.x, q.y) + 0.5, q.y))
-				e += 2.0
-			var side_v := Vector3(along.x, 0, along.y)
-			for k in pts.size() - 1:
-				_batch(m_rib, mats.brood, _beam_xf(pts[k], pts[k + 1], side_v, 2.2, 1.6))
-			if i % 2 == 0 and pts.size() > 2:
-				# a stringer across to the next frame
-				var top: Vector3 = pts[pts.size() - 2]
-				var nq: Vector2 = along * (t + 16.0) + dir * (half + ZWALL_RUN - 1.0)
-				if absf(t + 16.0) <= half:
-					_batch(m_box, mats.corrode, _beam_xf(top, Vector3(nq.x, height_at(nq.x, nq.y) + 0.5, nq.y), Vector3.UP, 1.0, 0.8))
-	# ruptured corridors in the hull: a torn frame and a membrane ring
-	for i in spawn_points.size():
-		var p: Vector3 = spawn_points[i]
-		var d2: Vector2 = spawn_dirs[i]
-		var out := Vector3(d2.x, 0, d2.y)
-		var side := Vector3(-out.z, 0, out.x)
-		_occupy(Vector2(p.x, p.z), Vector2(6, 6))
-		var mouth := p + out * 13.0
-		mouth.y = height_at(mouth.x, mouth.z)
-		for s in [-1.0, 1.0]:
-			var foot: Vector3 = mouth + side * s * 7.0
-			_batch(m_box, mats.hull, _beam_xf(foot + Vector3.DOWN, foot + Vector3.UP * 14.0, out, 2.6, 2.4))
-		_batch(m_box, mats.hull, _beam_xf(mouth - side * 8.0 + Vector3.UP * 11.0, mouth + side * 8.0 + Vector3.UP * 11.5, out, 2.0, 2.6))
-		_rupture(mouth, side, out)
+# ---------------------------------------------------------------- upper storeys
+
+## A solid slab you walk on from `a` to `b` (its top surface), `w` wide: a rib
+## as long as the span down each side and struts across underneath.
+func _span(a: Vector3, b: Vector3, w: float) -> void:
+	var y := (b - a).normalized()
+	var side := y.cross(Vector3.UP).normalized()
+	var up := side.cross(y)
+	var down := up * 0.35
+	_solid_beam(a - down, b - down, side, w, 0.7, mats.flesh)
+	var n := maxi(int(a.distance_to(b) / 4.0), 1)
+	for s in [-1.0, 1.0]:
+		for k in n:
+			var p: Vector3 = a.lerp(b, float(k) / n) + side * s * (w * 0.5 + 0.1) - up * 0.25
+			var q: Vector3 = a.lerp(b, float(k + 1) / n) + side * s * (w * 0.5 + 0.1) - up * 0.25
+			_batch(m_rib, mats.brood, _beam_xf(p, q, up, 1.2, 0.9))
+	for k in n + 1:
+		var p := a.lerp(b, float(k) / n) - up * 1.0
+		_batch(m_rib, mats.brood, _beam_xf(p - side * w * 0.5, p + side * w * 0.5, up, 1.1, 0.9))
+	var mid := (a + b) * 0.5
+	if absf(b.y - a.y) < 1.0:
+		_deck(mid, Vector2(w, Vector2(b.x - a.x, b.z - a.z).length()), PI * 0.5 - atan2(b.z - a.z, b.x - a.x))
+	_occupy(Vector2(mid.x, mid.z), Vector2(absf(b.x - a.x) * 0.5 + w * 0.5, absf(b.z - a.z) * 0.5 + w * 0.5))
 
 
-## Point on a great rib across the zone at z, angle th (0 = west wall top,
-## PI = east), `inset` m in from its outer edge.
-func _zrib_point(z: float, th: float, inset: float) -> Vector3:
-	var a := half + ZWALL_RUN - 1.0 - inset
-	var b := 78.0 - inset
-	return Vector3(-a * cos(th), ZWALL_TOP - 2.0 + b * sin(th), z)
+## A strut from the deck up to a slab's underside at `top`.
+func _strut(top: Vector3, foot: Vector2) -> void:
+	var g := Vector3(foot.x, height_at(foot.x, foot.y) - 0.5, foot.y)
+	var root := _solid_beam(g, top, Vector3.RIGHT, 0.9, 0.9, mats.chitin)
+	root.get_child(1).visible = false
+	for k in 3:
+		_batch(m_rib, mats.brood, _beam_xf(g.lerp(top, k / 3.0), g.lerp(top, (k + 1) / 3.0), Vector3.RIGHT, 2.0 - k * 0.3, 1.8 - k * 0.3))
 
 
-## Five colossal ribs arch over the zone from wall to wall, two of them
-## snapped; the one over the reactor chamber carries the heart's conduits.
-const GREAT_RIBS := {-150.0: "full", -84.0: "broken", -14.0: "full", 58.0: "broken", 128.0: "full"}
+## A deck of the hold torn out over the Bulkhead Hive. One end lies on the
+## hive's floor (the way down); from the other a bridge crosses the cleft to the
+## Spine Hive, over the road to the Heart Gate.
+func _fallen_deck() -> void:
+	_span(Vector3(-40, 22, 5), Vector3(-37, 22, -10), 8.0)
+	_span(Vector3(-37, 22, -8), Vector3(-37, 22, -22), 8.0)
+	_span(Vector3(-41, 22, -15), Vector3(-45, 9.7, -48), 5.5)
+	_span(Vector3(-36, 22, -19.5), Vector3(-14, 22, -31.5), 5.0)
+	_span(Vector3(-15, 22, -31), Vector3(16, 22, -38), 5.0)
+	_span(Vector3(15, 22, -37.8), Vector3(44, 22, -44.4), 5.0)
+	_span(Vector3(41, 22, -44), Vector3(50, 22, -44), 7.0)
+	_span(Vector3(47, 22, -46), Vector3(54, 9.7, -76), 5.5)
+	for s in [[Vector3(-37, 21.3, -7), Vector2(-34.5, -5)], [Vector3(-41, 21.3, -5), Vector2(-44.5, -4)],
+			[Vector3(-34, 21.3, -21), Vector2(-31.5, -27.5)], [Vector3(46, 21.3, -41.5), Vector2(47, -37)]]:
+		_strut(s[0], s[1])
+	# where it tore: plates hanging off the edge
+	for k in 4:
+		var p := Vector3(-43.6 + k * 0.6, 21.4, -2.5 - k * 2.8)
+		_batch(m_box, mats.flesh, Transform3D(Basis.from_euler(Vector3(0.2 * sin(k * 2.0), 0.1, 0.5 + 0.25 * sin(k * 1.7))).scaled_local(Vector3(0.25, 2.2 + 1.3 * absf(sin(k * 2.3)), 2.6)), p))
 
 
-func _great_ribs() -> void:
-	var hull: Material = mats.hull
-	for z in GREAT_RIBS:
-		var spans: Array = [[0.0, PI]] if GREAT_RIBS[z] == "full" else ([[0.0, 0.9], [PI - 0.65, PI]] if z < 0 else [[0.0, 0.6], [PI - 1.1, PI]])
-		for span in spans:
-			var n := int(ceil((span[1] - span[0]) / 0.035))
-			var prev := Vector3.ZERO
-			var prev_in := Vector3.ZERO
-			for k in n + 1:
-				var th: float = lerpf(span[0], span[1], float(k) / n)
-				var pt := _zrib_point(z, th, 0.0)
-				var pin := _zrib_point(z, th, 4.5)
-				if k > 0:
-					_batch(m_rib, mats.brood, _beam_xf(prev, pt, Vector3.BACK, 5.0, 4.0))
-					_batch(m_rib, mats.brood, _beam_xf(prev_in, pin, Vector3.BACK, 2.0, 1.4))
-					if k % 2 == 0:
-						_batch(m_box, hull, _beam_xf(pt, pin, Vector3.BACK, 1.0, 0.9, 0.0))
-				prev = pt
-				prev_in = pin
-			if GREAT_RIBS[z] == "broken":
-				var tip_th: float = span[1] if span[0] == 0.0 else span[0]
-				var tip := _zrib_point(z, tip_th, 0.0)
-				var outp := _zrib_point(z, tip_th + (0.06 if span[0] == 0.0 else -0.06), 0.0)
-				_batch(m_box, mats.corrode, _beam_xf(tip, tip.lerp(outp, 0.6) + Vector3(0, -2.0, 1.2), Vector3.BACK, 2.6, 3.0))
+## Half a bridge over the shaft, broken off in the air.
+func _broken_span() -> void:
+	_span(Vector3(9, 38, 141), Vector3(31, 38.6, 139), 4.5)
+	for k in 5:
+		var p := Vector3(31.5, 38.0 - k * 0.3, 137.0 + k * 1.0)
+		_batch(m_box, mats.flesh, _beam_xf(p, p + Vector3(2.0 + 1.6 * absf(sin(k * 1.9)), -1.6 + 0.4 * k, 0.6), Vector3.UP, 0.5, 0.7))
+	# the other half: a stump high on the far wall
+	for k in 3:
+		_batch(m_rib, mats.brood, _beam_xf(Vector3(72 - k * 5.0, 41 - k * 0.7, 138), Vector3(67 - k * 5.0, 40.3 - k * 0.7 - k * k * 0.3, 138), Vector3.UP, 3.4 - k * 0.7, 3.0 - k * 0.6))
 
 
 # ---------------------------------------------------------------- set pieces
@@ -389,9 +725,9 @@ func _landing_pad() -> void:
 	FieldKit.new().landing(deco, c)
 	for s in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
 		_light(c + Vector3(s.x * 7.4, 0.35, s.y * 7.4), Color(1.0, 0.55, 0.2), 0.8, 6.0)
-	_sandbag_arc(c, 11.0, PI - 0.6, PI + 0.6, 5)
-	_flood_mast(c + Vector3(-9, 0, 6), c + Vector3(0, 0, -30))
-	_crate_stacks([c + Vector3(9, 0, 4), c + Vector3(-9, 0, -2)], false)
+	_sandbag_arc(c, 12.0, PI * 0.5 - 0.95, PI * 0.5 - 0.35, 4)
+	_flood_mast(c + Vector3(6, 0, 12), Vector3(-104, 44, 162))
+	_crate_stacks([c + Vector3(-4, 0, 11), c + Vector3(1, 0, -11)], false)
 
 
 ## The Spine Hive's set piece: a snapped length of the ship's spine lying
@@ -425,11 +761,8 @@ func _spine(c: Vector3) -> void:
 		var b: Vector3 = pts[k + 1]
 		var lo := minf(a.y, b.y) - height_at(a.x, a.z)
 		if lo < 4.0:
-			_solid_beam(a, b, Vector3.UP, 2.2, 1.8, mats.hull)
-		else:
-			_batch(m_box, mats.hull, _beam_xf(a, b, Vector3.UP, 2.2, 1.8))
-		if k % 2 == 0:
-			_batch(m_box, mats.corrode, _beam_xf(a + Vector3.UP * 1.4, b + Vector3.UP * 1.4, Vector3.UP, 1.0, 0.8))
+			_solid_beam(a, b, Vector3.UP, 2.2, 1.8, mats.hull).get_child(1).visible = false
+		_batch(m_rib, mats.brood, _beam_xf(a, b, Vector3.UP, 3.0, 2.8))
 	_occupy(Vector2(c.x - 23.0, c.z - 6.0), Vector2(3, 3))
 	_occupy(Vector2(c.x + 21.0, c.z - 6.0), Vector2(3, 3))
 	# torn conduits hanging off the rib
@@ -439,74 +772,70 @@ func _spine(c: Vector3) -> void:
 	_glow_light(c + Vector3(0, 6.0, -12.0), THORN, 1.6, 18.0)
 
 
-## The corridor to the reactor: hull frames arching over it every 6 m (well
-## out of reach), torn plating hanging off them, and Thorn light.
-func _corridor() -> void:
-	var z := CORR_Z0 - 4.0
-	var k := 0
-	while z > CORR_Z1 + 2.0:
-		var pts: Array = []
-		for i in 9:
-			var th := lerpf(0.0, PI, i / 8.0)
-			var x := -cos(th) * (CORR_X - 8.0)
-			pts.append(Vector3(x, 4.5 + sin(th) * 8.0, z))
-		pts[0].y = height_at(pts[0].x, z) + 0.5
-		pts[8].y = height_at(pts[8].x, z) + 0.5
-		for i in 8:
-			_batch(m_rib, mats.brood, _beam_xf(pts[i], pts[i + 1], Vector3.BACK, 1.4, 1.2))
-		if k % 2 == 0:
-			_hanging_cable(pts[2], pts[6], 1.4, 0.24, mats.conduit)
-		if k % 3 == 1:
-			_glow_light(Vector3(0, 7.0, z), THORN, 1.0, 12.0)
-		z -= 6.0
-		k += 1
-
-
-## The reactor chamber: the heart in its bowl and claws (the wave map's
-## reactor at 1.6x), conduits running out to the walls and up to the great
-## rib overhead, and Thorn light round the walls.
+## The reactor chamber: the heart hung in the middle of a round floor, held by
+## six claws and fed by arteries out of the vault and along the deck.
 func _chamber() -> void:
 	var c := HEART
 	var s := 1.6
 	_occupy(Vector2(c.x, c.z), Vector2(11, 11))
 	var floor_y := height_at(c.x, c.z)
-	var core_y := floor_y + 6.3 * s
-	var core := _heart(Vector3(c.x,core_y,c.z),s)
+	var core := _deco_mesh(Reactor.new().heart(), mats.core, Vector3(c.x, floor_y + 11.0, c.z), Vector3(5.0, 6.0, 4.7), Vector3(0.16, 0.5, -0.2), null, false)
+	core.name = "ReactorHeart"
 	core.add_to_group("reactor_core")
-	_glow_light(core.position, THORN, 2.0, 30.0)
+	_glow_light(core.position + Vector3(0, -1.0, 0), Color(1.0, 0.22, 0.06), 3.2, 34.0)
+	_glow_light(core.position + Vector3(0, -7.0, 0), Color(1.0, 0.36, 0.1), 2.2, 15.0)
 	var claw := Brood.new().spine(true)
 	for k in 6:
 		var a := deg_to_rad(15.0 + k * 60.0)
 		var dir := Vector3(cos(a), 0, sin(a))
 		var side := Vector3(-dir.z, 0, dir.x)
 		_claw(claw, c, floor_y, dir, side, s)
-		# a conduit out across the floor to the wall, half buried
-		var far := c + dir * 44.0 + side * rng.randf_range(-6.0, 6.0)
+		# an artery out across the floor to the wall, half buried
+		var far := c + dir * 47.0 + side * rng.randf_range(-6.0, 6.0)
 		var cpts: Array = []
 		for st in 13:
 			var q := (c + dir * 6.4 * s).lerp(far, st / 12.0)
-			q.y = height_at(q.x, q.z) - 0.25
+			q.y = height_at(q.x, q.z) - 0.27
 			cpts.append(q)
-		_cable(cpts, 0.45, mats.conduit)
-	# conduits up to the great rib overhead
-	for k in 4:
-		var from := Vector3(c.x + cos(k * 1.6) * 2.6, core_y + 2.4, c.z + sin(k * 1.6) * 2.6)
-		var to := _zrib_point(-150.0, 0.5 * PI + (k - 1.5) * 0.12, 4.5)
-		_hanging_cable(from, to, 6.0 + k * 2.0, 0.4, mats.conduit)
-	# light round the walls, spikes in the bowl's rim
-	for k in 10:
-		var a := TAU * k / 10.0 + 0.3
-		var p := c + Vector3(cos(a), 0, sin(a)) * 44.0
+		_cable(cpts, 0.45, mats.artery)
+	# arteries up into the vault: thick where they leave the heart, spreading
+	# as they climb
+	for k in 9:
+		var a := k * TAU / 9.0 + 0.2
+		var out := 7.0 + 6.5 * absf(sin(k * 2.4))
+		var from := core.position + Vector3(cos(a) * 1.9, 4.6, sin(a) * 1.8)
+		var to := Vector3(c.x + cos(a + 0.5) * out, 0, c.z + sin(a + 0.5) * out)
+		to.y = _lid(to.x, to.z) + 0.6
+		var prev := from
+		for st in range(1, 11):
+			var f := st / 10.0
+			var q := from.lerp(to, f)
+			var bow := sin(f * PI) * (1.6 + 0.8 * sin(k * 1.3))
+			q += Vector3(cos(a + f * 2.0), 0, sin(a + f * 2.0)) * bow
+			q.y = lerpf(from.y, to.y, pow(f, 0.8))
+			var r := lerpf(1.7, 0.75, f)
+			_batch(m_rib, mats.flesh if k % 3 == 0 else mats.brood, _beam_xf(prev, q, Vector3.RIGHT, r, r))
+			prev = q
+	# low embers round the foot of the wall: enough to see the size of it, and
+	# whatever stands against it
+	for k in 9:
+		var a := TAU * k / 9.0 + 0.3
+		var p := c + Vector3(cos(a), 0, sin(a)) * 47.0
 		p.y = height_at(p.x, p.z)
-		_glow_light(p + Vector3.UP * 4.0, THORN, 1.2, 16.0)
+		_glow_light(p + Vector3.UP * 3.0, Color(1.0, 0.30, 0.08), 3.4, 20.0)
 	for k in 14:
 		var a := rng.randf() * TAU
 		var p := c + Vector3(cos(a), 0, sin(a)) * rng.randf_range(12.0, 15.0)
-		p.y = height_at(p.x, p.z)
 		var hgt := rng.randf_range(1.0, 2.6)
-		_batch(m_quill, mats.brood, Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.3, 0.3), 0, rng.randf_range(-0.3, 0.3))).scaled_local(Vector3(0.25, hgt, 0.25)), p + Vector3.UP * hgt * 0.4), false)
+		var lean := Vector3(rng.randf_range(-0.3, 0.3), 0, rng.randf_range(-0.3, 0.3))
+		# the way in from the mouth, where you stand to choose, and the line
+		# from there to where the Colossus lies stay clear
+		if p.z > c.z + 6.0 and absf(p.x) < 8.0 or _seg_dist(Vector2(p.x, p.z), Vector2(c.x - 14.0, c.z + 20.0), Vector2(FOLDED.x, FOLDED.z)) < 4.0:
+			continue
+		p.y = height_at(p.x, p.z)
+		_batch(m_quill, mats.brood, Transform3D(Basis.from_euler(lean).scaled_local(Vector3(0.25, hgt, 0.25)), p + Vector3.UP * hgt * 0.4), false)
 	# keep scatter off the floor the Colossus walks and the holdout ring
-	_occupy(Vector2(c.x, c.z), Vector2(44, 44))
+	_occupy(Vector2(c.x, c.z), Vector2(CHAMBER_R, CHAMBER_R))
 
 
 # ---------------------------------------------------------------- membrane gates
@@ -529,12 +858,13 @@ func membrane_gates() -> Array:
 			"behind": [["bulwark", HEART + Vector3(-12, 0, 24)], ["bulwark", HEART + Vector3(12, 0, 24)],
 				["trooper", HEART + Vector3(-20, 0, 12)], ["trooper", HEART + Vector3(20, 0, 12)],
 				["lancer", HEART + Vector3(-24, 0, -8)], ["lancer", HEART + Vector3(24, 0, -8)]]},
-		# open-zone shortcuts: the hatchery pass, opened from the north side
-		# only; the north-east pass, with a pylon on each side
-		{"id": "hatchery_pass", "title": "Hatchery Pass Gate", "at": Vector3(-125, 0, 60), "yaw": 0.0, "half_w": 17.0, "optional": true,
-			"pylons": [Vector3(-136, 0, 43), Vector3(-114, 0, 43)]},
-		{"id": "spine_pass", "title": "Spine Pass Gate", "at": Vector3(150, 0, -60), "yaw": 0.0, "half_w": 17.0, "optional": true,
-			"pylons": [Vector3(140, 0, -44), Vector3(160, 0, -77)]},
+		# shortcuts between decks: from the hatchery down to the Bulkhead Hive,
+		# opened from below only; from the hold down to the Spine Hive, with a
+		# pylon on each side
+		{"id": "hatchery_pass", "title": "Hatchery Pass Gate", "at": Vector3(-60, 0, 34), "yaw": 0.0, "half_w": 8.5, "optional": true,
+			"pylons": [Vector3(-68, 0, 11), Vector3(-54, 0, 13)]},
+		{"id": "spine_pass", "title": "Spine Pass Gate", "at": Vector3(62, 0, -1), "yaw": 0.0, "half_w": 8.5, "optional": true,
+			"pylons": [Vector3(57, 0, 22), Vector3(68, 0, -22)]},
 	]
 
 
@@ -570,6 +900,8 @@ func _gates() -> void:
 		var skin := ShaderMaterial.new()
 		skin.shader = preload("res://scripts/environment/membrane.gdshader")
 		skin.set_shader_parameter("pulse_speed", gate_pulse)
+		skin.set_shader_parameter("living", Vector3(0.7, 0.05, 0.022))
+		skin.set_shader_parameter("node", Vector3(1.0, 0.16, 0.14))
 		skin.set_shader_parameter("socket", gy + 7.0 - (top + bottom)*0.5)
 		skin.set_shader_parameter("cuticle", load("res://assets/environment/cuticle.png"))
 		mi.mesh = bm
@@ -605,14 +937,302 @@ func _gate_frame(c: Vector3, b: Basis, hw: float) -> void:
 			tip = p
 
 
+## Ribs that came down: ship.gd's boxes under real ones, broken in the middle
+## and thinning to the tip.
+func _fallen_ribs(ribs: Array = FALLEN_RIBS) -> void:
+	for f in ribs:
+		var c: Vector3 = f[0]
+		var r: float = f[1]
+		_occupy(Vector2(c.x, c.z), Vector2(r * 0.6, r * 0.6))
+		var prev := Vector3.ZERO
+		for k in 9:
+			var a: float = f[2] + k * 0.19
+			var p := c + Vector3(cos(a), 0, sin(a)) * r
+			p.y = height_at(p.x, p.z) + 0.5 + sin(k / 8.0 * PI) * 0.5
+			if k > 0 and k != 5:
+				_solid_beam(prev, p, Vector3.UP, 1.5, 1.4, mats.hull).get_child(1).visible = false
+				var thick := 2.3 - k * 0.12
+				_batch(m_rib, mats.brood, _beam_xf(prev, p, Vector3.UP, thick, thick))
+			prev = p
+
+
+# ---------------------------------------------------------------- light
+
+## A work light the company left on a stand: the trail they strung on the way
+## in, which is the way to go. A bulb no higher than an enemy's chest has no
+## collider to snag anyone on.
+func _work_light(x: float, z: float, y := INF, energy := 2.6) -> void:
+	var p := Vector3(x, height_at(x, z) if y == INF else y, z)
+	_batch(m_box, mats.metal_dark, Transform3D(Basis().scaled(Vector3(0.5, 0.06, 0.5)), p + Vector3.UP * 0.03), false)
+	_rod(p, p + Vector3.UP * 1.5, 0.03, mats.metal_dark)
+	_light(p + Vector3.UP * 1.55, LAMP, energy, 17.0)
+
+
+## A flare on the ground, burning at the mouth of a way they went down.
+func _flare(x: float, z: float) -> void:
+	var p := Vector3(x, height_at(x, z) + 0.06, z)
+	_batch(m_cyl, mats.flare, Transform3D(Basis.from_euler(Vector3(PI * 0.5, x * 1.7, 0)).scaled_local(Vector3(0.035, 0.32, 0.035)), p), false)
+	_glow_light(p + Vector3.UP * 0.5, LAMP, 3.6, 15.0)
+
+
+## What grows in the cleft and gives it its light: clusters of pale bulbs up
+## both walls and hung from the vault, thickest over the way to the gate.
+func _pale_growth() -> void:
+	var own := RandomNumberGenerator.new()
+	own.seed = 88
+	for k in 46:
+		var a := own.randf() * TAU
+		var at := Vector2(cos(a) * own.randf_range(17.0, 25.0), -36.0 + sin(a) * own.randf_range(14.0, 21.0))
+		var foot := height_at(at.x, at.y)
+		if foot < 11.0 or foot > 30.0:
+			continue
+		for i in own.randi_range(4, 9):
+			var o := Vector2(own.randf_range(-1.6, 1.6), own.randf_range(-1.6, 1.6))
+			var g := height_at(at.x + o.x, at.y + o.y)
+			if g > 34.0:
+				continue
+			var r := own.randf_range(0.07, 0.26)
+			_sbatch(m_blister, mats.pale, Transform3D(Basis().scaled(Vector3.ONE * r), Vector3(at.x + o.x, g + r * 0.3, at.y + o.y)))
+	for k in 20:
+		var at := Vector2(own.randf_range(-15, 15), own.randf_range(-49, -24))
+		var top := _lid(at.x, at.y)
+		if top <= SHUT or top >= OPEN:
+			continue
+		var drop := own.randf_range(1.5, 6.0)
+		_rod(Vector3(at.x, top + 0.5, at.y), Vector3(at.x, top - drop, at.y), 0.025, mats.metal_dark)
+		_batch(m_blister, mats.pale, Transform3D(Basis().scaled(Vector3.ONE * own.randf_range(0.16, 0.34)), Vector3(at.x, top - drop, at.y)), false)
+
+
+## Day through a hole in the skin: a shaft of it, and the patch it makes.
+func _shaft_of_light(x: float, z: float, r: float, energy: float) -> void:
+	var top := _lid(x, z) + 5.0
+	var foot := height_at(x, z)
+	var sl := SpotLight3D.new()
+	sl.light_color = DAY
+	sl.light_energy = energy
+	sl.spot_range = (top - foot) * 1.5
+	sl.spot_angle = rad_to_deg(atan2(r + 1.0, 5.0)) * 0.5
+	sl.spot_attenuation = 0.35
+	sl.light_volumetric_fog_energy = 2.6
+	sl.position = Vector3(x + 2.0, top, z)
+	sl.add_to_group("lamp")
+	sl.set_meta("base_energy", energy)
+	sl.set_meta("can_shadow", true)
+	deco.add_child(sl)
+	sl.look_at(Vector3(x - 3.0, foot, z + 2.0), Vector3.FORWARD)
+
+
+const FLARES := [[-20, 157], [9, 146], [58, 116], [31, 106], [9, 121], [-24, 82], [-79, 66], [24, 3], [-11, 37], [71, 33], [-10, -31], [-62, -56], [-3, -46]]
+
+
+func _lights() -> void:
+	# the day through the wound, and what of it reaches into the hall
+	for l in [[Vector3(-132, 60, 176), Vector3(-86, 38, 158), 9.0, 95.0, 24.0], [Vector3(-168, 66, 190), Vector3(-114, 46, 160), 6.0, 95.0, 34.0]]:
+		var sl := SpotLight3D.new()
+		sl.light_color = DAY
+		sl.light_energy = l[2]
+		sl.spot_range = l[3]
+		sl.spot_angle = l[4]
+		sl.spot_attenuation = 0.5
+		sl.light_volumetric_fog_energy = 2.5
+		sl.position = l[0]
+		sl.add_to_group("lamp")
+		sl.set_meta("base_energy", l[2])
+		sl.set_meta("can_shadow", true)
+		deco.add_child(sl)
+		sl.look_at(l[1], Vector3.UP)
+	for h in holes:
+		_shaft_of_light(h[0], h[1], h[2], 12.0)
+	# a wash over each chamber, so that its walls and vault can be made out: the
+	# colour tells you which one you're in
+	for w in [[0, Color(0.62, 0.74, 0.92), 2.2], [SHAFT, Color(0.52, 0.72, 0.86), 3.2], [2, Color(0.55, 0.72, 1.0), 2.0], [3, Color(0.70, 0.74, 0.80), 1.8],
+			[4, Color(0.52, 0.82, 0.34), 3.2], [5, Color(0.66, 0.76, 0.92), 3.0], [6, Color(0.55, 0.72, 1.0), 2.0], [7, Color(0.80, 0.78, 0.58), 2.8],
+			[8, Color(0.54, 0.40, 1.0), 4.8], [9, Color(0.78, 0.92, 0.78), 2.8], [10, Color(0.62, 0.70, 0.66), 1.6], [11, Color(1.0, 0.36, 0.15), 8.0]]:
+		var c: Array = CHAMBERS[w[0]]
+		var room: float = float(c[6])
+		var wash := OmniLight3D.new()
+		wash.light_color = w[1]
+		wash.light_energy = w[2]
+		wash.light_specular = 0.25
+		wash.omni_range = maxf(c[2], c[3]) * 1.25
+		wash.omni_attenuation = 0.7
+		wash.position = Vector3(c[0], float(c[4]) + room * 0.55, c[1])
+		if w[0] == 11:   # not from inside the heart
+			wash.position.y = room * 0.8
+		wash.add_to_group("lamp")
+		wash.set_meta("base_energy", w[2])
+		deco.add_child(wash)
+	# the company's lamps, from the wound to the base and on to the gate
+	for p in [[-96, 156], [-74, 156], [-50, 154], [-26, 159], [-4, 152], [40, 171], [66, 146], [21, 116], [24, 98], [2, 118], [-22, 94], [-14, 70], [18, 6], [9, -14], [-9, -44], [86, 128], [90, 80], [-14, 30], [-88, 54], [-98, 14]]:
+		_work_light(p[0], p[1])
+	# on the fallen deck and its bridge
+	for p in [Vector3(-37, 22, 6.5), Vector3(-34, 22, -20.5), Vector3(0, 22, -32.3), Vector3(42, 22, -41.5)]:
+		_work_light(p.x, p.z, p.y, 2.0)
+	# where a way goes down, a flare in the mouth of it
+	for p in FLARES:
+		_flare(p[0], p[1])
+	_pale_growth()
+	# the ship's own, and in each way a little of what lies at the end of it
+	for l in [[-106, 164, 7.0, DAY, 2.6, 20.0], [36, 140, 5.0, DAY, 1.6, 26.0], [52, 120, 3.0, DAY, 0.9, 16.0], [24, 146, 1.5, BILE, 1.2, 12.0], [36, 168, 6.0, DAY, 0.8, 16.0],
+			[-59, 128, 3.0, BILE, 1.0, 13.0], [-62, 84, 1.6, BILE, 2.4, 24.0], [-46, 96, 1.4, BILE, 2.0, 20.0], [-84, 74, 1.4, BILE, 1.8, 18.0], [-57, 64, 5.0, BILE, 1.0, 16.0],
+			[-4, 112, 3.5, BILE, 1.5, 15.0], [-12, 74, 4.0, LAMP, 0.9, 14.0], [30, 60, 7.0, LAMP, 2.0, 26.0], [30, 101, 6.0, LAMP, 4.0, 19.0], [-22, 23, 5.0, DAY, 1.8, 16.0], [68, 20, 5.0, VIOLET, 0.9, 16.0], [52, 92, 6.0, LAMP, 0.8, 20.0], [70, 64, 5.0, DAY, 0.8, 14.0],
+			[97, 108, 4.0, DAY, 0.9, 12.0], [100, 90, 5.0, DAY, 1.2, 15.0], [106, 138, 5.0, LAMP, 1.0, 17.0],
+			[-108, 26, 5.0, LAMP, 1.0, 17.0], [-96, -6, 4.0, BILE, 0.8, 16.0], [-70, -46, 5.0, BONE, 1.4, 20.0], [-52, 2, 4.0, DAY, 1.0, 15.0], [-94, -30, 1.4, BILE, 1.6, 17.0],
+			[-60, 34, 5.0, BILE, 0.8, 13.0], [62, 0, 5.0, VIOLET, 1.0, 13.0], [-60, -76, 4.0, BONE, 0.9, 14.0], [-28, -60, 4.0, BONE, 0.9, 12.0],
+			[52, -56, 4.0, VIOLET, 2.0, 20.0], [80, -62, 6.0, VIOLET, 2.2, 24.0], [106, -44, 3.0, VIOLET, 2.8, 20.0], [32, -43, 4.0, VIOLET, 1.1, 14.0], [-24, -27, 4.0, BONE, 1.0, 14.0],
+			[0, -36, 5.0, BONE, 1.5, 18.0], [12, -20, 5.0, BONE, 1.3, 15.0], [0, -56, 5.0, VEIN, 1.3, 13.0], [0, -72, 7.0, VEIN, 1.6, 15.0], [0, -88, 6.5, VEIN, 1.9, 15.0], [0, -104, 7.0, VEIN, 2.2, 17.0]]:
+		_glow_light(Vector3(l[0], height_at(l[0], l[1]) + float(l[2]), l[1]), l[3], float(l[4]) * 2.2, float(l[5]) * 1.25)
+
+
+## The air by where the camera stands. It is lighter than what stands in it, so
+## that shapes stay readable to 40 m and beyond. [middle x, z, radius it holds
+## to, radius it's gone by, fog colour, fog density, ambient colour, energy].
+const AIRS := [
+	[-150.0, 166.0, 42.0, 80.0, Color(0.40, 0.36, 0.37), 0.0060, Color(0.60, 0.65, 0.76), 0.45],     # outside
+	[-58.0, 162.0, 34.0, 56.0, Color(0.27, 0.32, 0.38), 0.0070, Color(0.56, 0.62, 0.72), 0.38],      # the wound hall
+	[36.0, 140.0, 34.0, 50.0, Color(0.22, 0.30, 0.34), 0.0085, Color(0.46, 0.59, 0.66), 0.45],       # the shaft
+	[-54.0, 90.0, 42.0, 54.0, Color(0.18, 0.26, 0.13), 0.0095, Color(0.52, 0.61, 0.44), 0.5],       # the hatchery
+	[30.0, 50.0, 46.0, 60.0, Color(0.25, 0.29, 0.35), 0.0095, Color(0.54, 0.60, 0.68), 0.46],        # the hold
+	[-66.0, -20.0, 38.0, 54.0, Color(0.29, 0.29, 0.21), 0.0105, Color(0.62, 0.60, 0.48), 0.46],      # the bulkhead
+	[80.0, -46.0, 38.0, 54.0, Color(0.32, 0.25, 0.48), 0.0110, Color(0.58, 0.53, 0.76), 0.55],       # the spine
+	[0.0, -34.0, 24.0, 38.0, Color(0.30, 0.35, 0.30), 0.0105, Color(0.62, 0.68, 0.61), 0.46],        # the cleft
+	[-95.0, -80.0, 13.0, 20.0, Color(0.20, 0.13, 0.07), 0.0080, Color(0.72, 0.58, 0.44), 0.55],      # the survivors
+	[0.0, -150.0, 62.0, 90.0, Color(0.44, 0.14, 0.06), 0.0085, Color(0.72, 0.46, 0.37), 0.55],     # the heart
+]
+const AIR := [Color(0.18, 0.20, 0.22), 0.0085, Color(0.54, 0.57, 0.61), 0.45]
+
+
+func _process(_delta: float) -> void:
+	breathe()
+
+
+## The air for where the camera is now (tests/views.gd asks for it too: it takes
+## its pictures with the game paused).
+func breathe() -> void:
+	var env := get_world_3d().environment
+	var cam := get_viewport().get_camera_3d()
+	if env == null or cam == null:
+		return
+	var p := cam.global_position
+	var fog: Color = AIR[0]
+	var density: float = AIR[1]
+	var amb: Color = AIR[2]
+	var energy: float = AIR[3]
+	for a in AIRS:
+		var f := 1.0 - smoothstep(a[2], a[3], Vector2(p.x - a[0], p.z - a[1]).length())
+		if f <= 0.0:
+			continue
+		fog = fog.lerp(a[4], f)
+		density = lerpf(density, a[5], f)
+		amb = amb.lerp(a[6], f)
+		energy = lerpf(energy, a[7], f)
+	env.fog_light_color = fog
+	env.fog_density = density * (0.6 if env.volumetric_fog_enabled else 1.0)
+	env.ambient_light_color = amb
+	env.ambient_light_energy = energy
+
+
+# ---------------------------------------------------------------- where people have been
+
+## The survivors' room: a lantern in the middle of the back wall and one by the
+## mouth, warm where nothing else in the ship is, and what they carried in along
+## the walls. The floor stays clear.
+func _survivors_room() -> void:
+	var c := SURVIVORS
+	_occupy(Vector2(c.x, c.z), Vector2(14, 12))
+	_occupy(Vector2(-80, -78), Vector2(7, 4))
+	for p: Vector3 in [Vector3(-104.5, 8, -78), Vector3(-83.5, 8, -76.9)]:
+		var y := height_at(p.x, p.z)
+		_box(Vector3(0.7, 0.55, 0.5), Vector3(p.x, y + 0.27, p.z), mats.crate, Vector3(0, 0.3, 0))
+		_batch(m_cyl, mats.ember_lamp, Transform3D(Basis().scaled(Vector3(0.07, 0.2, 0.07)), Vector3(p.x, y + 0.67, p.z)), false)
+	_glow_light(c + Vector3(-8.6, 1.9, 1.6), WARM, 9.0, 24.0)
+	_glow_light(c + Vector3(0, 4.6, 0), WARM, 5.0, 18.0)
+	_glow_light(Vector3(-79.5, 9.6, -77.6), WARM, 8.0, 22.0)
+	for p: Vector3 in [Vector3(-104.0, 0, -86.0), Vector3(-101.0, 0, -87.8), Vector3(-92.0, 0, -89.6), Vector3(-90.2, 0, -89.7), Vector3(-100.0, 0, -71.4)]:
+		_box(Vector3(1.1, 0.7, 0.8), Vector3(p.x, height_at(p.x, p.z) + 0.35, p.z), mats.crate, Vector3(0, p.x, 0))
+	# nothing on the enemies' layer gets past the mouth
+	var guard := StaticBody3D.new()
+	guard.name = "SurvivorsGuard"
+	guard.collision_layer = EnemyScript.ENEMY_ONLY_LAYER
+	guard.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	var sh := BoxShape3D.new()
+	sh.size = Vector3(1.0, 7.0, 9.0)
+	cs.shape = sh
+	guard.add_child(cs)
+	guard.position = Vector3(-77.5, 9.0, -77.6)
+	guard.rotation.y = 0.2
+	add_child(guard)
+
+
+## Off both navmeshes: the survivors' room and the way into it.
+func _extend_nav_source(src: NavigationMeshSourceGeometryData3D) -> void:
+	src.add_projected_obstruction(PackedVector3Array([Vector3(-112, 0, -96), Vector3(-76.5, 0, -96), Vector3(-76.5, 0, -66), Vector3(-112, 0, -66)]), 2.0, 16.0, true)
+
+
+## Whether `p` is somewhere enemies are kept out of on purpose.
+func off_nav(p: Vector3) -> bool:
+	return p.x < -75.0 and p.x > -112.0 and p.z < -66.0 and p.z > -96.0
+
+
+## What the company lost on the way in, along the way they went: containers off
+## a sled at the wound, a hauler that went over the edge of the shaft and still
+## has its lamps on, plates and crates down to the cleft.
+func _wreckage() -> void:
+	var lost := RandomNumberGenerator.new()
+	lost.seed = 515
+	_container(Vector3(-84, 38, 151), 0.5, mats.olive)
+	_occupy(Vector2(-84, 151), Vector2(4, 4))
+	_hauler(Vector3(24.5, 22, 126), 2.84)
+	_container(Vector3(59, 22, 72), 1.25, mats.olive)
+	_occupy(Vector2(59, 72), Vector2(4, 4))
+	_crate_stacks([Vector3(-31, 38, 151), Vector3(44, 22, 112), Vector3(17, 22, 98), Vector3(-27, 22, 101), Vector3(-47, 10, 6), Vector3(16, 10, -28)], false)
+	# wing skin and hull plate off the dropship, dropped where they were dragged
+	for p: Vector2 in [Vector2(-70, 170), Vector2(-20, 163), Vector2(48, 160), Vector2(14, 128), Vector2(-14, 92), Vector2(44, 82), Vector2(12, 76), Vector2(-52, 12), Vector2(9, -26), Vector2(58, -22)]:
+		if not _roomy(p, 2.0):
+			continue
+		for k in 3:
+			var o := p + Vector2(lost.randf_range(-2.4, 2.4), lost.randf_range(-2.4, 2.4))
+			var size := Vector3(lost.randf_range(0.9, 2.6), 0.07, lost.randf_range(0.7, 1.7))
+			_batch(m_box, [mats.olive, mats.metal, mats.metal_dark][k], Transform3D(Basis.from_euler(Vector3(lost.randf_range(-0.12, 0.12), lost.randf() * TAU, lost.randf_range(-0.16, 0.16))).scaled_local(size), Vector3(o.x, height_at(o.x, o.y) + 0.1, o.y)))
+		_occupy(p, Vector2(2, 2))
+
+
+## A hauler on its side with one pair of lamps still burning.
+func _hauler(pos: Vector3, yaw: float) -> void:
+	var b := Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, 0.14)
+	var rot := b.get_euler()
+	_box(Vector3(2.3, 1.9, 2.0), pos + b * Vector3(0, 1.45, 2.6), mats.olive, rot)
+	_box(Vector3(2.4, 0.5, 4.6), pos + b * Vector3(0, 0.9, -0.9), mats.olive, rot)
+	_box(Vector3(2.4, 1.2, 0.12), pos + b * Vector3(0, 1.7, -3.1), mats.olive, rot)
+	for z: float in [2.4, -0.4, -2.2]:
+		for s in [-1.0, 1.0]:
+			_deco_mesh(m_cyl, mats.tyre, pos + b * Vector3(s * 1.1, 0.4, z), Vector3(0.5, 0.35, 0.5), (b * Basis(Vector3.BACK, PI * 0.5)).get_euler())
+	for s in [-0.8, 0.8]:
+		_deco_mesh(m_box, mats.flare, pos + b * Vector3(s, 1.2, 3.62), Vector3(0.3, 0.2, 0.05), rot, null, false)
+	Salvage.new().truck(deco, Transform3D(b, pos))
+	_occupy(Vector2(pos.x, pos.z), Vector2(4, 4))
+	var beam := SpotLight3D.new()
+	beam.light_color = LAMP
+	beam.light_energy = 7.0
+	beam.spot_range = 34.0
+	beam.spot_angle = 26.0
+	beam.light_volumetric_fog_energy = 3.0
+	beam.position = pos + b * Vector3(0, 1.2, 3.9)
+	beam.add_to_group("lamp")
+	beam.set_meta("base_energy", 7.0)
+	deco.add_child(beam)
+	beam.look_at(beam.position + b * Vector3(0, -0.12, 1), Vector3.UP)
+
+
 # ---------------------------------------------------------------- objective props
 
-## Relay masts beside the uplink rings.
+## Relay masts beside the uplink rings, cut down to fit under the skin.
 func _uplink_masts() -> void:
 	for u in [UPLINK_W, UPLINK_E]:
 		var base := Vector3(u.x - 3.5, height_at(u.x - 3.5, u.z - 3.5), u.z - 3.5)
 		_occupy(Vector2(u.x, u.z), Vector2(10, 10))
-		_radio_mast(base, 16.0, false)
+		_radio_mast(base, 8.0, false)
 		_box(Vector3(1.6, 0.4, 1.6), base + Vector3.UP * 0.2, mats.concrete)
 
 
@@ -624,35 +1244,47 @@ func _objective_sites() -> void:
 		_occupy(Vector2(p.x, p.z), Vector2(3.0, 3.0))
 	for p in [CACHE_DROP, CACHE_W, INTEL_LZ, INTEL_BASE, INTEL_HATCH, INTEL_DROP, INTEL_BULK, INTEL_GATE, NEST_G]:
 		_occupy(Vector2(p.x, p.z), Vector2(2.5, 2.5))
+	for h in hives():
+		_occupy(Vector2(h.outpost.at.x, h.outpost.at.z), Vector2(3.0, 3.0))
+	for sq in squads():
+		for m in sq.members:
+			_occupy(Vector2(m.post.x, m.post.z), Vector2(1.6, 1.6))
 	_occupy(Vector2(HOLD.x, HOLD.z), Vector2(HOLD_R + 2.0, HOLD_R + 2.0))
-	_occupy(Vector2(0, -4), Vector2(27, 27))
+	_occupy(Vector2(BASE_OFF.x, BASE_OFF.z - 4.0), Vector2(27, 27))
 	for a in acid:
-		var c: Vector3 = a[0]
-		_occupy(Vector2(c.x, c.z), Vector2(a[1], a[1]))
-	# the corridor floor stays clear
-	_occupy(Vector2(0, (CORR_Z0 + CORR_Z1) * 0.5), Vector2(CORR_X, (CORR_Z0 - CORR_Z1) * 0.5 + 4.0))
+		_occupy(Vector2(a[0].x, a[0].z), Vector2(a[1] + 1.0, a[1] + 1.0))
+	for u in uplinks():
+		for p in u.approaches:
+			_occupy(Vector2(p.x, p.z), Vector2(3.0, 3.0))
+	for p in spawn_points:
+		_occupy(Vector2(p.x, p.z), Vector2(3.0, 3.0))
 
 
 # ---------------------------------------------------------------- scatter
+
+## A point somewhere in the ship's rooms, `margin` m from the walls and off
+## the ways, or INF.
+func _spot(margin: float) -> Vector2:
+	var c: Array = CHAMBERS[rng.randi_range(0, LITTERED - 1)]
+	var p := Vector2(rng.randf_range(c[0] - c[2], c[0] + c[2]), rng.randf_range(c[1] - c[3], c[1] + c[3]))
+	return p if _roomy(p, margin) else Vector2.INF
+
 
 ## Broken hull plates standing out of the deck: tall cover in the open.
 func _zone_shards() -> void:
 	var placed := 0
 	var tries := 0
-	var want := 70
-	while placed < want and tries < 3000:
+	while placed < 24 and tries < 2500:
 		tries += 1
-		var p := Vector2(rng.randf_range(-half + 8, half - 8), rng.randf_range(-half + 8, half - 8))
-		if not _is_free(p, 5.0) or _mask_at(path_mask, p.x, p.y) > 0.25 or _mask_at(wet_mask, p.x, p.y) > 0.2 \
-				or _ridge_height(p) > 0.3:
+		var p := _spot(5.0)
+		if p == Vector2.INF or not _is_free(p, 4.5) or _mask_at(path_mask, p.x, p.y) > 0.25 or _mask_at(wet_mask, p.x, p.y) > 0.2:
 			continue
 		placed += 1
-		var hgt := rng.randf_range(3.5, 7.5)
+		var hgt := rng.randf_range(3.0, 6.0)
 		var w := rng.randf_range(2.5, 4.5)
 		var yaw := rng.randf() * TAU
 		var tilt := rng.randf_range(-0.25, 0.25)
-		var y := height_at(p.x, p.y)
-		_shard(Vector3(p.x, y + hgt * 0.42, p.y), Vector3(w, hgt, 0.5), Vector3(0, yaw, tilt), placed)
+		_shard(Vector3(p.x, height_at(p.x, p.y) + hgt * 0.42, p.y), Vector3(w, hgt, 0.5), Vector3(0, yaw, tilt), placed)
 		_occupy(p, Vector2(w * 0.6, w * 0.6))
 
 
@@ -660,10 +1292,10 @@ func _zone_shards() -> void:
 func _zone_growths() -> void:
 	var placed := 0
 	var tries := 0
-	while placed < 220 and tries < 5000:
+	while placed < 90 and tries < 4000:
 		tries += 1
-		var p := Vector2(rng.randf_range(-half + 6, half - 6), rng.randf_range(-half + 6, half - 6))
-		if not _is_free(p, 2.5) or _mask_at(path_mask, p.x, p.y) > 0.4 or _ridge_height(p) > 0.5:
+		var p := _spot(1.2)
+		if p == Vector2.INF or not _is_free(p, 2.5) or _mask_at(path_mask, p.x, p.y) > 0.4:
 			continue
 		placed += 1
 		var s := rng.randf_range(0.8, 2.2)
@@ -701,19 +1333,18 @@ func _zone_growths() -> void:
 		_occupy(p, Vector2(s, s))
 
 
-## Small batched detail: debris at the foot of the walls and across the deck,
-## glowing vein blisters, and spores hanging round the set pieces.
+## Small batched detail: debris on the decks, vein blisters, and spores hanging
+## round the set pieces.
 func _zone_scatter() -> void:
-	for i in 900:
-		var p := Vector2(rng.randf_range(-half + 2, half - 2), rng.randf_range(-half + 2, half - 2))
-		if not _is_free(p, 0.5):
+	for i in 1100:
+		var p := _spot(-0.8)
+		if p == Vector2.INF or not _is_free(p, 0.5):
 			continue
-		var wall := _ridge_height(p) > 1.0
-		var s := Vector3(rng.randf_range(0.2, 0.8), rng.randf_range(0.05, 0.25), rng.randf_range(0.2, 0.7)) * (2.2 if wall else 1.0)
+		var s := Vector3(rng.randf_range(0.2, 0.8), rng.randf_range(0.05, 0.25), rng.randf_range(0.2, 0.7)) * (1.0 if _roomy(p, 3.0) else 2.0)
 		_sbatch(m_box, mats.hull if rng.randf() < 0.5 else mats.corrode, Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, rng.randf_range(-0.3, 0.3))).scaled_local(s), Vector3(p.x, height_at(p.x, p.y) + s.y * 0.3, p.y)))
-	for i in 260:
-		var cpos := Vector2(rng.randf_range(-half + 4, half - 4), rng.randf_range(-half + 4, half - 4))
-		if not _is_free(cpos, 1.0) or _ridge_height(cpos) > 0.5:
+	for i in 170:
+		var cpos := _spot(1.0)
+		if cpos == Vector2.INF or not _is_free(cpos, 1.0):
 			continue
 		for k in rng.randi_range(3, 7):
 			var p := cpos + Vector2(rng.randf_range(-1.5, 1.5), rng.randf_range(-1.5, 1.5))
@@ -724,44 +1355,57 @@ func _zone_scatter() -> void:
 	spore_mesh.height = 2.0
 	spore_mesh.radial_segments = 6
 	spore_mesh.rings = 3
-	for centre in [HATCHERY, HEART, SPINE, BULKHEAD, Vector3(0, 0, -78), DROPSHIP, Vector3(-60, 0, -10), Vector3(70, 0, 40)]:
+	(mats.spore as ShaderMaterial).set_shader_parameter("color", Color(1.0, 0.42, 0.2))
+	for centre in [HATCHERY, HEART, SPINE, BULKHEAD, Vector3(0, 0, -78), Vector3(36, 22, 140), Vector3(-60, 0, 158), Vector3(0, 0, -34)]:
 		for k in 40:
 			var p: Vector3 = centre + Vector3(rng.randf_range(-16, 16), 0, rng.randf_range(-16, 16))
+			if float(_floor_at(Vector2(p.x, p.z))[1]) > -1.0:
+				continue
 			p.y = height_at(p.x, p.z) + rng.randf_range(0.5, 9.0)
-			var s := rng.randf_range(0.03, 0.07)
+			var s := rng.randf_range(0.02, 0.05)
 			_sbatch(spore_mesh, mats.spore, Transform3D(Basis().scaled(Vector3.ONE * s), p))
 
 
 # ---------------------------------------------------------------- points
 
+func _flat(p: Vector3) -> Vector3:
+	return Vector3(p.x, 0, p.z)
+
+
 ## Named places every enemy size must be able to walk between
-## (tests/zonetest.gd), and where --at=<name> can start the player. The
-## corridor past the Heart Gate and the chamber are sealed until the finale,
-## so they aren't listed.
+## (tests/zonetest.gd), and where --at=<name> can start the player (so on the
+## ground, at y 0). The throat past the Heart Gate and the chamber are sealed
+## until the finale, so they aren't listed.
 func pois() -> Dictionary:
-	var d := {"landing": LANDING + Vector3(0, 0, -6), "base": FWD, "holdout": HOLD + Vector3(0, 0, 3),
-		"hive approach": HATCHERY + Vector3(36, 0, -30), "hatchery": HATCHERY + Vector3(0, 0, -14),
-		"hatchery heart": HATCH_HEART + Vector3(0, 0, -4), "bulkhead": BULKHEAD + Vector3(0, 0, 18),
-		"bulkhead heart": BULK_HEART + Vector3(0, 0, -4), "spine": SPINE + Vector3(0, 0, 10), "spine heart": SPINE_HEART + Vector3(0, 0, 4),
-		"dropship": DROPSHIP + Vector3(-14, 0, 0), "uplink west": UPLINK_W + Vector3(0, 0, 4), "uplink east": UPLINK_E + Vector3(0, 0, 4),
-		"drift pod": POD_DRIFT + Vector3(0, 0, 4), "vent pod": POD_VENT + Vector3(0, 0, 4), "gantry nest": NEST_G + Vector3(0, 0, 3),
-		"dropship cache": CACHE_DROP + Vector3(0, 0, 2), "west cache": CACHE_W + Vector3(0, 0, 2),
+	var d := {"landing": Vector3(LANDING.x + 12.0, 0, LANDING.z - 5.0), "wound": Vector3(-104, 0, 162), "wound hall": Vector3(-66, 0, 158),
+		"hatchery ledge": Vector3(-59, 0, 126), "shaft top": Vector3(6, 0, 142), "shaft landing": Vector3(66, 0, 140), "shaft floor": Vector3(30, 0, 132),
+		"gantry": NEST_G + Vector3(0, 0, 3), "gallery": Vector3(71, 0, 64), "hive approach": Vector3(-24, 0, 96),
+		"hatchery": HATCHERY + Vector3(0, 0, -14), "hatchery heart": HATCH_HEART + Vector3(0, 0, 5),
+		"base": FWD, "holdout": HOLD + Vector3(0, 0, 3), "fallen deck": Vector3(-26, 0, 19),
+		"bulkhead": BULKHEAD + Vector3(0, 0, 20), "bulkhead heart": BULK_HEART + Vector3(0, 0, -4), "vent": POD_VENT + Vector3(0, 0, 4),
+		"cleft": Vector3(0, 0, -34), "spine": SPINE + Vector3(0, 0, 10), "spine heart": SPINE_HEART + Vector3(0, 0, 4),
+		"uplink west": UPLINK_W + Vector3(0, 0, 4), "uplink east": UPLINK_E + Vector3(0, 0, 4), "drift pod": POD_DRIFT + Vector3(0, 0, -4),
+		"dropship cache": CACHE_DROP + Vector3(0, 0, -2), "west cache": CACHE_W + Vector3(0, 0, 2),
 		"lz recorder": INTEL_LZ + Vector3(0, 0, 2), "base recorder": INTEL_BASE + Vector3(0, 0, 2),
 		"hatchery recorder": INTEL_HATCH + Vector3(0, 0, 2), "dropship recorder": INTEL_DROP + Vector3(0, 0, 2),
 		"bulkhead recorder": INTEL_BULK + Vector3(0, 0, 2), "gate recorder": INTEL_GATE + Vector3(0, 0, 2),
-		"heart gate": Vector3(0, 0, -50), "hatchery pass north": Vector3(-125, 0, 44), "spine pass south": Vector3(150, 0, -44)}
+		"heart gate": Vector3(0, 0, -50), "hatchery pass north": Vector3(-60, 0, 22), "spine pass south": Vector3(62, 0, 12)}
 	for i in HATCH_ALARMS.size():
 		d["hatchery alarm %d" % i] = HATCH_ALARMS[i] + Vector3(0, 0, 1.5)
 	for i in BULK_ALARMS.size():
 		d["bulkhead alarm %d" % i] = BULK_ALARMS[i] + Vector3(0, 0, 1.5)
 	for i in SPINE_ALARMS.size():
 		d["spine alarm %d" % i] = SPINE_ALARMS[i] + Vector3(0, 0, 1.5)
-	for i in passes.size():
-		if i == 0 or i == 6:
-			continue   # gated
-		var c: Vector2 = passes[i][0]
-		d["pass %d" % i] = Vector3(c.x, 0, c.y)
+	for k in d:
+		d[k] = _flat(d[k])
 	return d
+
+
+## Places on the slabs over the floor, at their own height, that every enemy
+## size must be able to walk to as well.
+func upper_pois() -> Dictionary:
+	return {"the fallen deck": Vector3(-38.5, 22, -4), "the bridge over the cleft": Vector3(0, 22, -34.4), "the spine perch": Vector3(46, 22, -44),
+		"the broken span": Vector3(24, 38.4, 139.6)}
 
 
 ## Points beyond the sealed gates (tests walk them once the gates are open).
@@ -770,84 +1414,99 @@ func sealed_pois() -> Dictionary:
 		"heart": HEART + Vector3(0, 0, 20), "chamber north": HEART + Vector3(0, 0, -30)}
 
 
+## Whether someone can stand at `p`: a save from before the ship was laid out
+## like this can hold a position that is now inside its walls.
+func standable(p: Vector3) -> bool:
+	if height_at(p.x, p.z) >= SOLID - 1.0:
+		return false
+	if _outdoors(p.x, p.z):   # in the hollow, not out on the plain
+		return p.x > -118.0 and absf(p.z - 164.0) < 12.0 or Vector2((p.x - OUTSIDE[0]) / OUTSIDE[2], (p.z - OUTSIDE[1]) / OUTSIDE[3]).length() < 0.97
+	return float(_floor_at(Vector2(p.x, p.z))[1]) < -0.5
+
+
 # ---------------------------------------------------------------- squads
 
 ## Squads for campaign/director.gd (see campaign/squad.gd). Tier 5: every
-## type, bigger squads and forced elites. The corridor and the chamber have
+## type, bigger squads and forced elites. The throat and the chamber have
 ## none: what waits behind each heart gate pours out when it tears open
-## (membrane_gates() "behind").
-## Facing: yaw 0 looks north (-z), PI south.
+## (membrane_gates() "behind"). A post on
+## a slab gives the slab's height (arena.floor_at()).
+## Facing: yaw 0 looks along -z, PI along +z.
 func squads() -> Array:
 	var h := HATCHERY
 	var b := BULKHEAD
 	var s := SPINE
 	return [
-		# the Hatchery Hive: gate (with a howler for the alarm spores),
-		# sentries, a patrol round the pools and the heart's guard
-		{"id": "hatch_gate", "home": h + Vector3(20, 0, -18), "leash": 45.0, "members": [
-			_m("trooper", h + Vector3(24, 0, -16), 0.8), _m("trooper", h + Vector3(16, 0, -22), 0.6).merged({"elite": "reflective"}),
-			_m("stalker", h + Vector3(26, 0, -24), 0.7), _m("stalker", h + Vector3(18, 0, -12), 0.9),
-			_m("howler", h + Vector3(22, 0, -20), 0.7), _m("lancer", h + Vector3(12, 0, -26), 0.5)]},
-		{"id": "hatch_sentries", "home": h + Vector3(0, 0, -26), "leash": 45.0, "members": [
-			_m("sentry", h + Vector3(-10, 0, -28), 0.0), _m("sentry", h + Vector3(10, 0, -28), 0.0)]},
+		# the Hatchery Hive: gate (with a howler for the alarm spores) on the
+		# way in from the shaft, sentries, a patrol round the pools and the
+		# heart's guard
+		{"id": "hatch_gate", "home": h + Vector3(24, 0, 2), "leash": 45.0, "members": [
+			_m("trooper", h + Vector3(27, 0, 6), -2.2), _m("trooper", h + Vector3(24, 0, -4), -1.7).merged({"elite": "reflective"}),
+			_m("stalker", h + Vector3(22, 0, 10), -2.4),
+			_m("howler", h + Vector3(20, 0, 2), -2.0), _m("lancer", h + Vector3(17, 0, -8), -1.9)]},
+		{"id": "hatch_sentries", "home": h + Vector3(0, 0, -20), "leash": 45.0, "members": [
+			_m("sentry", h + Vector3(-9, 0, -17), PI), _m("sentry", h + Vector3(10, 0, -19), PI)]},
 		{"id": "hatch_patrol", "home": h, "leash": 45.0, "members": _patrol(["stalker", "trooper", "trooper", "stalker"], [
-			h + Vector3(22, 0, 8), h + Vector3(4, 0, 26), h + Vector3(-24, 0, 6), h + Vector3(-4, 0, -20)])},
+			h + Vector3(15, 0, 10), h + Vector3(0, 0, 18), h + Vector3(-17, 0, 6), h + Vector3(0, 0, -13)])},
 		{"id": "hatch_core", "home": HATCH_HEART, "leash": 45.0, "members": [
 			_m("bulwark", HATCH_HEART + Vector3(0, 0, 7), PI).merged({"elite": "warden"}),
 			_m("trooper", HATCH_HEART + Vector3(6, 0, 3), PI * 0.8).merged({"elite": "regenerating"}),
-			_m("trooper", HATCH_HEART + Vector3(-6, 0, 3), -PI * 0.8), _m("lancer", HATCH_HEART + Vector3(-7, 0, -5), -PI * 0.5),
-			_m("stalker", HATCH_HEART + Vector3(5, 0, -5), PI * 0.5).merged({"elite": "splitter"})]},
-		# the Bulkhead Hive: the gate on the trail up from the west passes,
-		# lancers by the raised deck, the heart's guard behind the wall
-		{"id": "bulk_gate", "home": b + Vector3(6, 0, 22), "leash": 45.0, "members": [
-			_m("trooper", b + Vector3(0, 0, 24), PI), _m("trooper", b + Vector3(10, 0, 22), PI * 0.9).merged({"elite": "cloaked"}),
-			_m("stalker", b + Vector3(-6, 0, 26), PI), _m("stalker", b + Vector3(14, 0, 26), PI * 0.8),
-			_m("howler", b + Vector3(4, 0, 18), PI)]},
-		{"id": "bulk_deck", "home": b + Vector3(18, 0, 2), "leash": 40.0, "members": [
-			_m("lancer", b + Vector3(19, 0, 6), PI * 0.6), _m("lancer", b + Vector3(-12, 0, 8), -PI * 0.8).merged({"elite": "reflective"}),
-			_m("sentry", b + Vector3(18, 0, -6), PI * 0.5)]},
+			_m("trooper", HATCH_HEART + Vector3(-6, 0, 3), -PI * 0.8), _m("lancer", HATCH_HEART + Vector3(-7, 0, -3), -PI * 0.5),
+			_m("stalker", HATCH_HEART + Vector3(6, 0, -3), PI * 0.5).merged({"elite": "splitter"})]},
+		# the Bulkhead Hive: the gate faces the cleft, lancers by the raised
+		# deck, the heart's guard behind the wall
+		{"id": "bulk_gate", "home": b + Vector3(16, 0, 10), "leash": 45.0, "members": [
+			_m("trooper", b + Vector3(18, 0, 6), -1.7), _m("trooper", b + Vector3(20, 0, 16), -2.0).merged({"elite": "cloaked"}),
+			_m("stalker", b + Vector3(25, 0, 10), -1.7), _m("stalker", b + Vector3(12, 0, 20), PI * 0.9),
+			_m("howler", b + Vector3(10, 0, 14), -2.0)]},
+		{"id": "bulk_deck", "home": b + Vector3(8, 0, 4), "leash": 40.0, "members": [
+			_m("lancer", b + Vector3(17, 0, -6), -1.6), _m("lancer", b + Vector3(-12, 0, 8), -PI * 0.8).merged({"elite": "reflective"}),
+			_m("sentry", b + Vector3(17, 0, -13), -1.6)]},
 		{"id": "bulk_core", "home": BULK_HEART, "leash": 45.0, "members": [
 			_m("bulwark", BULK_HEART + Vector3(0, 0, 6), PI).merged({"elite": "volatile"}),
 			_m("trooper", BULK_HEART + Vector3(7, 0, 2), PI * 0.8).merged({"elite": "warden"}),
 			_m("trooper", BULK_HEART + Vector3(-7, 0, 2), -PI * 0.8), _m("stalker", BULK_HEART + Vector3(5, 0, -5), PI * 0.5),
 			_m("stalker", BULK_HEART + Vector3(-5, 0, -5), -PI * 0.5)]},
 		# the Spine Hive: a gate at the vertebrae, sentries, the heart's guard
-		{"id": "spine_gate", "home": s + Vector3(-4, 0, 18), "leash": 45.0, "members": [
-			_m("trooper", s + Vector3(-10, 0, 18), PI), _m("trooper", s + Vector3(2, 0, 20), PI).merged({"elite": "regenerating"}),
-			_m("stalker", s + Vector3(-4, 0, 24), PI), _m("stalker", s + Vector3(8, 0, 24), PI),
-			_m("howler", s + Vector3(6, 0, 14), PI * 0.8), _m("bulwark", s + Vector3(-2, 0, 12), PI)]},
+		{"id": "spine_gate", "home": s + Vector3(-8, 0, 10), "leash": 45.0, "members": [
+			_m("trooper", s + Vector3(-14, 0, 12), PI * 0.7), _m("trooper", s + Vector3(2, 0, 16), PI).merged({"elite": "regenerating"}),
+			_m("stalker", s + Vector3(-10, 0, 18), PI), _m("stalker", s + Vector3(8, 0, 18), PI),
+			_m("howler", s + Vector3(6, 0, 10), PI * 0.8), _m("bulwark", s + Vector3(-4, 0, 9), PI)]},
 		{"id": "spine_sentries", "home": s + Vector3(0, 0, 6), "leash": 45.0, "members": [
-			_m("sentry", s + Vector3(-18, 0, 8), PI * 0.85), _m("sentry", s + Vector3(18, 0, 8), PI * 1.15)]},
+			_m("sentry", s + Vector3(-18, 0, 5), PI * 0.65), _m("sentry", s + Vector3(18, 0, 8), PI * 1.15)]},
 		# Flank the central gap on the approach side of the solid vertebrae.
 		{"id": "spine_core", "home": SPINE_HEART, "leash": 45.0, "members": [
 			_m("bulwark", SPINE_HEART + Vector3(0, 0, 7), PI).merged({"elite": "reflective"}),
 			_m("lancer", SPINE_HEART + Vector3(8, 0, 9), PI * 0.8).merged({"elite": "warden"}),
 			_m("trooper", SPINE_HEART + Vector3(-8, 0, 9), -PI * 0.8), _m("stalker", SPINE_HEART + Vector3(5, 0, -6), PI * 0.5).merged({"elite": "cloaked"})]},
 		# uplink approaches
-		{"id": "uplink_w_guard", "home": UPLINK_W + Vector3(22, 0, 4), "leash": 35.0, "members": [
-			_m("sentry", UPLINK_W + Vector3(24, 0, -8), -1.6), _m("trooper", UPLINK_W + Vector3(20, 0, 10), -1.6),
-			_m("trooper", UPLINK_W + Vector3(26, 0, 4), -1.6)]},
-		{"id": "uplink_e_guard", "home": UPLINK_E + Vector3(-22, 0, -2), "leash": 35.0, "members": [
-			_m("sentry", UPLINK_E + Vector3(-24, 0, 8), 1.6), _m("lancer", UPLINK_E + Vector3(-20, 0, -10), 1.6),
-			_m("stalker", UPLINK_E + Vector3(-26, 0, 0), 1.6)]},
+		{"id": "uplink_w_guard", "home": UPLINK_W + Vector3(4, 0, 8), "leash": 35.0, "members": [
+			_m("sentry", UPLINK_W + Vector3(9, 0, 6), -2.6), _m("trooper", UPLINK_W + Vector3(3, 0, 11), -2.6),
+			_m("trooper", UPLINK_W + Vector3(-6, 0, 9), PI)]},
+		{"id": "uplink_e_guard", "home": UPLINK_E + Vector3(-8, 0, 0), "leash": 35.0, "members": [
+			_m("sentry", UPLINK_E + Vector3(9, 0, 7), 1.6), _m("lancer", UPLINK_E + Vector3(-9, 0, -7), 1.6),
+			_m("stalker", UPLINK_E + Vector3(-12, 0, 3), 1.6)]},
 		# patrols
-		{"id": "south_patrol", "home": Vector3(0, 0, 112), "leash": 40.0, "members": _patrol(["stalker", "trooper", "trooper", "stalker"], [
-			Vector3(-50, 0, 108), Vector3(0, 0, 100), Vector3(60, 0, 96)])},
-		{"id": "middle_patrol", "home": Vector3(0, 0, -30), "leash": 40.0, "members": _patrol(["trooper", "lancer", "stalker", "stalker"], [
-			Vector3(-70, 0, -36), Vector3(0, 0, -34), Vector3(72, 0, -40)])},
-		{"id": "west_camp", "home": Vector3(-160, 0, 30), "leash": 40.0, "members": [
-			_m("trooper", Vector3(-160, 0, 26), PI), _m("stalker", Vector3(-155, 0, 32), PI * 0.6),
-			_m("stalker", Vector3(-165, 0, 32), -PI * 0.6), _m("bulwark", Vector3(-160, 0, 36), PI)]},
+		{"id": "south_patrol", "home": Vector3(-56, 38, 160), "leash": 40.0, "members": _patrol(["stalker", "trooper", "trooper", "stalker"], [
+			Vector3(-26, 38, 156), Vector3(-58, 38, 154), Vector3(-82, 38, 160)])},
+		{"id": "middle_patrol", "home": Vector3(0, 10, -34), "leash": 40.0, "members": _patrol(["trooper", "lancer", "stalker", "stalker"], [
+			Vector3(12, 10, -36), Vector3(0, 10, -32), Vector3(-26, 10, -25)])},
+		{"id": "west_camp", "home": Vector3(4, 22, 38), "leash": 40.0, "members": [
+			_m("trooper", Vector3(2, 22, 40), -PI * 0.5), _m("stalker", Vector3(-3, 22, 46), -PI * 0.6),
+			_m("stalker", Vector3(-2, 22, 33), -PI * 0.4), _m("bulwark", Vector3(-6, 22, 38), -PI * 0.5)]},
 		# minor sites
 		{"id": "drift_guard", "home": POD_DRIFT, "leash": 35.0, "members": [
 			_m("stalker", POD_DRIFT + Vector3(5, 0, -4), 0.0), _m("stalker", POD_DRIFT + Vector3(-5, 0, -4), 0.0),
-			_m("trooper", POD_DRIFT + Vector3(0, 0, 6), PI).merged({"elite": "volatile"})]},
+			_m("trooper", POD_DRIFT + Vector3(-6, 0, 2), PI * 0.5).merged({"elite": "volatile"})]},
 		{"id": "vent_guard", "home": POD_VENT, "leash": 35.0, "members": [
 			_m("trooper", POD_VENT + Vector3(5, 0, 4), PI), _m("trooper", POD_VENT + Vector3(-5, 0, 4), PI),
-			_m("lancer", POD_VENT + Vector3(0, 0, -6), PI)]},
+			_m("lancer", POD_VENT + Vector3(8, 0, 0), -PI * 0.5)]},
 		{"id": "nest_gantry", "home": NEST_G, "leash": 35.0, "members": [
-			_m("lancer", NEST_G + Vector3(3, 0, 0), PI), _m("lancer", NEST_G + Vector3(-3, 0, 2), PI * 0.8),
+			_m("lancer", NEST_G + Vector3(3, 0, 1), PI), _m("lancer", NEST_G + Vector3(-3, 0, 2), PI * 0.8),
 			_m("lancer", NEST_G + Vector3(0, 0, -4), PI).merged({"elite": "cloaked"}), _m("trooper", NEST_G + Vector3(0, 0, 6), PI)]},
+		# on the bridge, over the road to the Heart Gate
+		{"id": "bridge_watch", "home": Vector3(0, 22, -34.5), "leash": 30.0, "members": [
+			_m("lancer", Vector3(6, 22, -35.8), PI), _m("trooper", Vector3(-8, 22, -32.6), PI)]},
 	]
 
 
@@ -868,78 +1527,80 @@ func _patrol(types: Array, route: Array) -> Array:
 
 # ---------------------------------------------------------------- objectives
 # campaign.gd prefixes ids with "hulk.<kind>." ("ruins" -> hulk.hive.ruins),
-# and `reveals` / `requires` entries with "hulk.".
+# and `reveals` / `requires` entries with "hulk.". `leg` numbers the stretches of
+# the way down: the tracker takes them in order, so it never sends you through
+# a hive to something behind it.
 
 func hives() -> Array:
 	return [
 		# "ruins": the id the generic bot-hive job tracks
-		{"id": "ruins", "title": "Hatchery Hive", "center": HATCHERY + Vector3(0, 0, -6), "radius": 34.0, "heart": HATCH_HEART,
+		{"id": "ruins", "leg": 3, "title": "Hatchery Hive", "center": HATCHERY + Vector3(0, 0, -6), "radius": 34.0, "guard_watch": 22.0, "heart": HATCH_HEART,
 			"pods": HATCH_PODS, "alarms": HATCH_ALARMS, "squads": ["hatch_gate", "hatch_sentries", "hatch_patrol", "hatch_core"],
-			"outpost": {"name": "Hatchery Outpost", "at": HATCHERY + Vector3(22, 0, -28)}},
-		{"id": "bulkhead", "title": "Bulkhead Hive", "center": BULKHEAD + Vector3(0, 0, -6), "radius": 34.0, "heart": BULK_HEART,
+			"outpost": {"name": "Hatchery Outpost", "at": HATCHERY + Vector3(26, 0, -6)}},
+		{"id": "bulkhead", "title": "Bulkhead Hive", "leg": 6, "center": BULKHEAD + Vector3(0, 0, -6), "radius": 34.0, "guard_watch": 22.0, "heart": BULK_HEART,
 			"pods": BULK_PODS, "alarms": BULK_ALARMS, "squads": ["bulk_gate", "bulk_deck", "bulk_core"],
-			"outpost": {"name": "Bulkhead Outpost", "at": BULKHEAD + Vector3(14, 0, 22)}},
-		{"id": "spine", "title": "Spine Hive", "center": SPINE + Vector3(0, 0, -6), "radius": 34.0, "heart": SPINE_HEART,
+			"outpost": {"name": "Bulkhead Outpost", "at": BULKHEAD + Vector3(24, 0, 14)}},
+		{"id": "spine", "title": "Spine Hive", "leg": 7, "center": SPINE + Vector3(0, 0, -6), "radius": 34.0, "guard_watch": 22.0, "heart": SPINE_HEART,
 			"pods": SPINE_PODS, "alarms": SPINE_ALARMS, "squads": ["spine_gate", "spine_sentries", "spine_core"],
-			"outpost": {"name": "Spine Outpost", "at": SPINE + Vector3(-16, 0, 22)}},
+			"outpost": {"name": "Spine Outpost", "at": SPINE + Vector3(-22, 0, 8)}},
 	]
 
 
 ## The forward base: the wave map's base, overrun. Holding it takes it back.
 func holdouts() -> Array:
-	return [{"id": "base", "title": "Forward Base", "center": HOLD, "radius": HOLD_R, "breaches": 4,
+	return [{"id": "base", "leg": 4, "title": "Forward Base", "center": HOLD, "radius": HOLD_R, "breaches": 4,
 		"groups": [[5, ""], [7, "bulwark"], [8, "lancer"]],
 		"outpost": {"name": "Forward Base", "at": FWD}}]
 
 
 func uplinks() -> Array:
 	return [
-		{"id": "west", "title": "West Uplink", "center": UPLINK_W, "revealed": true,
+		{"id": "west", "title": "West Uplink", "leg": 5, "center": UPLINK_W, "revealed": true,
 			"reveals": ["hive.ruins", "hive.bulkhead", "cache.west", "intel.hatchery", "intel.bulkhead", "pod.vent"],
-			"approaches": [UPLINK_W + Vector3(0, 0, 36), UPLINK_W + Vector3(32, 0, -14), UPLINK_W + Vector3(30, 0, 22)]},
-		{"id": "east", "title": "East Uplink", "center": UPLINK_E, "revealed": true,
-			"reveals": ["hive.spine", "nest.gantry", "cache.dropship", "intel.dropship", "pod.drift"],
-			"approaches": [UPLINK_E + Vector3(-10, 0, 30), UPLINK_E + Vector3(-34, 0, -8), UPLINK_E + Vector3(-24, 0, 28)]},
+			"approaches": [Vector3(-80, 22, 66), Vector3(-92, 10, -8), Vector3(-86, 22, 80)]},
+		{"id": "east", "title": "East Uplink", "leg": 2, "center": UPLINK_E, "revealed": true,
+			"reveals": ["hive.ruins", "intel.hatchery", "hive.spine", "nest.gantry", "cache.dropship", "intel.dropship", "pod.drift"],
+			"approaches": [Vector3(66, 30, 140), Vector3(97, 30, 100), Vector3(60, 32, 158)]},
 	]
 
 
 func sites() -> Array:
 	return [
-		{"id": "landing", "kind": "intel", "title": "Landing Zone Recorder", "center": INTEL_LZ, "revealed": true,
+		{"id": "landing", "kind": "intel", "leg": 1, "title": "Landing Zone Recorder", "center": INTEL_LZ, "revealed": true,
 			"reveals": ["holdout.base", "intel.base"], "text": [
 				"COMMAND: That's the Hulk. Every hive you've burned grew from something that came out of this ship.",
 				"COMMAND: The heart of it is still beating. Its reactor feeds every Thorn on the planet.",
 				"COMMAND: Captain Hale's forward base is in the middle of the deck. We lost contact two days ago.",
 				"COMMAND: Get the uplinks back up, take the base back, and find us a way to that reactor."]},
-		{"id": "base", "kind": "intel", "title": "Forward Base Log", "center": INTEL_BASE, "reveals": ["intel.gate"], "text": [
+		{"id": "base", "kind": "intel", "leg": 4, "title": "Forward Base Log", "center": INTEL_BASE, "reveals": ["intel.gate"], "text": [
 				"CPT. HALE: Forward base, day thirty. The ribs groan at night like the whole ship is breathing.",
 				"CPT. HALE: There's a corridor north to the reactor. A membrane closed it the day we got here.",
 				"CPT. HALE: The three hives feed that membrane. Burn them, and Osei thinks it starves open.",
 				"CPT. HALE: If you're hearing this, we didn't hold. Don't make the same mistake. Hold it."]},
-		{"id": "hatchery", "kind": "intel", "title": "Dr. Osei's Notes", "center": INTEL_HATCH, "text": [
+		{"id": "hatchery", "kind": "intel", "leg": 3, "title": "Dr. Osei's Notes", "center": INTEL_HATCH, "text": [
 				"DR. OSEI: The hatchery pools are warm. The eggs aren't laid here, they're grown, straight out of the deck.",
 				"DR. OSEI: Everything here is one organism. The ship, the hives, the soldiers. The reactor is its heart.",
 				"DR. OSEI: The pylons by the gates are glands. Kill one and the membrane it feeds goes slack.",
 				"DR. OSEI: Mind the green pools. That isn't water. It took the skin off Private Danjuma's hands."]},
-		{"id": "dropship", "kind": "intel", "title": "Magpie Flight Recorder", "center": INTEL_DROP, "text": [
+		{"id": "dropship", "kind": "intel", "leg": 1, "title": "Magpie Flight Recorder", "center": INTEL_DROP, "text": [
 				"PILOT: Magpie, inbound with the last load. Something's moving under the ribs. Something big.",
 				"PILOT: It's standing up. It's walking round the reactor like it's guarding it.",
 				"PILOT: Pulling up, I can't, it's... Magpie going down short of the pad. Tell Hale. Tell Hale it's a Colossus."]},
-		{"id": "bulkhead", "kind": "intel", "title": "Engineer's Recorder", "center": INTEL_BULK, "text": [
+		{"id": "bulkhead", "kind": "intel", "leg": 6, "title": "Engineer's Recorder", "center": INTEL_BULK, "text": [
 				"ENG. VARGA: The Colossus never leaves the chamber. It walks the same circle, round and round.",
 				"ENG. VARGA: Its knees glow when it steps. Joints like that are weak points, on anything that walks.",
 				"ENG. VARGA: Put it on the deck and the shield pylons in the chamber light up to cover it while it heals.",
 				"ENG. VARGA: The reactor can be overloaded from the beacon at its foot. It'd take a while. You'd have to hold."]},
-		{"id": "gate", "kind": "intel", "title": "Hale's Last Recorder", "center": INTEL_GATE, "text": [
+		{"id": "gate", "kind": "intel", "leg": 7, "title": "Hale's Last Recorder", "center": INTEL_GATE, "text": [
 				"CPT. HALE: This is the Heart Gate. It only opens when the hives are dead and the uplinks can see the chamber.",
 				"CPT. HALE: Past it, three gates, a corridor, and the Colossus. Then the heart.",
 				"CPT. HALE: Okafor, Reyes, Vance, everyone who held a jungle or a desert or a city so we could get here.",
 				"CPT. HALE: Finish it. Overload the heart, and every Thorn on this world goes dark with it."]},
-		{"id": "drift", "kind": "pod", "title": "Drift Seed Pod", "center": POD_DRIFT, "squads": ["drift_guard"]},
-		{"id": "vent", "kind": "pod", "title": "Vent Seed Pod", "center": POD_VENT, "squads": ["vent_guard"]},
-		{"id": "gantry", "kind": "nest", "title": "Gantry Lancer Nest", "center": NEST_G, "squads": ["nest_gantry"]},
-		{"id": "dropship", "kind": "cache", "title": "Magpie's Cargo", "center": CACHE_DROP},
-		{"id": "west", "kind": "cache", "title": "West Supply Cache", "center": CACHE_W},
+		{"id": "drift", "kind": "pod", "leg": 2, "title": "Drift Seed Pod", "center": POD_DRIFT, "squads": ["drift_guard"]},
+		{"id": "vent", "kind": "pod", "leg": 6, "title": "Vent Seed Pod", "center": POD_VENT, "squads": ["vent_guard"]},
+		{"id": "gantry", "kind": "nest", "leg": 2, "title": "Gantry Lancer Nest", "center": NEST_G, "squads": ["nest_gantry"]},
+		{"id": "dropship", "kind": "cache", "leg": 1, "title": "Magpie's Cargo", "center": CACHE_DROP},
+		{"id": "west", "kind": "cache", "leg": 5, "title": "West Supply Cache", "center": CACHE_W},
 	]
 
 
@@ -947,7 +1608,7 @@ func sites() -> Array:
 ## reactor heart and the Thorn Colossus (campaign/bosses/colossus.gd). Opens
 ## when the hives, the uplinks and the forward base are done.
 func apex() -> Dictionary:
-	return {"id": "colossus", "title": "The Reactor Heart", "center": HEART, "radius": 46.0, "boss": "colossus",
+	return {"id": "colossus", "leg": 8, "title": "The Reactor Heart", "center": HEART, "radius": 46.0, "boss": "colossus",
 		"script": "res://scripts/campaign/finale.gd", "revealed": true,
 		"requires": ["hive.ruins", "hive.bulkhead", "hive.spine", "uplink.west", "uplink.east", "holdout.base"],
 		"gates": ["heart_1", "heart_2", "heart_3"], "entry": Vector3(0, 0, -50),
@@ -970,21 +1631,25 @@ func outposts() -> Array:
 
 # ---------------------------------------------------------------- world events
 
+## An octagon just inside a chamber's walls.
+func _pocket(i: int) -> Array:
+	var c: Array = CHAMBERS[i]
+	var out: Array = []
+	for k in 8:
+		var a := (k + 0.5) * TAU / 8.0
+		out.append(Vector2(c[0] + cos(a) * c[2] * 0.92, c[1] + sin(a) * c[3] * 0.92))
+	return out
+
+
 ## Blight pockets (campaign/blight.gd), each cleared by an objective.
 func blight_pockets() -> Array:
 	return [
-		{"id": "hatchery", "name": "Hatchery", "hive": "hive.ruins", "poly": [Vector2(-200, 62), Vector2(-20, 62),
-			Vector2(-20, 200), Vector2(-200, 200)]},
-		{"id": "wreck", "name": "Dropship wreck", "hive": "pod.drift", "poly": [Vector2(20, 62), Vector2(200, 62),
-			Vector2(200, 200), Vector2(20, 200)]},
-		{"id": "deck", "name": "Middle deck", "hive": "holdout.base", "poly": [Vector2(-200, -60), Vector2(200, -60),
-			Vector2(200, 60), Vector2(-200, 60)]},
-		{"id": "bulkhead", "name": "Bulkhead", "hive": "hive.bulkhead", "poly": [Vector2(-200, -200), Vector2(-56, -200),
-			Vector2(-56, -60), Vector2(-200, -60)]},
-		{"id": "spine", "name": "Spine", "hive": "hive.spine", "poly": [Vector2(56, -200), Vector2(200, -200),
-			Vector2(200, -60), Vector2(56, -60)]},
-		{"id": "chamber", "name": "Reactor chamber", "hive": "apex.colossus", "poly": [Vector2(-56, -200), Vector2(56, -200),
-			Vector2(56, -98), Vector2(-56, -98)]},
+		{"id": "hatchery", "name": "Hatchery", "hive": "hive.ruins", "poly": _pocket(4)},
+		{"id": "wreck", "name": "Shaft", "hive": "pod.drift", "poly": _pocket(SHAFT)},
+		{"id": "deck", "name": "Hold", "hive": "holdout.base", "poly": _pocket(5)},
+		{"id": "bulkhead", "name": "Bulkhead", "hive": "hive.bulkhead", "poly": _pocket(7)},
+		{"id": "spine", "name": "Spine", "hive": "hive.spine", "poly": _pocket(8)},
+		{"id": "chamber", "name": "Reactor chamber", "hive": "apex.colossus", "poly": _pocket(11)},
 	]
 
 

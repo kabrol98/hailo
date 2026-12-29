@@ -1064,9 +1064,17 @@ func travel(id: String) -> bool:
 	return true
 
 
+## A position from a save made before the zone was rebuilt can be inside a wall
+## now (the Hulk's).
+func _standable(p: Vector3) -> bool:
+	return outposts.is_empty() or not arena.has_method("standable") or arena.standable(p)
+
+
 func _place_player(at: Vector3) -> void:
 	var p := _ground(at)
 	player.global_position = p + Vector3.UP * 0.2
+	if not outposts.is_empty() and at.is_equal_approx(outposts[0].at):
+		player.rotation.y = arena.player_yaw
 	player.velocity = Vector3.ZERO
 
 
@@ -1338,6 +1346,8 @@ func _load(d: Dictionary) -> void:
 			_other_zones[k] = d[k]
 	var dc = bank.get("death_case", {})
 	death_case = dc if dc is Dictionary and (dc as Dictionary).has("position") else {}
+	if not death_case.is_empty() and not _standable(death_case.position):
+		death_case = {"position": outposts[0].at, "amount": death_case.get("amount", 0)}
 	player.injectors = int(bank.get("injectors", 0))
 	var lg: Dictionary = d.get("log", {})
 	intel_read = lg.get("intel", [])

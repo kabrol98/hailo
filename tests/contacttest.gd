@@ -269,8 +269,11 @@ func _stand(at: Vector2, toward: Vector2) -> void:
 	player.in_move = Vector2.ZERO
 	player.in_sprint = false
 	player.in_crouch = false
-	var top := _top(at.x, at.y, 2.2)
-	player.global_position = (top if top.y > -90.0 else _top(at.x, at.y)) + Vector3.UP * 0.02
+	# the Hulk's decks are up to 38 m over its lowest
+	var g: float = main.arena.height_at(at.x, at.y)
+	var deck := g if g > 5.0 else 0.0
+	var top := _top(at.x, at.y, deck + 2.2)
+	player.global_position = (top if top.y > -90.0 else _top(at.x, at.y, deck + 12.0)) + Vector3.UP * 0.02
 	player.velocity = Vector3.ZERO
 	player.rotation.y = atan2(at.x - toward.x, at.y - toward.y)
 	player.reset_physics_interpolation()
