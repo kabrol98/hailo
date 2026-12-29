@@ -286,7 +286,7 @@ func start_storm(length := -1.0) -> void:
 	_wind = Vector3(cos(a), 0, sin(a))
 	_aim_fx()
 	print("HAZARD sandstorm %d starts (%d s)" % [storms, int(storm_left)])
-	campaign.say(["RELAY: Sandstorm coming over the ridges. You won't see far in it, and neither will they."])
+	campaign.say(["OKAFOR: Sandstorm, coming over the ridge. We won't see much in it. Nor will they."])
 
 
 ## End the storm now (it still fades out over RAMP s).

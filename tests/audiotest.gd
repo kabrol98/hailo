@@ -1,5 +1,6 @@
 extends Node
 ## Exercise the real mixer and campaign triggers with the dummy audio driver.
+const Recordings = preload("res://scripts/campaign/recordings.gd")
 const Soundscape = preload("res://scripts/soundscape.gd")
 const Radio = preload("res://scripts/campaign/radio.gd")
 const Tutorial = preload("res://scripts/campaign/tutorial.gd")
@@ -98,7 +99,6 @@ func _campaign_audio(audio: Soundscape) -> void:
 		var wave: AudioStreamOggVorbis = load("res://assets/audio/music/%s.ogg" % id)
 		_check(id, wave.loop and absf(wave.get_length() - 96.0) < 0.05)
 	for zone in main.Zones.ZONES:
-		_check_voice(Tutorial.STEPS.start[0].replace("{where}", str(main.Zones.info(zone).name).trim_prefix("The ") + " landing zone"))
 		var length := 0.0
 		for state in Soundscape.STATES:
 			var track: AudioStreamOggVorbis = load("res://assets/audio/music/%s_%s.ogg" % [zone, state])
@@ -108,17 +108,11 @@ func _campaign_audio(audio: Soundscape) -> void:
 		var arena: Node = load(main.Zones.info(zone).script).new()
 		for site in arena.sites():
 			if site.kind == "intel":
-				for line in site.text:
-					_check_voice(line)
-		for place in arena.outposts() + arena.hives() + arena.holdouts():
-			var title: String = place.get("outpost", place).get("name", "")
-			if not title.is_empty():
-				_check_voice(Tutorial.STEPS.start[0].replace("{where}", title))
+				_check("%s.%s has something on it" % [zone, site.id], Recordings.LINES.has("%s.%s" % [zone, site.id]))
 		arena.free()
-	for batch in Tutorial.STEPS.values():
+	for batch in Tutorial.STEPS.values() + Recordings.LINES.values():
 		for line in batch:
-			if not "{where}" in line:
-				_check_voice(line)
+			_check_voice(line)
 	for f in DirAccess.get_files_at("res://scripts/cutscene"):
 		if f.ends_with(".gd"):
 			for line in load("res://scripts/cutscene/" + f).get_script_constant_map().get("LINES", []):
@@ -155,7 +149,7 @@ func _campaign_audio(audio: Soundscape) -> void:
 	_check("closing log stops replay", not menu.replay.playing and tx.playing)
 	tx.clear()
 	tx.simulate = true
-	tx.enqueue(["UNKNOWN: Fallback", "COMMAND: Verdant Hold, this is Command. Come home."])
+	tx.enqueue(["UNKNOWN: Fallback", "OKAFOR: Come on, then. Let's go home."])
 	_check("subtitle fallback", tx.remaining == Radio.FALLBACK_TIME)
 	tx._process(5.0)
 	_check("next line voiced", tx.stream != null and tx.lines.size() == 1)

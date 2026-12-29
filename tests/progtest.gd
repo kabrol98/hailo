@@ -346,7 +346,7 @@ func _tutorial() -> void:
 	camp.unlocks = Progression.START_UNLOCKS.duplicate()
 	camp.pay(10, 0)
 	_check("tutorial: first salvage explains carrying and the case", bool(camp.flags.get("tut_salvage", false))
-		and camp.radio.size() == 2 and str(camp.radio[0][0]) == "COMMAND")
+		and camp.radio.size() == 2 and str(camp.radio[0][0]) == "OKAFOR")
 	var n: int = camp.radio.size()
 	camp.pay(10, 0)
 	_check("tutorial: each step plays once", camp.radio.size() == n)
@@ -366,6 +366,8 @@ func _tutorial() -> void:
 
 func _flights() -> void:
 	var Z = preload("res://scripts/campaign/zones.gd")
+	_check("flights: Frost opens once the Spire is down", Z.route_block("frost", ["jungle"], []) == "Defeat the Desert apex"
+		and Z.route_block("frost", ["jungle", "desert"], []) == "")
 	_check("flights: the desert opens with the jungle key", Z.route_block("desert", [], []) == "Defeat the Jungle apex"
 		and Z.route_block("desert", ["jungle"], []).begins_with("Not built") or Z.route_block("desert", ["jungle"], []) == "")
 	_check("flights: Meridian needs both capstones", Z.route_block("meridian", ["jungle"], ["desert"]).contains("Frost"))
