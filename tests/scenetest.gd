@@ -55,6 +55,7 @@ func _watch(id: String, skip := false) -> void:
 		return
 	var scene: Node = camp.cutscene
 	print("SCENE AT %d %.2f" % [Engine.get_process_frames(), scene.t])   # where to cut a film of it
+	_saved = scene.get("saved") == true
 	_moves = "lands" in scene and scene.lands != Vector3.INF or id == "brood_wakes"
 	_check(id + ": the world waits", get_tree().paused and not main.hud.visible and not player.visible
 		and get_viewport().get_camera_3d() == scene.cam)
@@ -90,7 +91,7 @@ func _watch(id: String, skip := false) -> void:
 	else:
 		_check(id + ": plays to its end", seen > length - 0.3, "%.1f of %.1f s" % [seen, length])
 		_check(id + ": every line is heard", spoken.size() == lines.size(), str(spoken.size()))
-	var on: bool = main.state == "ending" if id == "after" and only == "" else main.state == "playing" and not get_tree().paused
+	var on: bool = main.state == "ending" if id == "after" and only == "" and not _saved else main.state == "playing" and not get_tree().paused
 	_check(id + ": the game comes back", on and main.hud.visible
 		and player.visible and get_viewport().get_camera_3d() == player.camera)
 	# some put the player down where they took them
@@ -102,6 +103,7 @@ func _watch(id: String, skip := false) -> void:
 
 
 var _moves := false
+var _saved := false
 var only := OS.get_environment("SCENE_ONLY")
 
 
@@ -189,8 +191,18 @@ func _hulk() -> void:
 	_check("the last stand waits for the keys", fin.holdout == null)
 	await _watch("the_choice")
 	_check("then it starts", fin.holdout != null and fin.holdout.state == "active" and fin.boss.visible)
+	if only != "after" or OS.get_environment("SCENE_LIN") != "":
+		camp.flags["found_lin"] = true
+		camp.play_scene("after")
+		await _watch("after")
+		_check("the ones who were found are in it", _saved)
+		camp.flags.erase("found_lin")
+		camp.flags.erase("scene_after")
+		if only != "":
+			return
 	fin._on_holdout_done(fin.holdout)
 	await _watch("after")
+	_check("without them it's the recorder", not _saved)
 	_check("then the campaign is over", main.state == "ending" and camp.flags.has("finished"))
 
 

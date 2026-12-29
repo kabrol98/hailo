@@ -125,6 +125,10 @@ const LINES := {
 		"ENG. VARGA: You switch it on, you hold it there, it burns. How long? Ask the heart.",
 		"ENG. VARGA: I got it in. Then something leaned on the door from the other side. So now the switch is down there, and I am up here.",
 		"ENG. VARGA: The pylons light up when something in there is hurt. Break them, or you will be doing it twice."],
+	"hulk.survivors": [
+		"PARAMEDIC LIN: Is that a torch? Don't shoot. Please. There are nineteen of us.",
+		"PARAMEDIC LIN: They never hurt anyone. They put us down here, where it's warm, and they went away. I think we were for later.",
+		"PARAMEDIC LIN: You go on down. I can take them up. I counted the doors on the way in."],
 	"hulk.gate": [
 		"CPT. HALE: That's the gate. Three more behind it, and then the heart.",
 		"CPT. HALE: I've read what Renn wants those keys for. Put them in, and it does as it's told. All of it, everywhere, for good.",

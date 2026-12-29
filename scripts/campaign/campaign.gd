@@ -32,6 +32,7 @@ const HoldoutScript = preload("res://scripts/campaign/holdout.gd")
 const UplinkScript = preload("res://scripts/campaign/uplink.gd")
 const SiteScript = preload("res://scripts/campaign/site.gd")
 const CutsceneScript = preload("res://scripts/cutscene/scene.gd")
+const SurvivorsScript = preload("res://scripts/campaign/survivors.gd")
 const Callouts = preload("res://scripts/campaign/callouts.gd")
 const EscortScript = preload("res://scripts/campaign/escort.gd")
 const Progression = preload("res://scripts/campaign/progression.gd")
@@ -230,6 +231,7 @@ func setup() -> void:
 		# a campaign started before the guided opening existed
 		for k in ["start", "spotted"]:
 			flags["tut_" + k] = true
+	SurvivorsScript.place(self)
 	var tut := TutorialScript.new()
 	tut.name = "Tutorial"
 	tut.campaign = self
