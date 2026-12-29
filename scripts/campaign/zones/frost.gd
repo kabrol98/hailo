@@ -141,6 +141,8 @@ const CUTS := [
 	[4.0, 2.2, [-103, 28, 29.8], [-101, 34, 32], [-98, 40, 35]],
 	[4.0, 2.2, [116, -90, 53], [126, -96, 57.2], [138, -103, 61]],
 	[4.0, 2.2, [66, -114, 57.6], [54, -108, 61.8], [42, -103, 66]],
+	# out of the hollow beside the ship, back up to the lake
+	[4.0, 2.2, [31, 64, 36.7], [33, 54, 37.1], [38, 42, 38.3]],
 ]
 ## Chambers at the cuts' ends and bends: [centre, floor height, radius].
 const CHAMBERS := [[Vector2(-3, 178), 11.0, 9.0], [Vector2(-156, -60), 47.0, 8.5], [Vector2(-22, 52), 17.5, 8.5]]
