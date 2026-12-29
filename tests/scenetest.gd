@@ -67,6 +67,7 @@ func _watch(id: String, skip := false) -> void:
 	var hp: float = player.health
 	var length: float = scene.length
 	var seen := 0.0
+	var every := float(OS.get_environment("SCENE_EVERY")) if OS.get_environment("SCENE_EVERY") != "" else 1.0
 	var next := 0.5
 	var spoken := {}
 	if skip:
@@ -78,7 +79,7 @@ func _watch(id: String, skip := false) -> void:
 		if not scene.voice.lines.is_empty():
 			spoken[scene.voice.lines[0]] = true
 		if shots != "" and seen >= next:
-			next += 1.0
+			next += every
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png("%s/%s_%05.1f.png" % [shots, id, seen])
 		await get_tree().process_frame
@@ -90,7 +91,9 @@ func _watch(id: String, skip := false) -> void:
 		_check(id + ": every line is heard", spoken.size() == lines.size(), str(spoken.size()))
 	_check(id + ": the game comes back", main.state == "playing" and not get_tree().paused and main.hud.visible
 		and player.visible and get_viewport().get_camera_3d() == player.camera)
-	_check(id + ": nothing moved", player.global_position.distance_to(at) < 0.01 and player.health == hp
+	# the waking puts the player down where it threw them
+	var stay := 30.0 if id == "brood_wakes" else 0.01
+	_check(id + ": nothing moved", player.global_position.distance_to(at) < stay and player.health == hp
 		and absf(camp.clock.t - clock) < 1e-6)
 	await _frames(2)
 	_check(id + ": the stage is struck", main.world.get_node_or_null("Stage") == null and main.get_node_or_null("Cutscene") == null)
@@ -127,7 +130,8 @@ func _run() -> void:
 	var apex: Node = camp.by_id["jungle.apex.brood"]
 	var boss: Node3D = apex.boss
 	var c: Vector3 = apex.center
-	player.global_position = Vector3(c.x + 14.0, c.y + 0.5, c.z + 14.0)
+	player.global_position = Vector3(c.x + 22.7, c.y + 0.5, c.z - 7.8)
+	player.look_at(Vector3(c.x, player.global_position.y, c.z))
 	if only != "what_she_guarded":
 		await _watch("brood_wakes")
 	await _frames(30)

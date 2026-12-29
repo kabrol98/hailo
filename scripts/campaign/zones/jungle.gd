@@ -94,6 +94,7 @@ func _layout() -> void:
 	_interior_trees()
 	_rocks()
 	_border_jungle()
+	_lair_trees()   # after the rest: a tree more moves every rock placed later
 	_grass()
 	_ferns()
 
@@ -191,6 +192,9 @@ func _raw_height(x: float, z: float) -> Array:
 		path = maxf(path, (1.0 - smoothstep(6.0, 11.0, p.distance_to(Vector2(RUINS.x, RUINS.z)))) * 0.6)
 		path = maxf(path, (1.0 - smoothstep(7.0, 12.0, p.distance_to(Vector2(CRASH.x, CRASH.z)))) * 0.75)
 		path *= 0.75 + 0.5 * (hnoise2.get_noise_2d(x * 2.0, z * 2.0) * 0.5 + 0.5)
+		# nothing grows where she drags herself about
+		var lair := p.distance_to(Vector2(APEX.x, APEX.z)) + 5.0 * hnoise2.get_noise_2d(x * 0.9 + 40.0, z * 0.9)
+		path = maxf(path, 1.0 - smoothstep(14.0, 23.0, lair))
 	return [h, clampf(path, 0.0, 1.0), wet]
 
 
@@ -297,7 +301,8 @@ func _apex_arena() -> void:
 	nest.set_instance_shader_parameter("rate", 1.3)
 	for i in 14 * 3:   # what its rim used to take from this stream
 		ar.randf_range(0.0, 1.0)
-	# the Kestrel's crate she lies curled round, its label to the way in
+	# the Kestrel's crate she sleeps curled round. Her waking pulls it in under
+	# her (scripts/cutscene/brood_wakes.gd).
 	seed_crate = SeedCrate.build(deco, Vector3(c.x, gy - 0.05, c.z), atan2(1.0, -0.35))
 	# egg clusters on the nest's edge, knee high
 	var spin := RandomNumberGenerator.new()
@@ -321,6 +326,7 @@ func _apex_arena() -> void:
 		l.omni_attenuation = 1.4
 		l.position = c + Vector3(cos(a) * 10.5, gy + 1.2, sin(a) * 10.5)
 		deco.add_child(l)
+	_lair_floor(c, gy)
 	# the old temple's pillars on the rim, some fallen; a gap to the east,
 	# where the trail from the pass comes in
 	for i in 16:
@@ -343,6 +349,59 @@ func _apex_arena() -> void:
 		for v in ar.randi_range(1, 2):
 			var vl := ar.randf_range(1.0, h * 0.8)
 			_deco_mesh(m_cyl, mats.vine, Vector3(p.x + ar.randf_range(-0.5, 0.5), py + 0.5 + h - vl * 0.5, p.z + 0.52), Vector3(0.03, vl, 0.03), Vector3.ZERO, null, false)
+
+
+## What spreads from the nest: roots feeling their way over the bare earth, on
+## a random stream of their own.
+func _lair_floor(c: Vector3, gy: float) -> void:
+	var lr := RandomNumberGenerator.new()
+	lr.seed = 90210
+	var roots: Array[Transform3D] = []
+	for i in 22:
+		var a := TAU * (i + lr.randf_range(-0.3, 0.3)) / 22.0
+		if absf(angle_difference(a, -0.33)) < 0.3:   # the way in
+			continue
+		var out := Vector3(cos(a), 0, sin(a))
+		var size := lr.randf_range(0.8, 1.7)
+		var turn := Basis(Vector3.UP, atan2(out.x, out.z) + lr.randf_range(-0.6, 0.6))
+		roots.append(Transform3D(turn.scaled(Vector3(size, size * 0.8, size)), c + out * lr.randf_range(9.5, 15.0) + Vector3.UP * (gy - c.y + 0.02)))
+	Growth.scatter(deco, "tendril", Color(1.0, 0.3, 0.6), roots).set_instance_shader_parameter("rate", 0.8)
+
+
+## The big old trees that close the nest in.
+func _lair_trees() -> void:
+	if not plant_pass:
+		return
+	var c := APEX
+	var lr := RandomNumberGenerator.new()
+	lr.seed = 90211
+	for i in 26:
+		var a := TAU * (i + lr.randf_range(-0.35, 0.35)) / 26.0
+		if absf(angle_difference(a, -0.3)) < 0.45:
+			continue
+		var d := APEX_R + (9.5 if i % 2 == 0 else 14.5) + lr.randf_range(-0.8, 2.0)
+		var at := Vector3(c.x + cos(a) * d, 0.0, c.z + sin(a) * d)
+		if absf(at.x) > half - 2.0 or absf(at.z) > half - 2.0:
+			continue
+		# the nest keeps a square clear; past its circle, the corners are ours
+		var corner := absf(at.x - c.x) < APEX_R + 7.0 and absf(at.z - c.z) < APEX_R + 7.0
+		if not corner and not _is_free(Vector2(at.x, at.z), 2.0):
+			continue
+		at.y = height_at(at.x, at.z)
+		var r := lr.randf_range(0.7, 1.05)
+		var body := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var trunk := CylinderShape3D.new()
+		trunk.radius = r
+		trunk.height = 16.0
+		cs.shape = trunk
+		cs.position.y = 6.0
+		body.add_child(cs)
+		body.position = at
+		body.set_meta(&"surface", &"wood")
+		nav_region.add_child(body)
+		site.fig(at, r, lr.randf_range(1.15, 1.6), a)
+		_occupy(Vector2(at.x, at.z), Vector2(1.5, 1.5))
 
 
 ## Squads for campaign/director.gd (see campaign/squad.gd for the format).

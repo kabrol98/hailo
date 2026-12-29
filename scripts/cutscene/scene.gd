@@ -37,6 +37,9 @@ var shake := 0.0
 var fade := 1.0
 var card := ""
 var hold := 0.0
+## Film bars. A scene in the player's eyes has none.
+var bars := true
+var _scores: Array[AudioStreamPlayer] = []
 ## Its own random numbers: a scene must not move the game's.
 var rng := RandomNumberGenerator.new()
 var _cues: Array = []
@@ -149,6 +152,25 @@ func sound(clip: String, vol_db := 0.0, pitch := 1.0) -> AudioStreamPlayer:
 	return p
 
 
+## Music or sound written to the whole scene, kept in step with it.
+func score(clip: String, bus: StringName, vol_db := 0.0) -> void:
+	var p := AudioStreamPlayer.new()
+	p.stream = load("res://assets/audio/scene/%s.ogg" % clip)
+	p.bus = bus
+	p.volume_db = vol_db
+	p.finished.connect(p.queue_free)
+	add_child(p)
+	_scores.append(p)
+	if DisplayServer.get_name() != "headless":
+		p.play()
+
+
+func _keep_time() -> void:
+	for p in _scores:
+		if is_instance_valid(p) and p.playing and absf(p.get_playback_position() - t) > 0.15:
+			p.seek(t)
+
+
 func ground(x: float, z: float) -> float:
 	return arena.height_at(x, z)
 
@@ -182,6 +204,7 @@ func _advance(dt: float) -> void:
 		elif t > float(f[0]):
 			v = lerpf(v, f[2], (t - float(f[0])) / (float(f[1]) - float(f[0])))
 	fade = v
+	_keep_time()
 	_step(dt)
 	_aim(dt)
 	overlay.queue_redraw()
@@ -213,6 +236,10 @@ func end() -> void:
 	if _done:
 		return
 	_done = true
+	if t >= length:   # the last chord rings on into the fight
+		for p in _scores:
+			if is_instance_valid(p) and p.playing:
+				p.reparent(main)
 	voice.clear()
 	_restore()
 	stage.queue_free()

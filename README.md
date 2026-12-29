@@ -825,6 +825,8 @@ scripts/campaign/finale.gd    the Hulk's finale: locked until its main objective
 scripts/campaign/bosses/colossus.gd  the Thorn Colossus: walks a circle round the heart; knees, topple, shield pylons, regeneration
 scripts/campaign/city_hazards.gd  Meridian's hazards: weak floors (collapse, navmesh rebake) and fires
 scripts/cutscene/scene.gd  the cutscene player: cameras, lines, fades, skipping, and putting the game back; each other scene there extends it
+scripts/cutscene/brood_wakes.gd  the Brood Mother's waking through the player's eyes, timed to the beats in her performance clip (docs/art/thorn/brood_scene.py)
+scripts/cutscene/dust.gd  dust, thrown earth and ground mist for cutscenes
 scripts/cutscene/seed_crate.gd  the crate in the Brood Mother's nest
 tests/zonetest.gd    zone navmesh reach + edge check (godot --headless -- --test=zonetest --zone=<id>)
 tests/shottest.gd    Thorn shots: shared parts, draws and triangles, shader parameters, random draws, warm-up, colours, ground films, spore fuse, what a shell leaves (--test=shottest --level=jungle); with --zone=<id>, that nothing on the ground of the last fight hides the films

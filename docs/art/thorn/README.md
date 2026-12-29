@@ -178,6 +178,22 @@ original build and installed game assets stay untouched.
   handles waves, reinforcements, patrols and summons. The
   [audio notes](../../../tools/audio/README.md) cover the Foley renderer.
 
+## The Brood Mother's waking
+
+`brood_scene.py` performs her part of the cutscene on her own rig and writes
+the beats that the camera, light, dust and sound are cut to. `brood_scene.gd`
+packs it into `assets/cutscene/brood_wakes.res`. After a change to the beats,
+render the score and sound again too:
+
+```sh
+blender -b --disable-autoexec ~/Documents/Verdant-Hold-Art/creatures/BroodMother/BroodMother.blend \
+    --python-exit-code 1 -P docs/art/thorn/brood_scene.py -- build/brood
+$GODOT --headless --script docs/art/thorn/brood_scene.gd
+python tools/audio/brood_wakes.py build/brood/wakes.json
+```
+
+`MISS` lines name a planted foot her leg can't reach, and by how much.
+
 ## Checks
 
 ```sh

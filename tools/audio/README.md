@@ -107,6 +107,11 @@ standing next to the player have no headset filter (`BESIDE` in `dialogue.py`).
 python tools/audio/direct.py /path/to/VoiceDesign /path/to/Base --only OKAFOR
 ```
 
+`--new` renders only the lines that have no clip yet, and `--takes 8` tries harder.
+
+`brood_wakes.py` writes the score and the sound of the Brood Mother's waking to
+the beats of her performance (`docs/art/thorn/README.md`).
+
 `dropship.py` makes the engine loop, `assets/audio/effects/dropship.wav`.
 
 The renderer reads the campaign scripts, including the opening's location

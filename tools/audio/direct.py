@@ -40,6 +40,16 @@ DIRECTIONS = {
     "and uneasy, thinking aloud, quiet.",
     "OKAFOR: Director, what's in the crate?": "He is wary and firm, asking a "
     "superior a question he expects her to dodge.",
+    "OKAFOR: She's asleep. Don't breathe.": "He whispers, very close, barely "
+    "voiced, tense, trying not to wake something enormous.",
+    "OKAFOR: That crate... that's one of ours.": "He whispers in disbelief, "
+    "trailing off as he realises what he is looking at.",
+    "OKAFOR: Back up. Slowly.": "A low, urgent murmur through his teeth, "
+    "frightened but in control.",
+    "OKAFOR: Hey! Over here! Look at me!": "He bellows at the top of his lungs, "
+    "furious and desperate, drawing a monster away from his friend.",
+    "OKAFOR: I'm fine! Shoot it!": "He shouts hoarsely through "
+    "pain, winded, breathing hard, angry.",
     "KESTREL: Kestrel to Verdant Hold. Two minutes out. Put the kettle on.": "He "
     "is relaxed and friendly, nearly home after a long flight.",
 }
@@ -50,7 +60,7 @@ def words(text):
     return re.sub(r"[^a-z ]", "", text.lower().replace("-", " ")).split()
 
 
-def main(design, base, only):
+def main(design, base, only, new, takes):
     import mlx.core as mx
     from mlx_audio.stt.utils import load_model as load_ears
     from mlx_audio.tts.utils import load_model
@@ -66,8 +76,18 @@ def main(design, base, only):
             continue
         key = dialogue.hashlib.md5(line.encode()).hexdigest()
         _, tx = sources[key]
+        clip = dialogue.OUT / f"{key}.ogg"
+        if new and clip.exists():
+            if who not in anchors:
+                old, rate = dialogue.sf.read(clip)
+                old = old if old.ndim == 1 else old.mean(1)
+                n = round(len(old) * 24000 / rate)
+                old = np.interp(np.arange(n) * rate / 24000, np.arange(len(old)), old)
+                v = np.array(judge.extract_speaker_embedding(mx.array(old.astype(np.float32)))).flatten()
+                anchors[who] = v / np.linalg.norm(v)
+            continue
         best = None
-        for take in range(TAKES):
+        for take in range(takes):
             mx.random.seed(int(key[:7], 16) + take)
             audio = np.concatenate(
                 [
@@ -104,5 +124,7 @@ if __name__ == "__main__":
     parser.add_argument("design")
     parser.add_argument("base")
     parser.add_argument("--only", nargs="+", default=[])
+    parser.add_argument("--new", action="store_true", help="only lines without a clip")
+    parser.add_argument("--takes", type=int, default=TAKES)
     args = parser.parse_args()
-    main(args.design, args.base, args.only)
+    main(args.design, args.base, args.only, args.new, args.takes)

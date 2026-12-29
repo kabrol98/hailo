@@ -16,8 +16,9 @@ func _draw() -> void:
 	if scene.fade > 0.001:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, scene.fade))
 	var bar := size.y * BAR
-	draw_rect(Rect2(0, 0, size.x, bar), Color.BLACK)
-	draw_rect(Rect2(0, size.y - bar, size.x, bar), Color.BLACK)
+	if scene.bars:
+		draw_rect(Rect2(0, 0, size.x, bar), Color.BLACK)
+		draw_rect(Rect2(0, size.y - bar, size.x, bar), Color.BLACK)
 	if scene.card != "":
 		_text(Vector2(0, size.y * 0.52), scene.card, 30, C_TEXT, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	if not scene.voice.lines.is_empty():
