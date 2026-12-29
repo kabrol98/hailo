@@ -72,6 +72,7 @@ func run() -> void:
 	elif main.arena.biome == "arctic":
 		await _frost()
 	else:
+		_low = contact.surfaces.sheet_y - 3.0
 		_places()
 		await _walks()
 		await _edges()
@@ -160,11 +161,13 @@ func _clips() -> void:
 
 ## How far up the ground this test walks on lies (a zone can climb).
 var _lift := 0.0
+## And how far down it lies.
+var _low := 0.0
 
 
 func _top(x: float, z: float, from := 12.0) -> Vector3:
 	from += _lift
-	var q := PhysicsRayQueryParameters3D.create(Vector3(x, from, z), Vector3(x, -5.0, z), 1)
+	var q := PhysicsRayQueryParameters3D.create(Vector3(x, from, z), Vector3(x, minf(-5.0, _low), z), 1)
 	var hit := player.get_world_3d().direct_space_state.intersect_ray(q)
 	return hit.position if not hit.is_empty() else Vector3(x, -99.0, z)
 
@@ -182,10 +185,15 @@ func _place(label: String, at: Vector3, want: StringName) -> void:
 func _ford() -> Vector2:
 	var pts: Array = main.arena.creek_pts
 	var best := Vector2.INF
+	var by := Vector2(-21, 46)
+	if main.campaign:   # the gorge: wade in from the drowned side
+		by = Vector2(-26, 68)
 	for i in pts.size() - 1:
 		for k in 9:
 			var p: Vector2 = (pts[i] as Vector2).lerp(pts[i + 1], (k + 0.5) / 9.0)
-			if absf(p.x) < main.arena.half - 4.0 and p.distance_to(Vector2(-21, 46)) < best.distance_to(Vector2(-21, 46)):
+			if absf(p.x) < main.arena.half - 4.0 and p.distance_to(by) < best.distance_to(by):
+				if main.campaign and absf(contact.surfaces.sheet_y - main.arena.height_at(p.x, p.y) - 0.55) > 0.12:
+					continue
 				best = p
 	return best
 
@@ -223,8 +231,8 @@ func _places() -> void:
 	_check("no ground below the waterline is outside the sheet", dry_pits == 0, str(dry_pits))
 	if main.campaign:
 		var pad: Vector3 = main.arena.LANDING
-		_place("the landing pad", _top(pad.x + 3.0, pad.z - 2.0, 3.0), &"deck")
-		_place("off the landing pad", _top(pad.x + 9.4, pad.z, 3.0), &"earth")
+		_place("the landing pad", _top(pad.x + 3.0, pad.z - 2.0, pad.y + 3.0), &"deck")
+		_place("off the landing pad", _top(pad.x + 9.4, pad.z, pad.y + 3.0), &"earth")
 
 
 ## Snow and the frozen lake, in the wave level or the campaign zone.
@@ -319,7 +327,7 @@ func _cross(label: String, a: Vector2, b: Vector2, want: Array, gait: String) ->
 			# By the clock: a steep bank gives less ground than the legs put in.
 			if i > from and (s.tick - steps[i - 1].tick) * DT * pace < Contact.EARLY * 0.9:
 				close += " %s after %s" % [s.foot, steps[i - 1].foot]
-			if s.id == &"water" and absf(s.at.y - contact.surfaces.sheet_y) > 0.6:
+			if s.id == &"water" and absf(s.at.y - contact.surfaces.sheet_y) > (1.6 if main.campaign else 0.6):
 				wrong += " depth"
 		var order := want if leg == 0 else [want[1], want[0]]
 		_check("%s, %s, %s" % [label, gait, "out" if leg == 0 else "back"], seen == order, "%s in %d steps" % [seen, steps.size() - from])
@@ -330,11 +338,12 @@ func _cross(label: String, a: Vector2, b: Vector2, want: Array, gait: String) ->
 ## Dry ground on the near side of the ford.
 func _bank() -> Vector2:
 	var bank := _ford()
-	for i in 40:
-		bank += Vector2(0, -0.25)
+	var out := Vector2(0, 0.25 if main.campaign else -0.25)
+	for i in 120:
+		bank += out
 		if main.arena.height_at(bank.x, bank.y) > contact.surfaces.sheet_y + 0.25:
 			break
-	return bank + Vector2(0, -3.0)
+	return bank + out * 12.0
 
 
 func _walks() -> void:

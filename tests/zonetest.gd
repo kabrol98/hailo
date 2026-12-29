@@ -63,8 +63,15 @@ func _run() -> void:
 	for c in get_tree().get_nodes_in_group("ammo_cache"):
 		targets["%s cache" % c.family] = c.global_position
 	var start: Vector3 = pois.landing
+	var all := targets.size()
 	for m in arena.nav_maps:
 		var map: RID = m.map
+		# and what only the smaller enemies climb to
+		if targets.size() == all and arena.has_method("small_pois"):
+			targets.merge(arena.small_pois())
+		elif targets.size() > all:
+			for name in arena.small_pois():
+				targets.erase(name)
 		var nm: NavigationMesh = m.mesh
 		var tag := "nav r %.2f x %.2f m: " % [nm.agent_radius, nm.agent_height]
 		print(tag + "%d polygons, %d vertices" % [nm.get_polygon_count(), nm.get_vertices().size()])
@@ -96,6 +103,16 @@ func _run() -> void:
 			var end: Vector3 = path[path.size() - 1] if path.size() > 0 else from
 			_check(tag + "landing zone reaches %s" % name, path.size() > 1 and end.distance_to(goal) < 1.5,
 				"%d points, ends %.1f m away at %s, goal %s" % [path.size(), end.distance_to(goal), end.round(), goal.round()])
+		# bridges and passages: walked, not gone round
+		if arena.has_method("ways"):
+			for w: Array in arena.ways():
+				if nm.agent_radius > 0.9 and not w[4]:
+					continue   # not a bulwark's
+				var over := LongPath.between(map, NavigationServer3D.map_get_closest_point(map, w[1]), NavigationServer3D.map_get_closest_point(map, w[2]))
+				var length := 0.0
+				for i in over.size() - 1:
+					length += over[i].distance_to(over[i + 1])
+				_check(tag + "the way %s is open" % w[0], not over.is_empty() and over[-1].distance_to(w[2]) < 2.0 and length < float(w[3]), "%.0f m" % length)
 		# where uplinks and sabotage sites send their waves in from
 		for o in main.campaign.objectives:
 			if not o.kind in ["uplink", "sabotage"]:

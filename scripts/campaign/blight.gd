@@ -98,6 +98,11 @@ func shield_mult(p: Vector3) -> float:
 	return SHIELD_BONUS if level_at(p) > 0.001 else 1.0
 
 
+## How low ground may lie and still show its veins: just under the zone's water.
+func shallows() -> float:
+	return (arena.surfaces.sheet_y if arena.get("surfaces") != null and arena.surfaces.sheet == &"water" else -0.34) - 0.06
+
+
 ## The zone's blight, 0..1: the mean of its pockets.
 func zone_level() -> float:
 	if pockets.is_empty():
@@ -172,7 +177,7 @@ func _veins(pk: Dictionary, near: Vector3, rng: RandomNumberGenerator) -> void:
 		if arena.has_method("bare"):   # a city: only where there's no building on it
 			if not arena.bare(p):
 				continue
-		elif arena.height_at(p.x, p.y) < -0.4:
+		elif arena.height_at(p.x, p.y) < shallows():
 			continue   # not in the creek's water
 		paths.append(_path(p, rng))
 	if paths.is_empty():

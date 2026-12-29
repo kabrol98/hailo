@@ -7,9 +7,15 @@ const Sedge = preload("res://scripts/environment/sedge.gd")
 const Shaders = preload("res://scripts/shaders.gd")
 const PIXELS_PER_M := Drift.PIXELS_PER_M
 const WATER_Y := -0.34
+## Where the water stands, for a layout with it at another height.
+var water_y := WATER_Y
 var soil: ShaderMaterial
+## What the ground's shader is finished with.
+var finish: ShaderInclude = preload("res://scripts/environment/floodplain.gdshaderinc")
 var trees := [[], [], []]
 var border := [[], [], []]
+## Border trees far enough back to cast no shadow that shows.
+var backdrop := [[], [], []]
 var stones: Array = []
 var tufts: Array = []
 var thickets: Array = []
@@ -23,7 +29,7 @@ var pads: Array = []
 
 
 func terrain() -> ShaderMaterial:
-	soil = Shaders.terrain_material({}, preload("res://scripts/environment/floodplain.gdshaderinc"))
+	soil = Shaders.terrain_material({}, finish)
 	if Shaders.use_hd:
 		soil.set_shader_parameter("grass_tint", Color(0.64, 0.86, 0.67))
 	soil.set_shader_parameter("silt", load("res://assets/environment/silt.png"))
@@ -37,7 +43,7 @@ func contacts(arena: Node, trails: Array) -> void:
 	# The outer forest outlasts the sun shadow distance. Lay in the
 	# broad contacts at one pixel per metre before adding fine roots.
 	var site := Image.create(width, width, false, Image.FORMAT_RG8)
-	for stand: Array in border:
+	for stand: Array in border + backdrop:
 		for xf: Transform3D in stand:
 			var p := Vector2(xf.origin.x, xf.origin.z)
 			var spread := xf.basis.x.length()
@@ -123,6 +129,8 @@ func plant(arena: Node, trails: Array) -> void:
 	for f in Grove.FORMS:
 		if not border[f].is_empty():
 			arena._multimesh(grove.tree(f, true, true), null, border[f], [], true)
+		if not backdrop[f].is_empty():
+			arena._multimesh(grove.tree(f, true, true), null, backdrop[f], [], false)
 		if not trees[f].is_empty():
 			var proxy := grove.tree(f, true) if arena.chunk_size > 0 else null
 			arena._multimesh(grove.tree(f), null, trees[f], [], true, 1, proxy)
@@ -131,8 +139,8 @@ func plant(arena: Node, trails: Array) -> void:
 # Replace only the renderer's batch. The site's position, yaw, scale, cover
 # classification and the following random draws all remain the originals.
 func collect(model: String, xf: Transform3D, category: String) -> bool:
-	if xf.origin.y < WATER_Y - 0.09 and category in ["plant", "bush", "flower"]:
-		xf.origin.y = WATER_Y
+	if xf.origin.y < water_y - 0.09 and category in ["plant", "bush", "flower"]:
+		xf.origin.y = water_y
 		pads.append(xf.scaled_local(Vector3.ONE * 0.72))
 		return true
 	match model:
@@ -223,7 +231,7 @@ func _shoals(arena: Node, rng: RandomNumberGenerator) -> void:
 						var xf := Drift.seat(arena, q, bank.randf() * TAU, size)
 						if j % 2 == 0:
 							chips.append(xf)
-						if xf.origin.y >= WATER_Y - 0.08:
+						if xf.origin.y >= water_y - 0.08:
 							fringe.append(xf.translated_local(Vector3.UP * 0.249))
 							tints.append(Color("455729").lerp(Color("899342"), bank.randf()))
 	if not fringe.is_empty():
@@ -233,12 +241,12 @@ func _shoals(arena: Node, rng: RandomNumberGenerator) -> void:
 
 func _waterline(arena: Node, x: int, z: int, side: int) -> float:
 	var h: float = arena.height_at(x, z)
-	if h >= WATER_Y:
+	if h >= water_y:
 		return INF
 	for i in 9:
 		var next: float = arena.height_at(x, z + side)
-		if next > WATER_Y:
-			return z + side * inverse_lerp(h, next, WATER_Y)
+		if next > water_y:
+			return z + side * inverse_lerp(h, next, water_y)
 		z += side
 		h = next
 	return INF
@@ -251,7 +259,7 @@ func _bank_group(arena: Node, rng: RandomNumberGenerator, p: Vector2, side: int)
 		var size := rng.randf_range(0.86, 2.24) + group * 0.39
 		chips.append(Drift.seat(arena, q, rng.randf() * TAU, size))
 	if group < -0.18:
-		var root := Vector3(p.x, WATER_Y - 0.063, p.y)
+		var root := Vector3(p.x, water_y - 0.063, p.y)
 		var sc := rng.randf_range(0.34, 0.84)
 		tufts.append(Transform3D(Basis(Vector3.UP, p.x).scaled(Vector3.ONE * sc), root))
 
@@ -298,9 +306,9 @@ func creek(arena: Node, points: Array) -> void:
 	for z in range(floori(min_z) - 6, bottom + 1):
 		for x in range(-half, half + 1):
 			var i := verts.size()
-			verts.append(Vector3(x, WATER_Y, z))
+			verts.append(Vector3(x, water_y, z))
 			var h: float = arena.heights[(z + half) * w + x + half]
-			colors.append(Color(clampf(0.5 + (WATER_Y - h) * 0.5, 0, 1), 0, 0))
+			colors.append(Color(clampf(0.5 + (water_y - h) * 0.5, 0, 1), 0, 0))
 			if x > -half and i > w:
 				var deep := maxf(colors[i].r, colors[i - 1].r)
 				if maxf(deep, maxf(colors[i - w].r, colors[i - w - 1].r)) > 0.5:
