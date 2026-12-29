@@ -1012,13 +1012,15 @@ func load_state(d: Dictionary) -> void:
 			_set_caches(op.at, false)
 			fallen[str(id)] = _hold_squad(str(id), op.at, fl[id])
 	for p in d.get("pods", []):
+		if not campaign._standable(p.at):
+			continue
 		var pod := {"at": p.at, "age": float(p.get("age", 0.0)), "node": null}
 		pods.append(pod)
 		_land_pod(pod, float(p.get("hp", -1.0)))
-	_resume_grown = d.get("grown", []).duplicate()
+	_resume_grown = d.get("grown", []).filter(func(g): return campaign._standable(g.at))
 	_restore_grown()
 	var h = d.get("hunt", {})
-	if h is Dictionary and not h.is_empty():
+	if h is Dictionary and not h.is_empty() and campaign._standable(h.at):
 		var members: Array = h.get("members", [])
 		hunt = {"outpost": str(h.outpost), "at": h.at, "members": members, "ending": bool(h.get("ending", false)),
 			"squad": _add_squad({"id": "event.hunt", "home": h.at, "leash": 45.0, "members": members}, h.get("squad", []))}
