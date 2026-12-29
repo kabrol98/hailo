@@ -258,6 +258,7 @@ def shot_down(b):
     # it turns: stone and gristle a long way off
     s.hit(seen + 0.6, "cave_in", 0.35, 0.1, 0, 4, 0.5, 50, 1100, SWELL)
     s.hit(seen + 1.0, "tiger_low", 0.5, 0.1, 14.3, 17.0, 0.4, 28, 600, SWELL, 0.3)
+    s.bed("turbine", [(0, 0), (seen, 0), (seen + 0.8, 0.25), (seen + 3.0, 0.5), (seen + 3.9, 1.2), (end, 1.4), (end + 0.6, 0), (s.length, 0)], 0.7, 0, 7.5, 0.4, 30, 520, 0.1)
     s.drone([(0, 0), (3, 0.3), (hit, 0.9), (down, 1), (down + 0.05, 0), (wake + 2, 0), (seen, 0.4), (end, 1.0), (s.length, 0)])
     s.held(0.8, line + 3, (50, 57, 65), 0.05)
     tune(s, 1.4, 1.15, 0.12, CELLO, -12)
@@ -549,6 +550,90 @@ def what_they_did(b):
     s.held(up + 4.6, end - up - 4.8, (69, 70, 76), 0.055, CHOIR, ((0, 0), (0.8, 1), (1, 0)))
     tune(s, up + 5.0, 1.3, 0.12, PIANO, 12)
     return s, dict(music=-22.5, sound=-23.0, place=(1.5, 0.16))
+
+
+def other_voice(b):
+    s = Scene("other_voice", b, 1.8, 24)
+    hiss, one, oned, two, twod, three, threed, see, past, still, hot, end = (b[k] for k in ("hiss", "one", "oned", "two", "twod", "three", "threed", "see", "past", "still", "hot", "end"))
+    # a hull that has stood in the sun, and wind across the hole in it
+    s.bed("wind_soft", [(0, 0), (1.5, 0.5), (see, 0.45), (still, 0.2), (end, 0.1), (end + 0.02, 0), (s.length, 0)], 0.8, 6, 36, 0.8, 120, 2600, -0.4)
+    for t, g in ((1.3, 0.12), (8.6, 0.10), (15.9, 0.10), (20.4, 0.12)):
+        s.hit(t, "creak", g, s.rng.uniform(-0.5, 0.5), s.rng.uniform(0.5, 3), 5.0, 0.5, 50, 1800, SWELL)
+    steps(s, "ship", 0.7, 3, 0.8, 0.12)
+    steps(s, "ship", oned - 0.4, 8, 0.6, 0.18, 0.2, -0.2)
+    steps(s, "ship", three - 0.1, 5, 0.6, 0.16, -0.2, 0.2)
+    # a set that nobody has the frequency of
+    s.bed("static", [(0, 0), (hiss, 0), (hiss + 0.02, 0.5), (one - 0.2, 0.26), (oned + 0.3, 0.26), (oned + 0.4, 0.08), (two - 0.3, 0.08), (two - 0.2, 0.26), (twod + 0.2, 0.26), (twod + 0.3, 0.08), (three - 0.3, 0.08), (three - 0.2, 0.26), (threed + 0.15, 0.3), (threed + 0.17, 0), (s.length, 0)], 0.55, 0, 11, 1.0, 500, 4200, 0.2)
+    s.hit(two + 1.0, "effects/vk9_grip", 0.10, -0.2, high=3000)
+    # what comes in through the side of the ship
+    s.hit(see - 0.05, "quake", 0.5, -0.4, 0, 4, 0.7, 26, 420, ((0, 0), (0.1, 1), (1, 0)))
+    s.bed("turbine", [(0, 0), (see, 0), (see + 0.4, 0.5), (still, 0.6), (hot, 0.8), (end, 1.4), (end + 0.02, 0), (s.length, 0)], 0.7, 0, 7.5, 0.4, 30, 520, -0.3)
+    s.bed("jet", [(0, 0), (still, 0), (hot, 0.35), (end, 1.3), (end + 0.02, 0), (s.length, 0)], 0.9, 0, 10, 1.1, 700, 6500, -0.1)
+    for i in range(7):
+        s.hit(past + 0.5 + 0.55 * i, "metal_sheet_05", 0.05 + 0.02 * i, s.rng.uniform(-0.6, 0.6), rate=0.8, low=200, high=3000)
+    s.drone([(0, 0), (3, 0.3), (one, 0.4), (threed, 0.4), (see, 0.8), (end, 1.2), (end + 0.02, 0), (s.length, 0)], 36.7, 0.32)
+    s.held(one - 0.2, oned - one + 1.0, (45, 52, 57), 0.045, STRINGS, ((0, 0), (0.5, 1), (1, 0)))
+    tune(s, oned + 0.2, 1.1, 0.12, PIANO, 0, TUNE[:3])
+    s.held(two, twod - two + 1.0, (50, 56, 57), 0.05, STRINGS, ((0, 0), (0.5, 1), (1, 0.2)))
+    s.held(two + 1.0, twod - two + 0.6, (74, 75), 0.022, TREMOLO, ((0, 0), (0.6, 1), (1, 0)))
+    s.held(three, see - three, (46, 53, 58, 59), 0.055, STRINGS, ((0, 0), (0.8, 1), (1, 0.4)))
+    s.brass(see, (26, 33, 38), 1.6, 0.5, 0.3)
+    s.held(see, end - see, (50, 51, 56, 57), 0.085, STRINGS, ((0, 0.1), (0.4, 0.4), (1, 1)), 2.0)
+    s.held(past, end - past, (80, 81, 86, 87), 0.05, TREMOLO, ((0, 0), (1, 1)), 1.5)
+    t, gap = still, 0.62
+    while t < end - 0.1:
+        s.drum(t, 0.3 + 0.5 * (t - still) / (end - still), "taiko", 30)
+        t, gap = t + gap, max(0.16, gap * 0.86)
+    # the picture goes out, and so does everything else
+    for mix in (s.music, s.sound):
+        mix *= s.env((0, 1), (end - 0.05, 1), (end + 0.02, 0.0), (s.length, 0.0))[:, None]
+    return s, dict(music=-23.0, sound=-21.0, place=(0.9, 0.2))
+
+
+def sky_opens(b):
+    s = Scene("sky_opens", b, 1.8, 25)
+    crk, fall, down, quiet, over, ask, asked, renn, rennd, hale, haled, end = (b[k] for k in ("crack", "fall", "down", "quiet", "over", "ask", "asked", "renn", "rennd", "hale", "haled", "end"))
+    # it splits from the top, and then it all comes down
+    for i in range(7):
+        crack(s, crk + 0.2 * i, 0.25 + 0.05 * i, 0.12 * (i - 3), 0.45, 3)
+    s.hit(crk, "blast_far", 0.7, 0, rate=0.8)
+    s.hit(crk + 0.4, "creak", 0.5, 0.1, 0.6, 4.0, 0.42, 40, 1500, SWELL)
+    scream(s, crk + 0.3, 2.0, 0.9)
+    s.hit(fall, "quake", 1.1, 0, 0, 6, 0.75, 26, 650, ((0, 0.3), (0.4, 1), (1, 0)))
+    for i, t in enumerate(np.arange(fall + 0.3, down + 0.6, 0.42)):
+        s.hit(t, "cave_in", 0.5 + 0.08 * i, 0.3 * (-1) ** i, 0.2 * i, 4, 0.75, 80, 4200, ((0, 1), (0.5, 0.7), (1, 0)))
+        s.hit(t + 0.1, "bfh1_hit_07", 0.55, 0.2 * (-1) ** i, rate=0.42 + 0.05 * (i % 3))
+    explosion(s, down - 0.2, 0.9)
+    s.bed("wind_soft", [(0, 0), (1, 0.3), (fall + 1, 0.8), (down + 1.5, 1.3), (quiet, 0.35), (over - 1, 0.35), (over + 1, 0.6), (end, 0.4), (s.length, 0)], 1.0, 3, 38, 1.1, 150, 5000)
+    for t in (1.4, 2.1, 3.0):
+        s.hit(down + t, "cave_in", 0.12, s.rng.uniform(-0.4, 0.4), 1, 2.6, 1.0, 200, 4000)
+    # and nothing. Then a dozen ships, from behind
+    keys = [(0, 0), (quiet, 0), (quiet + 1.5, 0.08), (over - 1.6, 0.4), (over, 1.3), (over + 1.6, 0.9), (over + 5, 0.6), (hale, 0.25), (end, 0.08), (s.length, 0)]
+    engine(s, keys, 1.2, 0.8, 0.0)
+    for i, (t, p) in enumerate(((0.0, -0.1), (0.75, 0.5), (1.0, -0.5), (1.8, 0.1), (2.3, 0.6), (2.6, -0.6), (3.3, -0.2), (3.9, 0.3), (4.4, -0.7), (4.9, 0.7), (5.4, 0.0), (6.1, -0.3))):
+        g = 0.55 * 0.92 ** i
+        s.hit(over + t - 1.1, "jet", g, p, 0.4 * i, 0.4 * i + 2.6, 0.9, 90, 4600, ((0, 0), (0.42, 1), (1, 0)), 0.2)
+    s.bed("static", [(0, 0), (renn - 0.3, 0), (renn - 0.28, 0.14), (rennd + 0.2, 0.14), (rennd + 0.22, 0), (hale - 0.5, 0), (hale - 0.48, 0.3), (haled + 0.2, 0.3), (haled + 0.22, 0), (s.length, 0)], 0.45, 0, 11, 1.0, 500, 4200, 0.2)
+    s.drone([(0, 0), (crk, 0.6), (down, 1.0), (down + 1.5, 0), (quiet, 0), (over, 0.7), (rennd, 0.4), (end - 2, 0.9), (s.length, 0)])
+    s.brass(crk + 0.2, (26, 33, 38), 1.4, 0.6, 0.3)
+    s.held(fall, down - fall, (62, 63, 68, 74), 0.07, TREMOLO, ((0, 0.3), (1, 1)), 1.5)
+    for i, t in enumerate(np.arange(fall, down, 0.31)):
+        s.drum(t, 0.4 + 0.05 * i, "taiko", 34 + 4 * (i % 2))
+    s.brass(down - 0.2, (26, 33, 38, 45), 2.2, 0.9, 0.05)
+    s.drum(down - 0.2, 1.2, "taiko", 28)
+    s.drum(down - 0.2, 0.9, "timpani", 33)
+    # they have won, for as long as it takes to look up
+    tune(s, down + 2.0, 1.1, 0.14, HORN, -12)
+    s.held(quiet - 1.0, over - quiet + 1.0, (50, 57, 62, 66), 0.05, STRINGS, ((0, 0), (0.7, 1), (1, 0.2)))
+    s.brass(over - 0.3, (26, 33, 38, 41), 3.4, 0.75, 0.5)
+    s.held(over - 0.4, asked - over + 1.6, (50, 53, 57, 62), 0.09, STRINGS, ((0, 0), (0.3, 1), (1, 0.3)))
+    for i, t in enumerate(np.arange(over, ask - 0.4, 0.625)):
+        s.drum(t, 0.45 - 0.04 * i, "taiko", 30)
+    s.held(renn, rennd - renn + 1.0, (45, 52, 61), 0.045, STRINGS, ((0, 0), (0.6, 1), (1, 0)))
+    s.held(hale - 0.2, end - hale - 0.4, (46, 53, 57, 58), 0.07, STRINGS, ((0, 0), (0.7, 1), (1, 0.2)))
+    tune(s, hale + 0.6, 1.3, 0.12, CELLO, -12)
+    s.brass(haled + 0.4, (26, 33, 38), 1.6, 0.45, 0.6)
+    return s, dict(music=-22.5, sound=-19.5, place=(1.8, 0.16))
 
 
 if __name__ == "__main__":
