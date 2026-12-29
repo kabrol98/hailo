@@ -154,14 +154,14 @@ const DEFS := {
 		"kind": "explosive", "auto": false, "rate": 0.7, "damage": 95.0, "speed": 26.0, "grav": 12.0,
 		"blast": 3.8, "fuse": 1.5, "drain": 0.08, "noise": 25.0, "signature": true,
 		"spread": 0.0, "aim_spread": 0.0, "recoil": 0.045, "zoom": 62.0,
-		"sfx": "mortar", "sfx_pitch": 1.3, "color": Color(0.75, 1.0, 0.25), "flash": Color(0.7, 1.0, 0.35),
+		"sfx": "brood_launcher", "color": Color(0.75, 1.0, 0.25), "flash": Color(0.7, 1.0, 0.35),
 		"glow": Color(0.75, 1.0, 0.25), "skin": Color(0.3, 0.15, 0.2),
 		"blurb": "The Brood Mother's gift. Spores stick to whatever they hit and burst 1.5 s later."},
 	"hive_lance": {"name": "HIVE LANCE", "short": "HIVE LANCE", "family": "alien", "mode": "beam",
 		"kind": "plasma", "auto": false, "rate": 0.8, "damage": 100.0, "charge_time": 0.6,
 		"chain": 2, "chain_range": 12.0, "chain_mult": 0.7, "drain": 0.07, "signature": true,
 		"spread": 0.03, "aim_spread": 0.0006, "recoil": 0.05, "zoom": 28.0,
-		"sfx": "lancer_fire", "sfx_pitch": 0.8, "color": Color(0.75, 0.35, 1.0), "flash": Color(0.8, 0.4, 1.0),
+		"sfx": "hive_lance", "color": Color(0.75, 0.35, 1.0), "flash": Color(0.8, 0.4, 1.0),
 		"glow": Color(0.7, 0.3, 1.0), "skin": Color(0.16, 0.1, 0.22),
 		"blurb": "The Lancer Spire's beam. Hold to charge; it arcs on to two more enemies."},
 	# ---------------------------------------------------------------- campaign (terminal purchases)
@@ -198,7 +198,7 @@ const LOADOUT := {
 	"stalker": [["spitter", 5.0], ["maw", 2.6], ["quillcaster", 2.4]],
 	"trooper": [["repeater", 5.0], ["quillcaster", 2.8], ["maw", 2.2]],
 	"bulwark": [["spore_launcher", 4.5], ["gall_cannon", 3.0], ["repeater", 2.5]],
-	"lancer": [["lance", 6.0], ["quillcaster", 2.0], ["gall_cannon", 2.0]],
+	"lancer": [["lance", 6.0], ["quillcaster", 1.5], ["gall_cannon", 2.0]],
 }
 
 

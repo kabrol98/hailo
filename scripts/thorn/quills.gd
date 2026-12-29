@@ -36,6 +36,8 @@ func _take(at: Vector3, dir: Vector3, color: Color) -> int:
 	add_child(barb)
 	barb.global_position = at - dir * 0.10
 	Effects.safe_look_at(barb, at + dir)
+	# one in the player would stand right in front of their eyes: they hear it
+	barb.visible = not get_parent().is_in_group("player")
 	barbs.append([LAST, barb])
 	if barbs.size() < FULL:
 		# each rings higher than the last: that is the warning

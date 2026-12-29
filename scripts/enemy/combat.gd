@@ -21,14 +21,16 @@ const KEEP := {
 ## How it fights with each: seconds of telegraph and rest, shots in one go and
 ## the gap between them, speed, damage and scatter of a shot.
 const STYLE := {
-	"quillcaster": {"wind": 0.45, "rest": Vector2(3.0, 4.0), "shots": 7, "gap": 0.08, "speed": 25.0, "damage": 3.0, "spread": 0.05},
-	"maw": {"wind": 0.42, "rest": Vector2(1.7, 2.3), "shots": 1, "gap": 0.0, "speed": 44.0, "damage": 5.0, "spread": 0.12},
-	"gall_cannon": {"wind": 1.35, "rest": Vector2(3.6, 4.6), "shots": 1, "gap": 0.0, "speed": 18.0, "damage": 46.0, "spread": 0.02},
-	"repeater": {"wind": 0.6, "rest": Vector2(2.2, 3.0), "shots": 14, "gap": 0.095, "speed": 34.0, "damage": 5.0, "spread": 0.07},
+	"quillcaster": {"wind": 0.45, "rest": Vector2(3.4, 4.6), "shots": 7, "gap": 0.08, "speed": 25.0, "damage": 2.5, "spread": 0.085},
+	"maw": {"wind": 0.42, "rest": Vector2(1.7, 2.3), "shots": 1, "gap": 0.0, "speed": 44.0, "damage": 4.2, "spread": 0.12},
+	"gall_cannon": {"wind": 1.35, "rest": Vector2(3.6, 4.6), "shots": 1, "gap": 0.0, "speed": 18.0, "damage": 38.0, "spread": 0.02},
+	"repeater": {"wind": 0.6, "rest": Vector2(2.2, 3.0), "shots": 12, "gap": 0.095, "speed": 34.0, "damage": 4.5, "spread": 0.07},
 }
 const MAW_REACH := 9.0
 ## Barbs seek, so nobody looses them from where they can't be shot back at.
 const QUILL_REACH := 24.0
+## A Lancer hangs out of easy reach, so its volley can't set off the burst by itself.
+const LANCER_QUILLS := 4
 const MAW_SHARDS := 7
 
 
@@ -79,7 +81,7 @@ static func armed(actor: Enemy, delta: float, dist: float) -> void:
 	if actor.wind_t > 0.0:
 		actor.wind_t -= delta
 		if actor.wind_t <= 0.0:
-			actor.burst_left = style.shots
+			actor.burst_left = LANCER_QUILLS if actor.type == "lancer" and actor.weapon_id == "quillcaster" else int(style.shots)
 			actor.burst_cd = 0.0
 		return
 	var reach := actor.max_range + 6.0
@@ -126,9 +128,9 @@ static func _loose(actor: Enemy, style: Dictionary) -> void:
 		match id:
 			"quillcaster":
 				p.look = "quill"
-				p.burst = 16.0 * actor.dmg_mult
+				p.burst = 11.0 * actor.dmg_mult
 				p.homing_target = tn
-				p.homing = 1.0
+				p.homing = 0.55
 				p.life = QUILL_REACH * 1.15 / float(style.speed)
 			"maw":
 				p.look = "shard"
