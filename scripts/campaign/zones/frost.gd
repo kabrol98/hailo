@@ -975,7 +975,7 @@ func _zone_pines() -> void:
 		if d >= 0.0 and absf(height_at(p.x + 1.5, p.y) - height_at(p.x - 1.5, p.y)) + absf(height_at(p.x, p.y + 1.5) - height_at(p.x, p.y - 1.5)) > 3.4:
 			continue
 		if not _is_free(p, 2.5) or _mask_at(path_mask, p.x, p.y) > 0.3 or _lake_zone_e(p) < 1.2 or _mask_at(_trail_d, p.x, p.y) < 5.0 \
-				or _field_at(_cut_d, _cn, CUT_CELL, p.x, p.y) < 1.5:
+				or _field_at(_cut_d, _cn, CUT_CELL, p.x, p.y) < 7.0:
 			continue
 		# keep the views open: up the icefall to the ship, and at the glacier's foot
 		if (absf(p.x - FALL_X) < 34.0 and p.y > 40.0 and p.y < 150.0) or p.distance_to(Vector2(START.x, START.z)) < 26.0 \

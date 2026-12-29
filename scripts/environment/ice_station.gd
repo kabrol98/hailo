@@ -374,7 +374,7 @@ func _rack(p: Vector3, yaw: float) -> void:
 func _bench(p: Vector3, yaw: float, w := 3.2) -> void:
 	var rot := Basis(Vector3.UP, yaw)
 	m.box("steel", p + Vector3.UP * 0.46, Vector3(w, 0.92, 0.85), rot, true, 0.04)
-	m.box("white", p + Vector3.UP * 0.96, Vector3(w + 0.1, 0.08, 0.95), rot, false, 0.02)
+	m.box("lining", p + Vector3.UP * 0.96, Vector3(w + 0.1, 0.08, 0.95), rot, false, 0.02)
 	for i in int(w / 1.05):
 		var x := -w * 0.5 + 0.6 + i * 1.05
 		m.box("steel", p + rot * Vector3(x, 1.28, -0.12), Vector3(0.86, 0.56, 0.07), rot * Basis(Vector3.RIGHT, -0.16), false, 0.02)
@@ -393,6 +393,46 @@ func _shelf(p: Vector3, yaw: float) -> void:
 			m.box(["crate", "blue", "orange", "white"][rng.randi() % 4], p + rot * Vector3(-0.95 + i * 0.62, 0.13 + k * 0.62 + s * 0.5, 0.32), Vector3(0.46, s, 0.42), rot, false, 0.02)
 
 
+## A field equipment case: lidded, on skids, ribbed and strapped, its foot at p.
+func _case(mat: String, p: Vector3, size: Vector3, rot := Basis.IDENTITY) -> void:
+	var lid := size.y * 0.68
+	m.box(mat, p + Vector3.UP * (0.12 + (lid - 0.12) * 0.5), Vector3(size.x, lid - 0.12, size.z), rot, false, 0.05)
+	m.box(mat, p + Vector3.UP * (lid + (size.y - lid) * 0.5 + 0.02), Vector3(size.x + 0.05, size.y - lid - 0.02, size.z + 0.05), rot, false, 0.07)
+	m.box("steel", p + Vector3.UP * lid, Vector3(size.x - 0.04, 0.06, size.z - 0.04), rot, false, 0.0)
+	var n := maxi(int(size.x / 0.75), 2)
+	for s: float in [-1.0, 1.0]:
+		m.box("steel", p + rot * Vector3(0, 0.07, s * size.z * 0.32), Vector3(size.x, 0.14, 0.14), rot, false, 0.02)
+		for i in n:
+			var x := (float(i) / (n - 1) - 0.5) * (size.x - 0.3)
+			m.box("steel", p + rot * Vector3(x, size.y * 0.5 + 0.05, s * (size.z * 0.5 + 0.02)), Vector3(0.09, size.y - 0.1, 0.05), rot, false, 0.01)
+			if i > 0:
+				m.box("signal", p + rot * Vector3(x - (size.x - 0.3) / (n - 1) * 0.5, lid, s * (size.z * 0.5 + 0.04)), Vector3(0.14, 0.2, 0.05), rot, false, 0.02)
+	var cs := CollisionShape3D.new()
+	var sh := BoxShape3D.new()
+	sh.size = size
+	cs.shape = sh
+	cs.transform = Transform3D(rot, p + Vector3.UP * size.y * 0.5)
+	m.body.add_child(cs)
+
+
+## Roof plant: a louvred air handler on a curb with fans on top, its foot at p.
+func _plant(p: Vector3, size: Vector3, fans := 2) -> void:
+	m.box("steel", p + Vector3.UP * 0.1, Vector3(size.x + 0.3, 0.2, size.z + 0.3), Basis.IDENTITY, false, 0.02)
+	m.box("metal", p + Vector3.UP * size.y * 0.5, size, Basis.IDENTITY, true, 0.08)
+	for s: float in [-1.0, 1.0]:
+		for i in int((size.y - 0.4) / 0.17):
+			m.box("steel", p + Vector3(0, 0.34 + i * 0.17, s * (size.z * 0.5 + 0.03)), Vector3(size.x - 0.5, 0.05, 0.12), Basis(Vector3.RIGHT, s * 0.5), false, 0.0)
+		m.box("signal", p + Vector3(s * (size.x * 0.5 + 0.02), size.y * 0.55, 0), Vector3(0.05, size.y * 0.6, 0.7), Basis.IDENTITY, false, 0.02)
+	for i in fans:
+		var x := (i - (fans - 1) * 0.5) * size.x / fans
+		var c := p + Vector3(x, size.y, 0)
+		m.rod("steel", c, c + Vector3.UP * 0.28, minf(size.z, size.x / fans) * 0.4, 14)
+		for k in 3:
+			m.box("metal", c + Vector3.UP * 0.31, Vector3(minf(size.z, size.x / fans) * 0.7, 0.03, 0.12), Basis(Vector3.UP, k * PI / 3.0), false, 0.0)
+	m.rod("steel", p + Vector3(size.x * 0.5, 0.5, size.z * 0.25), p + Vector3(size.x * 0.5 + 1.1, 0.5, size.z * 0.25), 0.12, 8)
+	m.rod("steel", p + Vector3(size.x * 0.5 + 1.1, 0.5, size.z * 0.25), p + Vector3(size.x * 0.5 + 1.1, 0.0, size.z * 0.25), 0.12, 8)
+
+
 func _fittings() -> void:
 	var g: float = F[0]
 	var f: float = F[1]
@@ -403,8 +443,8 @@ func _fittings() -> void:
 		m.box("steel", Vector3(s * 8.4, g + 1.62, -1.6), Vector3(1.3, 0.3, 2.6), Basis.IDENTITY, false, 0.08)
 		m.rod("metal", Vector3(s * 8.4, g + 1.6, -2.7), Vector3(s * 8.4, F[1] - SLAB, -2.7), 0.16, 8)
 		m.rod("metal", Vector3(s * 8.4, F[1] - 0.8, -2.7), Vector3(s * 8.4, F[1] - 0.8, -HZ + 0.4), 0.16, 8)
-	m.box("concrete", Vector3(-3.4, g + 0.55, 6.6), Vector3(3.0, 1.1, 0.7), Basis(Vector3.UP, 0.12))
-	m.box("concrete", Vector3(4.6, g + 0.55, -6.2), Vector3(2.8, 1.1, 0.7), Basis(Vector3.UP, -0.2))
+	_case("blue", Vector3(-3.4, g, 6.6), Vector3(3.0, 1.1, 0.9), Basis(Vector3.UP, 0.12))
+	_case("orange", Vector3(4.6, g, -6.2), Vector3(2.8, 1.1, 0.9), Basis(Vector3.UP, -0.2))
 	_shelf(Vector3(-11.2, g, 9.4), PI / 2)
 	_shelf(Vector3(13.6, g, -13.2), 0.0)
 	_rack(Vector3(-4.0, g, -13.0), 0.0)
@@ -421,8 +461,8 @@ func _fittings() -> void:
 	for i in 3:
 		_rack(Vector3(8.0 + i * 1.05, f, -13.0), 0.0)
 	_shelf(Vector3(-5.8, f, -10.0), PI)
-	m.box("white", Vector3(9.0, f + 0.55, 1.6), Vector3(2.4, 1.1, 1.2), Basis(Vector3.UP, 0.1))
-	m.box("blue", Vector3(-9.0, f + 0.5, -1.4), Vector3(1.3, 1.0, 2.6), Basis(Vector3.UP, -0.14))
+	_case("lining", Vector3(9.0, f, 1.6), Vector3(2.4, 1.1, 1.2), Basis(Vector3.UP, 0.1))
+	_case("blue", Vector3(-9.0, f, -1.4), Vector3(2.6, 1.0, 1.3), Basis(Vector3.UP, PI / 2 - 0.14))
 	# --- top: the command deck looking down the valley
 	_bench(Vector3(5.6, t, 12.2), PI, 4.2)
 	_bench(Vector3(11.0, t, 12.2), PI, 3.2)
@@ -435,11 +475,9 @@ func _fittings() -> void:
 	m.box("screen", Vector3(-8.6, t + 1.02, 0.0), Vector3(1.2, 0.03, 2.7), Basis.IDENTITY, false, 0.0)
 	# --- the roof: plant, vents, a dish
 	var r: float = F[3]
-	m.box("metal", Vector3(-14.2, r + 0.8, -3.0), Vector3(3.2, 1.6, 4.4), Basis.IDENTITY, true, 0.1)
-	for z: float in [-4.1, -1.9]:
-		m.rod("steel", Vector3(-14.2, r + 1.6, z), Vector3(-14.2, r + 1.85, z), 0.8, 14)
-	m.box("white", Vector3(-13.0, r + 0.6, 5.0), Vector3(4.0, 1.2, 1.8), Basis.IDENTITY, true, 0.1)
-	m.box("white", Vector3(4.6, r + 0.55, -12.0), Vector3(3.6, 1.1, 1.6), Basis.IDENTITY, true, 0.1)
+	_plant(Vector3(-14.2, r, -3.0), Vector3(3.2, 1.6, 4.4), 1)
+	_plant(Vector3(-13.0, r, 5.0), Vector3(4.0, 1.2, 1.8))
+	_plant(Vector3(4.6, r, -12.0), Vector3(3.6, 1.1, 1.6))
 	arena._dish(at + Vector3(6.4, r, 11.4), 1.7)
 	# cable trays and pipes under the ceilings, and strip lights
 	for level in 3:
