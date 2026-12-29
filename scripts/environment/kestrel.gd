@@ -8,16 +8,24 @@ const RESCUE := Color("d16830")
 const GLASS := Color("244452")
 
 
+## Without its roller door, for a cutscene that goes in at the back
+## (scripts/cutscene/dropship.gd fits the inside).
+var open := false
+
+
 func cargo(parent: Node, hull: Node3D, cabin: Node3D, wing: Node3D, engine: Node3D) -> void:
 	for part: Node3D in [hull, cabin, wing]:
 		part.get_child(1).visible = false
 	var body := hull.transform
 	frame = body
-	_plate(Vector3(0, 0, -6.5), Vector3(5.5, 4, 13), HIDE, 0.559, 0, true)
+	if open:
+		frame = body * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
+	_plate(Vector3(0, 0, -6.5), Vector3(5.5, 4, 13), HIDE, 0.559, 0, not open)
 	_cab(parent, cabin.transform)
 	_wing(wing.transform, 9, 3.2, 0.35, HIDE, RESCUE)
 	_engine(engine.transform)
-	_roll_door(parent, body)
+	if not open:
+		_roll_door(parent, body)
 	for s: float in [-1, 1]:
 		frame = body * Transform3D(Basis(Vector3.UP, s*PI/2), Vector3(2.75*s, 0, 0))
 		_bays(parent, s)

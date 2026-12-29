@@ -22,6 +22,12 @@ var enter := 0.9
 var leave := 0.0
 ## How fast the head follows what it looks at.
 var quick := 1.4
+## Something that moves with everybody in it. `path` and `look` stay written as
+## it stood when the scene began.
+var mount: Node3D
+## Once aboard: `look` gives places in the world, not as they stood.
+var worldly := false
+var _moored := Transform3D.IDENTITY
 ## Footfalls show in the picture.
 var stride := 1.0
 var people: Array[Node3D] = []
@@ -167,6 +173,11 @@ func _aim(dt: float) -> void:
 	var want: Vector3 = look[i][1].call() if look[i][1] is Callable else look[i][1]
 	if out > 0.0:
 		want = _home_look()
+	if mount != null:
+		if _moored == Transform3D.IDENTITY:
+			_moored = mount.global_transform
+		if worldly:
+			want = _moored * mount.global_transform.affine_inverse() * want
 	if _gaze == Vector3.INF:
 		_gaze = want
 	# the head follows what it sees with a little lag
@@ -184,6 +195,8 @@ func _aim(dt: float) -> void:
 	s = s * s * 0.045
 	cam.rotation += Vector3(sin(t * 41.0) + 0.6 * sin(t * 67.0), sin(t * 53.0) + 0.5 * sin(t * 71.0), 0.8 * sin(t * 37.0)) * s
 	cam.rotation += Vector3(sin(t * 0.83), sin(t * 0.61 + 1.0), 0.0) * 0.0035
+	if mount != null:
+		cam.transform = mount.global_transform * _moored.affine_inverse() * cam.transform
 	var lens: Array = []
 	for l in look:
 		lens.append([l[0], l[2] if l.size() > 2 else 66.0])

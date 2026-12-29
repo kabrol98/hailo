@@ -24,6 +24,7 @@ var far: ShaderMaterial
 var windscreen: MeshInstance3D
 ## The far wall, so that a scene can take it away.
 var wall: Node3D
+var ramp: Node3D
 var _straps: Array[Node3D] = []
 
 
@@ -202,7 +203,9 @@ class Fit extends "res://scripts/field_kit.gd":
 			_plate(Vector3((j % 6 - 2.5) * 0.12, 0.25 - 0.15 * (j / 6), 0.04), Vector3(0.05, 0.05, 0.02), WARM if j in [2, 7] else EDGE, 0.01)
 		_at(0, -0.12, FRONT - 0.9, Vector3(-PI / 2, 0, 0))
 		_plate(Vector3.ZERO, Vector3(2.5, 1.9, 0.1), DECK)
-		# the ramp, shut, with a seam of day round it
+
+	## The back of it: the last of the skin and the ramp, shut. It comes off.
+	func ramp() -> void:
 		frame = Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, -0.22), Vector3(0, HIGH * 0.5, BACK + 0.12))
 		_plate(Vector3.ZERO, Vector3(HALF * 2 + 0.2, HIGH + 0.4, 0.05), LINER)
 		for k in 6:
@@ -259,6 +262,9 @@ func _make() -> void:
 	trunk.ends()
 	trunk.side(1.0)
 	trunk.done(self, "Trunk")
+	var tail := Fit.new()
+	tail.ramp()
+	ramp = tail.done(self, "Ramp")
 	var other := Fit.new()
 	other.side(-1.0)
 	wall = Node3D.new()

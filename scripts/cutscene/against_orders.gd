@@ -96,7 +96,7 @@ func _ahead() -> void:
 	_hulk = Leviathan.build(stage, true)
 	_hulk.far_off(air, 0.30)
 	_hulk.scale = Vector3.ONE * 0.034
-	_hulk.position = UP + Vector3(0.7, 0.72, -17.5)
+	_hulk.position = UP + Vector3(0.7, 0.42, -17.5)
 	_hulk.rotation = Vector3(-0.10, 2.36, -0.13)   # nose down and to the left, on its belly
 	var flat := MeshInstance3D.new()
 	var disc := PlaneMesh.new()
@@ -139,7 +139,7 @@ void fragment() {
 	float rough = smoothstep(0.35, 0.75, a * 0.6 + b * 0.4);
 	float near = exp(-length((at.xz - vec2(0.4, -17.2)) * vec2(0.16, 0.36)));
 	float far = smoothstep(-24.0, -46.0, at.z);
-	ALBEDO = mix(vec3(0.030, 0.021, 0.022), vec3(0.075, 0.048, 0.042), rough) + vec3(0.42, 0.12, 0.03) * near * (0.3 + rough) + vec3(0.20, 0.09, 0.055) * far;
+	ALBEDO = mix(vec3(0.014, 0.010, 0.011), vec3(0.040, 0.026, 0.023), rough) + vec3(0.42, 0.12, 0.03) * near * (0.3 + rough) + vec3(0.12, 0.055, 0.036) * far;
 }
 """
 

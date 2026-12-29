@@ -1145,6 +1145,8 @@ const WINDOWS := """
 shader_type spatial;
 uniform vec3 room_light : source_color = vec3(0.0);
 uniform bool burning = false;
+// a power cut spreading from (x, y) and z metres out so far, block by block
+uniform vec3 cut = vec3(0.0);
 varying vec3 local;
 varying vec3 dims;
 varying vec3 world;
@@ -1172,6 +1174,7 @@ void fragment() {
 	pane *= min(stile, rail);
 	float shade = 0.25 + 0.75 * behind * (1.0 - 0.67 * blind);
 	EMISSION = room_light * COLOR.rgb * shade * pane * (0.45 + 1.25 * uv.y);
+	EMISSION *= step(cut.z, distance(floor(world.xz / 22.0) * 22.0, cut.xy));
 	if (burning) {
 		float flicker = sin(uv.x * 17.0 + TIME * 5.0 + seed * 23.0) * 0.13;
 		float heat = 1.0 - smoothstep(0.0, 0.94, uv.y + flicker + 0.09*sin(TIME * 13.0 + uv.x * 31.0));

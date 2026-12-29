@@ -68,7 +68,7 @@ func _watch(id: String, skip := false) -> void:
 	var length: float = scene.length
 	var seen := 0.0
 	var every := float(OS.get_environment("SCENE_EVERY")) if OS.get_environment("SCENE_EVERY") != "" else 1.0
-	var next := 0.5
+	var next := maxf(0.5, float(OS.get_environment("SCENE_FROM")))   # stills from there on
 	var spoken := {}
 	if skip:
 		Input.action_press("interact")

@@ -5,6 +5,40 @@ extends Node3D
 const SIZE := Vector3(1.4, 0.8, 0.92)
 
 
+## The same crate before anything grew in it, for a hold or a stack of them.
+static func whole(parent: Node, at: Vector3, yaw: float) -> Node3D:
+	var c := Node3D.new()
+	parent.add_child(c)
+	c.position = at
+	c.rotation.y = yaw
+	if _sealed == null:
+		Shell.new().fill(c, true)
+		_sealed = (c.get_node("Shell") as MeshInstance3D).mesh
+	else:
+		var m := MeshInstance3D.new()
+		m.name = "Shell"
+		m.mesh = _sealed
+		c.add_child(m)
+	var badge := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(1, 1)
+	badge.mesh = q
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://scripts/cutscene/mark.gdshader")
+	for i in 3:
+		mat.set_shader_parameter("wipe%d" % i, 1.0)
+	badge.material_override = mat
+	badge.name = "Mark"
+	badge.scale = Vector3.ONE * 0.8
+	badge.position = Vector3(0, SIZE.y + 0.013, 0)
+	badge.rotation.x = -PI / 2
+	c.add_child(badge)
+	return c
+
+
+static var _sealed: Mesh
+
+
 static func build(parent: Node, at: Vector3, yaw: float) -> Node3D:
 	var c: Node3D = load("res://scripts/cutscene/seed_crate.gd").new()
 	c.name = "SeedCrate"
@@ -26,7 +60,7 @@ class Shell extends "res://scripts/environment/weathered_kit.gd":
 	func _at(x: float, y: float, z: float, turn := Vector3.ZERO) -> void:
 		frame = Transform3D(Basis.from_euler(turn), Vector3(x, y, z))
 
-	func fill(parent: Node) -> void:
+	func fill(parent: Node, shut := false) -> void:
 		var h := SIZE * 0.5
 		# frame: four posts, and rails top and bottom between them
 		for x: float in [-1, 1]:
@@ -53,14 +87,15 @@ class Shell extends "res://scripts/environment/weathered_kit.gd":
 		for x: float in [-1, 1]:
 			for y: float in [-1, 1]:
 				_plate(Vector3(x * (h.x - 0.115), y * (h.z - 0.115), 0.072), Vector3(0.026, 0.026, 0.01), EDGE, 0.009)
-		# the shut side: three ribbed bays, a stripe and two catches
-		_at(0, h.y, -h.z + 0.075, Vector3(0, PI, 0))
-		_plate(Vector3.ZERO, Vector3(SIZE.x - 0.18, SIZE.y - 0.13, 0.02), DEEP, 0.02)
-		for k in 3:
-			_plate(Vector3((k - 1) * 0.395, -0.03, 0.02), Vector3(0.36, SIZE.y - 0.27, 0.018), ENAMEL, 0.035)
-			for j in 3:
-				_plate(Vector3((k - 1) * 0.395, -0.15 + j * 0.1, 0.038), Vector3(0.29, 0.035, 0.012), DEEP, 0.012)
-		_plate(Vector3(0, h.y - 0.105, 0.02), Vector3(SIZE.x - 0.22, 0.045, 0.012), AMBER, 0.008)
+		# a shut side: three ribbed bays, a stripe and two catches
+		for turn: float in ([PI, 0.0] if shut else [PI]):
+			_at(0, h.y, (-1.0 if turn > 0.0 else 1.0) * (h.z - 0.075), Vector3(0, turn, 0))
+			_plate(Vector3.ZERO, Vector3(SIZE.x - 0.18, SIZE.y - 0.13, 0.02), DEEP, 0.02)
+			for k in 3:
+				_plate(Vector3((k - 1) * 0.395, -0.03, 0.02), Vector3(0.36, SIZE.y - 0.27, 0.018), ENAMEL, 0.035)
+				for j in 3:
+					_plate(Vector3((k - 1) * 0.395, -0.15 + j * 0.1, 0.038), Vector3(0.29, 0.035, 0.012), DEEP, 0.012)
+			_plate(Vector3(0, h.y - 0.105, 0.02), Vector3(SIZE.x - 0.22, 0.045, 0.012), AMBER, 0.008)
 		# the ends: a pan, a recessed handle and its shadow
 		for s: float in [-1, 1]:
 			_at(s * (h.x - 0.075), h.y, 0, Vector3(0, s * PI / 2, 0))
@@ -72,6 +107,17 @@ class Shell extends "res://scripts/environment/weathered_kit.gd":
 			for x: float in [-1, 1]:
 				_plate(Vector3(x * 0.26, 0.24, 0.038), Vector3(0.07, 0.1, 0.03), STEEL, 0.014)
 				_plate(Vector3(x * 0.26, 0.235, 0.068), Vector3(0.045, 0.06, 0.014), AMBER, 0.012)
+		if shut:   # a floor, for when it is seen from under
+			_at(0, 0.02, 0, Vector3(PI / 2, 0, 0))
+			_plate(Vector3.ZERO, Vector3(SIZE.x - 0.1, SIZE.z - 0.1, 0.012), DEEP)
+		else:
+			_split(h)
+		var m := MeshInstance3D.new()
+		m.name = "Shell"
+		m.mesh = _finish()
+		parent.add_child(m)
+
+	func _split(h: Vector3) -> void:
 		# a dark well behind the split, a floor to it, and the two halves of the
 		# panel pushed out from within, their lips bent
 		_at(0, h.y, h.z - 0.42)
@@ -95,10 +141,6 @@ class Shell extends "res://scripts/environment/weathered_kit.gd":
 				frame = Transform3D(Basis.from_euler(Vector3(0, float(half[2]) - float(half[4]) * (0.5 + out * 4.0), half[3])),
 					Vector3(half[0], h.y, h.z - 0.085) + Basis.from_euler(Vector3(0, half[2], half[3])) * Vector3(float(half[4]) * (float(half[1]) * 0.5 + out * 0.25), y, 0.012 + out * 0.3))
 				_plate(Vector3.ZERO, Vector3(out + 0.05, 0.085, 0.007), EDGE, 0.03, 0.3 * (j % 2) - 0.15)
-		var m := MeshInstance3D.new()
-		m.name = "Shell"
-		m.mesh = _finish()
-		parent.add_child(m)
 
 
 func _make() -> void:
