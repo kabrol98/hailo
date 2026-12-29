@@ -566,8 +566,8 @@ func _on_objective_completed(o: Node) -> void:
 		tracked = null
 		_auto_track()
 	save()
-	if CAPPED.has(zone) and o.kind == "holdout" and o.get("capstone") == true:
-		_play_when_quiet(CAPPED[zone])
+	if AFTER.has(o.id):
+		_play_when_quiet(AFTER[o.id])
 
 
 ## Revealed, unfinished objectives, nearest first.
@@ -664,21 +664,22 @@ func will_play(id: String) -> bool:
 
 
 ## How each zone begins, the first time the campaign gets there.
-const OPENINGS := {"jungle": "kestrel_falls", "frost": "whiteout", "meridian": "last_flights", "hulk": "against_orders"}
-## And what follows its capstone, once the shooting stops.
-const CAPPED := {"frost": "what_they_did"}
+const OPENINGS := {"jungle": "kestrel_falls", "desert": "shot_down", "frost": "whiteout", "meridian": "last_flights", "hulk": "against_orders"}
+## And what follows an objective, once the shooting and the radio stop.
+const AFTER := {"desert.intel.wreck": "other_voice", "frost.holdout.array": "what_they_did"}
 var _opening := false
 
 
 func _play_when_quiet(id: String) -> void:
 	var calm := 0.0
-	while calm < 5.0:
+	while calm < 3.0:
 		await get_tree().create_timer(0.5, false).timeout
 		if flags.has("scene_" + id) or not CutsceneScript.allowed(main):
 			return
 		var pp := player.global_position
 		var fought := get_tree().get_nodes_in_group("enemy").any(func(e): return e.alive and (not e.aware or e.awareness == "combat") and e.global_position.distance_to(pp) < 45.0)
-		calm = 0.0 if fought or not player.is_alive() or cutscene != null and is_instance_valid(cutscene) else calm + 0.5
+		var busy: bool = fought or not transmission.lines.is_empty() or not player.is_alive() or cutscene != null and is_instance_valid(cutscene)
+		calm = 0.0 if busy else calm + 0.5
 	play_scene(id)
 
 
