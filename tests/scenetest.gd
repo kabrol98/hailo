@@ -132,6 +132,26 @@ func _opening() -> void:
 	await _watch(id, true)
 
 
+func _desert() -> void:
+	var wreck: Node = camp.by_id["desert.intel.wreck"]
+	player.global_position = wreck.center + Vector3(0, 0.3, 0)
+	await _frames(40)
+	_check("nobody has heard of the Spire", not camp.by_id["desert.apex.spire"].revealed)
+	camp.play_intel(wreck)
+	wreck.complete()
+	await _frames(30)
+	_check("Hale waits for the recording to end", not _playing() and not camp.transmission.lines.is_empty())
+	camp.transmission.clear()
+	await _watch("other_voice")
+	var apex: Node = camp.by_id["desert.apex.spire"]
+	_check("then the Spire is on the map", apex.revealed)
+	var at: Vector3 = apex.center + Vector3(9.0, 0, 21.0)
+	player.global_position = Vector3(at.x, main.arena.height_at(at.x, at.z) + 0.2, at.z)
+	await _frames(40)
+	apex.complete()
+	await _watch("sky_opens")
+
+
 func _frost() -> void:
 	var apex: Node = camp.by_id["frost.apex.rime"]
 	_check("Rime is under its hill", not apex.boss.visible and not apex._den.broken)
@@ -200,6 +220,7 @@ func _run() -> void:
 		await _opening()
 		match main.Zones.current:
 			"meridian": await _meridian()
+			"desert": await _desert()
 			"frost": await _frost()
 			"hulk": await _hulk()
 		if main.Zones.current != "jungle":

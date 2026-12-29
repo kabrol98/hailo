@@ -77,13 +77,22 @@ func _run() -> void:
 	camp.director.disable()
 	var land: Vector3 = camp.outpost("landing").at
 	var pp: Vector3 = main.player.global_position
-	_check("the player steps off at the Desert landing pad", Vector2(pp.x - land.x, pp.z - land.z).length() < 6.0,
+	_check("the player starts at the Desert's crash site", Vector2(pp.x - land.x, pp.z - land.z).length() < 6.0,
 		"player %s, pad %s" % [pp.snapped(Vector3.ONE), land.snapped(Vector3.ONE)])
 	_check("banked salvage, cores and keys came along", camp.salvage_banked == bank and camp.cores == 3 and camp.keys.has("jungle"),
 		"salvage %d cores %d keys %s" % [camp.salvage_banked, camp.cores, camp.keys])
 	_check("the log's flags came along", camp.flags.get("flytest", false))
 	_check("the jungle's state rides along in the save", camp.state_dict().has("zone.jungle"))
 	_check("a fresh zone starts with nothing done", camp.objectives.all(func(o): return not o.is_complete()))
+
+	# No pad at a crash site: the relay's opens once it is taken.
+	camp._place_player(land)
+	await _frames(5)
+	_check("no flight from the crash site", not camp.at_pad() and not camp.fly("jungle"))
+	camp.by_id["desert.holdout.relay"].complete()
+	bank = camp.salvage_banked + camp.salvage_carried
+	_check("a flight in would now set down at the relay", camp._arrival() == "holdout.relay" or camp.outpost(camp._arrival()).get("pad", false),
+		camp._arrival())
 
 	# And back: the jungle loads as it was left.
 	if not await _fly(camp, "jungle"):
@@ -104,9 +113,9 @@ func _run() -> void:
 
 ## Board at this zone's landing pad and fly to `dest`; wait for the new scene.
 func _fly(camp: Node, dest: String) -> bool:
-	camp._place_player(camp.outpost("landing").at)
+	camp._place_player(camp.outpost(camp._arrival()).at)
 	await _frames(10)
-	_check("at the %s landing pad" % camp.zone, camp.at_pad())
+	_check("at the %s dropship pad" % camp.zone, camp.at_pad())
 	var why: String = camp.travel_blocked()
 	var old := main.get_instance_id()
 	var ok: bool = camp.fly(dest)

@@ -899,7 +899,7 @@ func uplinks() -> Array:
 			"approaches": [UPLINK_W + Vector3(0, 0, 36), UPLINK_W + Vector3(32, 0, -14), UPLINK_W + Vector3(30, 0, 22)]},
 		{"id": "east", "title": "East Uplink", "center": UPLINK_E, "revealed": true,
 			"reveals": ["hive.spine", "nest.gantry", "cache.dropship", "intel.dropship", "pod.drift"],
-			"approaches": [UPLINK_E + Vector3(0, 0, 36), UPLINK_E + Vector3(-34, 0, -8), UPLINK_E + Vector3(-24, 0, 28)]},
+			"approaches": [UPLINK_E + Vector3(-10, 0, 30), UPLINK_E + Vector3(-34, 0, -8), UPLINK_E + Vector3(-24, 0, 28)]},
 	]
 
 

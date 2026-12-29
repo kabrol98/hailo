@@ -21,7 +21,10 @@ extends Node3D
 ## sand in the current light (dark at night), the sun dims, and sand streaks
 ## and dust billows blow past the camera. A radio line announces it.
 ## --sandstorm starts one at once, at full strength (stills, tests).
+## The Lancer Spire also shoots down the desert's canyon (spire_watch.gd), for a
+## zone with spire_watch().
 
+const SpireWatch = preload("res://scripts/campaign/spire_watch.gd")
 const ColdScript = preload("res://scripts/campaign/cold.gd")
 
 const CityHazards = preload("res://scripts/campaign/city_hazards.gd")
@@ -43,6 +46,8 @@ var _told := false
 var _t := 0.0
 ## Frost's cold and blizzards (campaign/cold.gd), for a zone with heat_sources().
 var cold: Node = null
+## The desert Spire's eye on the canyon (spire_watch.gd), or null.
+var spire: Node = null
 ## The Hulk's acid pools and membrane gates (membranes.gd), or null.
 var membranes: Node
 
@@ -74,6 +79,12 @@ func setup() -> void:
 	arena = campaign.arena
 	if arena.has_method("sandstorm"):
 		_setup_storm(arena.sandstorm())
+	if arena.has_method("spire_watch"):
+		spire = SpireWatch.new()
+		spire.name = "SpireWatch"
+		spire.campaign = campaign
+		add_child(spire)
+		spire.setup(arena.spire_watch())
 	if arena.has_method("heat_sources"):
 		cold = ColdScript.new()
 		cold.name = "Cold"

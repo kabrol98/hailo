@@ -17,7 +17,8 @@ extends "res://scripts/campaign/objective.gd"
 ##    when the fight resets)}; the boss gets the whole spec through its
 ##    configure() if it has one (the Lancer Spire reads its pylons there);
 ##    scenes: {start, end}, cutscenes by name (scripts/cutscene/), and
-##    scene_props, what they need besides the boss.
+##    scene_props, what they need besides the boss; end_after: how long after
+##    its death the last one starts}.
 ##
 ## The start and each phase have a radio line in callouts.gd, never a banner
 ## that explains them. Bosses can tailor retreat_text (or retreat_text()),
@@ -259,7 +260,7 @@ func _on_complete(loading: bool) -> void:
 	print("APEX %s DEFEATED" % id)
 	if _spec.has("scenes"):
 		# once she has hit the ground
-		get_tree().create_timer(2.6, false).timeout.connect(func():
+		get_tree().create_timer(_spec.get("end_after", 2.6), false).timeout.connect(func():
 			if player != null and is_instance_valid(player) and player.is_alive():
 				_scene("end"))
 	if unlock_id != "" and Weapons.DEFS.has(unlock_id):
