@@ -664,9 +664,9 @@ func will_play(id: String) -> bool:
 
 
 ## How each zone begins, the first time the campaign gets there.
-const OPENINGS := {"jungle": "kestrel_falls", "frost": "whiteout", "meridian": "last_flights", "hulk": "against_orders"}
+const OPENINGS := {"jungle": "kestrel_falls", "desert": "shot_down", "frost": "whiteout", "meridian": "last_flights", "hulk": "against_orders"}
 ## And what follows an objective, once the shooting and the radio stop.
-const AFTER := {"frost.holdout.array": "what_they_did"}
+const AFTER := {"desert.intel.wreck": "other_voice", "frost.holdout.array": "what_they_did"}
 var _opening := false
 
 

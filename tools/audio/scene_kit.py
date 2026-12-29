@@ -9,7 +9,7 @@ import pyloudnorm as loud
 import scipy.signal as sig
 import soundfile as sf
 from orchestra import sample
-from recordings import R, band, cut, field, shaped, unit
+from recordings import R, band, cut, shaped
 
 OUT = Path("assets/audio/scene")
 SWELL = ((0, 0), (0.35, 1), (0.7, 0.6), (1, 0))

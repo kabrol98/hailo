@@ -151,7 +151,7 @@ def suite_jobs(tree):
         "jungle": ["awaretest", "elitetest", "objtest", "savetest", "progtest", "fieldtest", "flytest", "apextest", "growthtest",
                    "shottest", "scenetest",
                    ("eventtest", "--clock=0.495")],   # from just before the first dusk
-        "desert": ["desertsystems"],                  # sandstorms, sabotage, the Lancer Spire
+        "desert": ["desertsystems", "scenetest"],                  # sandstorms, sabotage, the Lancer Spire
         "frost": ["frosttest", "shottest", "scenetest"],           # the escort, the cold and blizzards, Rime; frost on his lake
         "hulk": ["colossustest", "gatetest", "shottest", "scenetest"],   # the finale; membrane gates and acid pools; acid under it
         "meridian": ["spinetest", "meridiantest", "stucktest", "scenetest"],    # the Spine; weak floors and fires
