@@ -284,6 +284,22 @@ func _layout() -> void:
 	_debris()
 	Overgrowth.new().build(self, SPINE, WOUND)
 	_flush_batches()
+	_lighten_shadows()
+
+
+## Paving, shopfronts and other skins lie flat on something that already casts
+## their shadow; drawn into the sun's four shadow maps they cost and show nothing.
+func _lighten_shadows() -> void:
+	var skins := {_asphalt: true}
+	for key: String in ["sidewalk", "plaza", "curb", "shop", "shutter", "strip", "glass", "paint", "line", "crack", "signal", "hoarding", "auto_glass", "marble", "tile", "carpet", "lining", "glaze", "livery"]:
+		if mats.has(key):
+			skins[mats[key]] = true
+	for n: GeometryInstance3D in deco.find_children("*", "GeometryInstance3D", true, false):
+		var mat: Material = n.material_override
+		if mat == null and n is MeshInstance3D and n.mesh != null and n.mesh.get_surface_count() == 1:
+			mat = n.get_active_material(0)
+		if skins.has(mat):
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _make_materials() -> void:
