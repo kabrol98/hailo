@@ -10,6 +10,8 @@ const WATER_Y := -0.34
 ## Where the water stands, for a layout with it at another height.
 var water_y := WATER_Y
 var soil: ShaderMaterial
+## What the ground's shader is finished with.
+var finish: ShaderInclude = preload("res://scripts/environment/floodplain.gdshaderinc")
 var trees := [[], [], []]
 var border := [[], [], []]
 var stones: Array = []
@@ -25,7 +27,7 @@ var pads: Array = []
 
 
 func terrain() -> ShaderMaterial:
-	soil = Shaders.terrain_material({}, preload("res://scripts/environment/floodplain.gdshaderinc"))
+	soil = Shaders.terrain_material({}, finish)
 	if Shaders.use_hd:
 		soil.set_shader_parameter("grass_tint", Color(0.64, 0.86, 0.67))
 	soil.set_shader_parameter("silt", load("res://assets/environment/silt.png"))

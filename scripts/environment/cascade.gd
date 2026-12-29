@@ -21,12 +21,12 @@ void fragment() {
 	float c = texture(grain, vec2(UV.x * 13.0, fall * 0.5 - TIME * 0.8 * speed)).r;
 	float strand = a * 0.5 + b * 0.32 + c * 0.24;
 	float rim = smoothstep(0.0, 0.16, UV.x) * smoothstep(0.0, 0.16, 1.0 - UV.x);
-	float body = smoothstep(0.62 - 0.36 * rim, 0.86 - 0.22 * rim, strand + 0.13);
+	float body = smoothstep(0.66 - 0.24 * rim, 0.9 - 0.12 * rim, strand + 0.06 + 0.16 * UV.y);
 	float lip = 1.0 - smoothstep(0.0, 0.1, UV.y);
-	vec3 deep = vec3(0.10, 0.19, 0.18);
-	vec3 white = vec3(0.70, 0.78, 0.78);
+	vec3 deep = vec3(0.045, 0.105, 0.10);
+	vec3 white = vec3(0.50, 0.57, 0.57);
 	ALBEDO = mix(deep, white, clamp(body * (0.55 + 0.45 * UV.y) + 0.14 * UV.y - lip * 0.35, 0.0, 1.0));
-	ALPHA = clamp(mix(0.62, 0.95, body) * smoothstep(0.02, 0.3, rim + body * 0.3) * (0.92 - 0.25 * smoothstep(0.75, 1.0, UV.y)), 0.0, 1.0);
+	ALPHA = clamp(mix(0.5, 0.96, body) * smoothstep(0.02, 0.3, rim + body * 0.3) * (0.92 - 0.25 * smoothstep(0.75, 1.0, UV.y)), 0.0, 1.0);
 	ROUGHNESS = 0.45;
 	BACKLIGHT = vec3(0.25, 0.3, 0.3);
 }
@@ -145,7 +145,7 @@ func fall(a: Vector3, b: Vector3, out: Vector3, foot_y: float) -> void:
 				var p := a.lerp(b, lerpf(layer[0], layer[1], u))
 				# thrown clear, then straight down, spreading a little
 				var y := lerpf(0.0, a.y - foot_y, pow(t, 1.25))
-				var fling := sqrt(maxf(y, 0.0)) * 0.62 + float(layer[2]) * smoothstep(0.0, 0.25, t) + 0.35 * sin(u * 9.0 + float(layer[2]) * 5.0) * t
+				var fling := sqrt(maxf(y, 0.0)) * 0.9 + float(layer[2]) * smoothstep(0.0, 0.25, t) + 0.35 * sin(u * 9.0 + float(layer[2]) * 5.0) * t
 				p += out * (fling - 0.8 * (1.0 - smoothstep(0.0, 0.12, t))) + Vector3.DOWN * y
 				p += (b - a).normalized() * (u - 0.5) * t * 1.6
 				pts.append([p, Vector2(u, t)])
@@ -165,7 +165,7 @@ func fall(a: Vector3, b: Vector3, out: Vector3, foot_y: float) -> void:
 		mi.material_override = m
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		arena.deco.add_child(mi)
-	var foot := (a + b) * 0.5 + out * 3.6
+	var foot := (a + b) * 0.5 + out * 4.8
 	foot.y = foot_y
 	_boil(foot, a.distance_to(b) * 0.62)
 	_spray(foot, a.distance_to(b), (b - a).normalized(), r)

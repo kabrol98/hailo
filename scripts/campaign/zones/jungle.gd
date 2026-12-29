@@ -110,10 +110,13 @@ const ROCKS := [
 	[0.0, 2.6, [124, 110, 26], [140, 120, 24], [150, 104, 22], [118, 92, 18], [108, 122, 12], [104, 114, 9]],
 	[0.0, 2.8, [80, 126, 10.5], [74, 134, 7]],
 ]
-## The river's bed: the arm round the north, the one round the south, the way out.
+## The river's bed: the arm round the north, the one round the south, the way
+## out, and the pools under the rock's two ledges.
 const RIVER := [[[86, 14, 0, 9], [73, -22, 0, 8], [42, -56, 0, 9], [0, -64, 0, 9], [-40, -58, 0, 8], [-66, -28, 0, 8], [-74, 6, 0, 10]],
 	[[86, 14, 0, 9], [76, 40, 0, 9], [44, 64, 0, 10], [0, 70, 0, 9], [-40, 62, 0, 10], [-64, 38, 0, 9], [-74, 6, 0, 10]],
-	[[-74, 6, 0, 10], [-104, 28, 0, 10], [-142, 34, 0, 9], [-176, 22, 0, 9], [-216, 30, 0, 9]]]
+	[[-74, 6, 0, 10], [-104, 28, 0, 10], [-142, 34, 0, 9], [-176, 22, 0, 9], [-216, 30, 0, 9]],
+	[[62, 34, 0, 7], [63, 14, 0, 8.5], [63, -4, 0, 7.5], [70, -18, 0, 7]],
+	[[-61, 30, 0, 6], [-62, 10, 0, 7], [-61, -8, 0, 6.5], [-64, -26, 0, 7]]]
 const BED_Y := -16.7
 const STREAM := [[104, 14], [118, 21], [138, 22], [168, 14], [216, 20]]
 ## Level places: [centre, floor height, radius, metres it blends into the ground round it].
@@ -214,6 +217,8 @@ func _init() -> void:
 
 func _layout() -> void:
 	site.water_y = RIVER_Y
+	if Shaders.use_hd:
+		site.finish = preload("res://scripts/environment/gorge.gdshaderinc")
 	_define_zones()
 	_terrain()
 	_passages()
@@ -231,8 +236,10 @@ func _layout() -> void:
 	_relay_yard()
 	_apex_arena()
 	_river()
+	_occupy(Vector2(41, 6), Vector2(5, 5))   # the lookout over the falls
 	_scatter = true
 	_forest()
+	_hanging_green()
 	_rocks()
 	_lair_trees()   # after the rest: a tree more moves every rock placed later
 	_grass()
@@ -350,10 +357,12 @@ func _survey() -> void:
 	for r: Array in ROCKS:
 		var top: float = r[0]
 		var steep: float = r[1]
+		var home: bool = r == ROCKS[0]
 		for i in range(2, r.size()):
 			_around(Vector2(r[i][0], r[i][1]), r[i][2], 26.0, func(k: int, d: float) -> void:
 				_rock[k] = maxf(_rock[k], top - maxf(d, 0.0) * steep)
-				_up[k] = minf(_up[k], top + _climb(d - (26.0 if top == 0.0 and absf(r[2][0]) < 1.0 else 0.0)))
+				# round the outpost's rock nothing stands as high as its ledges
+				_up[k] = minf(_up[k], top + _climb(d) if not home else (top if d < 1.0 else BED_Y + 2.2))
 				_out[k] = minf(_out[k], d))
 	_bed_d = _field(99.0)
 	for line: Array in RIVER:
@@ -484,6 +493,10 @@ func _raw_height(x: float, z: float) -> Array:
 	path = maxf(path, (1.0 - smoothstep(15.0, 24.0, p.distance_to(Vector2(RUINS.x, RUINS.z)))) * 0.6)
 	path = maxf(path, (1.0 - smoothstep(8.0, 15.0, p.distance_to(Vector2(CRASH.x, CRASH.z)))) * 0.75)
 	path = maxf(path, (1.0 - smoothstep(9.0, 14.0, p.distance_to(Vector2(LANDING.x, LANDING.z)))) * 0.7)
+	if cd < 2.5:   # no turf where the sun never comes
+		for r: Array in ROOFS:
+			if (r[0] as Rect2).has_point(p):
+				path = 1.0
 	path *= 0.75 + 0.5 * (hnoise2.get_noise_2d(x * 2.0, z * 2.0) * 0.5 + 0.5)
 	# nothing grows where she drags herself about
 	var lair := p.distance_to(Vector2(APEX.x, APEX.z)) + 5.0 * hnoise2.get_noise_2d(x * 0.9 + 40.0, z * 0.9)
@@ -638,21 +651,12 @@ func _crossings() -> void:
 			[Vector2(-20, 118), 27.0, 33], [Vector2(-104, 92), 28.0, 45], [Vector2(150, 40), 24.0, 52]]:
 		var c: Vector2 = q[0]
 		crossings.great_tree(Vector3(c.x, height_at(c.x, c.y), c.y), q[1], q[2])
-	# roots let down into the passage under the temple
-	var paths: Array = []
-	var pr := RandomNumberGenerator.new()
-	pr.seed = 612
-	for i in 16:
-		var t := lerpf(0.2, 0.62, i / 15.0)
-		var line := _curve((CUTS[3] as Array).slice(2))
-		var s: Array = line[int(t * (line.size() - 1))]
-		var side := 1.0 if i % 2 == 0 else -1.0
-		var out := Vector3(0.62, 0, -0.78) * side * pr.randf_range(1.6, 3.4)
-		var top := Vector3(s[0], float(s[2]) + 5.4, s[1]) + out * 0.7
-		paths.append([top + Vector3.UP * 0.8, top + out * 0.3 + Vector3.DOWN * 1.6, Vector3(s[0], float(s[2]) + 1.3, s[1]) + out * 1.15, Vector3(s[0], float(s[2]) - 0.4, s[1]) + out * 1.3])
-	crossings.roots(paths, 313, 0.2)
+	# roots through the passage under the temple, off its ceiling and down its walls
+	var line := _curve((CUTS[3] as Array).slice(2))
+	crossings.vault_roots(line.slice(int(line.size() * 0.16), int(line.size() * 0.72)), CUTS[3][0], ROOFS[0][1], 313)
+	var wet := _curve((CUTS[4] as Array).slice(2))
+	crossings.vault_roots(wet.slice(int(wet.size() * 0.2), int(wet.size() * 0.3)), CUTS[4][0], ROOFS[1][1], 77)
 	for t: float in [0.3, 0.55]:
-		var line := _curve((CUTS[3] as Array).slice(2))
 		var s: Array = line[int(t * (line.size() - 1))]
 		_light(Vector3(s[0], float(s[2]) + 2.6, s[1]), Color(0.45, 1.0, 0.7), 0.8, 9.0)
 	_light(Vector3(104, -8.4, 4), Color(0.6, 0.85, 1.0), 0.9, 12.0)
@@ -707,6 +711,8 @@ func _shore() -> void:
 		var p := Vector2(s[0], s[1]) + Vector2(br.randf_range(-24, 24), br.randf_range(-24, 24))
 		var d := _at(_bed_d, p.x, p.y)
 		if d > 3.0 or absf(p.x) > half - 4.0 or _at(_cut_d, p.x, p.y) < 3.0 or not _is_free(p, 2.0):
+			continue
+		if _slope(p) > 0.7:
 			continue
 		var big := br.randf_range(0.5, 1.5) if d < -2.0 else br.randf_range(1.0, 2.8)
 		var y := height_at(p.x, p.y)
@@ -799,6 +805,35 @@ func _forest() -> void:
 		placed += 1
 
 
+## Ferns and creeper rooted in the walls themselves, leaning out over the water.
+func _hanging_green() -> void:
+	if not plant_pass:
+		return
+	var gr := RandomNumberGenerator.new()
+	gr.seed = 5150
+	var placed := 0
+	var tries := 0
+	while placed < _count(950) and tries < 24000:
+		tries += 1
+		var p := Vector2(gr.randf_range(-half, half), gr.randf_range(-half, half))
+		var h := height_at(p.x, p.y)
+		if h < RIVER_Y + 1.6 or wall_dist(p.x, p.y) > 26.0 or over_passage(p, 1.5):
+			continue
+		var s := _slope(p)
+		if s < 1.3 or hnoise2.get_noise_2d(p.x * 0.8 - 300.0, p.y * 0.8 + h * 0.5) < -0.05 or _at(_cut_d, p.x, p.y) < 1.4:
+			continue
+		var out := Vector3(height_at(p.x - 1.0, p.y) - height_at(p.x + 1.0, p.y), 2.0, height_at(p.x, p.y - 1.0) - height_at(p.x, p.y + 1.0)).normalized()
+		var lean := (out * 0.75 + Vector3.UP * 0.65).normalized()
+		var side := lean.cross(Vector3(cos(p.x), 0.1, sin(p.x * 3.0))).normalized()
+		var turn := Basis(side, lean, side.cross(lean))
+		var at := Vector3(p.x, h, p.y) - out * 0.12
+		if gr.randf() < 0.72:
+			site.ferns.append(Transform3D(turn.scaled(Vector3.ONE * gr.randf_range(0.8, 1.7)), at))
+		else:
+			_kit_add("Bush_Common", Transform3D(turn.scaled(Vector3.ONE * gr.randf_range(0.7, 1.5)), at), "bush")
+		placed += 1
+
+
 func _crowded(p: Vector2, apart: float) -> bool:
 	for t: Vector2 in tree_spots:
 		if t.distance_squared_to(p) < apart * apart:
@@ -812,7 +847,7 @@ func _crowded(p: Vector2, apart: float) -> bool:
 ## The long views the zone is laid out for stay open: from the landing over the
 ## bridge to the outpost, and across the pool to the falls.
 func _screens_view(p: Vector2) -> bool:
-	return (absf(p.x) < 15.0 and p.y > 40.0 and p.y < 178.0) or (p.x > 44.0 and p.x < 100.0 and p.y > -36.0 and p.y < 34.0) \
+	return (absf(p.x) < 15.0 + clampf((120.0 - p.y) * 0.3, 0.0, 16.0) and p.y > 40.0 and p.y < 178.0) or (p.x > 44.0 and p.x < 100.0 and p.y > -36.0 and p.y < 34.0) \
 		or (p.x > -2.0 and p.x < 20.0 and p.y < -40.0 and p.y > -92.0)
 
 
@@ -835,6 +870,9 @@ func _uplink_masts() -> void:
 		beacon.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		beacon.albedo_color = Color(4.0, 0.4, 0.2)
 		mats["beacon"] = beacon
+	# and one behind the bunker, to steer by from anywhere in the gorge
+	_occupy(Vector2(11, -13), Vector2(1.5, 1.5))
+	_radio_mast(Vector3(11, height_at(11, -13), -13), 24.0, true)
 	for u in [UPLINK_W, UPLINK_E]:
 		var base := Vector3(u.x - 3.5, height_at(u.x - 3.5, u.z - 3.5), u.z - 3.5)
 		_occupy(Vector2(u.x, u.z), Vector2(10, 10))

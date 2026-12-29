@@ -387,3 +387,51 @@ func roots(paths: Array, seed_v: int, thick := 0.3) -> void:
 	mi.name = "Roots"
 	mi.mesh = _commit(timber, wood)
 	land.deco.add_child(mi)
+
+
+## Roots of the trees overhead in a passage: out of the arch, along it and down
+## the wall to the floor, with finer ones hanging. `line` is the passage's floor
+## ([x, z, y] samples), `half` its half width, `tall` its height.
+func vault_roots(line: Array, half: float, tall: float, seed_v: int) -> void:
+	timber.begin(Mesh.PRIMITIVE_TRIANGLES)
+	rng.seed = seed_v
+	for i in line.size() * 2:
+		@warning_ignore("integer_division")
+		var k := clampi(i / 2, 1, line.size() - 2)
+		var s: Array = line[k]
+		var ahead := Vector3(line[k + 1][0] - line[k - 1][0], line[k + 1][2] - line[k - 1][2], line[k + 1][1] - line[k - 1][1]).normalized()
+		var out := ahead.cross(Vector3.UP).normalized() * (1.0 if i % 2 == 0 else -1.0)
+		var foot := Vector3(s[0], s[2], s[1])
+		var thick := rng.randf_range(0.09, 0.17) if rng.randf() < 0.6 else rng.randf_range(0.24, 0.4)
+		var drift := rng.randf_range(-0.55, 0.55)
+		var rings: Array = []
+		var first := rng.randi_range(0, 2)
+		# the section of the passage, crown to floor: [metres out, height]
+		var arch := [[-0.12, 0.99], [0.3, 0.95], [0.62, 0.85], [0.9, 0.7], [1.1, 0.54], [1.17, 0.36], [1.09, 0.18], [0.99, 0.02], [0.84, -0.04], [0.6, -0.1]]
+		var along := rng.randf_range(-1.2, 1.2)
+		for j in range(first, arch.size()):
+			var t := float(j) / (arch.size() - 1)
+			along += drift + rng.randf_range(-0.4, 0.4)
+			var p := foot + out * half * (float(arch[j][0]) + rng.randf_range(-0.05, 0.05)) + Vector3.UP * tall * (float(arch[j][1]) + rng.randf_range(-0.015, 0.015)) + ahead * along
+			rings.append(_ring(p, thick * lerpf(1.0, 0.42, t) * rng.randf_range(0.85, 1.2)))
+			# forks run off across the wall
+			if j > first + 1 and j < 8 and thick > 0.2 and rng.randf() < 0.6:
+				var way := ahead * (1.0 if rng.randf() < 0.5 else -1.0)
+				var q := p
+				var twig: Array = [_ring(q, thick * 0.55)]
+				for m in 4:
+					q += way * rng.randf_range(0.35, 0.7) + Vector3.DOWN * rng.randf_range(0.3, 0.75) + out * rng.randf_range(-0.04, 0.1)
+					twig.append(_ring(q, thick * (0.42 - 0.1 * m)))
+				_limb(twig, 6)
+		_limb(rings, 9 if thick > 0.2 else 6)
+		for h in 2:   # and the fine ones, loose in the air, over head height
+			var p := foot + out * half * rng.randf_range(-0.7, 0.8) + ahead * rng.randf_range(-1.5, 1.5) + Vector3.UP * tall
+			var drop := rng.randf_range(0.6, tall - 3.2)
+			var hair: Array = []
+			for m in 4:
+				hair.append(_ring(p + Vector3(rng.randf_range(-0.12, 0.12), -drop * m / 3.0, rng.randf_range(-0.12, 0.12)), 0.035 - 0.009 * m))
+			_limb(hair, 4)
+	var mi := MeshInstance3D.new()
+	mi.name = "Roots"
+	mi.mesh = _commit(timber, wood)
+	land.deco.add_child(mi)

@@ -67,12 +67,13 @@ func _shell(pose: Transform3D) -> void:
 	var outer: Array = [Vector2(-2.19, 2.0), Vector2(2.19, 2.0), Vector2(2.75, 1.44), Vector2(2.75, -1.44), Vector2(2.19, -2.0), Vector2(-2.19, -2.0), Vector2(-2.75, -1.44), Vector2(-2.75, 1.44)]
 	var rim: Array = []
 	for i in outer.size():   # more points round, so the tear has teeth
-		for k in 4:
-			rim.append((outer[i] as Vector2).lerp(outer[(i + 1) % outer.size()], k / 4.0))
+		for k in 9:
+			rim.append((outer[i] as Vector2).lerp(outer[(i + 1) % outer.size()], k / 9.0))
 	var tear: Array = []
 	for i in rim.size():
 		var low: bool = rim[i].y < -1.6
-		tear.append(-LONG + (0.12 if low else _r.randf_range(-0.7, 0.75)))
+		var bite := 0.45 * sin(i * 0.31) + 0.2 * sin(i * 0.83 + 1.0)
+		tear.append(-LONG + (0.12 if low else bite + _r.randf_range(-0.13, 0.13) - (_r.randf_range(0.2, 0.5) if _r.randf() < 0.14 else 0.0)))
 	for i in rim.size():
 		var j := (i + 1) % rim.size()
 		var a: Vector2 = rim[i]
@@ -81,15 +82,15 @@ func _shell(pose: Transform3D) -> void:
 		var n := Vector3(b.y - a.y, a.x - b.x, 0)
 		if n.dot(out) < 0.0:
 			n = -n
-		var ia := a * Vector2(0.9, 0.87)
-		var ib := b * Vector2(0.9, 0.87)
+		var ia := a * Vector2(0.95, 0.935)
+		var ib := b * Vector2(0.95, 0.935)
 		var p := [Vector3(a.x, a.y, tear[i]), Vector3(b.x, b.y, tear[j]), Vector3(b.x, b.y, LONG), Vector3(a.x, a.y, LONG)]
 		var q := [Vector3(ia.x, ia.y, tear[i] + 0.1), Vector3(ib.x, ib.y, tear[j] + 0.1), Vector3(ib.x, ib.y, LONG), Vector3(ia.x, ia.y, LONG)]
 		var w := func(v: Vector3) -> Vector3: return pose * v
 		_face(p.map(w), pose.basis * n, HIDE)
 		_face(q.map(w), pose.basis * -n, STEEL.darkened(0.25))
 		_face([p[2], p[3], q[3], q[2]].map(w), pose.basis.z, EDGE)
-		_face([p[0], p[1], q[1], q[0]].map(w), -pose.basis.z, DARK)
+		_face([p[0], p[1], q[1], q[0]].map(w), -pose.basis.z, STEEL.darkened(0.35))
 
 
 ## Frames, deck plates, dead cable runs, webbing, cargo gone everywhere.

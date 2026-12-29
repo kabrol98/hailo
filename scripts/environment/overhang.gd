@@ -53,7 +53,7 @@ func build(a: Node, rect: Rect2, tall: float, seed_v: int) -> void:
 			var arch := floor_y + tall * (0.62 + 0.38 * sqrt(wide)) - maxf(cd, 0.0) * 1.1 + noise.get_noise_2d(x, z) * 1.1
 			gap[c] = land - here
 			# thick enough to stand on, and to look it
-			if land - arch < 1.3 and cd < 1.2:
+			if land - arch < 2.6 and cd < 2.4:
 				gap[c] = -1.0
 				tops[c] = land
 				under[c] = arch
@@ -121,7 +121,7 @@ func build(a: Node, rect: Rect2, tall: float, seed_v: int) -> void:
 				var row := []
 				for pair: Array in [[a0, a1, u0], [b0, b1, u0], [a0, a1, u1], [b0, b1, u1]]:
 					var p: Vector3 = (pair[0] as Vector3).lerp(pair[1], pair[2])
-					var bulge := noise.get_noise_3d(p.x * 2.0, p.y * 2.0, p.z * 2.0) * 1.3 * sin(PI * float(pair[2]))
+					var bulge := noise.get_noise_3d(p.x * 2.0, p.y * 2.0, p.z * 2.0) * 2.0 * sin(PI * float(pair[2]))
 					row.append(p + out * bulge)
 				for t: Array in [[0, 2, 1], [1, 2, 3]]:
 					var n: Vector3 = (row[t[2]] - row[t[0]]).cross(row[t[1]] - row[t[0]]).normalized()
