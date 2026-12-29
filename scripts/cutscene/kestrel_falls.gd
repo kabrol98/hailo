@@ -14,8 +14,8 @@ const Whip = preload("res://scripts/cutscene/whip.gd")
 const Beast = preload("res://scripts/cutscene/beast.gd")
 const Shaders = preload("res://scripts/shaders.gd")
 
-const COMES := Vector3(84, 58, 196)
-const TAKEN := Vector3(50, 25, 34)
+const COMES := Vector3(84, 72, 196)
+const TAKEN := Vector3(50, 34, 34)
 const FALLS := Vector3(60, 3, 44)
 
 var ship: Node3D
@@ -105,7 +105,7 @@ func _stage() -> void:
 	path = [[0.0, stand + Vector3(-0.5, 1.6, -0.9)], [3.2, stand + Vector3(0, 1.62, 0)], [_hit, stand + Vector3(0.1, 1.62, 0.1)],
 		[_down, stand + Vector3(0.25, 1.62, 0.2)], [_down + 0.5, stand + Vector3(-0.1, 1.42, -0.35)], [_down + 2.0, stand + Vector3(0.1, 1.6, 0.1)],
 		[_stir, stand + Vector3(0.1, 1.62, 0.1)], [_leap - 0.2, stand + Vector3(-0.1, 1.6, -0.2)], [_leap + 0.35, stand + Vector3(-0.5, 1.5, -0.9)], [length, stand + Vector3(-0.5, 1.5, -0.9)]]
-	look = [[0.0, Vector3(60, 24, 34), 62.0], [2.2, ship_at, 56.0], [_look_back(e) - 0.2, func() -> Vector3: return _okafor.bone("Head").lerp(ship.global_position, 0.06), 56.0],
+	look = [[0.0, Vector3(60, 30, 34), 62.0], [2.2, ship_at, 56.0], [_look_back(e) - 0.2, func() -> Vector3: return _okafor.bone("Head").lerp(ship.global_position, 0.06), 56.0],
 		[e - 1.0, ship_at, 46.0], [_hit, ship_at, 40.0], [_pull, ship_at, 46.0], [_down - 0.1, fire_at, 58.0],
 		[renn + 1.6, func() -> Vector3: return his_face.call() + Vector3(0.6, -0.1, 0.4), 52.0], [_stir + 0.5, trees, 62.0], [_stir + 2.4, Vector3(-22, 4, 36), 62.0],
 		[_leap - 0.75, func() -> Vector3: return _thorn.global_position + Vector3.UP * 0.8 if _thorn != null else trees, 66.0]]
@@ -127,7 +127,8 @@ func _floor_at(x: float, z: float, from: float) -> float:
 
 
 func _burn() -> Vector3:
-	return Vector3(FALLS.x, ground(FALLS.x, FALLS.z) + 2.0, FALLS.z)
+	# in the crowns of the drowned trees, level with the rock she fell short of
+	return Vector3(FALLS.x, FALLS.y - 1.0, FALLS.z)
 
 
 func _moonlight(him: Vector3) -> void:

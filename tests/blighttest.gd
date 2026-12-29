@@ -48,7 +48,7 @@ func _run() -> void:
 ## The flat strips as they were first drawn: their points and widths, and for
 ## the wreck the triangles themselves. The way is worked out here once more, so
 ## that a change of the private stream in blight.gd shows.
-func _strips() -> Dictionary:
+func _strips(b: Node) -> Dictionary:
 	var arena: Node = main.arena
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4242
@@ -75,7 +75,7 @@ func _strips() -> Dictionary:
 				p = Vector2(owner.center.x, owner.center.z) + Vector2(cos(turn), sin(turn)) * r
 			else:
 				p = Vector2(rng.randf_range(lo.x, hi.x), rng.randf_range(lo.y, hi.y))
-			if absf(p.x) > arena.half - 2.0 or absf(p.y) > arena.half - 2.0 or not Geometry2D.is_point_in_polygon(p, poly) or (not arena.bare(p) if arena.has_method("bare") else arena.height_at(p.x, p.y) < -0.4):
+			if absf(p.x) > arena.half - 2.0 or absf(p.y) > arena.half - 2.0 or not Geometry2D.is_point_in_polygon(p, poly) or (not arena.bare(p) if arena.has_method("bare") else arena.height_at(p.x, p.y) < b.shallows()):
 				continue
 			_strip(p, rng, out)
 		all[str(spec.id)] = out
@@ -103,7 +103,7 @@ func _strip(p: Vector2, rng: RandomNumberGenerator, out: Dictionary) -> void:
 
 
 func _veins(b: Node) -> void:
-	var old := _strips()
+	var old := _strips(b)
 	var drawn := b.get_children().filter(func(n: Node) -> bool: return n is MeshInstance3D)
 	_check("one mesh a pocket, and nothing else but the spores", drawn.size() == b.pockets.size() and b.get_child_count() == drawn.size() + 1)
 	_check("no light, no collider", b.find_children("*", "Light3D", true, false).is_empty() and b.find_children("*", "CollisionObject3D", true, false).is_empty())
