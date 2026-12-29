@@ -178,21 +178,6 @@ func health_frac() -> float:
 
 
 ## What the boss bar says under her name.
-func status_text() -> String:
-	if not alive:
-		return ""
-	if armoured():
-		return "Armour blocks %d%%   ·   Burst the green egg sacs" % roundi(100 * (1.0 - body_multiplier()))
-	match mode:
-		"charge_windup", "charge":
-			return "CHARGING"
-	if phase >= 2:
-		return "EXPOSED  ·  spitting acid"
-	if phase >= 1:
-		return "EXPOSED  ·  she charges"
-	return "EXPOSED"
-
-
 # ---------------------------------------------------------------- body
 
 func _part(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, scl: Vector3, rot := Vector3.ZERO, shadow := true) -> MeshInstance3D:

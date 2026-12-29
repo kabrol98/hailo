@@ -17,8 +17,8 @@ extends "res://scripts/campaign/objective.gd"
 ##    when the fight resets)}; the boss gets the whole spec through its
 ##   configure() if it has one (the Lancer Spire reads its pylons there).
 ##
-## Bosses can tailor the texts: intro_hint, retreat_text (or retreat_text()),
-## phase_banner(p) or banner(p) -> [title, line] (banner(0) is the intro),
+## The start and each phase have a radio line in callouts.gd, never a banner
+## that explains them. Bosses can tailor retreat_text (or retreat_text()),
 ## objective_text() or step_text() for the tracker, phase_marks() for
 ## the boss bar and bot_spot() (where the autotest bot fights from).
 ## weaken() (a sabotage, campaign/sabotage.gd) sets the boss's `weakened`.
@@ -115,13 +115,8 @@ func _engage() -> void:
 	boss.engage()
 	print("APEX %s FIGHT STARTS" % id)
 	if campaign != null and campaign.main != null and campaign.main.hud != null:
-		var b: Array = []
-		if boss.has_method("banner"):
-			b = boss.banner(0)
-		else:
-			var hint = boss.intro_hint() if boss.has_method("intro_hint") else boss.get("intro_hint")
-			b = [str(boss.boss_name), str(hint) if hint != null else "Burst her egg sacs to crack her armour"]
-		campaign.main.hud.show_banner(str(b[0]), str(b[1]), 4.0)
+		campaign.main.hud.show_banner(str(boss.boss_name), "", 4.0)
+	_call(0)
 
 
 func _reset() -> void:
@@ -161,18 +156,19 @@ func _on_spawned(e: Node) -> void:
 		campaign.enemy_spawned(e)
 
 
+## The boss shows the change itself (its roar and what it does next). The
+## ground jumps with it, and the radio reacts.
 func _on_phase(p: int) -> void:
-	if campaign == null or campaign.main == null or campaign.main.hud == null:
+	if state != "active":
 		return
-	if boss != null and is_instance_valid(boss) and (boss.has_method("phase_banner") or boss.has_method("banner")):
-		var b: Array = boss.phase_banner(p) if boss.has_method("phase_banner") else boss.banner(p)
-		if b.size() == 2:
-			campaign.main.hud.show_banner(str(b[0]), str(b[1]), 3.0)
-		return
-	if p == 1:
-		campaign.main.hud.show_banner("SHE CHARGES", "Side-step when she lowers her head", 3.0)
-	elif p == 2:
-		campaign.main.hud.show_banner("ACID", "Keep moving: her spit leaves burning pools", 3.0)
+	if player != null and is_instance_valid(player):
+		player.add_shake(clampf(1.0 - flat_dist(player.global_position) / 60.0, 0.15, 0.6))
+	_call(p)
+
+
+func _call(p: int) -> void:
+	if campaign != null:
+		campaign.call_out("%s.%d" % [boss_script.resource_path.get_file().get_basename(), p], true)
 
 
 ## Where the autotest bot heads (campaign._drive_bot): a boss with a route

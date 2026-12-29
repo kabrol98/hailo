@@ -20,7 +20,7 @@ extends CharacterBody3D
 ## It doesn't use the navmesh or chase: it walks its circle (path_r round
 ## `home`), so the fight is about where you stand. Same interface as the
 ## Brood Mother for apex.gd-style owners and the HUD's boss bar:
-## boss_name, PHASES, health_frac(), armoured(), status_text(), engage(),
+## boss_name, PHASES, health_frac(), armoured(), engage(),
 ## reset_fight(), died / spawned / provoked / phase_changed.
 
 signal died(boss: Node)
@@ -199,17 +199,6 @@ func health_frac() -> float:
 
 func hud_value() -> String:
 	return "%d%% %s" % [ceili(health_frac() * 100), "REGEN" if mode == "exposed" else "REMAINING"]
-
-
-func status_text() -> String:
-	match mode:
-		"walk":
-			return "ARMOURED  ·  break its knees (%d left)" % knees_left()
-		"toppled":
-			return "SHIELDED  ·  destroy the shield pylons (%d left)" % pylons_left()
-		"exposed":
-			return "REGENERATING %d%%  ·  hold the heart" % int(regen * 100.0)
-	return ""
 
 
 # ---------------------------------------------------------------- body

@@ -99,10 +99,13 @@ shipped id.
     that carry the story forward.
 - `apex()`: the zone's boss arena (see scripts/campaign/apex.gd and bosses/).
   - A flat, open floor. Bosses don't use the navmesh.
-  - The boss script talks to apex.gd through optional hooks: `intro_hint`,
-    `retreat_text`, `phase_banner(p)`, `objective_text()`, and for the bot
+  - The boss script talks to apex.gd through optional hooks:
+    `retreat_text`, `objective_text()`, and for the bot
     `bot_spot()` (where to fight from; per weak point, not one fixed spot,
     or the bot loops behind a tower), `bot_cache()`, `bot_target()`.
+  - No banners that explain the fight. Show a phase change on the boss, and
+    give the start and each phase one radio line in scripts/campaign/callouts.gd
+    (`<boss script>.<phase>`), rendered by tools/audio/dialogue.py.
   - `"unlock"` is the signature item id in progression.gd ITEMS; zonetest
     checks it exists.
 - `sabotages()` (campaign/sabotage.gd): `{id, title, center, targets: [3 x Vector3],

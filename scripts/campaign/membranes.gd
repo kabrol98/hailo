@@ -133,7 +133,7 @@ func _physics_process(delta: float) -> void:
 		player.take_damage(ACID_DPS * 0.25, "acid", player.global_position + Vector3.DOWN)
 		if not _told:
 			_told = true
-			player.notify("ACID  ·  it burns: find a way round")
+			campaign.call_out("acid", true)
 	_in_acid = now
 
 

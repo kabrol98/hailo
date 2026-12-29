@@ -19,8 +19,7 @@ extends Node3D
 ## via director.gd; the player's through the fog) and lancers can't start a
 ## lock beyond `lock` m (enemy.lock_range). The fog thickens and turns to
 ## sand in the current light (dark at night), the sun dims, and sand streaks
-## and dust billows blow past the camera. A banner and a radio line announce
-## it; the HUD shows the time left (storm_text()).
+## and dust billows blow past the camera. A radio line announces it.
 ## --sandstorm starts one at once, at full strength (stills, tests).
 
 const ColdScript = preload("res://scripts/campaign/cold.gd")
@@ -137,14 +136,6 @@ func lock_range() -> float:
 	return float(storm_spec.get("lock", 25.0)) if storm_k > 0.5 else 0.0
 
 
-## "SANDSTORM · 2:31" while one blows, else "".
-func storm_text() -> String:
-	if not storm:
-		return ""
-	var s := maxi(ceili(storm_left), 0)
-	return "SANDSTORM · %d:%02d" % [s / 60, s % 60]
-
-
 func _physics_process(delta: float) -> void:
 	_t -= delta
 	if _t > 0.0:
@@ -156,7 +147,7 @@ func _physics_process(delta: float) -> void:
 	var now := in_fog(player.global_position)
 	if now and not _in and not _told:
 		_told = true
-		player.notify("SPORE FOG  ·  sight ranges halved, theirs and yours")
+		campaign.call_out("spores")
 	_in = now
 
 
@@ -295,9 +286,6 @@ func start_storm(length := -1.0) -> void:
 	_wind = Vector3(cos(a), 0, sin(a))
 	_aim_fx()
 	print("HAZARD sandstorm %d starts (%d s)" % [storms, int(storm_left)])
-	var main: Node = campaign.main
-	if main != null and main.get("hud") != null:
-		main.hud.show_banner("SANDSTORM", "Sight halved for both sides  ·  lancers can't lock on past %d m" % int(storm_spec.get("lock", 25.0)), 4.0)
 	campaign.say(["RELAY: Sandstorm coming over the ridges. You won't see far in it, and neither will they."])
 
 
@@ -310,9 +298,6 @@ func end_storm() -> void:
 	var gap: Array = storm_spec.get("gap", [240.0, 600.0])
 	storm_next = randf_range(float(gap[0]), float(gap[1]))
 	print("HAZARD sandstorm %d ends" % storms)
-	var player: Node3D = campaign.player
-	if player != null and is_instance_valid(player) and player.has_method("notify"):
-		player.notify("THE SANDSTORM PASSES")
 
 
 func _process(delta: float) -> void:

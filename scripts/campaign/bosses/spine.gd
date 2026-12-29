@@ -165,36 +165,14 @@ func health_frac() -> float:
 	return clampf(health / max_health, 0.0, 1.0)
 
 
-func status_text() -> String:
-	if not alive:
-		return ""
-	if armoured():
-		return "ARMOURED  ·  cut the roots on each floor (%d left)" % roots_left()
-	if phase >= 2:
-		return "EXPOSED  ·  calling lancers"
-	if phase >= 1:
-		return "EXPOSED  ·  lashing every floor"
-	return "EXPOSED"
-
-
 # apex.gd's text hooks (the Brood Mother's are its defaults)
 
 func retreat_text() -> String:
 	return "THE SPINE REGROWS"
 
 
-func intro_hint() -> String:
-	return "Climb the tower: cut the roots on each floor, then the core at the top"
-
-
 func armour_step() -> String:
 	return "Cut the roots: %d left" % roots_left()
-
-
-func phase_banner(p: int) -> Array:
-	if p == 1:
-		return ["IT THRASHES", "Tendrils lash every floor: step out of the glow"]
-	return ["IT CALLS FOR HELP", "Lancers at the windows above"]
 
 
 ## Where the bot should be: the floor of the lowest live root, else the top.

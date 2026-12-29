@@ -153,40 +153,11 @@ func health_frac() -> float:
 
 
 ## What the boss bar says under its name.
-func status_text() -> String:
-	if not alive:
-		return ""
-	var bits: Array = []
-	if armoured():
-		bits.append("90%% armour  ·  Break plates (%d left)" % plates_left())
-	else:
-		bits.append("BARE")
-	if mode == "slam_windup":
-		bits.append("SLAM: jump the shockwave")
-	elif phase >= 2:
-		bits.append("mortars: keep moving")
-	elif phase >= 1:
-		bits.append("double shockwaves")
-	return "  ·  ".join(PackedStringArray(bits))
-
-
 ## The apex objective's tracker line (apex.gd asks bosses that have one).
 func step_text() -> String:
 	if armoured():
 		return "Shoot Rime's plates off: %d left" % plates_left()
 	return "Kill Rime: %d%%" % int(ceil(health_frac() * 100.0))
-
-
-## Banners for the fight's start and its phases (apex.gd).
-func banner(p: int) -> Array:
-	match p:
-		0:
-			return [boss_name, "Shoot its plates off, then the cores under them. Jump the shockwaves"]
-		1:
-			return ["DOUBLE SHOCKWAVE", "Two rings now: jump, land, jump again"]
-		2:
-			return ["MORTARS", "Keep moving: shells land where the rings glow"]
-	return []
 
 
 func retreat_text() -> String:
