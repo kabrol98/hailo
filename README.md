@@ -494,8 +494,8 @@ finale.
   pad fly to any zone whose route is open: the Desert and Frost need the
   jungle key, Meridian the Desert and Frost capstones (their main holdouts),
   and the Hulk all four keys.
-- **Cutscenes.** A new campaign opens with one, and so do the Brood Mother's
-  fight and its aftermath. The game waits while they play, and each plays once a
+- **Cutscenes.** The Brood Mother's fight opens with one, seen through your own
+  eyes. The game waits while they play, and each plays once a
   campaign. Hold E / X to skip, or press Esc / Start.
 - **Difficulty** is chosen when the campaign starts and can be changed at a
   terminal. The table above applies, plus salvage (1.25x on Easy), the chance
@@ -827,6 +827,7 @@ scripts/campaign/city_hazards.gd  Meridian's hazards: weak floors (collapse, nav
 scripts/cutscene/scene.gd  the cutscene player: cameras, lines, fades, skipping, and putting the game back; each other scene there extends it
 scripts/cutscene/brood_wakes.gd  the Brood Mother's waking through the player's eyes, timed to the beats in her performance clip (docs/art/thorn/brood_scene.py)
 scripts/cutscene/dust.gd  dust, thrown earth and ground mist for cutscenes
+scripts/cutscene/marine.gd  Sergeant Okafor acting in a cutscene: his clips on its clock, and his gunfire
 scripts/cutscene/seed_crate.gd  the crate in the Brood Mother's nest
 tests/zonetest.gd    zone navmesh reach + edge check (godot --headless -- --test=zonetest --zone=<id>)
 tests/shottest.gd    Thorn shots: shared parts, draws and triangles, shader parameters, random draws, warm-up, colours, ground films, spore fuse, what a shell leaves (--test=shottest --level=jungle); with --zone=<id>, that nothing on the ground of the last fight hides the films

@@ -1,13 +1,13 @@
 extends Node
-## Cutscenes (scripts/cutscene/): the opening and the two round the Brood
-## Mother, played through and skipped, each from where the game starts it.
+## Cutscenes (scripts/cutscene/): the Brood Mother's waking, played through and
+## skipped, from where the game starts it.
 ##   tools/test.sh --only='^scenetest-jungle$'
 ## Checks: each plays when it should and once only; the world, her and the clock
 ## stand still meanwhile; the game gets back its camera, HUD, player, light,
 ## crate and boss; holding interact skips.
 ##
 ## To see them: SCENE_SHOTS=<dir> saves a still a second (needs --embedded, as
-## in tools/shots.sh); SCENE_ONLY=<name> plays just that one.
+## in tools/shots.sh).
 
 const Cutscene = preload("res://scripts/cutscene/scene.gd")
 
@@ -16,7 +16,6 @@ var fails := 0
 var camp: Node
 var player: Node3D
 var shots := OS.get_environment("SCENE_SHOTS")
-var only := OS.get_environment("SCENE_ONLY")
 
 
 func _ready() -> void:
@@ -126,37 +125,22 @@ func _run() -> void:
 	Cutscene.forced = true
 	player.godmode = true
 	var energy: float = main.atmosphere.sun.light_energy
-	if only in ["", "kestrel_falls"]:
-		camp._opening = true
-		main.start_game()
-		await _watch("kestrel_falls")
-		_check("the opening leaves the light as it was", absf(main.atmosphere.sun.light_energy - energy) < 0.02)
-		if only != "":
-			_done()
-			return
-		_check("it plays once", camp.play_scene("kestrel_falls") == null)
-		camp.flags.erase("scene_kestrel_falls")
-		camp.play_scene("kestrel_falls")
-		await _watch("kestrel_falls", true)
-	else:
-		camp._opening = false
-		main.start_game()
-	if only == "what_she_guarded":
-		camp.flags["scene_brood_wakes"] = true
+	main.start_game()
 	var apex: Node = camp.by_id["jungle.apex.brood"]
 	var boss: Node3D = apex.boss
 	var c: Vector3 = apex.center
 	player.global_position = Vector3(c.x + 22.7, c.y + 0.5, c.z - 7.8)
 	player.look_at(Vector3(c.x, player.global_position.y, c.z))
-	if only != "what_she_guarded":
-		await _watch("brood_wakes")
+	await _watch("brood_wakes")
+	_check("it leaves the light as it was", absf(main.atmosphere.sun.light_energy - energy) < 0.02)
+	_check("it plays once", camp.play_scene("brood_wakes") == null)
 	await _frames(30)
 	_check("the fight starts after it", apex.fighting())
 	_check("the zone's music comes back", not main.soundscape.scored)
 	_steers_round(boss)
-	if only == "brood_wakes":
-		_done()
-		return
+	camp.flags.erase("scene_brood_wakes")
+	camp.play_scene("brood_wakes", {"boss": boss}.merged(apex._spec.scene_props))
+	await _watch("brood_wakes", true)
 	_check("she is awake", boss._art == null or (boss._visual.can_process() and boss._art.eyes.emission_energy_multiplier > 0.0))
 	boss.take_damage(1e7, "explosive", boss.global_position)
 	for i in 10:
@@ -168,6 +152,4 @@ func _run() -> void:
 		await get_tree().physics_frame
 		boss.take_damage(1e7, "explosive", boss.global_position)
 	_check("she is dead", not boss.alive and apex.is_complete())
-	await _watch("what_she_guarded")
-	_check("the crate is still there", is_instance_valid(apex._spec.scene_props.crate))
 	_done()

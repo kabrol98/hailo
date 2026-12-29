@@ -26,20 +26,6 @@ PEOPLE = {
 }
 # The first line of each character sets the voice the others are matched to.
 DIRECTIONS = {
-    "COMMAND: Verdant Hold, this is Director Renn. Is the cargo intact?": "She "
-    "sounds politely concerned, with a slight pause before the question.",
-    "COMMAND: Good work, Hold. Take the key from the body. Leave the crate.": "She "
-    "is pleasant and brisk. The last sentence is a quiet order.",
-    "COMMAND: Fertiliser, Sergeant. Leave the crate.": "She is still pleasant, "
-    "but colder and slower, closing the subject.",
-    "OKAFOR: First supply run in a month. If it's more seed, I'm sending it back.": "He "
-    "is relaxed and grumbling, amused, talking to a friend beside him.",
-    "OKAFOR: ...The cargo?": "He is stunned and says it slowly, in disbelief, "
-    "almost under his breath.",
-    "OKAFOR: That's ours. Why would she want something of ours?": "He is puzzled "
-    "and uneasy, thinking aloud, quiet.",
-    "OKAFOR: Director, what's in the crate?": "He is wary and firm, asking a "
-    "superior a question he expects her to dodge.",
     "OKAFOR: She's asleep. Don't breathe.": "He whispers, very close, barely "
     "voiced, tense, trying not to wake something enormous.",
     "OKAFOR: That crate... that's one of ours.": "He whispers in disbelief, "
@@ -50,8 +36,6 @@ DIRECTIONS = {
     "low, hoarse and furious, drawing a monster away from his friend.",
     "OKAFOR: I'm fine! Shoot it!": "He shouts hoarsely through "
     "pain, winded, breathing hard, angry.",
-    "KESTREL: Kestrel to Verdant Hold. Two minutes out. Put the kettle on.": "He "
-    "is relaxed and friendly, nearly home after a long flight.",
 }
 TAKES = 5
 

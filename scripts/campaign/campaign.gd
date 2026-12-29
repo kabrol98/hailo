@@ -213,7 +213,6 @@ func setup() -> void:
 	gadgets.equip(str(loadout.get("gadget", "")))
 	if not player.has_meta(&"weapons_loaded"):
 		Progression.equip(self, player)
-	_opening = not loaded and zone == "jungle"
 	if not loaded:
 		player.grenades = player.max_grenades
 		player.injectors = player.max_injectors
@@ -651,16 +650,6 @@ func play_scene(id: String, props := {}) -> Node:
 		cutscene.set(k, props[k])
 	cutscene.play(self)
 	return cutscene
-
-
-var _opening := false
-
-
-## A new campaign begins with the Kestrel. One loaded from a save doesn't.
-func play_opening() -> void:
-	if _opening:
-		_opening = false
-		play_scene("kestrel_falls")
 
 
 func play_intel(site: Node) -> void:

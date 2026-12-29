@@ -16,6 +16,7 @@ const LINES := [
 	"OKAFOR: I'm fine! Shoot it!",
 ]
 const Dust := preload("res://scripts/cutscene/dust.gd")
+const Vk9 := preload("res://scripts/firstperson/vk9.gd")
 const Marine := preload("res://scripts/cutscene/marine.gd")
 const CLIP := "res://assets/cutscene/brood_wakes.res"
 
@@ -50,6 +51,8 @@ var _env: Environment
 var _sun: DirectionalLight3D
 var _day := {}
 var _okafor: Node3D
+## The player's own arms, without the gun, while they are down.
+var _arms: Node3D
 ## Where he stands: [time, x, y, what he faces, x and y].
 var _his: Array = []
 ## Holds a little light on him.
@@ -101,6 +104,11 @@ func _build() -> void:
 	_gun = player.viewmodel
 	_gun_rest = _gun.transform
 	_gun.reparent(cam, false)
+	if Vk9.available():
+		_arms = Vk9.build()
+		cam.add_child(_arms)
+		_arms.gun.visible = false
+		_arms.visible = false
 	_gaze = _from.origin - _from.basis.z * 12.0
 	_sergeant()
 	fade_to(0.0, 0.0, 0.01)
@@ -395,6 +403,7 @@ func _aim(dt: float) -> void:
 	lens = lerpf(lens, 64.0, smoothstep(b.loom - 0.2, b.breath, t))
 	cam.fov = lerpf(lens, _from_fov, smoothstep(b.back, b.end - 0.2, t))
 	_carry()
+	_shield()
 
 
 func _look() -> Vector3:
@@ -422,6 +431,39 @@ func _carry() -> void:
 	var sway := Vector3(sin(_bob) * 0.006, -absf(cos(_bob)) * 0.006, 0) * (1.0 - smoothstep(4.6, 5.8, t))
 	_gun.position = _gun_rest.origin + sway + Vector3(-0.01, -0.055, 0.03) * low + Vector3(0.35, -0.75, 0.1) * lost
 	_gun.rotation = _gun_rest.basis.get_euler() + Vector3(-0.16, 0.22, 0.12) * low + Vector3(0.9, -0.7, -1.1) * lost
+
+
+## A hand: where it is before the eyes, where the fingers point, where its back faces.
+static func _hand(at: Vector3, along: Vector3, back: Vector3) -> Transform3D:
+	var y := along.normalized()
+	var z := (back - y * back.dot(y)).normalized()
+	return Transform3D(Basis(y.cross(z), y, z), at)
+
+
+## Thrown up as they fall, held between them and her, then down to push away.
+func _shield() -> void:
+	if _arms == null:
+		return
+	var b := _beat
+	_arms.visible = t > b.slam + 0.02 and t < b.back + 0.2
+	if not _arms.visible:
+		return
+	var down := {"l": _hand(Vector3(-0.5, -0.75, -0.3), Vector3(0.2, 0.3, -1), Vector3(-0.4, 0.9, 0)),
+		"r": _hand(Vector3(0.5, -0.75, -0.3), Vector3(-0.2, 0.3, -1), Vector3(0.4, 0.9, 0))}
+	var flung := {"l": _hand(Vector3(-0.38, 0.02, -0.5), Vector3(-0.25, 0.8, -0.6), Vector3(-0.3, 0.5, 0.9)),
+		"r": _hand(Vector3(0.42, -0.04, -0.52), Vector3(0.35, 0.7, -0.7), Vector3(0.3, 0.5, 0.9))}
+	var guard := {"l": _hand(Vector3(-0.2, -0.13, -0.44), Vector3(0.5, 0.85, -0.15), Vector3(-0.25, 0.1, 1.0)),
+		"r": _hand(Vector3(0.27, -0.24, -0.46), Vector3(-0.15, 0.9, -0.45), Vector3(0.25, 0.3, 1.0))}
+	var fling := smoothstep(b.slam, b.slam + 0.16, t) * (1.0 - smoothstep(b.slam + 0.5, b.slam + 0.8, t))
+	var fend := smoothstep(b.loom + 0.15, b.loom + 0.7, t) * (1.0 - smoothstep(b.shot - 0.55, b.shot + 0.05, t))
+	# closer as she comes closer, and not steady
+	var near := smoothstep(b.loom + 0.6, b.breath + 0.3, t)
+	var shiver := Vector3(sin(t * 23.0), sin(t * 31.0 + 1.0), 0.0) * 0.0025 * fend
+	for side: String in ["l", "r"]:
+		var h: Transform3D = (down[side] as Transform3D).interpolate_with(flung[side], fling).interpolate_with(guard[side], fend)
+		h.origin += shiver + Vector3(0.0, -0.03, 0.07) * near * fend
+		_arms._place(side, h, Vk9.solve_elbow(side, h.origin))
+		_arms._fingers(side, _arms.poses.open.joints, _arms.poses.open.joints, 0.0)
 
 
 func _restore() -> void:

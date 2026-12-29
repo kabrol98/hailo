@@ -568,7 +568,7 @@ func sites() -> Array:
 func apex() -> Dictionary:
 	return {"id": "brood", "title": "The Brood Mother", "center": APEX, "radius": APEX_R, "boss": "brood_mother",
 		"yaw": atan2(-1.0, 0.35), "unlock": "brood_launcher", "cores": 10,
-		"scenes": {"start": "brood_wakes", "end": "what_she_guarded"}, "scene_props": {"crate": seed_crate, "pillars": lair_pillars}}
+		"scenes": {"start": "brood_wakes"}, "scene_props": {"crate": seed_crate, "pillars": lair_pillars}}
 
 
 ## Held from the start: the bunker and the landing pad.
