@@ -111,7 +111,8 @@ func _campaign_audio(audio: Soundscape) -> void:
 				for line in site.text:
 					_check_voice(line)
 		for place in arena.outposts() + arena.hives() + arena.holdouts():
-			var title: String = place.get("outpost", place).get("name", "")
+			var post: Dictionary = place.get("outpost", place)
+			var title: String = post.get("said", post.get("name", ""))
 			if not title.is_empty():
 				_check_voice(Tutorial.STEPS.start[0].replace("{where}", title))
 		arena.free()

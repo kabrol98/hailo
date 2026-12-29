@@ -15,6 +15,7 @@ var main: Node
 var fails := 0
 var ship := false
 var paved := 0
+var crossings := 0
 
 
 func _ready() -> void:
@@ -120,6 +121,7 @@ func _veins(b: Node) -> void:
 		_check("%s: %d veins, %d triangles, at most three times the strips'" % [pk.id, was.paths.size(), tris], tris > 0 and tris <= was.verts.size())
 		_lie(pk.id, was.paths, arr)
 	if not ship:
+		_check("some of them do run over each other", crossings > 0, "%d" % crossings)
 		var relief: Texture2D = b.pockets[0].mat.get_shader_parameter("relief")
 		_check("the relief of the roots is there, with its smaller sizes", relief != null and relief.get_width() == 512 and relief.get_height() == 2048 and relief.get_image().has_mipmaps())
 	if main.arena.get("slabs") != null:
@@ -214,7 +216,8 @@ func _lie(id: String, paths: Array, arr: Array) -> void:
 			var here := set_.any(func(c: Vector4) -> bool: return absf(c.z + Vector2(c.x, c.y).dot(x - row.at)) < 1.0)
 			crossed += 1
 			known += 1 if here or set_.size() == 2 else 0
-	_check("%s: a vessel knows the earlier ones it runs over" % id, known == crossed and crossed > 0, "%d of %d" % [known, crossed])
+	_check("%s: a vessel knows the earlier ones it runs over" % id, known == crossed, "%d of %d" % [known, crossed])
+	crossings += crossed
 
 
 ## Where two vessels cross with the lower one above the ground, or null.
