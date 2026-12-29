@@ -1,7 +1,7 @@
 extends Node3D
 ## Sergeant Okafor (docs/art/okafor) acting in a cutscene. The scene cues his
-## clips and says where he stands; this plays them on the scene's own clock,
-## and fires his gun.
+## clips and says where he stands and what he looks at; this plays them on the
+## scene's own clock, and fires his gun. Others wear the same armour, tinted.
 
 const BODY := "res://assets/characters/okafor.scn"
 const ROUND := 0.095
@@ -11,6 +11,12 @@ var rig: Skeleton3D
 var _weapon := -1
 ## [when, clip, seconds into it, blend]
 var _cues: Array = []
+## Where he is, if the scene doesn't place him itself: [seconds, feet, what he faces].
+var way: Array = []
+## What he looks at: [seconds, a place or a Callable that returns one, how much 0..1].
+var gaze: Array = []
+var _turn := Vector2.ZERO
+var _heed := 0.0
 var _next := 0
 var _flash := OmniLight3D.new()
 var _spark := MeshInstance3D.new()
@@ -20,12 +26,24 @@ var _shot := -1.0
 var _rounds: Array = []
 
 
-static func build(parent: Node) -> Node3D:
+static func build(parent: Node, tint := Color.WHITE) -> Node3D:
 	var m: Node3D = load("res://scripts/cutscene/marine.gd").new()
 	m.name = "Okafor"
 	parent.add_child(m)
 	m._make()
+	if tint != Color.WHITE:
+		m._dye(tint)
 	return m
+
+
+func _dye(tint: Color) -> void:
+	var suit: MeshInstance3D = rig.get_node("Body")
+	for i in suit.mesh.get_surface_count():
+		var worn := suit.mesh.surface_get_material(i)
+		if i == 0 and worn is BaseMaterial3D:
+			var own: BaseMaterial3D = worn.duplicate()
+			own.albedo_color = own.albedo_color * tint
+			suit.set_surface_override_material(i, own)
 
 
 func _make() -> void:
@@ -81,6 +99,10 @@ func act(t: float, dt: float) -> void:
 		anim.seek(float(c[2]) + t - float(c[0]) - dt)
 		_next += 1
 	anim.advance(dt)
+	if not way.is_empty():
+		_stand(t)
+	if not gaze.is_empty():
+		_look(t, dt)
 	var lit := t - _shot
 	var on := _shot >= 0.0 and lit < 0.05
 	_spark.visible = on
@@ -90,6 +112,45 @@ func act(t: float, dt: float) -> void:
 		r[0].visible = u >= 0.0 and u < 1.0
 		if r[0].visible:
 			r[0].global_position = (r[1] as Vector3).lerp(r[2], clampf(u, 0.1, 0.9))
+
+
+## Along `way` at an even pace, turning as he goes.
+func _stand(t: float) -> void:
+	var i := 0
+	while i < way.size() - 1 and t >= float(way[i + 1][0]):
+		i += 1
+	var a: Array = way[i]
+	var c: Array = way[mini(i + 1, way.size() - 1)]
+	var u := clampf((t - float(a[0])) / maxf(float(c[0]) - float(a[0]), 0.001), 0.0, 1.0)
+	var at := (a[1] as Vector3).lerp(c[1], u)
+	var from: Vector3 = a[2] - a[1]
+	var to: Vector3 = c[2] - c[1]
+	global_position = at
+	rotation.y = lerp_angle(atan2(-from.x, -from.z), atan2(-to.x, -to.z), smoothstep(0.0, 1.0, u))
+
+
+## His helmet turns to what he looks at instead of where the clip has it, as
+## far as a neck goes, and the neck takes a third of it.
+func _look(t: float, dt: float) -> void:
+	var i := 0
+	while i < gaze.size() - 1 and t >= float(gaze[i + 1][0]):
+		i += 1
+	var share: float = gaze[i][2]
+	var soon := 1.0 if dt <= 0.0 else 1.0 - exp(-dt * 5.5)
+	_heed = lerpf(_heed, share, soon)
+	if share > 0.0:
+		var what: Vector3 = gaze[i][1].call() if gaze[i][1] is Callable else gaze[i][1]
+		var d := rig.global_basis.inverse() * (what - bone("Head"))
+		var want := Vector2(clampf(atan2(-d.x, -d.z), -1.2, 1.2), clampf(atan2(d.y, Vector2(d.x, d.z).length()), -0.75, 0.6))
+		_turn = want if _heed == share and dt <= 0.0 else _turn.lerp(want, soon)
+	for part: Array in [["Neck", 0.35], ["Head", 1.0]]:
+		var b := rig.find_bone(part[0])
+		var pose := rig.get_bone_global_pose(b)
+		var ahead := -pose.basis.z.normalized()
+		var now := Vector2(atan2(-ahead.x, -ahead.z), asin(clampf(ahead.y, -1.0, 1.0)))
+		var by: Vector2 = (_turn - now) * _heed * float(part[1])
+		pose.basis = Basis(Vector3.UP, by.x) * Basis(pose.basis.x.normalized(), by.y) * pose.basis
+		rig.set_bone_global_pose(b, pose)
 
 
 func bone(b: String) -> Vector3:

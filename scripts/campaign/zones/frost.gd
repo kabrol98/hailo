@@ -29,6 +29,7 @@ extends "res://scripts/levels/arctic.gd"
 const IceStation = preload("res://scripts/environment/ice_station.gd")
 const Icebreaker = preload("res://scripts/environment/icebreaker.gd")
 const IceVault = preload("res://scripts/environment/ice_vault.gd")
+const IceHill = preload("res://scripts/campaign/bosses/ice_hill.gd")
 
 const ZONE_HALF := 200.0
 const ZONE_GRID_HALF := 240
@@ -103,6 +104,8 @@ const CACHE_SHIP := Vector3(71.5, 45, 55)
 ## The apex arena: the open ice, the icebreaker's stern to its south.
 const APEX := Vector3(52, 38, -2)
 const APEX_R := 26.0
+## What Rime sleeps in.
+var rime_hill: Node3D
 ## Escort roads (campaign/escort.gd): the snowcats drive these. The convoy
 ## climbs the whole first stretch; the ridge run goes over the gorge bridge.
 const CONVOY_ROAD := [Vector3(86, 0, 158), Vector3(60, 0, 147), Vector3(34, 0, 139), Vector3(8, 0, 134), Vector3(-20, 0, 134),
@@ -794,6 +797,10 @@ func _objective_sites() -> void:
 ## the north-west where the road comes down. Its own random stream.
 func _apex_arena() -> void:
 	var c := APEX
+	rime_hill = IceHill.new()
+	rime_hill.name = "RimeHill"
+	deco.add_child(rime_hill)
+	rime_hill.position = Vector3(c.x, LAKE_Y, c.z)
 	var ar := RandomNumberGenerator.new()
 	ar.seed = 5521
 	_occupy(Vector2(c.x, c.z), Vector2(APEX_R + 8.0, APEX_R + 8.0))
@@ -1273,7 +1280,8 @@ func escorts() -> Array:
 ## Drops the frost key and the Shatter Core.
 func apex() -> Dictionary:
 	return {"id": "rime", "leg": 3, "title": "Rime, the Siege Bulwark", "center": APEX, "radius": APEX_R, "boss": "rime",
-		"yaw": atan2(1.0, 1.0), "unlock": "shatter_core", "cores": 12}
+		"yaw": atan2(1.0, 1.0), "unlock": "shatter_core", "cores": 12,
+		"scenes": {"start": "rime_breathes"}, "scene_props": {"hill": rime_hill}}
 
 
 ## Spots where the coarse zone navmesh floats over a dip, each with a post to

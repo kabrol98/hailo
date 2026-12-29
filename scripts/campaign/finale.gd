@@ -259,6 +259,9 @@ func _engage() -> void:
 	set_state("active")
 	stage = "legs"
 	_move_marker(heart)
+	var scene: Node = campaign.play_scene("it_walks", {"boss": boss}) if campaign != null else null
+	if scene != null:
+		await scene.finished
 	boss.engage()
 	_drop_supply(heart + Vector3(0, 0, SUPPLY_D))
 	print("FINALE %s FIGHT STARTS" % id)
@@ -296,7 +299,7 @@ func _physics_process(delta: float) -> void:
 		_switch_hold = 0.0
 		return
 	var near := flat_dist(player.global_position) < 3.0
-	if hold_interact(delta, near, SWITCH_HOLD, "HOLD E / X · Overload the heart: %d waves, no way out" % wave_count):
+	if hold_interact(delta, near, SWITCH_HOLD, "HOLD E / X · Put the keys in the heart"):
 		start_holdout()
 
 
@@ -305,6 +308,9 @@ func start_holdout() -> void:
 	if stage != "overload":
 		return
 	stage = "holdout"
+	var scene: Node = campaign.play_scene("the_choice", {"boss": boss}) if campaign != null else null
+	if scene != null:
+		await scene.finished
 	var h := HoldoutScript.new()
 	h.waves = campaign.waves if campaign != null else null
 	h.player = player
@@ -536,10 +542,22 @@ func _on_complete(loading: bool) -> void:
 	print("FINALE %s COMPLETE: the Hulk has fallen" % id)
 	if campaign != null:
 		campaign.pay(0, 10, "The Colossus down")
-		_banner("THE HEART IS DARK", "", 5.0)
 		campaign.transmission.clear()
+		if campaign.will_play("after"):
+			# once it has burned
+			get_tree().create_timer(5.0, false).timeout.connect(_after)
+			return
+		_banner("THE HEART IS DARK", "", 5.0)
 		_say(["CPT. HALE: ...It's over. Every Thorn on the planet just went quiet.", "COMMAND: Verdant Hold, this is Command. Come home."])
 		if campaign.main.autotest:
 			campaign.finish()   # now: the run ends on zone_done, before the delay
 		else:
 			campaign.transmission.drained.connect(campaign.finish, CONNECT_ONE_SHOT)
+
+
+## The last cutscene, then the ending.
+func _after() -> void:
+	var scene: Node = campaign.play_scene("after")
+	if scene != null:
+		await scene.finished
+	campaign.finish()
