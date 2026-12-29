@@ -186,7 +186,7 @@ class Suites(unittest.TestCase):
         have = {f[:-3] for f in os.listdir(suites.ROOT + "/tests") if f.endswith(".gd")}
         self.assertEqual(used - have, set())
         # a new test script has to be put in the suite (or named here)
-        self.assertEqual(have - used, {"views", "probe"})
+        self.assertEqual(have - used, {"views", "probe", "arsenal_dummy"})
 
     def test_functions(self):
         text = "var a := 1\nfunc f():\n\tpass\n\n\tpass\n\nstatic func g(x) -> int:\n\treturn 1\n"

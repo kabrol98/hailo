@@ -162,7 +162,7 @@ func update(delta: float) -> void:
 				# when you let go
 				if in_fire and player.reloading <= 0.0 and player.switching <= 0.0:
 					if w.charge <= 0.0:
-						Sfx.play_ui(player, "shield_charge", -6.0, 0.6)
+						Sfx.play_ui(player, "mauler_spin", -4.0)
 					w.charge = minf(w.charge + delta, float(w.charge_time))
 				else:
 					w.charge = maxf(w.charge - delta * 1.5, 0.0)

@@ -125,17 +125,22 @@ synthesized. `field_cuts.py` made those cuts from the files below, all CC0 or pu
 | `wood_*`, `metal_*`, `bfh1_*` | OpenGameArt, "100 CC0 metal and wood SFX" and "75 CC0 breaking, falling, hit SFX" by rubberduck |
 
 `arsenal.py` makes the guns the same way: the human ones from close recordings of real firearms, their reloads from
-recordings of actions and magazines, the Thorn's from flesh, bone, beasts and fire. `arsenal_cuts.py` made its cuts.
+recordings of actions and magazines, the Thorn's from flesh, bone, beasts and fire. It also makes the general explosion. `arsenal_cuts.py` made its cuts.
 `python tools/audio/arsenal.py [names]`, in the same environment. All of it is CC0.
 
 | In `field/` | From |
 |---|---|
-| `gun_*` | OpenGameArt, "The Free Firearm Sound Library" by Ben Jaszczak and others (AK-47, AR-15, Carl Gustav M45, 1911, Mosin Nagant, 1917, Nova, Model 12, Marlin 336) |
-| `mag_rifle`, `mag_light`, `pump` | OpenGameArt, "Gun Reload Sounds" |
-| `mag_pistol`, `clip_*`, `shell_in`, `clicks` | OpenGameArt, "Handgun Reload Sound Effect", "Gun Reload Sound Effects", "Shotgun Reload Sound Effects", "Equipment clicks III" |
+| `gun_*` | OpenGameArt, "The Free Firearm Sound Library" by Ben Jaszczak and others (AK-47, AR-15, Carl Gustav M45, 1911, Mosin Nagant, 1917, Nova, Model 12) |
+| `far_*` | the same library, from the microphones further off (1911, 1917, Arisaka, AR-15, AK-47, Model 12, M45, Tikka) |
+| `mag_rifle`, `pump` | OpenGameArt, "Gun Reload Sounds" |
+| `mag_pistol`, `shell_in`, `clicks` | OpenGameArt, "Handgun Reload Sound Effect", "Shotgun Reload Sound Effects", "Equipment clicks III" |
 | `spark`, `sparks` | OpenGameArt, "Electricity Sound Effects" (a small Tesla coil) |
 | `fire`, `ignition` | OpenGameArt, "Fire Crackling", "Flare Ignition" |
-| `burst_*`, `firework_hiss` | OpenGameArt, "25 CC0 bang / firework SFX" by rubberduck |
+| `burst_*`, `bang_spit`, `firework_hiss` | OpenGameArt, "25 CC0 bang / firework SFX" by rubberduck |
+| `blast` | OpenGameArt, "Chunky Explosion" by Joth |
+| `blast_far` | OpenGameArt, "Muffled Distant Explosion" by NenadSimic |
+| `burst` | OpenGameArt, "Rocket Engine" |
+| `motor` | OpenGameArt, "100 CC0 SFX #2" by rubberduck (machine loop 4) |
 | `gore*` | OpenGameArt, "2 Wooden Squish Splatter Sequences" by Independent.nu |
 | `slap_*` | OpenGameArt, "40 wet towel club/pound/hit/attack sounds" |
 
