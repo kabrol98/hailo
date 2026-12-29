@@ -49,7 +49,7 @@ func setup(spec: Dictionary, a: Node) -> void:
 	reveals = spec.get("reveals", [])
 	outpost = spec.get("outpost", {})
 	var c: Vector3 = spec.center
-	center = Vector3(c.x, arena.height_at(c.x, c.z), c.z)
+	center = arena.stand_at(c)
 	_build(spec)
 
 

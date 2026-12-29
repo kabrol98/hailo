@@ -3,6 +3,7 @@ extends RefCounted
 ## circle the arena, break contact to recharge and use breaks for resupply.
 ## Campaign objectives and restocking routes come from Campaign._drive_bot().
 
+const Nav = preload("res://scripts/nav.gd")
 const Weapons = preload("res://scripts/weapons.gd")
 const Pickup = preload("res://scripts/pickup.gd")
 const WeaponPickup = preload("res://scripts/weapon_pickup.gd")
@@ -35,6 +36,8 @@ var _path: PackedVector3Array = PackedVector3Array()
 var _path_i := 0
 var _path_t := 0.0
 var _path_start := Vector3.INF
+## This corner has to be taken on the path itself, not cut.
+var _careful := false
 var _tight_turn := false
 ## How long it has stood at the end of a path that stops well short of its
 ## goal (it hopped onto a crate stack whose top baked a navmesh island).
@@ -44,6 +47,10 @@ var _island_t := 0.0
 ## is too quick for _stall_t.
 var _lap_at := Vector3.INF
 var _lap_t := 0.0
+## The same for any path: held up for 3 s, it stops cutting corners for a while
+## (a kerb it can walk round but not over).
+var _held_at := Vector3.INF
+var _held_t := 0.0
 
 
 func _init(p: CharacterBody3D) -> void:
@@ -233,7 +240,7 @@ func drive(delta: float) -> void:
 		var to_c := wander - p.global_position
 		if roaming:
 			to_c.y = 0.0
-		var precise: bool = goal is Vector3 and _tight_turn and _path_i < _path.size() - 1
+		var precise: bool = goal is Vector3 and _careful and _path_i < _path.size() - 1
 		var stop := 0.8 if not circuit.is_zero_approx() or goal is Vector3 else 4.0
 		# Sweep for defenders behind the objective, including distant
 		# snipers outside the motion tracker's range.
@@ -368,6 +375,22 @@ func _wave_move(waves: Node, pressure: Vector3, bearing: Vector3, delta: float) 
 	return step
 
 
+## Does the path go up onto a deck or a bridge (over 1 m above the ground)
+## within the next few corners? Cutting one there means walking into the side
+## of the ramp, or off it.
+func _deck_ahead() -> bool:
+	var camp := player.get_node_or_null("../Campaign")
+	if camp == null or camp.get("arena") == null:
+		return false
+	for i in range(_path_i, mini(_path_i + 5, _path.size())):
+		var at := _path[i]
+		if at.distance_squared_to(player.global_position) > 400.0:
+			return false
+		if at.y > camp.arena.height_at(at.x, at.z) + 1.0:
+			return true
+	return false
+
+
 ## The next point on a navmesh path to `goal`, repathed every second.
 func _follow(goal: Vector3, delta: float) -> Vector3:
 	var p := player
@@ -382,9 +405,14 @@ func _follow(goal: Vector3, delta: float) -> Vector3:
 			# metro). If a second gained little ground, follow the bends closely.
 			_tight_turn = not _tight_turn and _path_start.distance_squared_to(p.global_position) < 1.0
 			_path_start = p.global_position
-			_path = NavigationServer3D.map_get_path(map, p.global_position, goal, true)
+			_path = Nav.path(map, Nav.foothold(map, p.global_position), goal)
 			_path_i = 0
-	var reach := 0.3 if _tight_turn else 1.5
+	if p.global_position.distance_squared_to(_held_at) > 4.0 and _held_t < 3.0 or _held_t > 8.0:
+		_held_at = p.global_position
+		_held_t = 0.0
+	_held_t += delta
+	_careful = _tight_turn or _held_t > 3.0 or _deck_ahead()
+	var reach := 0.3 if _careful else 1.5
 	while _path_i < _path.size() - 1 and Vector2(_path[_path_i].x - p.global_position.x, _path[_path_i].z - p.global_position.z).length() < reach:
 		_path_i += 1
 	if _path_i < _path.size():

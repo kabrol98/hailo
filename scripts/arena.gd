@@ -446,6 +446,16 @@ func _terrain_material() -> Material:
 	return Shaders.terrain_material()
 
 
+## Where something placed at `p` stands: on the ground, whatever its y, unless
+## its y is well above it (over DECK_MIN m), which means a deck, a bridge or
+## an arch there.
+const DECK_MIN := 2.0
+
+func stand_at(p: Vector3) -> Vector3:
+	var h := height_at(p.x, p.z)
+	return Vector3(p.x, p.y if p.y > maxf(h, 0.0) + DECK_MIN else h, p.z)
+
+
 func height_at(x: float, z: float) -> float:
 	var n := grid_half * 2 + 1
 	var fx := clampf(x + grid_half, 0.0, n - 1.001)
@@ -1116,6 +1126,7 @@ func _bake_nav() -> void:
 				nav_source = src
 				_extend_nav_source(src)
 		BuildCache.bake(nm, src)
+		_trim_nav(nm)
 		var region := nav_region
 		var map := world_map
 		if i > 0:
@@ -1151,6 +1162,12 @@ func _bake_nav() -> void:
 ## (Meridian's weak floors, which have to come out of a rebake when they
 ## collapse). Called once, after the parse, before the bakes.
 func _extend_nav_source(_src: NavigationMeshSourceGeometryData3D) -> void:
+	pass
+
+
+## Zones only: take what nobody can walk to out of a baked navmesh
+## (Nav.trim()).
+func _trim_nav(_nm: NavigationMesh) -> void:
 	pass
 
 

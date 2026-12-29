@@ -9,11 +9,17 @@ const Difficulty = preload("res://scripts/difficulty.gd")
 const Enemy = preload("res://scripts/enemy/body.gd")
 
 
+## Is the player within `up` m of the attacker's own level? Distances here are
+## flat, so without it a melee lands on someone on the bridge overhead.
+static func level_with(actor: Enemy, up: float) -> bool:
+	return absf(actor.player.global_position.y - actor.global_position.y) < up
+
+
 static func slam(actor: Enemy, dist: float) -> void:
 	Effects.burst(actor, actor.global_position, Vector3.UP, Color(0.5, 0.4, 0.3), 20, 6.0, 0.6, 0.12, 12.0, 80.0, 0.5)
 	Effects.flash(actor, actor.global_position + Vector3.UP, Color(0.4, 1.0, 0.3), 4.0, 6.0, 0.3)
 	Sfx.play_at(actor, "melee", actor.global_position, 6.0, 0.6)
-	if dist > Enemy.SLAM_REACH:
+	if dist > Enemy.SLAM_REACH or not level_with(actor, 3.0):
 		return
 	actor.player.take_damage(35.0 * actor.dmg_mult, "melee", actor.global_position, null)
 	if actor.player.has_method("apply_knockback"):
@@ -48,7 +54,7 @@ static func attack(actor: Enemy, delta: float, dist: float) -> void:
 					actor.spitter_recovery = 0.45
 					actor.leap_cd = maxf(actor.leap_cd, 0.8)
 					actor._shoot_bolt(Color(1.0, 0.7, 0.15), 5.0, 48.0)
-			if dist < 1.8 and actor.melee_cd <= 0.0:
+			if dist < 1.8 and actor.melee_cd <= 0.0 and level_with(actor, 2.4):
 				actor.melee_cd = 1.0
 				actor._anim_action("melee", 0.35)
 				actor.player.take_damage(18.0 * actor.dmg_mult, "melee", actor.global_position, null)
@@ -85,7 +91,7 @@ static func attack(actor: Enemy, delta: float, dist: float) -> void:
 				if actor.slam_t <= 0.0:
 					slam(actor, dist)
 				return
-			if dist < Enemy.SLAM_RANGE and actor.melee_cd <= 0.0:
+			if dist < Enemy.SLAM_RANGE and actor.melee_cd <= 0.0 and level_with(actor, 3.0):
 				actor.melee_cd = 2.0 + Enemy.SLAM_WINDUP
 				actor.slam_t = Enemy.SLAM_WINDUP
 				actor._anim_action("melee", Enemy.SLAM_WINDUP + 0.55)

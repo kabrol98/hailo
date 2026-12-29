@@ -26,6 +26,7 @@ extends Node
 ## phases grow pods and bring patrols back, but roll nothing new. All state
 ## saves under zone.<id>.events.
 
+const Nav = preload("res://scripts/nav.gd")
 const Raid = preload("res://scripts/campaign/raid.gd")
 const SquadScript = preload("res://scripts/campaign/squad.gd")
 const EnemyScript = preload("res://scripts/enemy.gd")
@@ -566,7 +567,7 @@ func pod_spot() -> Vector3:
 		var q := NavigationServer3D.map_get_closest_point(map, p)
 		if _flat(q, p) > 1.5 or absf(q.y - p.y) > 1.5 or _crowded(q):
 			continue
-		var path := NavigationServer3D.map_get_path(map, from, q, true)
+		var path := Nav.path(map, from, q)
 		if path.is_empty() or _flat(path[path.size() - 1], q) > 2.0:
 			continue
 		return q
@@ -732,7 +733,7 @@ func _guard_can_return(post: Vector3, at: Vector3, clearance: float, query: Phys
 		return false
 	var map: RID = arena.nav_maps[0].map
 	var home := NavigationServer3D.map_get_closest_point(map, at)
-	var path := NavigationServer3D.map_get_path(map, post, home, true)
+	var path := Nav.path(map, post, home)
 	return not path.is_empty() and path[-1].distance_to(home) < 0.5
 
 

@@ -21,6 +21,7 @@ extends "res://scripts/campaign/objective.gd"
 
 signal started(h: Node)
 
+const Nav = preload("res://scripts/nav.gd")
 const EnemyScript = preload("res://scripts/enemy.gd")
 
 const HOLD_TIME := 1.5
@@ -412,7 +413,7 @@ func _breach_ok(map: RID, p: Vector3) -> bool:
 	var goal := NavigationServer3D.map_get_closest_point(map, Vector3(center.x, arena.height_at(center.x, center.z), center.z))
 	for o in [Vector3.ZERO, Vector3(2.5, 0, 0), Vector3(-2.5, 0, 0), Vector3(0, 0, 2.5), Vector3(0, 0, -2.5)]:
 		var s := NavigationServer3D.map_get_closest_point(map, q + o)
-		var path := NavigationServer3D.map_get_path(map, s, goal, true)
+		var path := Nav.path(map, s, goal)
 		if path.is_empty() or path[path.size() - 1].distance_to(goal) > 2.0:
 			return false
 		for pt in path:
