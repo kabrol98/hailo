@@ -495,7 +495,7 @@ finale.
   respawn at the nearest one. Salvage you carry is banked at an outpost; die
   and you drop it in a case.
 - **Moving on.** Beating a zone's boss gives its key. Dropships at a landing
-  pad fly to any zone whose route is open: the Desert and Frost need the
+  pad (the Desert's is at its relay) fly to any zone whose route is open: the Desert and Frost need the
   jungle key, Meridian the Desert and Frost capstones (their main holdouts),
   and the Hulk all four keys.
 - **Cutscenes.** Seen through your own eyes, in the engine: a new campaign and
@@ -831,7 +831,9 @@ scripts/campaign/outposts/    what a captured outpost looks like: dressing.gd (h
 scripts/campaign/blight.gd    blight per pocket: shield bonus, where the veins run (vessels.gd draws them), spores, map overlay
 scripts/campaign/hazards.gd   biome hazards: the jungle's spore fog (halves sight both ways); Frost's cold and blizzards; Meridian's (city_hazards.gd) (cold.gd)
 scripts/campaign/sabotage.gd  sabotage: charge three Thorn structures, hold 45 s, weaken the hive or apex they feed
-scripts/campaign/zones/desert.gd  the Desert zone (tier 2): relay capstone, three hives, the Lancer Spire, sandstorms
+scripts/campaign/zones/desert.gd  the Desert zone (tier 2): one forked canyon, relay capstone, three hives, the Lancer Spire, sandstorms
+scripts/campaign/spire_watch.gd  the Spire shooting down the canyon at whoever crosses open ground
+scripts/nav.gd  places on a navmesh with cliffs and floors above floors: trimming unreachable scraps, landing spots, footholds
 scripts/campaign/membranes.gd the Hulk's hazards: membrane gates (their pylons open them; navmesh links across) and acid pools
 scripts/campaign/finale.gd    the Hulk's finale: locked until its main objectives are done; heart gates, the Thorn Colossus, the last stand, the ending
 scripts/campaign/bosses/colossus.gd  the Thorn Colossus: walks a circle round the heart; knees, topple, shield pylons, regeneration
@@ -1379,10 +1381,21 @@ is a rooted growth that spits bolts across the 180° in front of it, has 300
 HP and a weak point on its back that takes 3x damage. The `elitetest-<zone>`
 job (`tools/test.sh`) runs the scripted cases.
 The Desert (`--zone=desert`, tier 2, reached from the jungle with its key) is
-a 400 m canyon basin: the Desert Relay (the capstone, 5 waves) near the
-centre, the landing zone on the west edge, ridges splitting it into pockets
-with passes between, three hives (the Sandstone Ruins, the buried Dropship,
-the Pumping Station), two uplinks, nests, a pod crater and five intel logs.
+one long canyon across a 400 m square, from your crashed dropship in the
+south-west to the Lancer Spire's mesa in the north-east. It forks round a
+table of rock (the Pumping Station on the south side, the pod crater on the
+north, a slot canyon between), meets at the Desert Relay (the capstone, 5
+waves), and forks again past the Sandstone Ruins or the Heron, a downed cargo
+ship with a hold to walk into. Cliff paths run 10-13 m up along the walls,
+with both uplinks on them; three natural arches cross from one to another, and
+the Pumping Station climbs from the floor to the path in three decks.
+There is no pad at the crash site: ships fly to and from the relay once you
+hold it. `MAP_VERSION` in the zone script marks saves from the old ground, so
+they load at an outpost. While the Spire lives it shoots down the canyon
+(`scripts/campaign/spire_watch.gd`): its red light wanders the open ground,
+swings to you if you cross it, then locks and fires 3.3 s later. Rock stops it, and so does
+leaving the light once it holds still. Rock faces, wrecks and decks are built
+by `scripts/environment/{canyon_walls,downed,pumpworks,thorn_claws}.gd`.
 Sandstorms come at random by day (3-5 min, only when they can blow out
 before dusk): the fog turns to sand, sight halves for both sides and lancers
 can't lock on past 25 m (`HAZARD sandstorm` lines; `--sandstorm` starts one

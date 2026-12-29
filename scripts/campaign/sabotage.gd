@@ -23,6 +23,7 @@ extends "res://scripts/campaign/objective.gd"
 ##        waves come from), waves: [[types], ...] (optional),
 ##        look: "conduit" | "hatchery" (how the structures look)}
 
+const Nav = preload("res://scripts/nav.gd")
 const EnemyFactory = preload("res://scripts/enemy_factory.gd")
 const Effects = preload("res://scripts/effects.gd")
 const Growth = preload("res://scripts/environment/growth.gd")
@@ -281,8 +282,7 @@ func _send_wave(i: int) -> void:
 		e.awareness = "combat"
 		var p := from + Vector3(randf_range(-3.0, 3.0), 0.0, randf_range(-3.0, 3.0))
 		p.y = arena.floor_at(p)
-		if NavigationServer3D.map_get_iteration_id(map) > 0:
-			p = NavigationServer3D.map_get_closest_point(map, p)
+		p = Nav.landing(map, p, Vector3(from.x, arena.floor_at(from), from.z))
 		e.post = p
 		get_parent().add_child(e)
 		e.global_position = p + Vector3.UP * 0.3

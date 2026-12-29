@@ -91,7 +91,8 @@ func _where() -> String:
 		var d := Vector2(o.at.x - pp.x, o.at.z - pp.z).length()
 		if o.captured and d < bd and d < 60.0:
 			bd = d
-			best = str(o.name)
+			# (`said`: what Command calls it, where no line has its name)
+			best = str(o.get("said", o.name))
 	return best
 
 
