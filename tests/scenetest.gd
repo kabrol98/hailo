@@ -72,12 +72,14 @@ func _watch(id: String, skip := false) -> void:
 	var every := float(OS.get_environment("SCENE_EVERY")) if OS.get_environment("SCENE_EVERY") != "" else 1.0
 	var next := maxf(0.5, float(OS.get_environment("SCENE_FROM")))   # stills from there on
 	var spoken := {}
+	var slack := 0.0
 	if skip:
 		Input.action_press("interact")
 	for i in 60 * 120:
 		if not _playing():
 			break
 		seen = scene.t
+		slack = maxf(slack, player.viewmodel.slack())
 		if not scene.voice.lines.is_empty():
 			spoken[scene.voice.lines[0]] = true
 		if shots != "" and seen >= next:
@@ -86,6 +88,7 @@ func _watch(id: String, skip := false) -> void:
 			get_viewport().get_texture().get_image().save_png("%s/%s_%05.1f.png" % [shots, id, seen])
 		await get_tree().process_frame
 	Input.action_release("interact")
+	_check(id + ": both hands on the gun", slack < 0.02, "%.3f m off" % slack)
 	if skip:
 		_check(id + ": holding interact skips it", seen < 1.5, "%.1f s" % seen)
 	else:
@@ -192,15 +195,12 @@ func _hulk() -> void:
 	_check("the last stand waits for the keys", fin.holdout == null)
 	await _watch("the_choice")
 	_check("then it starts", fin.holdout != null and fin.holdout.state == "active" and fin.boss.visible)
-	if only != "after" or OS.get_environment("SCENE_LIN") != "":
-		camp.flags["found_lin"] = true
-		camp.play_scene("after")
-		await _watch("after")
-		_check("the ones who were found are in it", _saved)
-		camp.flags.erase("found_lin")
-		camp.flags.erase("scene_after")
-		if only != "":
-			return
+	camp.flags["found_lin"] = true
+	camp.play_scene("after")
+	await _watch("after")
+	_check("the ones who were found are in it", _saved)
+	camp.flags.erase("found_lin")
+	camp.flags.erase("scene_after")
 	fin._on_holdout_done(fin.holdout)
 	await _watch("after")
 	_check("without them it's the recorder", not _saved)
@@ -261,6 +261,8 @@ func _run() -> void:
 			player.global_position = Vector3(heart.x, main.arena.height_at(heart.x, heart.z + 44.0) + 0.2, heart.z + 44.0)
 			player.look_at(Vector3(heart.x, player.global_position.y, heart.z))
 			await _frames(60)
+		if OS.get_environment("SCENE_LIN") != "":   # the ending with Lin in it
+			camp.flags["found_lin"] = true
 		if not _playing():
 			camp.play_scene(only)
 		await _watch(only)

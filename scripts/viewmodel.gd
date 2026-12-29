@@ -14,6 +14,9 @@ const Held = preload("res://scripts/firstperson/held.gd")
 
 const HIP_POS := Vector3(0.21, -0.2, -0.36)
 const AIM_POS := Vector3(0.0, -0.105, -0.28)
+## Carried low in a scene: across the body, muzzle down, both arms still in the picture.
+const LOW := Vector3(-0.045, -0.012, 0.0)
+const LOW_TURN := Vector3(-0.05, 0.27, 0.22)
 
 var weapon_models: Array = []
 var muzzles: Array = []
@@ -310,3 +313,59 @@ func animate(p: CharacterBody3D, delta: float) -> void:
 		human.animate(p, p.weapons[p.current], delta)
 	elif hands and hands.visible:
 		hands.animate(p, p.weapons[p.current], sway, bob_t, delta)
+
+
+## Held still at `at` by whoever plays a scene: both hands on the gun, whatever
+## the player was doing with it when the scene began. A scene pauses the game, so
+## nothing else puts the arms where they belong, and one that opens a zone comes
+## before the player's first tick. `away` then takes gun and arms out of the picture
+## as one: arms that reached for a gun down there would show their cut ends.
+func carry(p: CharacterBody3D, at: Transform3D, delta: float, away := Transform3D.IDENTITY) -> void:
+	var was := [p.reloading, p.switching, p.aiming, p.sprinting, p.in_fire, p.velocity, p.combat.melee_cd, p.combat.grenade_cd]
+	p.reloading = 0.0
+	p.switching = 0.0
+	p.aiming = false
+	p.sprinting = false
+	p.in_fire = false
+	p.velocity = Vector3.ZERO
+	p.combat.melee_cd = 0.0
+	p.combat.grenade_cd = 0.0
+	sway = Vector2.ZERO
+	kick = 0.0
+	tick_flash(delta)
+	animate(p, delta)
+	# a scene's lens is longer than the player's: further off, the gun and the
+	# arms take up as much of the picture as they do in play
+	var lens := get_parent() as Camera3D
+	if lens != null:
+		at.origin.z *= lerpf(1.0, tan(deg_to_rad(37.5)) / tan(deg_to_rad(clampf(lens.fov, 40.0, 75.0) * 0.5)), 0.45)
+	transform = at
+	# the arms again, from where the gun now is
+	var w: Dictionary = p.weapons[p.current]
+	if vk9 != null and w.id == "carbine":
+		vk9.animate(p, w, 0.0)
+	elif human and human.visible:
+		human.animate(p, w, 0.0)
+	elif hands and hands.visible:
+		hands.animate(p, w, sway, bob_t, 0.0)
+	transform = Transform3D(at.basis * away.basis, at.origin + away.origin)
+	p.reloading = was[0]
+	p.switching = was[1]
+	p.aiming = was[2]
+	p.sprinting = was[3]
+	p.in_fire = was[4]
+	p.velocity = was[5]
+	p.combat.melee_cd = was[6]
+	p.combat.grenade_cd = was[7]
+
+
+## How far the hands are from where the carbine is held, for the tests; 0 with
+## another gun.
+func slack() -> float:
+	if vk9 == null or not vk9.is_visible_in_tree():
+		return 0.0
+	var far := 0.0
+	for h: Array in [["hand_l", "fore"], ["hand_r", "grip"]]:
+		var hold: Transform3D = vk9.gun.transform * vk9.poses[h[1]].hold
+		far = maxf(far, vk9.arms.get_bone_pose_position(vk9.arms.find_bone(h[0])).distance_to(hold.origin))
+	return far
