@@ -1,7 +1,7 @@
 # The Thorn's guns
 
 Original work, made for Verdant Hold by the scripts in this folder. No third-party meshes, scans or textures.
-Each file in `assets/ordnance/` is the Spitter, Repeater, Spore Launcher or Lance: on the Thorn that carries it, on the
+Each file in `assets/ordnance/` is one of the seven guns the wave enemies carry: on the Thorn that carries it, on the
 ground, in the hand and in the weapon icon. It holds one mesh with two lower levels of detail, three compressed maps
 and the shared shader `scripts/thorn/ordnance.gdshader`. `scripts/thorn/ordnance.gd` loads and drives them.
 
@@ -17,6 +17,10 @@ large), so it comes down to the player's size as it falls (`scripts/shearjaw/eje
 | `forms.py` | The form of each gun as distance fields, in the player's hand: -Z along the bore, +Y up, metres |
 | `guns.py` | Surface, reduction, unwrap, baked maps and colours (Blender's Python, processor only) |
 | `package.gd` | Compresses the maps, writes `assets/ordnance/<name>.res`, reopens it and checks it |
+
+The Quillcaster, the Splinter Maw and the Gall Cannon came after the creatures, so none has one of them moulded on. Any
+creature can carry any gun: `mount()` puts its grip where the standard gun's was, scaled as that one is and then by
+`LARGER`, and moves the creature's muzzle to its mouth.
 
 It borrows the noise, the surface and the unwrap from `docs/art/growths/`.
 
@@ -44,7 +48,7 @@ Vertices also carry how far they swell when the gun is charged, and how much of 
 ## Rebuild
 
 ```bash
-blender -b --factory-startup --python-exit-code 1 -P docs/art/ordnance/guns.py -- repeater     # no name: all four
+blender -b --factory-startup --python-exit-code 1 -P docs/art/ordnance/guns.py -- repeater     # no name: all seven
 python3 tools/godot.py --name=pack --expect='ORDNANCE OK' -- --headless --script docs/art/ordnance/package.gd -- repeater
 tools/test.sh --only=ordnancetest
 ```

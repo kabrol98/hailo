@@ -490,7 +490,9 @@ func _item_defs() -> void:
 	_check("mauler: a 100-round belt, 0.6 s spin-up, slow walk while firing", int(d.mauler.mag) == 100
 		and absf(float(d.mauler.charge_time) - 0.6) < 0.01 and d.mauler.has("spin_up") and float(d.mauler.fire_slow) < 1.0)
 	_check("hive lance: a charged beam that chains to 2 more", d.hive_lance.mode == "beam" and int(d.hive_lance.chain) == 2)
-	var wave_pool: Array = Weapons.RACK + Weapons.ENEMY_WEAPON.values() + Weapons.START
+	var wave_pool: Array = Weapons.RACK + Weapons.START
+	for kind: String in Weapons.LOADOUT:
+		wave_pool += Weapons.LOADOUT[kind].map(func(g): return g[0])
 	_check("the campaign weapons stay out of wave mode's racks, drops and start",
 		not ["incinerator", "railgun", "mauler", "hive_lance"].any(func(id): return id in wave_pool))
 	# ammo pouches: +25% reserve on human magazine weapons

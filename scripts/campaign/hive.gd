@@ -307,7 +307,7 @@ static func pod_max() -> int:
 
 
 func _release(pod: Node) -> void:
-	var e := EnemyFactory.create("stalker" if _pod_i % 2 == 0 else "trooper", 1 + (tier - 1) * 2)
+	var e := EnemyFactory.create("stalker" if _pod_i % 2 == 0 else "trooper", 1 + (tier - 1) * 2, str(id), _pod_i)
 	e.player = player
 	e.aware = true
 	e.leash = radius

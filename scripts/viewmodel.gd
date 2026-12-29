@@ -17,6 +17,9 @@ const AIM_POS := Vector3(0.0, -0.105, -0.28)
 ## Carried low in a scene: across the body, muzzle down, both arms still in the picture.
 const LOW := Vector3(-0.045, -0.012, 0.0)
 const LOW_TURN := Vector3(-0.05, 0.27, 0.22)
+## In a scene, how much higher and further off a gun held like a pistol is, for
+## the hand on it to be in the picture.
+const PISTOL_UP := Vector3(-0.03, 0.08, -0.08)
 
 var weapon_models: Array = []
 var muzzles: Array = []
@@ -29,6 +32,8 @@ var _fired := ""
 var _shot_age := 1.0
 var flash_mesh: MeshInstance3D
 var flash_t := 0.0
+## Where the gun goes to put its own sights in front of the eye.
+var _sights := AIM_POS
 ## Recoil push along z; set by firing and melee, eased back to 0.
 var kick := 0.0
 ## Mouse / stick movement the weapon lags behind.
@@ -90,23 +95,16 @@ func _viewmodel_for(id: String) -> Dictionary:
 		vk9.gun.add_child(mz)
 	else:
 		n.add_child(mz)
-	if n.has_node("Action") and Vk9.available() and Human.GRIP.has(id):
-		if not human:
-			human = Human.new()
-			add_child(human)
-		if id == "breacher":
-			var shell := Node3D.new()
-			shell.name = "Shell"
-			n.add_child(shell)
-			shell.visible = false
-			Weapons._part(shell, "cyl", Weapons._std(Color(0.62, 0.08, 0.04)), Vector3.ZERO,
-				Vector3(0.022, 0.064, 0.022), Vector3(PI / 2, 0, 0))
-			Weapons._part(shell, "cyl", Weapons._std(Color(0.73, 0.49, 0.2), 0.3, 0.8), Vector3.BACK * 0.03,
-				Vector3(0.023, 0.013, 0.023), Vector3(PI / 2, 0, 0))
+	if n.has_node("Action") and Vk9.available() and not human:
+		human = Human.new()
+		add_child(human)
 	if id == "arc_caster":
-		# heat cells along the barrel: blue when cool, orange near overheat
-		for s in [-1.0, 1.0]:
-			_vm(n.get_node("Action") if n.has_node("Action") else n, _bm(Vector3(0.004, 0.012, 0.16)), heat_mat, Vector3((0.036 if n.has_node("Action") else 0.024) * s, -0.035, -0.2))
+		# the coil: blue when cool, orange near overheat
+		if n.has_node("Glow"):
+			(n.get_node("Glow") as MeshInstance3D).material_override = heat_mat
+		else:
+			for s in [-1.0, 1.0]:
+				_vm(n, _bm(Vector3(0.004, 0.012, 0.16)), heat_mat, Vector3(0.024 * s, -0.035, -0.2))
 	elif Weapons.released(id):
 		var barrel := n.get_child(0) as MeshInstance3D
 		var cell: StandardMaterial3D = null
@@ -130,7 +128,7 @@ func _viewmodel_for(id: String) -> Dictionary:
 		if id != "spitter":
 			jet.tint(Weapons.DEFS[id].flash, 0.72)
 	var bore := mz
-	if Held.wanted(id) or (human and Human.GRIP.has(id)):
+	if Held.wanted(id) or (human and n.has_node("Action")):
 		# Held moves the gun. The jet goes with it, but shots keep leaving from
 		# where the gun rests, or its recoil would shift their aim.
 		if hands == null and Held.wanted(id):
@@ -168,9 +166,11 @@ func show_slot(i: int) -> void:
 
 
 func _hold(slot: int) -> void:
+	var eye: Vector3 = (weapon_models[slot] as Node3D).get_meta("sight", Vector3(-AIM_POS.x, -AIM_POS.y, 0.0))
+	_sights = Vector3(-eye.x, -eye.y, AIM_POS.z - eye.z)
 	if human:
 		var model: Node3D = weapon_models[slot]
-		human.hold(model if Human.GRIP.has(model.name) else null)
+		human.hold(model if model.has_node("Action") else null)
 	if hands:
 		var n: Node3D = weapon_models[slot]
 		hands.hold(n.name, n if Held.wanted(n.name) else null)
@@ -214,7 +214,7 @@ func flash() -> void:
 	if vk9 and vk9.visible:
 		vk9.shot()
 	if human and human.visible:
-		human.age = 0.0
+		human.shot()
 	flash_t = 0.04
 	flash_mesh.visible = true
 	flash_mesh.rotation.z = randf() * TAU
@@ -283,7 +283,7 @@ func animate(p: CharacterBody3D, delta: float) -> void:
 		_shot_age = 1.0
 	# The VK-9 and gloved human guns operate their own reloads.
 	var operated: bool = vk9 != null and p.weapons[p.current].id == "carbine"
-	var target := AIM_POS if p.aiming else HIP_POS
+	var target := _sights if p.aiming else HIP_POS
 	var rot := Vector3.ZERO
 	var hv := Vector2(p.velocity.x, p.velocity.z).length()
 	if p.is_on_floor() and hv > 0.5:
@@ -333,6 +333,13 @@ func carry(p: CharacterBody3D, at: Transform3D, delta: float, away := Transform3
 	p.velocity = Vector3.ZERO
 	p.combat.melee_cd = 0.0
 	p.combat.grenade_cd = 0.0
+	# a hot gun is held in one hand, and one at full charge shakes
+	var w: Dictionary = p.weapons[p.current]
+	var heat := {}
+	for k: String in ["overheated", "charge"]:
+		if w.has(k):
+			heat[k] = w[k]
+			w[k] = 0.0
 	sway = Vector2.ZERO
 	kick = 0.0
 	tick_flash(delta)
@@ -342,9 +349,10 @@ func carry(p: CharacterBody3D, at: Transform3D, delta: float, away := Transform3
 	var lens := get_parent() as Camera3D
 	if lens != null:
 		at.origin.z *= lerpf(1.0, tan(deg_to_rad(37.5)) / tan(deg_to_rad(clampf(lens.fov, 40.0, 75.0) * 0.5)), 0.45)
+	if w.id in ["sidearm", "spitter"]:   # held by the grip alone, which is low on them
+		at.origin += PISTOL_UP
 	transform = at
 	# the arms again, from where the gun now is
-	var w: Dictionary = p.weapons[p.current]
 	if vk9 != null and w.id == "carbine":
 		vk9.animate(p, w, 0.0)
 	elif human and human.visible:
@@ -360,15 +368,27 @@ func carry(p: CharacterBody3D, at: Transform3D, delta: float, away := Transform3
 	p.velocity = was[5]
 	p.combat.melee_cd = was[6]
 	p.combat.grenade_cd = was[7]
+	w.merge(heat, true)
 
 
-## How far the hands are from where the carbine is held, for the tests; 0 with
-## another gun.
+## How far the hands are from where the gun in them is held, for the tests.
 func slack() -> float:
-	if vk9 == null or not vk9.is_visible_in_tree():
-		return 0.0
+	var arms: Skeleton3D
+	var holds := {}
+	if vk9 != null and vk9.is_visible_in_tree():
+		arms = vk9.arms
+		holds = {"hand_l": vk9.gun.transform * vk9.poses.fore.hold, "hand_r": vk9.gun.transform * vk9.poses.grip.hold}
+	elif human and human.is_visible_in_tree():
+		arms = human.rig.arms
+		var at: Transform3D = human.gun.transform
+		holds = {"hand_l": at * (human._pistol if human.gun.name == "sidearm" else human.rig.poses.fore.hold),
+			"hand_r": at * human.rig.poses.grip.hold}
+	elif hands and hands.is_visible_in_tree():
+		arms = hands.arms
+		holds = {"hand_r": hands.gun.transform * hands.Grasps.grip_hold}
+		if not hands._feel.one:
+			holds["hand_l"] = hands.gun.transform * hands.keel
 	var far := 0.0
-	for h: Array in [["hand_l", "fore"], ["hand_r", "grip"]]:
-		var hold: Transform3D = vk9.gun.transform * vk9.poses[h[1]].hold
-		far = maxf(far, vk9.arms.get_bone_pose_position(vk9.arms.find_bone(h[0])).distance_to(hold.origin))
+	for h: String in holds:
+		far = maxf(far, arms.get_bone_pose_position(arms.find_bone(h)).distance_to((holds[h] as Transform3D).origin))
 	return far

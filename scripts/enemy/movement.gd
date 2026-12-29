@@ -88,14 +88,17 @@ static func think(actor: Enemy, _delta: float, dist: float, to_p: Vector3) -> vo
 			return
 		# no spore to run to (or the alarm is raised): it keeps its distance
 		# like a trooper, with nothing to shoot
-	match actor.type:
+	var hunts: String = actor.type
+	if hunts == "stalker" and actor.weapon_id == "quillcaster":
+		hunts = "circles"   # it keeps off and strafes, like a trooper
+	match hunts:
 		"stalker":
 			actor.goal = ppos
 			if actor.vocal_cd <= 0.0 and dist < 25.0:
 				actor.vocal_cd = randf_range(3.0, 6.0)
 				Combat.call_out(actor, "screech", -2.0, randf_range(0.9, 1.2))
 		"bulwark":
-			if not actor.los or dist > 16.0:
+			if not actor.los or dist > (30.0 if actor.weapon_id == "gall_cannon" else 16.0):
 				actor.goal = ppos
 			else:
 				if actor.strafe_t <= 0.0:

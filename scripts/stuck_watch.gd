@@ -234,7 +234,7 @@ func _nav_note(e: Node) -> String:
 func _busy(e: Node) -> bool:
 	if not _alive_player():
 		return true
-	if e.slam_t > 0.0 or e.charge_t > 0.0 or e.burst_left > 0 or e.leaping:
+	if e.slam_t > 0.0 or e.wind_t > 0.0 or e.charge_t > 0.0 or e.burst_left > 0 or e.leaping:
 		return true
 	# campaign: standing guard, at a patrol stop, waiting where the player was
 	# last seen, or updating at 2 Hz far from the player

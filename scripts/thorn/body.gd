@@ -184,8 +184,14 @@ static func install_shadow(creature: Node3D, part: MeshInstance3D) -> void:
 
 func _mount_gun() -> void:
 	if weapon_id != "":
-		mounted = Ordnance.mount(model.root, weapon_id)
+		mounted = Ordnance.mount(model.root, weapon_id, Weapons.standard(type))
 		_work_gun()
+
+
+## 0..1 while a gun other than its standard one is about to go off: how far
+## through its telegraph it is.
+func _wind() -> float:
+	return 1.0 - wind_t / wind_time if wind_t > 0.0 else 0.0
 
 
 ## The same light as the cell of its own gun: brighter up to the shot.

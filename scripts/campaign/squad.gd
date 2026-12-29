@@ -178,7 +178,7 @@ func spawn(parent: Node, player: Node3D, arena: Node) -> void:
 	spawned = true
 	members.clear()
 	for m in roster:
-		var e := EnemyFactory.create(m.type, stat_wave())
+		var e := EnemyFactory.create(m.type, stat_wave(), str(id), int(m.i))
 		e.make_elite(str(m.get("elite", "")))
 		e.player = player
 		e.aware = true

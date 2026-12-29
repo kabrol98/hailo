@@ -187,6 +187,9 @@ func _arm() -> void:
 	else:
 		_flash_point().add_child(discharge)
 	glow_light = gun_muzzle.get_node("ChargeCell")
+	if weapon_id != "" and weapon_id != Weapons.standard(type):
+		discharge.tint(Weapons.DEFS[weapon_id].color, 0.85)
+		glow_light.light_color = Weapons.DEFS[weapon_id].color
 	discharge.lamp.shadow_enabled = asset != game_asset
 	slide = AnimationPlayer.new()
 	model.root.add_child(slide)
@@ -258,6 +261,8 @@ func _animate_kit(delta: float) -> void:
 		follow_sky(_sky)
 	var charging := los and distance > 4.5 and distance < 26.0 and not leaping
 	var energy := 1.0 - smoothstep(0.0, 0.29, fire_cd) if charging else 0.0
+	if weapon_id != "" and weapon_id != Weapons.standard(type):
+		energy = maxf(_wind(), 0.6 if burst_left > 0 else 0.0)
 	charge.emission_energy_multiplier = cell_energy + energy * 6.5
 	discharge.expose(energy, shot_age)
 	_work_gun()
@@ -334,7 +339,7 @@ func _drop_weapon() -> void:
 	spent.mesh = Weapons.released(weapon_id)
 	spent.impact.connect(_clatter)
 	var pickup := _release_weapon(spent)
-	spent.release(pickup, barrel, global_basis.x)
+	spent.release(pickup, barrel, global_basis.x, mounted.get_meta("grown") if mounted else 1.0)
 	released = true
 	if mounted:
 		mounted.visible = false

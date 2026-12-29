@@ -178,13 +178,12 @@ CC0 (public domain):
 | Pack | Used for |
 |---|---|
 | Stylized Nature MegaKit | Trees, ferns, big-leaf plants, bushes, grass clumps, flowers, mushrooms, rocks, pebbles. They sway via the game's foliage shader. |
-| Sci-Fi Essentials Kit | Carbine, Sidearm, Marksman and Arc Caster models, ammo / grenade / health pickups, backup QuadShell and EyeDrone |
+| Sci-Fi Essentials Kit | Ammo / grenade / health pickups, backup QuadShell and EyeDrone |
 | Animated Mech Pack | Backup Trooper and Bulwark models |
-| Ultimate Gun Pack | The KR-4 Breacher shotgun (only that one model is extracted) |
 | Poly Haven textures | Thirty-six photoscanned 2K PBR materials (albedo, normal, AO/roughness/metal). Jungle: grass, trail dirt, forest mud, mossy rock, bunker concrete, mossy temple stone, weathered planks, painted rusty metal, steel plate and rock face. Desert: sandy gravel, rocky trail, cracked dry mud, layered cliff rock, sandstone blocks and cracked boulder. Arctic: powder snow, trodden snow, wind-scoured snow, dark cliff rock, red box-profile cladding and worn corrugated iron. Alien ship: slate floor (chitin plates), damp rocky ground, muddy tracks (slime pools), corroded hull plate, rusty metal and a rusty tread-plate grate. City: asphalt, concrete sidewalk, herringbone paving, red brick, painted plaster, corrugated iron, rubble and rusty shop shutters. Used on the terrain, buildings, wrecks and rocks |
 
-The four wave enemies carry weapons that detach when they die. The Spitter,
-Repeater, Spore Launcher and Lance are the same geometry on the creature, on
+The four wave enemies carry weapons that detach when they die. All seven of
+theirs are the same geometry on the creature, on
 the ground, in the player's hands and in the weapon icons (`assets/ordnance/`,
 made as described in `docs/art/ordnance/README.md`). As one falls it comes down
 to the size the player holds it at (a Spore Launcher to half), then rolls onto a
@@ -363,19 +362,25 @@ Taken guns restock in the break before every stalker swarm (before waves 5,
 | VK-9 Carbine | Automatic rifle, 32-round mag | All-rounder. 2.5× headshots once shields are down |
 | P-7 Sidearm | Semi-auto pistol, 12-round mag | Accurate and quick to reload. Great for headshots |
 | KR-4 Breacher | Pump shotgun, 6 shells, 9 pellets | Devastating up close, damage falls off past ~6 m |
+| SK-6 Rattler | Submachine gun, 60-round coil on top | As straight on the run as standing still. Fades past 20 m |
+| TR-3 Triad | Bullpup, 36-round mag, three rounds a pull | All three land on one spot. The rifle for heads at middle range |
+| GL-2 Shrike | Twin launcher, 2 missiles | The missile flies to wherever you keep looking. Few reloads |
 | LR-9 Marksman | Bolt rifle, 5-round mag, strong zoom | 75 damage per shot. For lancers and headshots |
 | Arc Caster | Energy rifle, battery | Plasma bolts do 1.9× shield damage. Overheats |
 
-Each **wave enemy** drops its alien weapon when it dies, with a
+Each **wave enemy** drops the weapon it carries when it dies, with a
 partly charged battery (35–85%). They don't reload, and most overheat.
 Plasma does extra damage to shields and less to flesh.
 
 | Weapon | Dropped by | Notes |
 |---|---|---|
-| Thorn Spitter | Stalker | Sidearm. Tap for quick bolts. Hold to charge a seed that curves onto targets and strips most shields in one hit |
-| Thorn Repeater | Trooper | Rapid plasma bolts. Overheats with sustained fire |
-| Spore Launcher | Bulwark | Lobs explosive spores in an arc. Watch the blast radius |
-| Thorn Lance | Lancer | Hold to charge, release for a long-range beam that does 90 damage |
+| Thorn Spitter | Stalker (its standard gun) | Sidearm. Tap for quick bolts. Hold to charge a seed that curves onto targets and strips most shields in one hit |
+| Thorn Repeater | Trooper (standard), Bulwark | Rapid plasma bolts. Overheats with sustained fire |
+| Spore Launcher | Bulwark (standard) | Lobs explosive spores in an arc. Watch the blast radius |
+| Thorn Lance | Lancer (standard) | Hold to charge, release for a long-range beam that does 90 damage |
+| Quillcaster | Stalker, Trooper, Lancer | Barbs that turn toward what you aim near and stay in it. The seventh sets them all off |
+| Splinter Maw | Stalker, Trooper | A fan of bone splinters that reaches 15 m. Its jaws bite twice as hard as a rifle butt |
+| Gall Cannon | Bulwark, Lancer | Hold until it swells, then let go of a slow burning star with a wide blast |
 
 The two boss guns show what they hold. The **Brood Launcher** has up to three
 eggs lying ready on its back, and the next moves up after each shot. The
@@ -453,6 +458,16 @@ show a gold hit marker and are worth 50% more score as a kill.
 | Trooper · Cleftcrest | Wave 1 | Shielded, fires plasma bursts, strafes, falls back to recharge when its shield breaks |
 | Bulwark · Cragback | Wave 3 | Huge shield and health, lobs explosive spores. Up close it roars and plants itself for half a second, then ground-slams: back off when it roars |
 | Lancer · Needlewing | Wave 4 | Long-range sniper. A red targeting beam tracks you, then locks (turns white) just before firing, so move when it locks |
+
+No kind carries only one weapon (`LOADOUT` in `weapons.gd`), and each fights
+as its weapon asks. With a **Quillcaster** (green, a fan of spines) it keeps off
+and looses a volley of homing barbs: break its line of sight before seven stand
+in you. With a **Splinter Maw** (pale teeth round an amber throat) it rushes in
+and coughs at a few metres. With a **Gall Cannon** (a glowing orange blister) it
+plants itself and swells for over a second before a slow, heavy shot: sidestep
+it. A **Bulwark with a Repeater** sprays long bursts instead of lobbing. The
+glow and the sound before a shot belong to the weapon. In the first two waves
+most have their standard gun.
 
 Every fifth wave brings twice as many Stalkers. Listen for the warning at
 the end of the previous wave. Waves are endless.
@@ -725,7 +740,8 @@ scripts/model_kit.gd   loads the optional robot / gun / pickup models
 scripts/enemy_factory.gd  creates wave and campaign enemies with their configured models
 scripts/thorn/       shared skins, gait and aiming, attacks, boss attachments and pose correction
 scripts/thorn/shot.gd  the look of all they throw: bolts, spores, acid and its pools, Rime's ice, splashes, lit organs of their guns
-scripts/thorn/ordnance.gd  the Spitter, Repeater, Spore Launcher and Lance: mesh, charge, heat, recoil, and their mount on the Thorn
+scripts/thorn/ordnance.gd  the seven guns the Thorn carry: mesh, charge, heat, recoil, and their mount on the Thorn
+scripts/thorn/quills.gd  barbs that stand in what they hit and burst together
 assets/thorn/        five regular and five apex scenes with skins, animations and detachable parts
 scripts/thorn/arms.gd  the sculpted Brood Launcher and Hive Lance: eggs, charge, muzzle, the light they keep on the ground
 scripts/shearjaw/    Stalker animation, terrain contacts, muzzle effects and weapon release
@@ -785,8 +801,9 @@ scripts/player.gd    movement, input and aim assist, shields/health, damage, sco
 scripts/player_combat.gd  firing, ammo/heat, reload/switch, weapon pickups, grenades, melee
 scripts/viewmodel.gd the weapon in hand: models, muzzle flash, bob/sway/kick
 scripts/firstperson/ gloved hands: vk9.gd poses the VK-9's reload, swap and recoil from the weapon's state;
-                     human.gd operates the P-7, KR-4, LR-9 and Arc Caster.
-                     held.gd holds and moves the six Thorn guns, grasps.gd (generated) says how
+                     human.gd operates the ten other human guns.
+                     held.gd holds and moves the nine Thorn guns, grasps.gd (generated) says how
+scripts/arsenal/     the ten human guns made by docs/art/arsenal, and the Shrike's missile in flight
 scripts/player_bot.gd  the --autotest bot
 scripts/enemy.gd     the six regular Thorn types, setup and physics update
 scripts/enemy/       shared body, awareness, movement, combat, damage, elites, howlers and sentries, and fallback visuals
@@ -873,6 +890,7 @@ tests/awaretest.gd   enemy awareness, squads, idle scans that ignore scenery, ho
 tests/objtest.gd     every objective type: start, complete, reset on death; outposts, fast travel, clock
 tests/growthtest.gd  Thorn growths: a shot at one hits its collider, no loose ends above ground, footing on a slope, triangle budget, cache states, collapse, random draws (godot --headless --fixed-fps 60 -- --test=growthtest; --level=arctic and --zone=jungle check the draws of their own growths)
 tests/ordnancetest.gd  the Thorn's guns, carried and dropped: grip, support and sight line, bore at the muzzle, how they come to lie, budgets, material states, random draws, and what replaces a missing file (godot --headless --fixed-fps 60 -- --test=ordnancetest)
+tests/arsenaltest.gd  who carries what, every gun of every enemy fired at the player, the burst, the quills, the splinters, the missile and the heavy orb (godot --headless --fixed-fps 60 -- --test=arsenaltest --level=jungle --deploy)
 tests/blighttest.gd  the blight's look: veins where they always ran, on the ground and the paving, kerbs and crossings, thickness, triangle budget, the Hulk's ichor unchanged, fading, spores, random draws (godot --headless --fixed-fps 60 -- --test=blighttest --zone=<id>)
 tests/savetest.gd    campaign save round trip, the v1 fixture (tests/fixtures/), backup fallback
 tests/progtest.gd    catalogue, buying, upgrades on and off, mods, gadgets, every Phase 3 item, rewards, salvage case, economy save
@@ -895,7 +913,7 @@ Physics runs on Jolt, which is built into Godot 4.6+ and set in
 `project.godot`.
 
 Where the tuning lives: weapon stats in `weapons.gd` (`DEFS`, plus `START`,
-`RACK` and `ENEMY_WEAPON`), player movement and shield tuning in `player.gd`,
+`RACK` and `LOADOUT`; how an enemy fights with each gun is in `enemy/combat.gd`), player movement and shield tuning in `player.gd`,
 enemy stats in `enemy.gd` (`setup()`), wave sizes in `waves.gd`
 (`_composition()`), and the difficulty multipliers in `difficulty.gd`
 (`LEVELS`).

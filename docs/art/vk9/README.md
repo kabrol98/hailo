@@ -15,7 +15,7 @@ the baked maps. `scripts/firstperson/vk9.gd` poses it. The rack, dropped weapons
 | `package.gd` | Compresses the maps and writes the scene, then reopens it and checks it |
 | `unpack.gd`, `holds.py` | The same gloves on the Thorn's guns: grasps for `scripts/firstperson/held.gd`, written to `grasps.gd` |
 | `look.gd`, `look.py`, `contact.py` | Record the real viewmodel headless, draw it without a graphics card, and measure how far the gloves sink into anything |
-| `sound.py` | The magazine-seat, bolt and grip sounds |
+| `tools/audio/arsenal.py` | The magazine-seat, bolt and grip sounds, cut from recordings |
 
 ## Rebuild
 
@@ -26,7 +26,7 @@ uv run --with numpy --with scipy --with scikit-image python sculpt.py
 cd ../../..
 blender -b --factory-startup --python-exit-code 1 -P docs/art/vk9/bake.py --      # --draft for 1K maps
 $GODOT --headless --script docs/art/vk9/package.gd -- --install
-uv run --with numpy --with scipy --with soundfile python docs/art/vk9/sound.py
+uv run --with numpy --with scipy --with soundfile python tools/audio/arsenal.py vk9_seat vk9_bolt vk9_grip
 ```
 
 A rebuild gives the same meshes, bones, grasps and maps, but the packed `VK9.scn` can differ by a few bytes. Compare its contents,

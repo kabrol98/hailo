@@ -64,7 +64,7 @@ func _physics_process(delta: float) -> void:
 	barrel_target = target - UP * 0.21
 	if charging:
 		barrel_target = actor.beam_aim
-	elif actor.type == "bulwark" and actor.gun_muzzle:
+	elif actor.weapon_id == "spore_launcher" and actor.gun_muzzle:
 		# Tangent of Enemy's ballistic arc at release.
 		var landing: Vector3 = victim.global_position + actor._aim_vel(victim) * 0.6
 		var flight := clampf(actor.gun_muzzle.global_position.distance_to(landing) / 14.0, 0.9, 2.4)

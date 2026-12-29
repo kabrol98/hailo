@@ -652,7 +652,8 @@ func _armory(wall_z: float, at := Vector3.ZERO) -> void:
 		p.state = Weapons.new_state(Weapons.RACK[i])
 		p.rack = true
 		nav_region.add_child(p)
-		p.position = at + Vector3(Weapons.rack_x(i), 1.45, wall_z + 0.22)
+		var hook := Weapons.rack_at(i)
+		p.position = at + Vector3(hook.x, hook.y, wall_z + 0.22)
 
 
 ## A limited ammo cache: "human" (magazines, Arc Caster, frags) or "alien"

@@ -1,4 +1,4 @@
-"""The four guns the Thorn carry, as distance fields, in the frame of the
+"""The guns the Thorn carry, as distance fields, in the frame of the
 player's hand: -Z along the bore, Y up, metres. A form is form(p) -> Stuff.
 
 Each has the same grip (GRIP) and, but for the one-handed Spitter, the same
@@ -777,9 +777,291 @@ def lance(p):
     return all_of(p, parts)
 
 
+# ---------------------------------------------------------------- shared by the three below
+
+def pod(q, cy, rx, ry, a, b, r=0.007):
+    """A body along the bore: distance, angle round it from the top, distance forward."""
+    qu = -q[:, 2]
+    qy = rows(qu, *cy)
+    return ends(oval(q[:, 0], q[:, 1] - qy, rows(qu, *rx), rows(qu, *ry)), qu, a, b, r), np.arctan2(q[:, 0], q[:, 1] - qy), qu
+
+
+def saddle(p, seed, b=-0.012, made="chitin"):
+    """The keel under the left palm: the same on every gun held in two hands."""
+    def belly(q):
+        qr, qt, qu = np.hypot(q[:, 0], q[:, 1] - b), np.arctan2(q[:, 0], -(q[:, 1] - b)), -q[:, 2]
+        return scute(q, qr - rows(qu, (0.05, 0.034), (0.19, 0.0405), (0.31, 0.0405), (0.34, 0.034)), qt * 0.045, qu,
+                     [(0.075, 0.0), (0.095, 0.022), (0.18, 0.040), (0.28, 0.038), (0.315, 0.022), (0.338, 0.0)], seed, 0.0055, made=made)
+    return within(p, (-0.052, -0.062, -0.342), (0.052, 0.012, -0.072), belly)
+
+
+def rump(p, seed, skin):
+    """The plate over the hand."""
+    def plate(q):
+        s_, qa, qu = skin(q)
+        return scute(q, s_, wrap(qa - pi) * 0.036, qu, [(-0.080, 0.0), (-0.070, 0.026), (-0.045, 0.046), (-0.02, 0.050), (0.03, 0.036), (0.07, 0.0)], seed, 0.0035, lip=0.0004)
+    return within(p, (-0.055, -0.058, -0.080), (0.055, 0.03, 0.082), plate)
+
+
+# ---------------------------------------------------------------- the Quillcaster
+
+def quillcaster(p):
+    """A narrow husk with its quills laid back like a porcupine's, and a beak that looses them."""
+    x, y, z = p[:, 0], p[:, 1], p[:, 2]
+    u = -z
+    b = F(-0.012)
+    rho = np.hypot(x, y - b)
+    th = np.arctan2(x, y - b)
+    slide = step(0.40, 0.44, u)
+    CY = [(-0.07, 0.020), (0.04, 0.010), (0.18, 0.000), (0.30, -0.010), (0.40, -0.012)]
+    RX = [(-0.086, 0.004), (-0.06, 0.018), (-0.01, 0.029), (0.08, 0.034), (0.22, 0.036), (0.32, 0.032), (0.40, 0.021)]
+    RY = [(-0.086, 0.004), (-0.06, 0.020), (-0.01, 0.039), (0.08, 0.050), (0.18, 0.051), (0.26, 0.044), (0.33, 0.034), (0.40, 0.022)]
+    skin = lambda q: pod(q, CY, RX, RY, -0.084, 0.402)
+    sk, a, _ = skin(p)
+    parts = []
+    # the bed the quills grow from: wet, lit from under, and dark between the plates
+    lit = step(1.25, 0.95, np.abs(a)) * step(-0.05, -0.01, u) * step(0.335, 0.30, u)
+    parts.append((0, gland(p, sk + 0.0010, 501, light=0.80 * lit, deep=0.0016, swell=0.8, f=75.0)))
+
+    # three plates a side, each sliding under the one ahead
+    def flank(q):
+        s_, qa, qu = skin(q)
+        s = (np.abs(qa) - 1.72) * 0.043
+        out = None
+        for i, (at, long, wide) in enumerate(((0.255, 0.105, 0.031), (0.150, 0.110, 0.036), (0.040, 0.120, 0.034))):
+            v = qu + 0.55 * s            # they rake back as they rise
+            lay = scute(q, s_, s, v, [(at - long, 0.0), (at - long * 0.75, wide * 0.55), (at - long * 0.2, wide), (at + long * 0.35, wide * 0.92), (at + long * 0.55, 0.0)], 510 + i, 0.0052,
+                        [(at - long, 0.0060), (at - long * 0.4, 0.0018), (at + long * 0.5, 0.0002)], keel=0.0012)
+            if out is not None:
+                seam(lay, over, 0.0060, 0.9)
+                out = out.join(lay, 0.0004)
+            else:
+                out = lay
+            over = lay
+        return out
+    parts.append((0.0008, within(p, (-0.060, -0.066, -0.330), (0.060, 0.070, 0.110), flank)))
+    parts.append((0.001, rump(p, 518, skin)))
+
+    # the quills: two rows leaning out, one down the middle
+    q = side(p, x)
+    for i in range(6):
+        at, k = 0.020 + 0.050 * i, 1.0 - 0.07 * abs(i - 2)
+        root = float(rows(np.array([at], F), *CY)[0] + rows(np.array([at], F), *RY)[0])
+        quill, t = cord(q, curve_of((0.013, root - 0.010, -at, 0.0050 * k), (0.026, root + 0.010 * k, -at + 0.018, 0.0046 * k), (0.045 * k, root + 0.0225 * k, -at + 0.052, 0.0032 * k), (0.066 * k, root + 0.030 * k, -at + 0.098, 0.0010)), 520 + i, "horn", 0.05)
+        quill.light = step(0.42, 0.12, t)
+        quill.mark = t
+        quill.swell = np.zeros(len(p), F)
+        parts.append((0.0018, quill.turn("gland", step(0.40, 0.18, t))))
+    for i in range(5):
+        at, k = 0.046 + 0.050 * i, 1.0 - 0.06 * abs(i - 2)
+        root = float(rows(np.array([at], F), *CY)[0] + rows(np.array([at], F), *RY)[0])
+        quill, t = cord(p, curve_of((0, root - 0.010, -at, 0.0052 * k), (0, root + 0.012 * k, -at + 0.022, 0.0046 * k), (0, root + 0.0215 * k, -at + 0.058, 0.0030 * k), (0, root + 0.0265 * k, -at + 0.104, 0.0010)), 530 + i, "horn", 0.05)
+        quill.light = step(0.42, 0.12, t)
+        quill.mark = t
+        parts.append((0.0018, quill.turn("gland", step(0.40, 0.18, t))))
+    tail, _ = cord(p, curve_of((0, 0.020, 0.060, 0.013), (0, 0.022, 0.084, 0.0085), (0, 0.030, 0.108, 0.0015)), 538, "horn", rings=0.0008)
+    parts.append((0.005, tail))
+    parts.append((0.0012, saddle(p, 540)))
+
+    # collar, and the narrow iron the quills slide down
+    d, tone = forged(p, lathe(rho, u, [(0.352, 0.026), (0.362, 0.0345), (0.378, 0.0345), (0.392, 0.026), (0.42, 0.0165), (0.545, 0.0150), (0.560, 0.0140)]) + fine(0.0006) * np.cos(th * 26.0) * bump(u - 0.370, 0.008), 541)
+    parts.append((0.0015, Stuff(d, "metal", tone=tone, slide=slide, mark=step(0.45, 0.56, u))))
+    # the beak: two long jaws of horn, parted, with the light between them
+    for s_, seed in ((1.0, 545), (-1.0, 546)):
+        jaw, t = cord(p, curve_of((0, b + s_ * 0.026, -0.366, 0.0120), (0, b + s_ * 0.034, -0.420, 0.0118), (0, b + s_ * 0.029, -0.490, 0.0088), (0, b + s_ * 0.0165, -0.552, 0.0052), (0, b + s_ * 0.0110, -0.585, 0.0015)), seed, "horn", 0.06, slide=1.0)
+        jaw.mark = t * 0.9
+        jaw.d = jaw.d - 0.0010 * np.square(np.sin(t * 30.0)) * step(0.6, 0.2, t)
+        parts.append((0.0020, jaw))
+    # and a quill waiting on either side of it
+    for i, y_ in enumerate((0.010, -0.010)):
+        quill, t = cord(q, curve_of((0.026, b + y_, -0.360, 0.0052), (0.0275, b + y_ * 1.1, -0.42, 0.0050), (0.0235, b + y_, -0.50, 0.0034), (0.0190, b + y_ * 0.6, -0.574, 0.0010)), 550 + i, "horn", 0.05, slide=1.0)
+        quill.light = step(0.80, 0.55, t) * step(0.04, 0.10, t)
+        quill.mark = t
+        parts.append((0.0012, quill.turn("gland", step(0.78, 0.55, t) * step(0.05, 0.12, t))))
+
+    parts.append((0.007, grip(p, 555)))
+    parts.append((0.002, spur(p, 556, -0.034)))
+    out = all_of(p, parts)
+    bore = lathe(rho, u, [(0.44, 0.0060), (0.52, 0.0095), (0.56, 0.0110), (0.60, 0.0115)], 0.001)
+    return throat(out, bore, u, 0.44, 0.56)
+
+
+# ---------------------------------------------------------------- the Splinter Maw
+
+def maw(p):
+    """A throat with jaws: a swollen crop, a ring of fangs, and the marrow glowing behind them."""
+    x, y, z = p[:, 0], p[:, 1], p[:, 2]
+    u = -z
+    b = F(-0.012)
+    rho = np.hypot(x, y - b)
+    th = np.arctan2(x, y - b)
+    CY = [(-0.06, 0.024), (0.05, 0.016), (0.16, 0.008), (0.26, 0.002), (0.33, -0.010), (0.42, -0.012)]
+    RX = [(-0.072, 0.006), (-0.045, 0.028), (0.0, 0.043), (0.08, 0.058), (0.15, 0.064), (0.22, 0.056), (0.275, 0.049), (0.33, 0.060), (0.385, 0.071), (0.40, 0.072)]
+    RY = [(-0.072, 0.006), (-0.045, 0.028), (0.0, 0.043), (0.08, 0.056), (0.15, 0.060), (0.22, 0.055), (0.275, 0.050), (0.33, 0.060), (0.385, 0.070), (0.40, 0.071)]
+    skin = lambda q: pod(q, CY, RX, RY, -0.070, 0.398, 0.010)
+    sk, a, _ = skin(p)
+    slide = step(0.27, 0.31, u)
+    parts = []
+    # hide, in folds where the neck bends; stretched thin over the crop's flanks
+    n = noise(p * F(48.0), 601)
+    pore, edge = cells(p * F(150.0), 602)
+    fold = np.sin(u * 300.0 + 1.8 * np.cos(a) + 1.3 * noise(p * F(25.0), 603))
+    wrinkled = step(0.215, 0.255, u) * step(0.36, 0.31, u)
+    d = sk * F(0.9) - 0.0022 * fold * wrinkled - fine(F(0.0008)) * step(0.02, 0.2, edge) - fine(F(0.0004)) * n
+    hide = Stuff(d, "chitin", tone=np.clip(0.42 + 0.25 * n + 0.2 * step(0.02, 0.25, edge) - 0.25 * wrinkled * (0.5 - 0.5 * fold), 0, 1), slide=slide)
+    hide.turn("sinew", 0.8 * wrinkled)
+    parts.append((0, hide))
+    # three blisters a side where the marrow shows
+    q = side(p, x)
+    for i, (at, up, big) in enumerate(((0.055, 0.020, 0.0175), (0.108, 0.026, 0.0215), (0.163, 0.022, 0.0185))):
+        rx = float(rows(np.array([at], F), *RX)[0])
+        c = V(rx * 0.90, float(rows(np.array([at], F), *CY)[0]) + up * 0.75, -at)
+        k = (q - c) / V(0.62, 1.0, 1.15)
+        d = (np.sqrt(np.einsum("ij,ij->i", k, k)) - F(big)) * F(0.7)
+        parts.append((0.0075, gland(q, d, 610 + i, light=1.0, f=110.0)))
+
+    # bone down its back, plate over plate, each with a blunt horn at its hind end
+    def spine(q):
+        s_, qa, qu = skin(q)
+        out = None
+        for i in range(5):
+            at, k = 0.232 - 0.066 * i, 1.0 - 0.06 * abs(i - 1)
+            lay = scute(q, s_, qa * 0.052, qu, [(at - 0.050, 0.0), (at - 0.040, 0.014 * k), (at - 0.012, 0.036 * k), (at + 0.016, 0.033 * k), (at + 0.034, 0.0)], 620 + i, 0.0058,
+                        [(at - 0.050, 0.0125), (at - 0.020, 0.0028), (at + 0.03, 0.0002)], keel=0.0034, tip=0.7)
+            if out is not None:
+                seam(lay, over, 0.0045, 0.7)
+                out = out.join(lay, 0.0005)
+            else:
+                out = lay
+            over = lay
+        return out.turn("horn", 0.65)
+    parts.append((0.0010, within(p, (-0.055, 0.010, -0.275), (0.055, 0.095, 0.095), spine)))
+    parts.append((0.001, rump(p, 628, skin)))
+    parts.append((0.0012, saddle(p, 630)))
+    # tendons that work the jaw
+    for i, (y0, y1) in enumerate(((0.034, 0.044), (-0.010, -0.034))):
+        tendon, _ = cord(q, curve_of((0.050, y0, -0.170, 0.0050), (0.061, y0 * 0.9, -0.225, 0.0074), (0.060, y1 * 0.95, -0.285, 0.0066), (0.058, y1, -0.345, 0.0050)), 632 + i, "sinew", rings=0.0004)
+        parts.append((0.0045, tendon))
+
+    # gums: a thick wet lip with the fangs rooted in it
+    lip = np.hypot(rho - 0.0650, (u - 0.392) * 0.85) - 0.0105 - 0.0022 * np.cos(th * 9.0)
+    d, tone = fibres(p, u, th * 0.06, lip, 640, 0.0006)
+    parts.append((0.0050, Stuff(d, "sinew", tone=tone, slide=1.0)))
+    for i in range(9):
+        ang = tau * i / 9 + pi / 9
+        c, s = sin(ang), cos(ang)
+        big = (1.0, 0.82, 1.12)[i % 3]
+        fang, t = cord(p, curve_of((c * 0.060, b + s * 0.060, -0.372, 0.0105 * big), (c * 0.0745, b + s * 0.0745, -0.402, 0.0098 * big), (c * 0.0735, b + s * 0.0735, -0.402 - 0.038 * big, 0.0066 * big), (c * 0.054, b + s * 0.054, -0.402 - 0.080 * big, 0.0014)), 645 + i, "horn", 0.06, slide=1.0)
+        fang.mark = 0.25 + t
+        parts.append((0.0026, fang))
+    # a second row inside, small and close
+    for i in range(12):
+        ang = tau * i / 12
+        c, s = sin(ang), cos(ang)
+        fang, t = cord(p, curve_of((c * 0.053, b + s * 0.053, -0.378, 0.0062), (c * 0.047, b + s * 0.047, -0.402, 0.0044), (c * 0.034, b + s * 0.034, -0.418, 0.0012)), 660 + i, "horn", 0.04, slide=1.0)
+        fang.mark = 0.2 + t
+        parts.append((0.0016, fang))
+
+    parts.append((0.007, grip(p, 680)))
+    parts.append((0.002, spur(p, 681, -0.032)))
+    bore = lathe(rho, u, [(0.26, 0.016), (0.31, 0.034), (0.37, 0.050), (0.405, 0.056), (0.43, 0.058)], 0.004) + 0.0020 * np.square(np.sin(u * 170.0))
+    teeth = parts[-14:-2]
+    out = throat(all_of(p, parts[:-14] + parts[-2:]), bore, u, 0.26, 0.40)
+    return all_of(p, [(0, out)] + teeth)
+
+
+# ---------------------------------------------------------------- the Gall Cannon
+
+def gall_cannon(p):
+    """A heavy trunk of iron and shell, and three talons closed on a drop of its own fire."""
+    x, y, z = p[:, 0], p[:, 1], p[:, 2]
+    u = -z
+    b = F(-0.012)
+    rho = np.hypot(x, y - b)
+    th = np.arctan2(x, y - b)
+    CY = [(-0.07, 0.022), (0.04, 0.012), (0.16, 0.002), (0.27, -0.010), (0.36, -0.012)]
+    RX = [(-0.086, 0.006), (-0.055, 0.028), (0.0, 0.043), (0.09, 0.050), (0.20, 0.046), (0.30, 0.040), (0.36, 0.044)]
+    RY = [(-0.086, 0.006), (-0.055, 0.028), (0.0, 0.043), (0.09, 0.049), (0.20, 0.046), (0.30, 0.040), (0.36, 0.044)]
+    skin = lambda q: pod(q, CY, RX, RY, -0.084, 0.362)
+    sk, a, _ = skin(p)
+    parts = []
+    # hoops of iron hammered over a hot core
+    link = (u + 0.006 * np.cos(a) + 0.09) / 0.034
+    f = link - np.floor(link)
+    joint = 1.0 - step(0.05, 0.14, np.minimum(f, 1 - f))
+    d, tone = forged(p, sk - 0.0040 * np.sqrt(np.clip(np.sin(f * pi), 0, 1)), 701, 0.0007)
+    core = Stuff(d, "metal", tone=tone, light=joint * step(-0.055, -0.02, u) * step(0.32, 0.29, u))
+    parts.append((0, core.turn("gland", 0.9 * joint)))
+
+    # two bladders ride on its shoulders and feed the drop
+    q = side(p, x)
+    def bladder(k):
+        c = V(0.034, 0.030, -0.105)
+        e = (k - c) @ np.array([[0.93, 0.36, 0], [-0.36, 0.93, 0], [0, 0, 1]], F).T
+        r = np.sqrt(np.square(e[:, 0] / 0.0265) + np.square(e[:, 1] / 0.0285) + np.square(e[:, 2] / 0.0780)) + F(1e-5)
+        out = gland(k, (r - 1.0) * F(0.0260), 710, light=1.0, deep=0.0015, f=70.0)
+        for i, at in enumerate((-0.052, -0.018, 0.018, 0.052)):    # and straps hold them down
+            wide = np.abs(e[:, 2] - at) - 0.0040
+            dd, tone = fibres(k, e[:, 2], np.arctan2(e[:, 0], e[:, 1]) * 0.03, smax((r - 1.0) * F(0.0260) - 0.0024, wide, 0.0015), 712 + i, 0.0005)
+            out = out.join(Stuff(dd, "sinew", tone=tone), 0.0012)
+        return out
+    parts.append((0.0030, within(q, (0.0, -0.005, -0.190), (0.072, 0.072, -0.020), bladder)))
+    duct, _ = cord(q, curve_of((0.036, 0.032, -0.175, 0.0085), (0.044, 0.030, -0.225, 0.0092), (0.043, 0.020, -0.285, 0.0082), (0.040, 0.008, -0.345, 0.0075)), 718, "sinew", rings=0.0011)
+    parts.append((0.0040, duct))
+
+    # shell over the flanks and down the back between the bladders
+    def flank(k):
+        s_, qa, qu = skin(k)
+        s = (np.abs(qa) - 1.95) * 0.048
+        one = scute(k, s_ - 0.002, s, qu, [(0.030, 0.0), (0.050, 0.024), (0.12, 0.034), (0.22, 0.031), (0.30, 0.016), (0.330, 0.0)], 721, 0.0062, [(0.03, 0.0060), (0.12, 0.0010), (0.33, 0.0045)], keel=0.0020)
+        two = scute(k, s_ - 0.002, s + 0.004, qu, [(-0.100, 0.0), (-0.085, 0.018), (-0.045, 0.037), (0.02, 0.038), (0.075, 0.020), (0.100, 0.0)], 722, 0.0066, [(-0.1, 0.0080), (-0.03, 0.0015), (0.09, 0.0005)], keel=0.0020)
+        seam(one, two, 0.0060, 1.0)
+        return one.join(two, 0.0005)
+    parts.append((0.0008, within(p, (-0.066, -0.066, -0.336), (0.066, 0.060, 0.104), flank)))
+    def ridge(k):
+        s_, qa, qu = skin(k)
+        out = None
+        for i in range(4):
+            at = 0.020 - 0.030 * i
+            lay = scute(k, s_ - 0.003, qa * 0.046, qu, [(at - 0.030, 0.0), (at - 0.022, 0.012), (at - 0.004, 0.030), (at + 0.010, 0.024), (at + 0.022, 0.0)], 725 + i, 0.0055, [(at - 0.03, 0.0090), (at, 0.0012), (at + 0.02, 0.0)], keel=0.0028)
+            out = lay if out is None else out.join(lay, 0.0005)
+        return out
+    parts.append((0.0010, within(p, (-0.045, 0.010, -0.046), (0.045, 0.085, 0.105), ridge)))
+    parts.append((0.001, rump(p, 730, skin)))
+    parts.append((0.0012, saddle(p, 731)))
+
+    # the crucible: a heavy ring the talons are riveted through
+    d, tone = forged(p, lathe(rho, u, [(0.335, 0.042), (0.346, 0.0530), (0.374, 0.0560), (0.392, 0.0510), (0.400, 0.043)], 0.003) + fine(0.0008) * np.cos(th * 21.0) * bump(u - 0.360, 0.010), 740)
+    parts.append((0.0015, Stuff(d, "metal", tone=tone, slide=1.0, mark=step(0.35, 0.40, u))))
+    # the drop
+    c = np.sqrt(np.square(rho) + np.square((u - 0.462) * 0.86)) - 0.0440
+    drop = gland(p, c, 745, light=1.0, deep=0.0022, swell=1.0, f=48.0)
+    drop.slide = np.ones(len(p), F)
+    parts.append((0.0030, drop))
+    # three talons, plated to the knuckle
+    for i in range(3):
+        ang = tau * i / 3
+        cs, sn = sin(ang), cos(ang)
+        at = lambda r, zz, w: (cs * r, b + sn * r, -zz, w)
+        talon, t = cord(p, curve_of(at(0.046, 0.345, 0.0150), at(0.066, 0.385, 0.0158), at(0.0735, 0.440, 0.0135), at(0.0660, 0.505, 0.0100), at(0.0440, 0.552, 0.0062), at(0.0250, 0.576, 0.0016), n=14), 750 + i, "horn", 0.07, slide=1.0)
+        talon.mark = np.clip(t * 1.2 - 0.1, 0, 1)
+        talon.d = talon.d - 0.0016 * np.square(np.sin(t * 24.0)) * step(0.62, 0.15, t)
+        parts.append((0.0026, talon))
+        knuckle = np.sqrt(np.square(x - cs * 0.0745) + np.square(y - b - sn * 0.0745) + np.square(u - 0.424)) - 0.0145
+        d, tone = forged(p, knuckle, 760 + i)
+        parts.append((0.0050, Stuff(d, "metal", tone=tone, slide=1.0)))
+
+    parts.append((0.007, grip(p, 770)))
+    parts.append((0.002, spur(p, 771, -0.032)))
+    return all_of(p, parts)
+
+
 GUNS = {
     "spitter": dict(form=spitter, lo=(-0.085, -0.165, -0.56), hi=(0.085, 0.085, 0.125), bore=-0.012, muzzle=0.53, size=1.0),
     "repeater": dict(form=repeater, lo=(-0.085, -0.165, -0.62), hi=(0.085, 0.085, 0.115), bore=-0.012, muzzle=0.59285, size=0.81),
     "spore_launcher": dict(form=spore_launcher, lo=(-0.11, -0.165, -0.54), hi=(0.11, 0.115, 0.095), bore=-0.048, muzzle=0.51458, size=0.49),
     "lance": dict(form=lance, lo=(-0.10, -0.165, -0.92), hi=(0.10, 0.095, 0.125), bore=-0.012, muzzle=0.89362, size=0.79),
+    "quillcaster": dict(form=quillcaster, lo=(-0.085, -0.165, -0.61), hi=(0.085, 0.105, 0.130), bore=-0.012, muzzle=0.560, size=0.85),
+    "maw": dict(form=maw, lo=(-0.105, -0.165, -0.51), hi=(0.105, 0.105, 0.115), bore=-0.012, muzzle=0.420, size=0.75),
+    "gall_cannon": dict(form=gall_cannon, lo=(-0.105, -0.165, -0.60), hi=(0.105, 0.105, 0.125), bore=-0.012, muzzle=0.560, size=0.62),
 }

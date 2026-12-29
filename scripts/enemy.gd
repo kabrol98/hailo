@@ -155,10 +155,21 @@ func setup(t: String, w: int) -> void:
 	max_health *= Difficulty.v("hp")
 	max_shield *= Difficulty.v("hp")
 	dmg_mult *= Difficulty.v("dmg")
-	weapon_id = Weapons.ENEMY_WEAPON.get(type, "")
+	weapon_id = Weapons.standard(type)
 	health = max_health
 	shield = max_shield
 	fire_cd = randf_range(0.45, 0.75) if type == "stalker" else randf_range(1.0, 2.5)
+
+
+## Arms it with `id` in place of the standard gun, before it joins the tree. It
+## then keeps the distance that gun wants (enemy/combat.gd).
+func carry(id: String) -> void:
+	if id == weapon_id:
+		return
+	weapon_id = id
+	var keep: Vector2 = Combat.KEEP[type][id]
+	min_range = keep.x
+	max_range = keep.y
 
 
 func is_alive() -> bool:
@@ -367,6 +378,8 @@ func _physics_process(delta: float) -> void:
 		spd *= 0.35
 	if type == "lancer" and charge_t > 0.0:
 		spd *= 0.2
+	if wind_t > 0.0:
+		spd *= 0.15 if weapon_id == "gall_cannon" else 0.6
 	if slam_t > 0.0:
 		spd = 0.0   # planted while winding up the slam
 	if leaping:
@@ -401,6 +414,7 @@ func stun(t: float) -> void:
 		return
 	stun_t = maxf(stun_t, t)
 	charge_t = 0.0
+	wind_t = 0.0
 	slam_t = 0.0
 	burst_left = 0
 	leaping = false

@@ -11,6 +11,7 @@ const GRAVITY := 14.0  # WeaponPickup's acceleration in metres per second square
 ## size the player holds it at (the mesh's "held" meta).
 const SHRINK := 0.55
 var pickup: Pickup
+var carried := 1.0  # the size its Thorn had it at
 var spin: float
 var yaw_speed: float
 var settled := false
@@ -36,11 +37,12 @@ func _ready() -> void:
 	yaw_speed = randf_range(1.25, 1.53)
 
 
-func release(item: Pickup, barrel: Transform3D, side: Vector3) -> void:
+func release(item: Pickup, barrel: Transform3D, side: Vector3, grown := 1.0) -> void:
 	pickup = item
 	# Rotate about the same point on the first free frame as on the rig.
 	# The original Spitter's grip is 330 mm behind its muzzle.
-	item.global_position = barrel * Vector3(0, 0, mesh.get_meta("reach", 0.33))
+	carried = grown
+	item.global_position = barrel * Vector3(0, 0, mesh.get_meta("reach", 0.33) * grown)
 	global_basis = (barrel.basis * Basis(UP, PI / 2)).orthonormalized()
 	# The ejector throws clear of the shoulder. Keep the original vertical
 	# impulse and use the random lateral impulse to vary the axial spin.
@@ -54,7 +56,7 @@ func release(item: Pickup, barrel: Transform3D, side: Vector3) -> void:
 
 func _physics_process(delta: float) -> void:
 	loose += delta
-	var size := lerpf(1.0, mesh.get_meta("held", 1.0), smoothstep(0.0, SHRINK, loose))
+	var size := lerpf(carried, mesh.get_meta("held", 1.0), smoothstep(0.0, SHRINK, loose))
 	if not pickup._resting:
 		global_basis = Basis(UP, signf(spin) * yaw_speed * delta) * global_basis.orthonormalized() * Basis(Vector3.RIGHT, spin * delta) * size
 		return

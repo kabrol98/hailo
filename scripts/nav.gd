@@ -71,13 +71,13 @@ static func trim(nm: NavigationMesh, from: Vector3) -> void:
 
 ## Where a walk from `at` begins: the nearest point on the map, unless that is
 ## overhead (someone fell onto a ledge under a cliff's rim) and there is ground
-## below to step down to.
+## below to step down to (9 m aside: the jungle gorge's wall leans that far).
 static func foothold(map: RID, at: Vector3) -> Vector3:
 	var near := NavigationServer3D.map_get_closest_point(map, at)
 	if near.y < at.y + 2.0:
 		return near
 	for drop in range(2, 22, 2):
 		var c := NavigationServer3D.map_get_closest_point(map, at + Vector3.DOWN * drop)
-		if c.y < at.y and Vector2(c.x - at.x, c.z - at.z).length() < 5.0:
+		if c.y < at.y and Vector2(c.x - at.x, c.z - at.z).length() < 9.0:
 			return c
 	return near

@@ -25,6 +25,7 @@ var max_alive := 10
 ## The campaign encounter owns the director through prep and intermissions.
 var defense: Node
 var _announced := {}
+var _count := {}   # type -> how many this wave has sent
 
 
 func paced() -> bool:
@@ -102,6 +103,7 @@ func abort() -> void:
 func _start_wave() -> void:
 	wave += 1
 	in_wave = true
+	_count.clear()
 	max_alive = mini(2 + defense.waves_done, 3) if paced() else mini(8 + wave, 18)
 	to_spawn = defense.composition(defense.waves_done, Difficulty.v("wave")) if paced() else _composition(wave)
 	spawn_cd = 0.5
@@ -145,7 +147,8 @@ func _spawn(type: String) -> void:
 				far = maxf(far, player.global_position.distance_to(point))
 			candidates = candidates.filter(func(point): return player.global_position.distance_to(point) >= far - 3.0)
 	var sp: Vector3 = candidates[randi() % candidates.size()]
-	var e := EnemyFactory.create(type, wave)
+	_count[type] = _count.get(type, 0) + 1
+	var e := EnemyFactory.create(type, wave, "wave%d" % wave, _count[type])
 	e.player = player
 	get_parent().add_child(e)
 	e.global_position = sp + Vector3(randf_range(-2.5, 2.5), 0.3, randf_range(-2.5, 2.5))

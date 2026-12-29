@@ -146,6 +146,9 @@ const CUTS := [
 	[4.0, 2.2, [66, -114, 57.6], [54, -108, 61.8], [42, -103, 66]],
 	# out of the hollow beside the ship, back up to the lake
 	[4.0, 2.2, [31, 64, 36.7], [33, 54, 37.1], [38, 42, 38.3]],
+	# out of the one under the east uplink's pad, back up to its ring
+	[3.0, 2.2, [78, -56, 47.4], [84, -56, 48.2], [92, -55, 50]],
+	[3.0, 2.2, [89, -62, 47.6], [84, -56, 48.2]],
 ]
 ## Chambers at the cuts' ends and bends: [centre, floor height, radius].
 const CHAMBERS := [[Vector2(-3, 178), 11.0, 9.0], [Vector2(-156, -60), 47.0, 8.5], [Vector2(-22, 52), 17.5, 8.5]]
@@ -1266,9 +1269,11 @@ func apex() -> Dictionary:
 
 
 ## Spots where the coarse zone navmesh floats over a dip, each with a post to
-## walk to (tests/zonetest.gd): the seed's crater.
+## walk to (tests/zonetest.gd): the seed's crater,
+## and the dip under the east uplink.
 func hollows() -> Array:
-	return [[SEED_AT + Vector3(5, 0, 5), SEED_AT + Vector3(16, 0, 6)]]
+	return [[SEED_AT + Vector3(5, 0, 5), SEED_AT + Vector3(16, 0, 6)],
+		[Vector3(80, 0, -57), UPLINK_E + Vector3(-6, 0, 0)], [Vector3(87, 0, -60), UPLINK_E + Vector3(-5, 0, 2)]]
 
 
 ## Held from the start: the camp at the glacier's foot. It has no pad: the

@@ -16,7 +16,10 @@ const WeaponPickup = preload("res://scripts/weapon_pickup.gd")
 
 ## Where shots and flashes have always started, in the hand's frame.
 const MUZZLE := {"spitter": Vector3(0, -0.012, -0.53), "repeater": Vector3(0, -0.012, -0.59285),
-	"spore_launcher": Vector3(0, -0.048, -0.51458), "lance": Vector3(0, -0.012, -0.89362)}
+	"spore_launcher": Vector3(0, -0.048, -0.51458), "lance": Vector3(0, -0.012, -0.89362),
+	"quillcaster": Vector3(0, -0.012, -0.55998), "maw": Vector3(0, -0.012, -0.41998), "gall_cannon": Vector3(0, -0.012, -0.55997)}
+## How far what grows round a mouth stands ahead of it: the Maw's teeth, say.
+const PROUD := {"quillcaster": 0.027, "maw": 0.075, "gall_cannon": 0.019}
 ## The grip's axis, and its half width and half depth.
 const TOP := Vector3(0, -0.045, 0)
 const HEEL := Vector3(0, -0.135, 0.028)
@@ -53,8 +56,8 @@ func _run() -> void:
 		await _drop(id)
 	if Weapons.released("spitter"):
 		_state()
-		for kind: String in Weapons.ENEMY_WEAPON:
-			await _carry(kind, Weapons.ENEMY_WEAPON[kind])
+		for kind: String in Weapons.LOADOUT:
+			await _carry(kind, Weapons.standard(kind))
 	print("ORDNANCETEST DONE: %d failure(s)" % fails)
 	main.test_finished(fails)
 
@@ -136,7 +139,7 @@ func _hold(id: String) -> void:
 	for i in faces.size():
 		if Vector2(faces[i].x - muzzle.x, faces[i].y - muzzle.y).length() < 0.085:
 			lip = minf(lip, faces[i].z)
-	_check(id + " has an open bore at the muzzle", depth > 0.012 and absf(lip - muzzle.z) < 0.012, "%.0f mm deep, lip %.1f mm ahead" % [depth * 1000, (muzzle.z - lip) * 1000])
+	_check(id + " has an open bore at the muzzle", depth > 0.012 and absf(muzzle.z - lip) < PROUD.get(id, 0.012), "%.0f mm deep, lip %.1f mm ahead" % [depth * 1000, (muzzle.z - lip) * 1000])
 	# the grip: an oval post, half a millimetre in or two out for its binding
 	var axis := (HEEL - TOP).normalized()
 	var fore := Vector3.RIGHT.cross(axis).normalized()
