@@ -23,14 +23,14 @@ const ZONES := {
 		# measured from the ground under each point
 		"views": [
 			["landing", Vector3(1.5, 1.8, 174), Vector3(0, 3.0, 30)],
-			["bridge", Vector3(-9, 2.2, 113), Vector3(0, 2.0, 0)],
+			["bridge", Vector3(5, 2.6, 114), Vector3(-2, 1.0, 0)],
 			["home", Vector3(14, 2.0, 30), Vector3(0, 3.0, -6)],
 			["falls", Vector3(41, 2.0, 5), Vector3(97, 10.0, 14)],
 			["drowned", Vector3(-24, 2.0, 92), Vector3(30, 9.0, 40)],
-			["temple", Vector3(-104, 2.2, -76), Vector3(-122, 6.0, -120)],
+			["temple", Vector3(-112, 2.6, -78), Vector3(-121, 4.0, -120)],
 			["wreck", Vector3(74, 2.0, 136), Vector3(96, 13.0, 122)],
 			["nest", Vector3(-24, 2.0, -104), Vector3(-46, 6.0, -90)],
-			["relay", Vector3(56, 2.0, -106), Vector3(122, 5.0, -120)],
+			["relay", Vector3(62, 2.2, -112), Vector3(124, 4.0, -120)],
 			["passage", Vector3(-73, 1.7, -51), Vector3(-90, 2.5, -66)],
 			["overlook", Vector3(-6, 2.4, -88), Vector3(0, 0.0, 60)],
 			["aerial", Vector3(-150, 60.0, 170), Vector3(10, 0.0, -10), 60.0],
