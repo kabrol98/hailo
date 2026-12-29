@@ -1236,7 +1236,7 @@ func squads() -> Array:
 		# heart's guard
 		{"id": "hatch_gate", "home": h + Vector3(24, 0, 2), "leash": 45.0, "members": [
 			_m("trooper", h + Vector3(27, 0, 6), -2.2), _m("trooper", h + Vector3(24, 0, -4), -1.7).merged({"elite": "reflective"}),
-			_m("stalker", h + Vector3(30, 0, 0), -2.0), _m("stalker", h + Vector3(22, 0, 10), -2.4),
+			_m("stalker", h + Vector3(22, 0, 10), -2.4),
 			_m("howler", h + Vector3(20, 0, 2), -2.0), _m("lancer", h + Vector3(17, 0, -8), -1.9)]},
 		{"id": "hatch_sentries", "home": h + Vector3(0, 0, -20), "leash": 45.0, "members": [
 			_m("sentry", h + Vector3(-9, 0, -17), PI), _m("sentry", h + Vector3(10, 0, -19), PI)]},
