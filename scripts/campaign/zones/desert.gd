@@ -924,12 +924,12 @@ func sites() -> Array:
 			"LT. HASSAN: Relay log, day twelve. The Thorn built a tower on the north-east mesa. It doesn't move. It doesn't have to.",
 			"LT. HASSAN: Anything that walks into the open up there gets a beam through it. We lost the whole survey team.",
 			"LT. HASSAN: We're sealing the relay and pulling out. If you can hold it, the dish still talks to the jungle."]},
-		{"id": "ruins", "kind": "intel", "title": "Survey Recorder", "center": INTEL_RUINS, "reveals": ["apex.spire", "sabotage.roots"],
+		{"id": "ruins", "kind": "intel", "title": "Survey Recorder", "center": INTEL_RUINS, "reveals": ["sabotage.roots"],
 			"text": [
 				"DR. OYELARAN: Survey team, sandstone ruins. The growth on the mesa is fed through roots, there, west of it.",
 				"DR. OYELARAN: Three conduits, like arteries. Blow them and whatever lives in that tower goes hungry.",
 				"DR. OYELARAN: The pylons round it are a shield. Break those and it has to open up to breathe. We call it the Spire."]},
-		{"id": "wreck", "kind": "intel", "title": "Dropship Flight Recorder", "center": INTEL_WRECK, "reveals": ["sabotage.hatchery"],
+		{"id": "wreck", "kind": "intel", "title": "Dropship Flight Recorder", "center": INTEL_WRECK, "reveals": ["sabotage.hatchery", "apex.spire"],
 			"text": [
 				"PILOT: Heron to Relay, we're hit, setting down in the east pocket. The beam came off the mesa. Nothing on the scope.",
 				"PILOT: They're nesting in the hull. There's a hatchery up north of us feeding them, pods stacked like eggs.",
@@ -942,11 +942,12 @@ func sites() -> Array:
 
 
 ## The Lancer Spire (campaign/apex.gd, campaign/bosses/lancer_spire.gd) on its
-## mesa. Hidden until the Survey Recorder plays. Its pylons are data; their
+## mesa. Hidden until the Heron's recorder plays, so that whoever kills it has
+## been told what it was for. Its pylons are data; their
 ## guard squads are the apex's squads (restored when the fight resets).
 func apex() -> Dictionary:
 	return {"id": "spire", "title": "The Lancer Spire", "center": APEX, "radius": APEX_R, "boss": "lancer_spire",
-		"yaw": PI * 0.75, "unlock": "hive_lance", "cores": 10, "pylons": pylons(), "cache": spire_cache(),
+		"yaw": PI * 0.75, "unlock": "hive_lance", "cores": 10, "scenes": {"end": "sky_opens"}, "end_after": 0.5, "pylons": pylons(), "cache": spire_cache(),
 		"guard_watch": 24.0, "squads": ["pylon_a", "pylon_b", "pylon_c"]}
 
 

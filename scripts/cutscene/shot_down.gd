@@ -10,7 +10,7 @@ const LINES := [
 ]
 const Hold = preload("res://scripts/cutscene/hold.gd")
 const Crate = preload("res://scripts/cutscene/seed_crate.gd")
-const Dropship = preload("res://scripts/cutscene/dropship.gd")
+const Watch = preload("res://scripts/campaign/spire_watch.gd")
 
 const UP := Vector3(-30, 330, 120)
 const SKY := Color(0.62, 0.66, 0.70)
@@ -29,6 +29,13 @@ var _ok: Node3D
 var _other: Node3D
 var _boss: Vector3
 var _flash := 0.0
+var _eye_of_it: MeshInstance3D
+var _star: ShaderMaterial
+var _ray: MeshInstance3D
+var _ray_mat: ShaderMaterial
+var _red: OmniLight3D
+## The one the game has, out of the way of ours.
+var _watching: Node3D
 
 
 func _stage() -> void:
@@ -49,6 +56,13 @@ func _stage() -> void:
 		var c := Crate.whole(ship, Vector3(x[0], x[1], x[2]), x[3])
 		_loose.append([c, c.transform, rng.randf_range(-1, 1)])
 	_beam = _lance()
+	_gaze_of_it()
+	_watching = campaign.hazards.get("spire")
+	if _watching != null:
+		_watching.visible = false
+	_eye_of_it.visible = false
+	_ray.visible = false
+	_red.light_energy = 0.0
 	_glare = OmniLight3D.new()
 	_glare.light_color = Color(1.0, 0.95, 0.88)
 	_glare.omni_range = 9.0
@@ -75,7 +89,7 @@ func _stage() -> void:
 	fade_to(0.0, _wake + 1.5, _wake + 3.0)
 	var said := say(_wake + 2.5, LINES[2])
 	_seen = said - 1.3
-	length = maxf(said, _seen) + 4.6
+	length = maxf(said, _seen) + 4.4
 	at(call - 0.35, func(): shake = 0.6)
 	at(call + 1.4, func(): shake = 0.8)
 	at(_hit, func(): shake = 1.6)
@@ -95,14 +109,16 @@ func _stage() -> void:
 		[_down + 0.02, _bed() + Vector3(0, 0.22, 0)], [_wake + 2.2, _bed() + Vector3(0, 0.24, 0)], [_seen - 0.4, _bed() + Vector3(0, 0.75, 0)], [_seen + 1.6, _bed() + Vector3(0, 1.62, 0)], [length, _bed() + Vector3(0, 1.62, 0)]]
 	look = [[0.0, UP + Vector3(0.4, 0.55, 1.9), 56.0], [3.0, his, 46.0], [6.1, cargo + Vector3(0, 0.25, 0), 48.0], [7.7, his, 42.0], [call + 0.35, UP + Vector3(0, 1.4, -5), 56.0],
 		[_hit - 0.45, UP + Vector3(0.25, 1.0, 2.4), 64.0], [_torn + 1.5, UP + Vector3(0.0, 0.3, 6.0), 70.0], [_down + 0.02, _bed() + _face() * 2.0 + Vector3(0, 1.0, 0), 64.0],
-		[_wake + 1.2, func() -> Vector3: return _other.bone("Head") if _other != null else _bed() + Vector3(0, 1.4, 2), 58.0], [_seen + 0.1, func() -> Vector3: return _boss + Vector3(0, 14, 0), 60.0],
-		[_seen + 1.9, func() -> Vector3: return _boss + Vector3(0, 14, 0), 30.0], [length - 1.0, func() -> Vector3: return _boss + Vector3(0, 6, 0), 60.0]]
+		[_wake + 1.2, func() -> Vector3: return _other.bone("Head") if _other != null else _bed() + Vector3(0, 1.4, 2), 58.0], [_seen + 0.1, func() -> Vector3: return _boss + Vector3(0, 13, 0), 60.0],
+		[_seen + 1.7, func() -> Vector3: return _boss + Vector3(0, 13, 0), 30.0], [_seen + 3.0, func() -> Vector3: return _boss + Vector3(0, 9, 0), 58.0]]
 	roll = [[0.0, 0.0], [_down, 0.0], [_down + 0.02, 1.05], [_wake + 2.4, 0.95], [_seen - 0.2, 0.25], [_seen + 1.2, 0.0]]
 	mood([[0.0, 1.0], [_down, 1.0], [_down + 0.1, 0.0]])
 	carry = [[0.0, 2.0], [_seen + 0.4, 2.0], [_seen + 1.6, 0.6], [length - 0.6, 0.0]]
 	quick = 1.5
+	lands = _bed() + Vector3(0, 0.1, 0)
 	var apex: Node = _apex()
 	_boss = apex.center if apex != null else player.global_position + Vector3(0, 0, -100)
+	facing = Vector3(_boss.x, _bed().y + 1.6, _boss.z)
 	beats = {"line": 4.4, "said": e, "call": call, "hit": _hit, "torn": _torn, "down": _down, "wake": _wake, "up": _wake + 2.5, "seen": _seen, "end": length}
 
 
@@ -123,11 +139,58 @@ func _rider(z: float) -> Node3D:
 
 
 func _bed() -> Vector3:
-	return player.global_position
+	var p := player.global_position
+	return Vector3(p.x, ground(p.x, p.z), p.z)
 
 
+## Back at what is left of the ship.
 func _face() -> Vector3:
-	return -player.global_basis.z
+	var w: Vector3 = arena.CRASH - _bed()
+	return Vector3(w.x, 0, w.z).normalized()
+
+
+## Its light, a canyon away: it goes along the walls until it finds them.
+func _gaze_of_it() -> void:
+	_eye_of_it = MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE
+	_eye_of_it.mesh = q
+	_star = ShaderMaterial.new()
+	_star.shader = preload("res://scripts/campaign/spire_star.gdshader")
+	_eye_of_it.material_override = _star
+	_eye_of_it.extra_cull_margin = 40.0
+	stage.add_child(_eye_of_it)
+	_ray = MeshInstance3D.new()
+	_ray.mesh = Watch._shaft()
+	_ray_mat = ShaderMaterial.new()
+	_ray_mat.shader = preload("res://scripts/campaign/spire_beam.gdshader")
+	_ray.material_override = _ray_mat
+	_ray.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ray.custom_aabb = AABB(Vector3(-6, -6, -1), Vector3(12, 12, 2))
+	stage.add_child(_ray)
+	_red = OmniLight3D.new()
+	_red.light_color = Watch.RED
+	_red.omni_range = 9.0
+	stage.add_child(_red)
+
+
+func _seek() -> void:
+	var on := smoothstep(_seen + 0.2, _seen + 0.8, t)
+	var found := smoothstep(_seen + 3.0, _seen + 3.9, t)
+	var from := _boss + Vector3(0, 14.6, 0)
+	var to: Vector3 = ease_keys([[_seen, _bed() + Vector3(70, -8, -34)], [_seen + 1.6, _bed() + Vector3(34, -3, -46)], [_seen + 2.6, _bed() + Vector3(18, 0.0, -13)], [_seen + 3.7, _bed() + Vector3(2.4, 0.5, -1.7)], [length, _bed() + Vector3(1.6, 1.2, -1.2)]], t)
+	_eye_of_it.visible = on > 0.0
+	_ray.visible = on > 0.0
+	_eye_of_it.global_position = from
+	_star.set_shader_parameter("level", on * (1.0 + 1.6 * found))
+	_ray.look_at_from_position(from, to)
+	var wide := lerpf(0.28, 0.5, found)
+	_ray.scale = Vector3(wide, wide, from.distance_to(to))
+	var beat := 0.85 + 0.15 * sin(t * (8.0 + 26.0 * found))
+	_ray_mat.set_shader_parameter("heat", found)
+	_ray_mat.set_shader_parameter("level", on * beat * (0.6 + 0.6 * found))
+	_red.global_position = to + (from - to).normalized() * 1.5 + Vector3.UP * 0.6
+	_red.light_energy = on * beat * (3.0 + 9.0 * found)
 
 
 ## White light a hand wide that goes through both sides of the hull.
@@ -167,9 +230,13 @@ func _ashore() -> void:
 	var side := ahead.cross(Vector3.UP)
 	var stand := _bed() + ahead * 1.75 + side * 0.35
 	stand.y = ground(stand.x, stand.z)
-	_other.way = [[0.0, stand, _bed()], [_seen - 0.5, stand, _bed()], [_seen + 0.5, stand + side * 0.6, Vector3(_boss.x, stand.y, _boss.z)]]
+	var over := _bed() - ahead * 1.9 - side * 1.25
+	over.y = ground(over.x, over.z)
+	_other.way = [[0.0, stand, _bed()], [_seen - 0.5, stand, _bed()], [_seen + 1.3, over, Vector3(_boss.x, stand.y, _boss.z)]]
 	_other.cue(0.0, "Idle", 0.0, 0.0)
-	_other.gaze = [[0.0, _bed() + Vector3(0, 0.3, 0), 1.0], [_seen - 0.7, _boss + Vector3(0, 14, 0), 1.0]]
+	_other.cue(_seen - 0.4, "Walk", 0.0, 0.3)
+	_other.cue(_seen + 1.2, "Hold", 0.0, 0.4)
+	_other.gaze = [[0.0, _bed() + Vector3(0, 0.3, 0), 1.0], [_seen - 0.7, _boss + Vector3(0, 13, 0), 1.0]]
 	for i in 5:
 		var at := _bed() + ahead * rng.randf_range(9.0, 16.0) + side * rng.randf_range(-9.0, 9.0)
 		at.y = ground(at.x, at.z)
@@ -189,6 +256,7 @@ func _step(dt: float) -> void:
 		ship.rotation = Vector3(sin(t * 0.7) * 0.012, 0, sin(t * 0.9) * 0.02 - 0.22 * smoothstep(call - 0.3, call + 1.0, t))
 		return
 	if t > _down:
+		_seek()
 		return
 	# the tail is gone; it goes over and down
 	var u := t - _torn
@@ -205,3 +273,5 @@ func _step(dt: float) -> void:
 
 func _restore() -> void:
 	super()
+	if _watching != null:
+		_watching.visible = true

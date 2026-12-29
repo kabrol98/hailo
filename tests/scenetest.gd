@@ -54,6 +54,7 @@ func _watch(id: String, skip := false) -> void:
 	if not _playing():
 		return
 	var scene: Node = camp.cutscene
+	print("SCENE AT %d %.2f" % [Engine.get_process_frames(), scene.t])   # where to cut a film of it
 	_moves = "lands" in scene and scene.lands != Vector3.INF or id == "brood_wakes"
 	_check(id + ": the world waits", get_tree().paused and not main.hud.visible and not player.visible
 		and get_viewport().get_camera_3d() == scene.cam)
@@ -131,6 +132,26 @@ func _opening() -> void:
 	await _watch(id, true)
 
 
+func _desert() -> void:
+	var wreck: Node = camp.by_id["desert.intel.wreck"]
+	player.global_position = wreck.center + Vector3(0, 0.3, 0)
+	await _frames(40)
+	_check("nobody has heard of the Spire", not camp.by_id["desert.apex.spire"].revealed)
+	camp.play_intel(wreck)
+	wreck.complete()
+	await _frames(30)
+	_check("Hale waits for the recording to end", not _playing() and not camp.transmission.lines.is_empty())
+	camp.transmission.clear()
+	await _watch("other_voice")
+	var apex: Node = camp.by_id["desert.apex.spire"]
+	_check("then the Spire is on the map", apex.revealed)
+	var at: Vector3 = apex.center + Vector3(9.0, 0, 21.0)
+	player.global_position = Vector3(at.x, main.arena.height_at(at.x, at.z) + 0.2, at.z)
+	await _frames(40)
+	apex.complete()
+	await _watch("sky_opens")
+
+
 func _frost() -> void:
 	var apex: Node = camp.by_id["frost.apex.rime"]
 	_check("Rime is under its hill", not apex.boss.visible and not apex._den.broken)
@@ -183,13 +204,13 @@ func _run() -> void:
 	_check("a test sees no cutscene unless it asks", not Cutscene.allowed(main))
 	Cutscene.forced = true
 	player.godmode = true
-	camp.transmission.simulate = true   # frames come faster than sound
 	var energy: float = main.atmosphere.sun.light_energy
 	main.start_game()
 	if only != "" and not only in ["brood_wakes", "what_she_guarded", "rime_breathes"]:
 		if _playing() and not camp.cutscene.get_script().resource_path.ends_with(only + ".gd"):
 			camp.cutscene.end()   # the zone's own opening
-			await _frames(3)
+			await _frames(60)   # on their feet
+			camp.transmission.clear()
 		if not _playing():
 			camp.play_scene(only)
 		await _watch(only)
@@ -199,6 +220,7 @@ func _run() -> void:
 		await _opening()
 		match main.Zones.current:
 			"meridian": await _meridian()
+			"desert": await _desert()
 			"frost": await _frost()
 			"hulk": await _hulk()
 		if main.Zones.current != "jungle":
