@@ -104,6 +104,13 @@ tools/test.sh --ref=origin/main --only='^bot-hive-frost$'   # or was main alread
 - Run `full` before every push. A job that already passed on exactly these
   files isn't run again (from any worktree), so running it twice, or `quick`
   and then `full`, costs nothing. `--force` reruns.
+- **Headless runs share the machine's Godot slots** (`tools/slots.py` shows who
+  holds them). Every worktree's `tools/test.sh`, `tools/godot.py`,
+  `tools/probe.sh` and `tools/simspeed.py` queue for them, so start what you
+  need and let it wait: don't pick a `-j`, watch the load or hold a run back
+  for another thread. "Waiting for a Godot slot" is not a hang. A bare `$GODOT`
+  run skips the queue and slows everyone's down. One slot is out of reach of
+  suites, so a probe or a single test starts at once.
 - It tests a frozen copy: keep editing while it runs. Runs don't share logs:
   `build/test-logs/<job>.log` is the latest, `build/test-runs/` the last ten.
 - **Game runs are repeatable.** They are seeded (`--seed=1` unless told) and

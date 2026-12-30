@@ -756,6 +756,7 @@ tools/fetch_assets.py  downloads + verifies the packs
 tools/setup_worktree.sh  readies a fresh clone / worktree: assets (cloned from the main checkout) + import
 tools/test.sh        runs every test suite in parallel, as CI does (tools/test.sh [quick|changed|full|soak])
 tools/godot.py       one Godot run with real pass/fail rules, a log and a user dir of its own
+tools/slots.py       the machine-wide limit on headless Godot runs; run it to see who holds the slots
 tools/probe.sh       runs a few lines of GDScript in a built level (helpers: tests/probe.gd)
 tools/simspeed.py    CPU work and sameness of play, this tree against another commit
 tools/profile_godot.py  script profile of a headless run, summed over every frame
@@ -963,6 +964,10 @@ and seed play the same game tick for tick. `sim=` on each `AUTOTEST` line is a
 running fingerprint of it. Every Godot process gets a throwaway `HOME`, so tests
 never touch your settings or best scores. Terrain and navmeshes are kept in
 `~/.cache/verdant-hold`, named by a hash of what they are built from.
+All headless runs on a machine share one set of slots (`tools/slots.py`, two
+thirds of the cores, and one that suites leave free), whichever worktree they
+start from. A run that finds none free waits its turn, and that wait doesn't
+count towards its timeout.
 Logs are in `build/test-logs/`.
 
 ## Releasing

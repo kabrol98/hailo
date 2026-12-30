@@ -27,11 +27,14 @@ parse instead of at the timeout.
   --no-cache        build terrain and navmeshes from scratch (scripts/build_cache.gd)
   --quiet           print the verdict, not the log
 
+A headless run first takes one of the machine's Godot slots (tools/slots.py),
+any other one of the picture slots (tools/gpu.py). Waiting for it doesn't count
+towards --timeout.
+
 Env: GODOT (binary; default: godot on PATH, then /Applications/Godot.app),
      LOG_DIR, HAILO_CACHE (default ~/.cache/verdant-hold).
 Exit: 0 passed, 1 failed, 2 bad usage. tools/test.py runs every suite through run().
 """
-import contextlib
 import os
 import pwd
 import re
@@ -44,6 +47,7 @@ import threading
 import time
 
 import gpu
+import slots
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAC_APP = "/Applications/Godot.app/Contents/MacOS/Godot"
@@ -125,6 +129,7 @@ class Result:
         self.log = log
         self.errors = []
         self.secs = 0.0
+        self.waited = 0.0   # for a slot, before it started
         self.cpu = 0.0
         self.instructions = 0
         self.passes = 0
@@ -137,10 +142,11 @@ class Result:
 
 
 def run(name, args, timeout=600, expects=(), log_dir=None, home=None, repeatable=None,
-        cache=True, cwd=ROOT, echo=False, env=None, listener=None, count=False):
+        cache=True, cwd=ROOT, echo=False, env=None, listener=None, count=False, suite=False):
     """One Godot run with the pass/fail rules above. Returns a Result.
     listener: a debugger to attach (tools/profile_godot.py).
-    count: count CPU instructions as well (macOS)."""
+    count: count CPU instructions as well (macOS).
+    suite: one of many jobs, see tools/slots.py."""
     for a in args:
         if re.search(r"\s--?\w", a):
             sys.exit("godot.py: one argument holds several flags: %r (zsh doesn't split $VAR; use an array or ${=VAR})" % a)
@@ -187,11 +193,14 @@ def run(name, args, timeout=600, expects=(), log_dir=None, home=None, repeatable
     seen = [False] * len(expects)
     want = [re.compile(x) for x in expects]
     engine = args[:args.index("--")] if "--" in args else args
-    guard = contextlib.nullcontext(()) if "--headless" in engine else gpu.acquire()
-    with guard as leases:
+    asked = time.time()
+    with (slots.acquire(name, suite) if "--headless" in engine else gpu.acquire()) as leases:
         t0 = time.time()
+        res.waited = t0 - asked
         p = subprocess.Popen(cmd, cwd=cwd, env=e, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                              stdin=subprocess.DEVNULL, start_new_session=True, pass_fds=leases)
+    if listener:
+        listener.start()
 
     def stop(why):
         if not ended and not stopped:
@@ -274,8 +283,9 @@ def run(name, args, timeout=600, expects=(), log_dir=None, home=None, repeatable
     for i, w in enumerate(expects):
         if not seen[i]:
             res.errors.append("expected output matching /%s/ never appeared" % w)
-    res.summary = "%s: %s in %.0fs%s" % (name, "ok" if res.ok else "FAILED", res.secs,
-                                         ", %d checks passed" % res.passes if res.passes else "")
+    res.summary = "%s: %s in %.0fs%s%s" % (name, "ok" if res.ok else "FAILED", res.secs,
+                                           " after %.0fs waiting for a slot" % res.waited if res.waited >= 1 else "",
+                                           ", %d checks passed" % res.passes if res.passes else "")
     return res
 
 

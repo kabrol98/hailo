@@ -28,6 +28,7 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import godot  # noqa: E402
+import slots  # noqa: E402
 import test as suites  # noqa: E402
 
 PLAY = ["--autotest", "--godmode", "--zone=jungle", "--seconds=200"]
@@ -67,7 +68,7 @@ def main(argv):
         for label, r in (("base", ref), ("mine", "")):
             suites.snapshot(trees[label], packs, r)
             suites.import_project(trees[label], log_dir, r or "your files")
-        with concurrent.futures.ThreadPoolExecutor(suites.auto_jobs()) as pool:
+        with concurrent.futures.ThreadPoolExecutor(slots.count()) as pool:
             runs = {(label, s): pool.submit(play, trees[label], label, s, args, cache, log_dir)
                     for s in range(1, seeds + 1) for label in ("base", "mine")}
             done = {k: f.result() for k, f in runs.items()}
