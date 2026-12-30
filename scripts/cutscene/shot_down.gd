@@ -6,7 +6,7 @@ extends "res://scripts/cutscene/eyes.gd"
 const LINES := [
 	"OKAFOR: Fertiliser. My mother farmed for thirty years. She never needed a guard on the fertiliser.",
 	"KESTREL: Hold on to something. Hold on to something!",
-	"OKAFOR: Up. Come on, up. It's looking for us.",
+	"OKAFOR: Get up. Come on, get up. It's looking for you.",
 ]
 const Hold = preload("res://scripts/cutscene/hold.gd")
 const Crate = preload("res://scripts/cutscene/seed_crate.gd")
@@ -25,8 +25,6 @@ var _seen := 0.0
 var _beam: Node3D
 var _glare: OmniLight3D
 var _loose: Array = []
-var _ok: Node3D
-var _other: Node3D
 var _boss: Vector3
 var _flash := 0.0
 var _eye_of_it: MeshInstance3D
@@ -96,20 +94,13 @@ func _stage() -> void:
 	at(_torn, func(): shake = 1.9)
 	at(_wake - 0.6, _ashore)
 
-	_ok = _rider(0.1)
-	_ok.cue(0.0, "Sit", 0.2, 0.0)
-	_ok.cue(4.2, "Sit", 3.7, 0.4)
-	_ok.cue(_hit + 0.1, "Hold", 0.4, 0.2)
 	var eye := UP + Vector3(-0.98, 1.26, 0.02)
-	var me := func() -> Vector3: return cam.global_position
 	var cargo := UP + Vector3(0, 0.6, 1.9)
-	_ok.gaze = [[0.0, cargo, 0.0], [3.6, cargo, 1.0], [6.6, me, 1.0], [e - 2.6, cargo, 0.7], [e - 0.6, me, 0.9], [call + 0.2, UP + Vector3(0, 1.3, -4), 1.0], [_hit - 0.1, me, 0.6]]
-	var his := func() -> Vector3: return _ok.bone("Head") + Vector3(0, -0.1, 0)
 	path = [[0.0, eye + Vector3(0, -0.03, 0)], [e, eye], [call + 0.6, eye + Vector3(0.04, 0.02, 0)], [_hit, eye + Vector3(0.1, 0.02, -0.02)], [_torn + 0.5, eye + Vector3(-0.1, -0.12, -0.12)], [_down, eye + Vector3(-0.1, -0.05, -0.2)],
 		[_down + 0.02, _bed() + Vector3(0, 0.22, 0)], [_wake + 2.2, _bed() + Vector3(0, 0.24, 0)], [_seen - 0.4, _bed() + Vector3(0, 0.75, 0)], [_seen + 1.6, _bed() + Vector3(0, 1.62, 0)], [length, _bed() + Vector3(0, 1.62, 0)]]
-	look = [[0.0, UP + Vector3(0.4, 0.55, 1.9), 56.0], [3.0, his, 46.0], [6.1, cargo + Vector3(0, 0.25, 0), 48.0], [7.7, his, 42.0], [call + 0.35, UP + Vector3(0, 1.4, -5), 56.0],
+	look = [[0.0, UP + Vector3(0.4, 0.55, 1.9), 56.0], [3.0, UP + Vector3(1.05, 1.3, 0.1), 52.0], [5.4, cargo + Vector3(0, 0.25, 0), 48.0], [e - 1.6, cargo + Vector3(0, 0.1, 0), 40.0], [call + 0.35, UP + Vector3(0, 1.4, -5), 56.0],
 		[_hit - 0.45, UP + Vector3(0.25, 1.0, 2.4), 64.0], [_torn + 1.5, UP + Vector3(0.0, 0.3, 6.0), 70.0], [_down + 0.02, _bed() + _face() * 2.0 + Vector3(0, 1.0, 0), 64.0],
-		[_wake + 1.2, func() -> Vector3: return _other.bone("Head") if _other != null else _bed() + Vector3(0, 1.4, 2), 58.0], [_seen + 0.1, func() -> Vector3: return _boss + Vector3(0, 13, 0), 60.0],
+		[_wake + 1.2, _bed() + _face() * 7.0 + Vector3(0, 0.9, 0), 58.0], [_seen + 0.1, func() -> Vector3: return _boss + Vector3(0, 13, 0), 60.0],
 		[_seen + 1.7, func() -> Vector3: return _boss + Vector3(0, 13, 0), 30.0], [_seen + 3.0, func() -> Vector3: return _boss + Vector3(0, 9, 0), 58.0]]
 	roll = [[0.0, 0.0], [_down, 0.0], [_down + 0.02, 1.05], [_wake + 2.4, 0.95], [_seen - 0.2, 0.25], [_seen + 1.2, 0.0]]
 	mood([[0.0, 1.0], [_down, 1.0], [_down + 0.1, 0.0]])
@@ -127,15 +118,6 @@ func _apex() -> Node:
 		if o.kind == "apex":
 			return o
 	return null
-
-
-## Okafor, riding: he goes where the ship goes.
-func _rider(z: float) -> Node3D:
-	var m := Marine.build(ship)
-	m.position = Vector3(Hold.SEAT, 0, z)
-	m.rotation.y = PI / 2
-	people.append(m)
-	return m
 
 
 func _bed() -> Vector3:
@@ -220,23 +202,12 @@ func _lance() -> Node3D:
 	return n
 
 
-## On the ground, with him over you and the wreck burning behind.
+## On the ground, with the wreck burning in front of you.
 func _ashore() -> void:
 	mount = null
 	ship.visible = false
-	people.clear()
-	_other = person()
 	var ahead := _face()
 	var side := ahead.cross(Vector3.UP)
-	var stand := _bed() + ahead * 1.75 + side * 0.35
-	stand.y = ground(stand.x, stand.z)
-	var over := _bed() - ahead * 1.9 - side * 1.25
-	over.y = ground(over.x, over.z)
-	_other.way = [[0.0, stand, _bed()], [_seen - 0.5, stand, _bed()], [_seen + 1.3, over, Vector3(_boss.x, stand.y, _boss.z)]]
-	_other.cue(0.0, "Idle", 0.0, 0.0)
-	_other.cue(_seen - 0.4, "Walk", 0.0, 0.3)
-	_other.cue(_seen + 1.2, "Hold", 0.0, 0.4)
-	_other.gaze = [[0.0, _bed() + Vector3(0, 0.3, 0), 1.0], [_seen - 0.7, _boss + Vector3(0, 13, 0), 1.0]]
 	for i in 5:
 		var at := _bed() + ahead * rng.randf_range(9.0, 16.0) + side * rng.randf_range(-9.0, 9.0)
 		at.y = ground(at.x, at.z)

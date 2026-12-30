@@ -67,24 +67,10 @@ func _stage() -> void:
 	var eye := Vector3(0, 1.62, 0)
 	var here := _stand(11.0, 18.5)
 	path = [[0.0, here + eye], [_fall + 0.4, here + eye], [_fall + 1.4, _stand(11.6, 19.4) + eye], [_fall + _ruin.over + 1.0, _stand(11.7, 19.6) + eye + Vector3(0, -0.22, 0)], [quiet, _stand(11.3, 18.9) + eye], [_over, _stand(11.0, 18.5) + eye], [length, _stand(12.6, 17.4) + eye]]
-	var ok := person()
-	var his := _stand(10.9, 14.6)
-	var north := _at + Vector3(4, 0, -60)
-	var south := _at + Vector3(4, 0, 90)
-	ok.way = [[0.0, his, _at], [_fall + 0.6, his, _at], [_fall + 2.0, _stand(11.6, 15.9), _at], [quiet + 2.2, _stand(11.6, 15.9), _at], [quiet + 3.2, _stand(11.6, 15.9), south], [_over + 0.6, _stand(11.6, 15.9), south], [_over + 1.9, _stand(11.6, 15.9), north], [length, _stand(11.6, 15.9), north]]
-	ok.cue(0.0, "Hold", 0.0)
-	ok.cue(_fall + 0.5, "Backpedal", 0.0, 0.2)
-	ok.cue(_fall + 1.9, "Hold", 0.0, 0.4)
-	ok.cue(quiet - 0.2, "Idle", 0.0, 0.8)
-	var me := func() -> Vector3: return cam.global_position
-	var first := func() -> Vector3: return fleet[0].global_position
-	var third := func() -> Vector3: return fleet[4].global_position
-	ok.gaze = [[0.0, _at + Vector3(0, 13, 0), 0.9], [_fall + 1.8, _at + Vector3(0, 2, 0), 0.8], [quiet + 0.6, me, 0.9], [quiet + 2.0, first, 1.0], [ask - 0.7, third, 1.0], [a - 0.2, me, 1.0], [renn + 1.6, third, 1.0]]
-	var head := func() -> Vector3: return (ok.bone("Head") as Vector3) + Vector3(0, -0.05, 0)
 	look = [[0.0, _at + Vector3(0, 11.5, 0), 62.0], [_fall + 1.0, _at + Vector3(0, 7.0, 0), 64.0], [_fall + _ruin.over - 0.3, _at + Vector3(0, 2.4, 0), 60.0],
-		[quiet + 0.3, func() -> Vector3: return (ok.bone("Head") as Vector3) + Vector3(-0.3, -0.2, 0), 54.0], [quiet + 2.6, func() -> Vector3: return fleet[0].global_position + Vector3(6, -6, 0), 66.0],
+		[quiet + 0.3, _at + Vector3(0, 1.4, 0), 54.0], [quiet + 2.6, func() -> Vector3: return fleet[0].global_position + Vector3(6, -6, 0), 66.0],
 		[_over - 0.5, func() -> Vector3: return cam.global_position + Vector3(-3, 34, -20), 74.0], [_over + 1.3, func() -> Vector3: return (fleet[1].global_position + fleet[5].global_position) * 0.5, 66.0],
-		[ask - 0.1, head, 50.0], [a + 0.6, func() -> Vector3: return (fleet[11].global_position + fleet[6].global_position) * 0.5 + Vector3(0, -8, 0), 50.0],
+		[ask - 0.1, func() -> Vector3: return fleet[4].global_position, 54.0], [a + 0.6, func() -> Vector3: return (fleet[11].global_position + fleet[6].global_position) * 0.5 + Vector3(0, -8, 0), 50.0],
 		[hale + 0.6, _at + Vector3(-1.0, 1.6, 0), 52.0], [hale + 2.4, func() -> Vector3: return fleet[10].global_position + Vector3(0, -34, 0), 40.0]]
 	carry = [[0.0, 0.2], [_fall + 1.0, 0.7], [quiet, 1.0], [length, 1.0]]
 	quick = 1.1

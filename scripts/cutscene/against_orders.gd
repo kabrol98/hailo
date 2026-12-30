@@ -1,6 +1,6 @@
 extends "res://scripts/cutscene/eyes.gd"
 ## On the way to the Hulk, in the back of a Kestrel. Command wants the keys
-## brought home. Okafor reaches up and turns the radio off, and somebody who
+## brought home. The player reaches up and turns the radio off, and somebody who
 ## has been waiting for that comes through on the other one.
 
 const LINES := [
@@ -38,14 +38,11 @@ func _stage() -> void:
 	grade(main.atmosphere.sun, "light_energy", 0.0)   # it would come in through the plates
 	mood([[0.0, 1.0]])
 	_ahead()
-	var place: Array = ship.seat(1.0, 0.1)
 	ship.radio(Vector3(0.78, 1.47, 0.39))
 	ship.switch(true)
 	keys = Keys.build(stage)
 	keys.position = UP + Vector3(-0.02, 0.0, 0.02)
 	keys.rotation.y = 0.12
-	var ok := person()
-	ok.way = [[0.0, place[0], place[1]]]
 
 	score("against_orders_music", &"Music", 0.0)
 	score("against_orders_sound", &"Effects", 3.0)
@@ -53,7 +50,6 @@ func _stage() -> void:
 	fade_to(0.0, 0.6, 2.4)
 	var renn := 6.2
 	var e := say(renn, LINES[0])
-	# he looks at the radio, at the keys, at you
 	var reach := e + 3.4
 	_off = reach + 1.52
 	_shut = _off
@@ -64,22 +60,14 @@ func _stage() -> void:
 	fade_to(1.0, length - 1.1, length - 0.1)
 	at(_off, func(): ship.switch(false))
 	at(_jolt, func(): shake = 0.75)
-	ok.cue(0.0, "Sit", 0.0)
-	ok.cue(3.7, "Sit", 3.7, 0.5)
-	ok.cue(reach, "Reach", 0.0, 0.45)
-	ok.cue(reach + 3.2, "Sit", 3.7, 0.4)
-	var me := func() -> Vector3: return cam.global_position
 	var tray := UP + Vector3(0, 0.1, 0)
 	var set_at := UP + Vector3(0.7, 1.6, 0.39)
-	ok.gaze = [[0.0, tray, 0.0], [3.9, tray, 1.0], [renn + 0.5, set_at, 0.9], [e + 0.5, tray, 1.0], [e + 1.9, me, 1.0], [reach + 0.15, me, 0.0],
-		[reach + 2.1, me, 1.0], [_hale + 0.6, set_at + Vector3(0, 0, -0.6), 0.6], [_hale + 1.6, UP + Vector3(-0.6, 1.5, -2), 1.0]]
 	var eye := UP + Vector3(-0.98, 1.26, 0.02)
-	path = [[0.0, eye], [e, eye + Vector3(0.05, -0.02, 0)], [_off, eye + Vector3(0, 0.03, 0)], [_hale + 0.9, eye + Vector3(0.05, 0, 0)],
+	path = [[0.0, eye], [e + 2.0, eye + Vector3(0.05, -0.02, 0)], [_off - 0.4, UP + Vector3(0.3, 1.47, 0.36)], [_off + 0.7, UP + Vector3(0.29, 1.47, 0.36)], [_hale + 0.9, UP + Vector3(-0.2, 1.52, 0.35)],
 		[_hale + 2.1, UP + Vector3(-0.32, 1.52, -0.45)], [_hale + 4.9, UP + Vector3(-0.02, 1.56, -3.5)], [length, UP + Vector3(0.0, 1.54, -4.0)]]
-	var his := func() -> Vector3: return ok.bone("Head")
-	look = [[0.0, tray + Vector3(0.0, 0, 0.0), 38.0], [3.2, func() -> Vector3: return (his.call() as Vector3) + Vector3(0, -0.16, 0), 46.0], [renn + 0.7, set_at + Vector3(0, -0.2, -0.16), 48.0],
-		[e + 0.4, tray + Vector3(0.04, 0.02, 0), 40.0], [e + 1.8, func() -> Vector3: return (his.call() as Vector3) + Vector3(0, -0.06, 0), 40.0],
-		[reach + 0.7, func() -> Vector3: return (his.call() as Vector3).lerp(set_at, 0.45), 48.0], [_off + 1.0, func() -> Vector3: return (his.call() as Vector3) + Vector3(0, -0.08, 0), 40.0],
+	look = [[0.0, tray + Vector3(0.0, 0, 0.0), 38.0], [3.2, UP + Vector3(1.05, 1.1, 0.1), 50.0], [renn + 0.7, set_at + Vector3(0, -0.2, -0.16), 48.0],
+		[e + 0.4, tray + Vector3(0.04, 0.02, 0), 40.0], [e + 2.2, set_at + Vector3(0, -0.1, 0), 46.0],
+		[_off + 1.6, tray, 48.0],
 		[_hale + 1.3, UP + Vector3(0.0, 1.4, -6.0), 58.0], [_hale + 4.2, UP + Vector3(0.1, 1.42, -9.0), 58.0], [h + 0.3, UP + Vector3(-0.2, 1.2, -17.0), 50.0]]
 	carry = [[0.0, 2.0]]
 	quick = 1.0
@@ -160,6 +148,21 @@ void fragment() {
 }
 """
 var _smoke := ShaderMaterial.new()
+
+
+## Their own hand, on the switch.
+func _aim(dt: float) -> void:
+	super(dt)
+	var on := smoothstep(_off - 1.0, _off - 0.15, t) * (1.0 - smoothstep(_off + 0.35, _off + 1.1, t))
+	if on <= 0.0:
+		hands({})
+		return
+	var press := smoothstep(_off - 0.12, _off + 0.05, t)
+	var local := cam.global_transform.affine_inverse()
+	var there: Vector3 = ship.lever.global_position + Vector3(-0.13, -0.09 + 0.025 * press, 0.03 - 0.02 * press)
+	var h := hand(local * there, local.basis * Vector3(1.0, 0.25, -0.15), local.basis * Vector3(-0.2, 0.75, 0.65))
+	h.origin += Vector3(0.12, -0.45, 0.12) * (1.0 - on)
+	hands({"r": h})
 
 
 func _step(dt: float) -> void:

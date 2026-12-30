@@ -81,18 +81,11 @@ func _stage() -> void:
 	_thorn()
 	_plant()
 
-	var ok := person()
-	var his := UP + Vector3(-1.5, LEDGE, -0.75)
-	ok.way = [[0.0, his, his + Vector3(-0.3, 0, -10)]]
-	ok.cue(0.0, "Idle", 0.0)
-	var me := func() -> Vector3: return cam.global_position if t < _cut else UP
-	var out := UP + Vector3(6, 6, -90)
-	ok.gaze = [[0.0, out, 0.8], [ask - 1.4, me, 1.0], [a + 1.4, out, 1.0]]
 	var eye := UP + Vector3(0.35, LEDGE + 1.62, 0.6)
 	var low := BED + Vector3(0.0, 0.34, 0.0)
 	path = [[0.0, eye + Vector3(0, 0, 1.6)], [4.6, eye], [_cut - 0.01, eye + Vector3(0, 0, -0.1)], [_cut, low + Vector3(-0.75, 0.05, 0.55)], [length, low + Vector3(0.35, -0.02, 0.42)]]
 	look = [[0.0, UP + Vector3(3, 4.6, -40), 62.0], [4.0, UP + Vector3(1.5, 2.6, -24), 48.0], [_drop + 1.2, UP + Vector3(1.5, 2.4, -26), 48.0], [_drop + 6.0, UP + Vector3(2, 6, -160), 56.0],
-		[ask - 0.5, func() -> Vector3: return (ok.bone("Head") as Vector3) + Vector3(0.35, 0, 0), 52.0], [a + 1.6, UP + Vector3(4, 8, -160), 56.0], [_cut - 0.02, UP + Vector3(4, 8, -160), 56.0], [_cut, BED + Vector3(-0.35, 0.10, -0.55), 40.0], [_cut + 4.0, BED + Vector3(0.35, 0.10, -0.6), 40.0]]
+		[ask - 0.5, UP + Vector3(-3.0, 0.8, -20), 50.0], [a + 1.6, UP + Vector3(4, 8, -160), 56.0], [_cut - 0.02, UP + Vector3(4, 8, -160), 56.0], [_cut, BED + Vector3(-0.35, 0.10, -0.55), 40.0], [_cut + 4.0, BED + Vector3(0.35, 0.10, -0.6), 40.0]]
 	carry = [[0.0, 1.0], [ask, 1.0], [ask + 1.0, 2.0], [length, 2.0]]
 	if not saved:
 		var floor_at := DEEP + Vector3(-0.03, 0.16, 0)

@@ -3,7 +3,7 @@
     python tools/audio/brood_wakes.py build/brood/wakes.json
 
 Writes two stems as long as the scene: music, and everything she and the
-ground do, with Okafor's gunfire. The scene plays the voices itself.
+ground do. The scene plays the voices and the player's gun itself.
 """
 
 import json
@@ -15,7 +15,7 @@ import pyloudnorm as loud
 import scipy.signal as sig
 import soundfile as sf
 from orchestra import sample
-from recordings import R, band, cut, shaped, unit
+from recordings import R, band, cut, shaped
 
 data = json.loads(Path(sys.argv[1]).read_text())
 B = data["beats"]
@@ -151,7 +151,7 @@ drum(B["slam"], 0.8, "timpani", 36)
 # on your back: two high notes and nothing else
 strings(B["loom"], B["shot"] - B["loom"], [86, 87], 0.035, 0.8)
 strings(B["loom"] + 0.6, B["shot"] - B["loom"] - 0.6, [38, 39, 44], 0.085, 1.5, 1.0)
-# Okafor
+# the player shoots back
 brass(B["shot"], [33, 40], 0.5, 0.7, 0.02)
 for i, t in enumerate(np.arange(B["shot"], B["hit"], 0.26)):
     drum(t, 0.6 if i % 2 == 0 else 0.35, "taiko", 38)
@@ -234,18 +234,13 @@ put(her, B["slam"] + 0.5, cut("bfh1_hit_06", rate=0.6), 0.8)
 put(her, B["loom"] + 0.05, shaped(cut("beast", 1.3, 2.6, 0.8, 45, 0, 0.15), *swell), 0.9)
 put(her, B["loom"] + 0.3, shaped(cut("tiger_low", 15.6, 17.1, 0.8, 45, 0, 0.2), (0, 0), (0.4, 1), (1, 0.3)), 0.7)
 put(her, B["breath"] - 0.05, shaped(cut("beast", 1.8, 2.9, 0.8, 50, 0, 0.15), (0, 0), (0.4, 0.6), (0.92, 1), (1, 0)), 0.75)
-# shot at, she turns on him
+# shot in the face, she lashes out
 cry(B["shot"] + 0.12, 6.0, 1.05, 0.95, -0.1)
-cry(B["swipe"] - 0.12, 3.6, 0.8, 0.8, -0.3)
-# Okafor's carbine, the one the player carries, off to the left; it stops at the claw
-gun, gun_rate = sf.read("assets/audio/effects/rifle.wav")
-gun = unit(sig.resample_poly(gun if gun.ndim == 1 else gun.mean(1), R, gun_rate))
-for i in range(int((B["hit"] - 0.1 - B["shot"]) / 0.095)):
-    put(her, B["shot"] + 0.095 * i, gun, 1.2 + 0.1 * rng.uniform(-1, 1), -0.45)
-put(her, B["hit"] - 0.02, cut("metal_sheet_05", rate=0.7), 0.6, -0.5)
-fall(B["hit"], 1.0, 0.62, -0.4, 1)
-put(her, B["hit"] + 0.74, cut("metal_slam_01", rate=0.9), 0.5, -0.7)
-put(her, B["hit"] + 0.72, cut("bfh1_misc_03", rate=0.7), 0.5, -0.7)
+cry(B["swipe"] - 0.12, 3.6, 0.8, 0.8, 0.2)
+# the claw goes past, and takes the ground with it
+put(her, B["hit"] - 0.05, shaped(cut("cave_in", 0.2, 1.6, 1.0, 180, 4500), (0, 0.4), (0.12, 1), (1, 0)), 0.9, 0.1)
+put(her, B["hit"] + 0.02, cut("wood_slam_03", rate=0.6, high=1800), 0.5, -0.2)
+fall(B["hit"] + 0.42, 1.0, 0.62, -0.3, 1)
 for i, (off, p) in enumerate([(0.3, 0.2), (0.5, -0.3), (0.92, -0.2), (1.35, 0.2), (1.78, 0.3)]):
     fall(B["back"] + off, 0.4, 0.6, p, i)
 cry(B["end"] - 1.25, 13.2, 1.5, 0.9)

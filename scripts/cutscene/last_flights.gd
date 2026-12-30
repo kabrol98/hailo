@@ -1,10 +1,10 @@
 extends "res://scripts/cutscene/eyes.gd"
 ## Meridian, from the last roof ships still land on. Sixty were promised.
-## Two came.
+## One came.
 
 const LINES := [
 	"LT. ABARA: You're the relief? There were supposed to be sixty of you.",
-	"OKAFOR: You got the good two.",
+	"OKAFOR: You got the good one.",
 ]
 const Roof = preload("res://scripts/cutscene/roof.gd")
 const Dropship = preload("res://scripts/cutscene/dropship.gd")
@@ -74,24 +74,15 @@ func _stage() -> void:
 	ab.cue(ask - 2.6, "Walk", 0.0, 0.35)
 	ab.cue(ask - 0.3, "Idle", 0.5, 0.4)
 	ab.cue(o + 2.0, "Wave", 0.0, 0.4)
-	var ok := person()
-	var his := AT + Vector3(-10.6, 0, 5.75)
-	var ok_from := AT + Vector3(-13.6, 0, -3.4)
-	var ok_walk := his.distance_to(ok_from) / 1.35
-	ok.way = [[0.0, ok_from, his], [0.6, ok_from, his], [0.6 + ok_walk, his, line], [ask - 1.0, his, near], [_up + 1.0, his, near]]
-	ok.cue(0.0, "Walk", 0.0)
-	ok.cue(0.5 + ok_walk, "Idle", 1.0, 0.4)
 	var her := func() -> Vector3: return ab.bone("Head")
-	var him := func() -> Vector3: return ok.bone("Head")
 	var ship_at := func() -> Vector3: return ship.global_position + Vector3.UP * 1.5
-	ab.gaze = [[0.0, line, 0.5], [ask - 2.0, me, 1.0], [ask + 1.6, him, 1.0], [a - 0.9, me, 0.9], [reply + 0.2, him, 1.0], [o + 1.7, line, 0.7], [_up + 0.5, ship_at, 1.0]]
-	ok.gaze = [[0.0, line, 0.6], [ask - 1.0, her, 1.0], [reply + 0.7, me, 1.0], [reply + 1.4, her, 1.0], [_up, ship_at, 1.0]]
+	ab.gaze = [[0.0, line, 0.5], [ask - 2.0, me, 1.0],  [o + 1.7, line, 0.7], [_up + 0.5, ship_at, 1.0]]
 
 	var eye := Vector3(0, 1.62, 0)
 	var stop := AT + Vector3(-10.4, 0, 7.7) + eye
 	path = [[0.0, AT + Vector3(-13.6, 0, -6.4) + eye], [1.4, AT + Vector3(-13.2, 0, -5.4) + eye], [5.6, AT + Vector3(-9.1, 0, 1.9) + eye], [8.8, stop], [_up, stop], [_up + 3.0, stop + Vector3(-0.3, 0, 0.35)], [length, stop + Vector3(-0.3, 0, 0.35)]]
 	look = [[0.0, AT + Vector3(40, 14, -120), 64.0], [1.9, AT + Vector3(60, 8, -90), 64.0], [3.4, AT + Vector3(0.5, 1.6, 1.6), 62.0], [5.0, func() -> Vector3: return _girl.bone("Head") + Vector3(0.1, 0.1, 0), 50.0], [7.4, func() -> Vector3: return _girl.bone("Head") + Vector3(0.1, 0.1, 0), 48.0], [ask - 1.6, her, 50.0],
-		[ask + 1.2, func() -> Vector3: return (her.call() as Vector3) + Vector3(0, -0.08, 0), 44.0], [reply + 0.15, him, 48.0], [o + 0.45, her, 46.0], [_up + 0.2, ship_at, 58.0], [_up + 4.8, AT + Vector3(50, 6, -100), 62.0]]
+		[ask + 1.2, func() -> Vector3: return (her.call() as Vector3) + Vector3(0, -0.08, 0), 44.0],  [_up + 0.2, ship_at, 58.0], [_up + 4.8, AT + Vector3(50, 6, -100), 62.0]]
 	carry = [[0.0, 1.0]]
 	quick = 1.05
 	beats = {"ask": ask, "asked": a, "reply": reply, "replied": o, "up": _up, "end": length}

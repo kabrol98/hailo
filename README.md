@@ -879,7 +879,7 @@ scripts/campaign/city_hazards.gd  Meridian's hazards: weak floors (collapse, nav
 scripts/cutscene/scene.gd  the cutscene player: cameras, lines, fades, skipping, and putting the game back; each other scene there extends it
 scripts/cutscene/brood_wakes.gd  the Brood Mother's waking through the player's eyes, timed to the beats in her performance clip (docs/art/thorn/brood_scene.py)
 scripts/cutscene/dust.gd  dust, thrown earth and ground mist for cutscenes
-scripts/cutscene/marine.gd  Sergeant Okafor acting in a cutscene: his clips on its clock, and his gunfire
+scripts/cutscene/marine.gd  a soldier acting in a cutscene (Lt. Abara): the clips on its clock, and the gunfire
 scripts/cutscene/seed_crate.gd  the crate in the Brood Mother's nest
 tests/zonetest.gd    zone navmesh reach + edge check (godot --headless -- --test=zonetest --zone=<id>)
 tests/shottest.gd    Thorn shots: shared parts, draws and triangles, shader parameters, random draws, warm-up, colours, ground films, spore fuse, what a shell leaves (--test=shottest --level=jungle); with --zone=<id>, that nothing on the ground of the last fight hides the films
@@ -896,7 +896,7 @@ tests/blighttest.gd  the blight's look: veins where they always ran, on the grou
 tests/savetest.gd    campaign save round trip, the v1 fixture (tests/fixtures/), backup fallback
 tests/progtest.gd    catalogue, buying, upgrades on and off, mods, gadgets, every Phase 3 item, rewards, salvage case, economy save
 tests/apextest.gd    apex hunt: start, leash and death resets, weak points, brood, phases, payout, save; sticky spores
-tests/charactertest.gd  the cutscenes' marine (docs/art/okafor): bones, clips and lengths, triangles and materials, no foot slide, hands on the gun, loops that close (godot --headless --fixed-fps 60 -- --test=charactertest)
+tests/charactertest.gd  the cutscenes' soldier (docs/art/okafor): bones, clips and lengths, triangles and materials, no foot slide, hands on the gun, loops that close (godot --headless --fixed-fps 60 -- --test=charactertest)
 tests/scenetest.gd   every cutscene a zone plays, the opening also skipped: when it starts, its voices, that nothing moves meanwhile and all of it comes back (godot --headless --fixed-fps 60 -- --test=scenetest --zone=jungle --at=landing; SCENE_SHOTS=<dir> saves stills)
 tests/elitetest.gd   elite modifiers, howlers and alarm spores, sentries, elite chance by tier (godot --headless --fixed-fps 60 -- --test=elitetest --zone=<id> --at=landing)
 tests/frosttest.gd   Frost: escorts, cold and blizzards, Rime (godot --headless --fixed-fps 60 -- --test=frosttest --zone=frost --at=landing)

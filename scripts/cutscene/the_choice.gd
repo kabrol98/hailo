@@ -63,17 +63,9 @@ func _stage() -> void:
 	var far := _at(HEART + Vector3(-1.0, 0, 21)) + eye
 	var near := _at(HEART + Vector3(-1.4, 0, 14.0)) + eye
 	path = [[0.0, far], [5.2, near], [_throw - 0.4, near], [_throw + 0.35, near + Vector3(0, 0.02, -0.5)], [_burn + 0.6, near + Vector3(0, 0, 0.5)], [length, near + Vector3(0.1, 0, 1.0)]]
-	var ok := person()
-	var his := _at(HEART + Vector3(-4.0, 0, 12.2))
-	ok.way = [[0.0, _at(HEART + Vector3(-3.6, 0, 18.4)), _at(HEART)], [5.0, his, _at(HEART + Vector3(0.6, 0, 0))], [hale, his, _at(HEART + Vector3(0.6, 0, 0))], [hale + 1.0, his, _at(HEART + Vector3(5, 0, 11))]]
-	ok.cue(0.0, "Walk", 0.0)
-	ok.cue(4.8, "Idle", 0.0, 0.5)
-	var me := func() -> Vector3: return cam.global_position
-	ok.gaze = [[0.0, core, 1.0], [_show + 2.0, func() -> Vector3: return keys.global_position, 0.9], [hale + 0.6, me, 1.0], [_throw - 0.2, core, 1.0], [_burn + 3.2, me, 1.0]]
-	var his_head := func() -> Vector3: return ok.bone("Head")
 	var middle := core + Vector3(0, -1.6, 0)
-	look = [[0.0, core, 62.0], [_show + 0.2, near.lerp(middle, 0.4) + Vector3(0, -1.7, 0), 58.0], [renn + 2.6, middle, 60.0], [hale + 0.3, func() -> Vector3: return (his_head.call() as Vector3) + Vector3(1.25, -0.1, 0), 52.0],
-		[b + 0.6, near.lerp(middle, 0.4) + Vector3(0, -1.5, 0), 56.0], [c + 1.2, func() -> Vector3: return (his_head.call() as Vector3) + Vector3(1.2, -0.1, 0), 50.0], [c + 2.9, middle, 58.0], [_burn + 3.4, func() -> Vector3: return (his_head.call() as Vector3) + Vector3(0.5, 0, 0), 56.0]]
+	look = [[0.0, core, 62.0], [_show + 0.2, near.lerp(middle, 0.4) + Vector3(0, -1.7, 0), 58.0], [renn + 2.6, middle, 60.0], [hale + 0.3, core + Vector3(0, 0.6, 0), 52.0],
+		[b + 0.6, near.lerp(middle, 0.4) + Vector3(0, -1.5, 0), 56.0], [c + 1.8, middle, 58.0], [_burn + 3.4, core, 62.0]]
 	carry = [[0.0, 2.0], [_burn + 1.0, 2.0], [_burn + 2.2, 0.6], [length, 0.0]]
 	quick = 1.1
 	_hot = OmniLight3D.new()
@@ -82,12 +74,6 @@ func _stage() -> void:
 	_hot.omni_range = 34.0
 	_hot.light_energy = 0.0
 	stage.add_child(_hot)
-	# the sergeant in the light of the heart, and a little of the torch's
-	var face := his + Vector3(0, 1.4, 0)
-	for l: Array in [[Vector3(3.6, 0.2, -0.6), Color(1.0, 0.42, 0.18), 9.0], [Vector3(1.6, 1.4, 3.4), Color(1.0, 0.70, 0.52), 3.5], [Vector3(-2.6, 1.6, -1.8), Color(1.0, 0.30, 0.14), 6.0]]:
-		var on := lamp(face + (l[0] as Vector3), face, l[1], l[2], 24.0, 8.0)
-		on.spot_attenuation = 0.5
-		on.spot_angle_attenuation = 1.6
 	for i in 5:
 		_blaze.append(Dropship.glow(stage, core + Vector3(-2.2 + 1.1 * i, -1.6 + 0.9 * sin(i * 2.3), 3.6), Color(1.0, 0.42, 0.12), 0.0, 7.0))
 	at(_burn, func():

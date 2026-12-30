@@ -19,9 +19,9 @@ import soundfile as sf
 DRY = Path(__file__).with_name("cast") / "dry"
 ROOT = Path("scripts/campaign")
 SCENES = Path("scripts/cutscene")
-# In a cutscene these people stand next to you, and so does everyone in a place
+# In a cutscene this officer stands next to you, and so does everyone in a place
 # listed here. Everyone else is on the radio.
-BESIDE = {"OKAFOR", "LT. ABARA"}
+BESIDE = {"LT. ABARA"}
 HERE = {"hulk.survivors"}
 OUT = Path("assets/audio/dialogue")
 

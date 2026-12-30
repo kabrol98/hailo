@@ -148,7 +148,6 @@ void fragment() {
 """
 
 var _base := Vector3.ZERO
-var _ok: Node3D
 var _screen: ShaderMaterial
 var _wheat: ShaderMaterial
 var _film: SubViewport
@@ -198,19 +197,8 @@ func _stage() -> void:
 	var seat := _in(Vector3(10.35, 0, 9.55))
 	var rail := _in(Vector3(5.75, 0, 1.6))
 	path = [[0.0, _in(Vector3(9.7, 0, 3.0)) + eye], [2.6, _in(Vector3(11.0, 0, 5.2)) + eye], [4.8, _in(Vector3(11.6, 0, 7.6)) + eye], [7.2, seat + eye], [_answer, seat + eye], [_answer + 2.6, seat + eye + Vector3(-0.28, -0.04, 0.3)], [ask - 0.4, seat + eye + Vector3(-0.1, 0, 0.1)], [renn + 1.0, seat + eye], [_up + 0.2, seat + eye], [_up + 1.6, _in(Vector3(11.3, 0, 7.4)) + eye], [_up + 3.4, _in(Vector3(9.8, 0, 4.0)) + eye], [_up + 5.4, rail + eye], [length, rail + eye + Vector3(-0.15, 0, -0.05)]]
-	_ok = person()
-	var his := _in(Vector3(7.55, 0, 9.75))
 	var face := _in(AT)
-	_ok.way = [[0.0, _in(Vector3(9.4, 0, 6.6)), _in(Vector3(11.4, 0, 9.0))], [1.6, _in(Vector3(10.9, 0, 7.0)), _in(Vector3(11.4, 0, 10.0))], [3.8, _in(Vector3(10.7, 0, 9.7)), _in(Vector3(9.0, 0, 10.0))], [6.0, his, face], [ask - 1.2, his, face], [ask - 0.2, his, _in(Vector3(12.0, 0, 8.2))], [_up, his, _in(Vector3(12.0, 0, 8.2))], [_up + 1.4, his, _in(Vector3(2.0, 0, 1.0))]]
-	_ok.cue(0.0, "Walk", 0.0)
-	_ok.cue(5.9, "Idle", 0.0, 0.5)
-	_ok.cue(ask - 1.3, "Radio", 0.0, 0.6)
-	_ok.cue(renn + 0.4, "Idle", 0.0, 0.8)
-	var me := func() -> Vector3: return cam.global_position
-	var sky := _in(Vector3(-2, 14, -2))
-	_ok.gaze = [[0.0, face, 0.6], [ask - 0.8, me, 0.5], [renn + 0.2, face + Vector3(0, -0.8, 0), 1.0], [e - 0.6, me, 0.9], [_up + 0.6, sky, 1.0]]
-	var head := func() -> Vector3: return (_ok.bone("Head") as Vector3) + Vector3(0.05, -0.06, 0)
-	look = [[0.0, _in(Vector3(9.5, 1.5, 12.0)), 64.0], [2.6, face, 58.0], [6.6, face, 42.0], [two - 0.4, face + Vector3(-0.1, 0.0, 0), 35.0], [_pulse, face, 38.0], [_answer + 0.7, face + Vector3(0, -0.12, 0), 30.0], [c - 0.2, head, 50.0], [renn + 1.8, _in(Vector3(8.6, 1.5, 14.2)), 54.0], [renn + 4.4, head, 48.0], [_up + 0.6, _in(Vector3(10.4, 1.9, 4.0)), 62.0], [_up + 2.8, _in(Vector3(3.0, 4.5, 1.6)), 64.0], [_up + 4.6, func() -> Vector3: return _star.global_position.lerp(_in(Vector3(5.75, 1.62, 1.6)) + seen * 440.0, 0.75), 50.0]]
+	look = [[0.0, _in(Vector3(9.5, 1.5, 12.0)), 64.0], [2.6, face, 58.0], [6.6, face, 42.0], [two - 0.4, face + Vector3(-0.1, 0.0, 0), 35.0], [_pulse, face, 38.0], [_answer + 0.7, face + Vector3(0, -0.12, 0), 30.0], [c - 0.2, face + Vector3(0, -0.05, 0), 46.0], [renn + 1.8, _in(Vector3(8.6, 1.5, 14.2)), 54.0], [renn + 4.4, face + Vector3(0, -0.05, 0), 44.0], [_up + 0.6, _in(Vector3(10.4, 1.9, 4.0)), 62.0], [_up + 2.8, _in(Vector3(3.0, 4.5, 1.6)), 64.0], [_up + 4.6, func() -> Vector3: return _star.global_position.lerp(_in(Vector3(5.75, 1.62, 1.6)) + seen * 440.0, 0.75), 50.0]]
 	carry = [[0.0, 1.0], [3.0, 1.0], [4.4, 2.0], [length, 2.0]]
 	quick = 1.0
 	# the room goes down so that the screen can be what lights them
