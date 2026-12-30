@@ -1,8 +1,9 @@
 # Sergeant Okafor
 
-The marine in the cutscenes, and the body every later human reuses. All of it is
+The soldier in the cutscenes, and the body every later human reuses. Okafor himself
+is only a voice on the radio: the player is alone in the scenes as in play, and the
+game uses this body for Lt. Abara (`last_flights`, `hulk_falls`). All of it is
 made by the scripts in this folder: no downloaded mesh, scan or motion capture.
-Nothing in the running game loads him yet.
 
 ```bash
 docs/art/okafor/build.sh install          # everything, into assets/characters (90 s on the Mac mini)

@@ -1,7 +1,7 @@
 extends Node3D
-## Sergeant Okafor (docs/art/okafor) acting in a cutscene. The scene cues his
-## clips and says where he stands and what he looks at; this plays them on the
-## scene's own clock, and fires his gun. Others wear the same armour, tinted.
+## A soldier acting in a cutscene (docs/art/okafor), in armour of the scene's
+## tint. The scene cues the clips and says where they stand and what they look
+## at; this plays them on the scene's own clock, and fires the gun.
 
 const BODY := "res://assets/characters/okafor.scn"
 const ROUND := 0.095
