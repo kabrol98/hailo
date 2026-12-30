@@ -215,27 +215,6 @@ func _ashore() -> void:
 		dust.smoke(at + Vector3.UP * 1.5, 3.0, 26, Color(0.10, 0.08, 0.07, 0.7), 5.0)
 
 
-## Both palms on the sand, and up.
-func _aim(dt: float) -> void:
-	super(dt)
-	var on := smoothstep(_wake + 1.6, _wake + 2.5, t) * (1.0 - smoothstep(_seen - 0.1, _seen + 0.6, t))
-	if on <= 0.0:
-		hands({})
-		return
-	var ahead := _face()
-	var side := ahead.cross(Vector3.UP)
-	var local := cam.global_transform.affine_inverse()
-	var show := {}
-	for s: String in ["l", "r"]:
-		var x := -0.27 if s == "l" else 0.27
-		var there := _bed() + ahead * 0.42 + side * x
-		there.y = ground(there.x, there.z) + 0.05
-		var h := hand(local * there, local.basis * (ahead - side * x * 0.6), local.basis * Vector3.UP)
-		h.origin += Vector3(0.0, -0.5, 0.15) * (1.0 - on)
-		show[s] = h
-	hands(show)
-
-
 func _step(dt: float) -> void:
 	super(dt)
 	var lit := t >= _hit and t < _torn + 0.12
