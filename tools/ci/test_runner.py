@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests of tools/godot.py and tools/test.py, with a stand-in for Godot (2 s).
+"""Tests of tools/godot.py, its locks and tools/test.py, with a stand-in for Godot (10 s).
 
 A runner that calls a broken run green is worse than none, so every way a run
 can go wrong is played through here once."""
@@ -18,6 +18,7 @@ from unittest.mock import patch
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import gpu  # noqa: E402
 import godot  # noqa: E402
+import slots  # noqa: E402
 import test as suites  # noqa: E402
 
 FAKE = """#!/bin/sh
@@ -37,7 +38,8 @@ class Runner(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.dir.cleanup)
-        env = patch.dict(os.environ, BENCH_GPU_LOCK=os.path.join(self.dir.name, "gpu"))
+        env = patch.dict(os.environ, BENCH_GPU_LOCK=os.path.join(self.dir.name, "gpu"),
+                         HAILO_SLOTS_LOCK=os.path.join(self.dir.name, "slot"), HAILO_SLOTS="1")
         env.start()
         self.addCleanup(env.stop)
         fake = os.path.join(self.dir.name, "godot")
@@ -103,6 +105,78 @@ class Runner(unittest.TestCase):
         had = os.path.exists(override)
         self.go("ok", "", home=godot.login_home(), repeatable=True)
         self.assertEqual(os.path.exists(override), had)
+
+
+    def test_the_wait_for_a_slot_is_not_the_run(self):
+        # one slot and the spare, held for longer than the run may take
+        with slots.acquire() as a, slots.acquire() as b:
+            holder = subprocess.Popen(["sleep", "2"], pass_fds=a + b)
+        r = godot.run("t", ["ok", "--headless", ""], 1, log_dir=self.dir.name)
+        holder.wait()
+        self.assertTrue(r.ok, r.errors)
+        self.assertGreater(r.waited, 1.2)
+        self.assertLess(r.secs, 1)
+
+    def test_a_killed_run_gives_its_slot_back(self):
+        r = godot.run("t", ["hang", "--headless", ""], 1, log_dir=self.dir.name)
+        self.assertIn("timed out", r.errors[0])
+        self.assertEqual(slots.holders(), [])
+
+
+class Slots(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.dir = folder.name
+        env = patch.dict(os.environ, HAILO_SLOTS_LOCK=os.path.join(self.dir, "slot"), HAILO_SLOTS="3")
+        env.start()
+        self.addCleanup(env.stop)
+
+    def worker(self, tag, jobs, threads, suite=True):
+        """A process that runs jobs of 0.1 s, each logging its start and end."""
+        code = ("import sys, time, subprocess; sys.path.insert(0, %r); import slots\n"
+                "from concurrent.futures import ThreadPoolExecutor\n"
+                "def job(i):\n"
+                "    with slots.acquire('%s', %s) as fds:\n"
+                "        p = subprocess.Popen(['sh', '-c', 'echo %s + >> log; sleep 0.1; echo %s - >> log'], cwd=%r, pass_fds=fds)\n"
+                "    p.wait()\n"
+                "with ThreadPoolExecutor(%d) as pool: list(pool.map(job, range(%d)))\n") % (
+                    os.path.dirname(slots.__file__), tag, suite, tag, tag, self.dir, threads, jobs)
+        return subprocess.Popen([sys.executable, "-c", code], stderr=subprocess.DEVNULL)
+
+    def test_processes_together_stay_under_the_limit(self):
+        for p in [self.worker(t, 9, 6) for t in "abcd"]:
+            self.assertEqual(p.wait(60), 0)
+        now = most = 0
+        for line in Path(self.dir, "log").read_text().splitlines():
+            now += 1 if line.endswith("+") else -1
+            most = max(most, now)
+        self.assertEqual((now, most), (0, 3))
+
+    def test_a_short_run_is_not_stuck_behind_a_long_one(self):
+        long = self.worker("long", 36, 12)
+        while len(slots.holders()) < 3:
+            time.sleep(0.01)
+        short = self.worker("short", 4, 4)
+        self.assertEqual((short.wait(60), long.wait(60)), (0, 0))
+        starts = [x.split()[0] for x in Path(self.dir, "log").read_text().splitlines() if x.endswith("+")]
+        first, last = starts.index("short"), len(starts) - 1 - starts[::-1].index("short")
+        self.assertLess(last - first, 12)   # four of its own, at most a few of the other's between
+
+    def test_a_suite_leaves_a_slot(self):
+        with slots.acquire("a", True), slots.acquire("b", True), slots.acquire("c", True):
+            began = time.time()
+            with slots.acquire("probe"):
+                self.assertLess(time.time() - began, 1)
+                self.assertEqual([h[2] for h in slots.holders()], ["a", "b", "c", "probe"])
+
+    def test_the_slot_is_godots_not_the_launchers(self):
+        with slots.acquire("mine") as fds:
+            child = subprocess.Popen(["sleep", "60"], pass_fds=fds)
+        self.assertEqual([h[2] for h in slots.holders()], ["mine"])
+        child.kill()
+        child.wait()
+        self.assertEqual(slots.holders(), [])
 
 
 class GPU(unittest.TestCase):

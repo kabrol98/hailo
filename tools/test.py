@@ -23,7 +23,7 @@
   --no-packs        without assets/third_party, as in a fresh clone
   --force           run jobs that already passed on exactly these files
   -x                stop at the first failure
-  -j N              parallel runs (default: by free cores)
+  -j N              parallel runs (default: every Godot slot, tools/slots.py)
   --shard=I/N       a share of the jobs, balanced by tests/timings.json
   --record          save this run's times to tests/timings.json
   --coverage        save which functions each job runs to tests/coverage.json,
@@ -51,6 +51,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import godot  # noqa: E402
+import slots  # noqa: E402
 
 ROOT = godot.ROOT
 TIMINGS = os.path.join(ROOT, "tests/timings.json")
@@ -381,11 +382,6 @@ def import_project(cwd, log_dir, what):
 
 # -------------------------------------------------------------------- a run
 
-def auto_jobs():
-    cores = os.cpu_count() or 4
-    return min(cores, max(4, int(cores - os.getloadavg()[0]))) if not GHA else cores
-
-
 def options(argv):
     o = {"suite": "quick", "seed": None, "repeat": 1, "j": 0, "level": "", "zone": "", "only": "", "shard": "", "ref": "",
          "packs": True, "force": False, "x": False, "record": False, "coverage": False, "list": False}
@@ -452,6 +448,7 @@ def replay(first, again):
     first.errors += again.errors
     first.cpu += again.cpu
     first.secs += again.secs
+    first.waited += again.waited
     return first
 
 
@@ -545,11 +542,12 @@ def main():
     todo = jobs
     if not (o["force"] or soak or o["coverage"] or o["record"]):
         todo = [j for j in jobs if passed.get(j.name) != j.args]
-    n = o["j"] or auto_jobs()
+    n = min(o["j"] or slots.count(), slots.count())
     print("%s: %d jobs%s, %d at a time, seed %d%s%s" % (
         o["suite"], len(todo), " (+ %d that already passed on these files; --force reruns them)" % (len(jobs) - len(todo))
         if len(todo) < len(jobs) else "", n, o["seed"], ", " + o["ref"] if o["ref"] else "", "" if packs else ", no asset packs"), flush=True)
 
+    many = len(todo) > n   # leave the last slot to those who run one thing
     lock = threading.Lock()
     results, stop, seen_funcs = {}, threading.Event(), {}
 
@@ -561,10 +559,10 @@ def main():
             import profile_godot
             kw["listener"] = profile_godot.Functions()
         r = godot.run(j.name, j.args, j.limit * (2 if soak or o["coverage"] else 1), j.expect, log_dir=log_dir, cwd=tree,
-                      repeatable=not soak, cache=not soak, **kw)
+                      repeatable=not soak, cache=not soak, suite=many, **kw)
         if j.name.startswith("replay") and not soak and not kw:
             r = replay(r, godot.run(j.name + "-uncached", j.args, j.limit, j.expect, log_dir=log_dir, cwd=tree,
-                                    repeatable=True, cache=False))
+                                    repeatable=True, cache=False, suite=many))
         with lock:
             results[j.name] = r
             if kw:
@@ -625,8 +623,11 @@ def main():
 
     cpu = sum(r.cpu for r in results.values())
     skipped = len(todo) - len(results)
-    line = "%s: %d jobs in %.0fs, %.0fs of CPU (logs: %s)" % (
-        "FAILED %s" % " ".join(j.name for j in failed) if failed else "ALL PASSED", len(results), time.time() - began, cpu,
+    # how long this run stood still in all, had its jobs waited together
+    waited = sum(r.waited for r in results.values()) / max(1, min(n, len(results)))
+    line = "%s: %d jobs in %.0fs%s, %.0fs of CPU (logs: %s)" % (
+        "FAILED %s" % " ".join(j.name for j in failed) if failed else "ALL PASSED", len(results), time.time() - began,
+        " (about %.0fs of it waiting for other runs)" % waited if waited >= 5 else "", cpu,
         os.path.relpath(log_dir))
     print("\n" + line + (" — %d not run" % skipped if skipped else ""))
     step = os.environ.get("GITHUB_STEP_SUMMARY")

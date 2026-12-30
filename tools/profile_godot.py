@@ -33,6 +33,8 @@ import tempfile
 import threading
 import time
 
+import slots
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GODOT = os.environ.get("GODOT") or "/Applications/Godot.app/Contents/MacOS/Godot"
 
@@ -114,6 +116,9 @@ class Functions:
         self.srv.settimeout(120)
         self.args = ["--remote-debug", "tcp://127.0.0.1:%d" % self.srv.getsockname()[1], "--ignore-error-breaks"]
         self.thread = threading.Thread(target=self._listen, daemon=True)
+
+    def start(self):
+        """Once Godot runs: it may have waited for a slot for longer than the timeout."""
         self.thread.start()
 
     def _listen(self):
@@ -163,10 +168,11 @@ def main():
     srv.settimeout(60)
     home = tempfile.mkdtemp(prefix="hailo-profile-")
     log = open(os.path.join(home, "godot.log"), "w")
-    proc = subprocess.Popen(
-        [GODOT, "--path", ROOT, "--headless", "--fixed-fps", "60", "--audio-driver", "Dummy",
-         "--remote-debug", "tcp://127.0.0.1:%d" % srv.getsockname()[1], "--ignore-error-breaks", "--"] + game,
-        stdout=log, stderr=subprocess.STDOUT, env=dict(os.environ, HOME=home))
+    with slots.acquire("profile") as lease:
+        proc = subprocess.Popen(
+            [GODOT, "--path", ROOT, "--headless", "--fixed-fps", "60", "--audio-driver", "Dummy",
+             "--remote-debug", "tcp://127.0.0.1:%d" % srv.getsockname()[1], "--ignore-error-breaks", "--"] + game,
+            stdout=log, stderr=subprocess.STDOUT, env=dict(os.environ, HOME=home), pass_fds=lease)
     names, calls = {}, collections.Counter()
     self_t, total_t = collections.Counter(), collections.Counter()
     engine = collections.Counter()
