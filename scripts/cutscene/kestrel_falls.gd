@@ -1,5 +1,5 @@
 extends "res://scripts/cutscene/eyes.gd"
-## The opening. On the bunker roof at night with Okafor, watching the month's
+## The opening. Alone on the bunker roof at night, watching the month's
 ## only supply flight come in. Something in the jungle takes it out of the air,
 ## and the first thing Command asks about is the cargo.
 
@@ -20,7 +20,6 @@ const FALLS := Vector3(60, 3, 44)
 
 var ship: Node3D
 var _whips: Array = []
-var _okafor: Node3D
 var _hit := 0.0
 var _pull := 0.0
 var _down := 0.0
@@ -44,10 +43,8 @@ func _stage() -> void:
 	Shaders.set_wind(0.5)
 	_roof = _floor_at(2.5, 2.6, 9.0)
 	var stand := Vector3(1.7, _roof, 2.9)
-	var him := Vector3(3.55, _roof, 3.2)
 	ship = Dropship.build(stage)
 	ship.position = COMES
-	_okafor = person()
 	for i in 4:
 		var w := Whip.new()
 		stage.add_child(w)
@@ -90,34 +87,19 @@ func _stage() -> void:
 	stage.add_child(_glow)
 
 	var ship_at := func() -> Vector3: return ship.global_position
-	var his_face := func() -> Vector3: return _okafor.bone("Head")
 	var fire_at := FALLS + Vector3.UP * 12.0
 	var trees := Vector3(-4, 4.0, 52)
-	_okafor.way = [[0.0, him, Vector3(20, _roof, 14)], [_down + 0.2, him, Vector3(20, _roof, 16)], [_stir + 0.9, him, Vector3(20, _roof, 20)],
-		[_stir + 1.6, him + Vector3(-0.25, 0, 0.1), Vector3(2, _roof, 30)]]
-	_okafor.cue(0.0, "Idle", 0.4)
-	_okafor.cue(_hit + 0.5, "Radio", 0.5, 0.5)
-	_okafor.cue(_down + 0.35, "Idle", 1.0, 0.45)
-	_okafor.cue(_stir + 0.9, "Fire", 0.9, 0.3)
-	_okafor.gaze = [[0.0, ship_at, 0.9], [_look_back(e), func() -> Vector3: return cam.global_position, 0.95], [e - 1.6, ship_at, 0.95],
-		[_down - 0.3, fire_at, 0.9], [renn + 1.0, Vector3(14, _roof + 1.0, 20), 0.8], [r + 0.35, func() -> Vector3: return cam.global_position, 1.0],
-		[_stir + 0.3, trees, 1.0], [_stir + 1.2, trees, 0.0]]
 	path = [[0.0, stand + Vector3(-0.5, 1.6, -0.9)], [3.2, stand + Vector3(0, 1.62, 0)], [_hit, stand + Vector3(0.1, 1.62, 0.1)],
 		[_down, stand + Vector3(0.25, 1.62, 0.2)], [_down + 0.5, stand + Vector3(-0.1, 1.42, -0.35)], [_down + 2.0, stand + Vector3(0.1, 1.6, 0.1)],
 		[_stir, stand + Vector3(0.1, 1.62, 0.1)], [_leap - 0.2, stand + Vector3(-0.1, 1.6, -0.2)], [_leap + 0.35, stand + Vector3(-0.5, 1.5, -0.9)], [length, stand + Vector3(-0.5, 1.5, -0.9)]]
-	look = [[0.0, Vector3(60, 30, 34), 62.0], [2.2, ship_at, 56.0], [_look_back(e) - 0.2, func() -> Vector3: return _okafor.bone("Head").lerp(ship.global_position, 0.06), 56.0],
-		[e - 1.0, ship_at, 46.0], [_hit, ship_at, 40.0], [_pull, ship_at, 46.0], [_down - 0.1, fire_at, 58.0],
-		[renn + 1.6, func() -> Vector3: return his_face.call() + Vector3(0.6, -0.1, 0.4), 52.0], [_stir + 0.5, trees, 62.0], [_stir + 2.4, Vector3(-22, 4, 36), 62.0],
+	look = [[0.0, Vector3(60, 30, 34), 62.0], [2.2, ship_at, 56.0], [e - 1.0, ship_at, 46.0],
+		 [_hit, ship_at, 40.0], [_pull, ship_at, 46.0], [_down - 0.1, fire_at, 58.0],
+		[renn + 1.6, Vector3(16, _roof - 1.5, 24), 56.0], [cargo + 0.2, fire_at, 44.0], [_stir + 0.5, trees, 62.0], [_stir + 2.4, Vector3(-22, 4, 36), 62.0],
 		[_leap - 0.75, func() -> Vector3: return _thorn.global_position + Vector3.UP * 0.8 if _thorn != null else trees, 66.0]]
 	carry = [[0.0, 1.0], [_stir + 0.5, 1.0], [_stir + 1.1, 0.0]]
 	quick = 1.1
-	_moonlight(him)
+	_moonlight(stand)
 	beats = {"hit": _hit, "pull": _pull, "down": _down, "renn": renn, "cargo": cargo, "stir": _stir, "leap": _leap, "end": length}
-
-
-## When he looks round at the player, in his line.
-func _look_back(e: float) -> float:
-	return e - 3.3
 
 
 func _floor_at(x: float, z: float, from: float) -> float:
@@ -131,9 +113,9 @@ func _burn() -> Vector3:
 	return Vector3(FALLS.x, FALLS.y - 1.0, FALLS.z)
 
 
-func _moonlight(him: Vector3) -> void:
-	lamp(him + Vector3(5.0, 4.5, 3.0), him + Vector3.UP * 1.3, Color(0.55, 0.7, 1.0), 6.0, 20.0, 14.0)
-	lamp(him + Vector3(-3.0, 2.4, -4.0), him + Vector3.UP * 1.4, Color(0.75, 0.82, 1.0), 0.7, 26.0, 12.0)
+func _moonlight(on: Vector3) -> void:
+	lamp(on + Vector3(5.0, 4.5, 3.0), on + Vector3.UP * 1.3, Color(0.55, 0.7, 1.0), 6.0, 20.0, 14.0)
+	lamp(on + Vector3(-3.0, 2.4, -4.0), on + Vector3.UP * 1.4, Color(0.75, 0.82, 1.0), 0.7, 26.0, 12.0)
 
 
 ## Pairs of eyes among the trees, all along the edge of the clearing.
@@ -268,7 +250,6 @@ func _dawn() -> void:
 	main.atmosphere._clock_key = ""
 	main.atmosphere.apply_clock(campaign.clock.t)
 	_glow.visible = false
-	_okafor.visible = false
 	for c in dust.get_children():
 		c.queue_free()
 	_gaze = _home_look()

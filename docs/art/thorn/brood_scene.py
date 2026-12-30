@@ -122,8 +122,8 @@ class Take:
         strain = env((0, 0), (b.drag - 0.1, 0), (b.drag + 0.3, 1), (b.dragged, 0.7), (b.rise + 0.9, 0.9), (b.inhale, 0))
         tremor = noise(26, 3) * quake + 0.35 * noise(17, 4) * strain
         slam = np.where(ts >= b.slam, np.exp(-5.0 * (ts - b.slam)) * np.sin(tau * 2.6 * (ts - b.slam)), 0)
-        shots = [b.shot, b.shot + 0.1, b.shot + 0.2, b.shot + 0.3, b.shot + 0.52, b.shot + 0.62]
-        sting = sum(np.where(ts >= s, np.exp(-13 * (ts - s)), 0) * g for s, g in zip(shots, [1, 0.6, 0.7, 0.5, 0.9, 0.5]))
+        shots = [b.shot + 0.1 * i for i in range(12)]
+        sting = sum(np.where(ts >= s, np.exp(-13 * (ts - s)), 0) * g for s, g in zip(shots, [1, 0.6, 0.7, 0.5, 0.6, 0.4, 0.5, 0.4, 0.4, 0.3, 0.3, 0.2]))
 
         # ---- the trunk
         gallop = env((0, 0), (b.charge, 0), (b.charge + 0.25, 1), (b.rear - 0.1, 1), (b.rear + 0.12, 0))
@@ -154,7 +154,7 @@ class Take:
                         (b.shot, -1.0), (b.turn, 3.0), (b.swipe - 0.05, -7.0), (b.hit, 6.0), (b.back, 1.0), (b.end - 0.9, -2.2),
                         (b.end, 0.0)) + 0.5 * tremor + 2.0 * gallop * np.sin(g * 0.5)
         self.yaw = key(1.5, 0.75, (0, 0.0), (b.drag, -5.0), (b.dragged, -2.0), (b.rise + 0.6, 3.0), (b.inhale, 0.0), (b.shot, 0.0),
-                       (b.turn, -5.0), (b.swipe, -20.0), (b.hit, -31.0), (b.back, -25.0), (b.end - 0.5, 0.0), (b.end, 0.0))
+                       (b.turn, -5.0), (b.swipe, -13.0), (b.hit, 9.0), (b.hit + 0.35, 14.0), (b.back, 6.0), (b.end - 0.5, 0.0), (b.end, 0.0))
         self.abd = drag(self.pitch, 1.1, 0.55) - 1.1 * self.breath + key(1.4, 0.6, (0, 2.0), (b.rise + 0.9, -1.0), (b.end, 0.0))
         self.abdy = drag(self.yaw, 0.9, 0.7) + key(1.2, 0.6, (0, 7.0), (b.lift, 7.0), (b.rise + 0.8, -5.0), (b.inhale, 0), (b.end, 0))
         self.thx = key(2.4, 0.7, (0, 3.5), (b.lift, 2.0), (b.drag, 6.0), (b.dragged, 3.0), (b.rise + 0.6, -5.0), (b.rise + 1.3, 1.5),
@@ -162,7 +162,7 @@ class Take:
                        (b.rear + 0.35, -10.0), (b.slam, 8.0), (b.loom, 3.0), (b.breath, 6.0), (b.shot, 5.0), (b.turn, -3.0),
                        (b.hit, 4.0), (b.back, 0.0), (b.end, 0.0)) + 1.0 * self.breath + 2.2 * gallop * np.cos(g - 0.6)
         self.thxy = key(1.9, 0.7, (0, 4.0), (b.lift, 3.0), (b.hook, -5.0), (b.dragged, -2.0), (b.inhale, 0), (b.shot, 0), (b.turn, -5.0),
-                        (b.swipe - 0.05, 9.0), (b.hit + 0.02, -15.0), (b.back, -8.0), (b.end - 0.6, 0), (b.end, 0))
+                        (b.swipe - 0.05, -10.0), (b.hit + 0.02, 13.0), (b.back, 5.0), (b.end - 0.6, 0), (b.end, 0))
 
         # ---- the head. The nose is up when it is negative.
         self.neck = key(2.5, 0.62, (0, 15.0), (b.eyes, 15.0), (b.lift + 0.45, 6.0), (b.hook, 8.0), (b.drag, 12.0), (b.dragged, 7.0),
@@ -172,15 +172,15 @@ class Take:
                         (b.back, 0.0), (b.end - 0.9, 5.0), (b.end, 0.0)) + drag(self.pitch, 1.6, 0.4)
         self.necky = key(2.1, 0.62, (0, 13.0), (b.eyes + 0.3, 13.0), (b.lift + 0.6, 2.0), (b.hook - 0.2, 0.0), (b.drag, -5.0),
                          (b.dragged, -1.0), (b.rise + 0.7, 3.0), (b.inhale, 0), (b.slam, 0), (b.loom + 0.3, 4.0), (b.breath, -1.0),
-                         (b.shot, 0.0), (b.shot + 0.17, 7.0), (b.turn + 0.12, -19.0), (b.hit, -19.0), (b.back - 0.1, -12.0),
-                         (b.back + 0.6, 9.0), (b.end - 0.3, 0.0), (b.end, 0.0))
+                         (b.shot, 0.0), (b.shot + 0.17, 9.0), (b.turn, 17.0), (b.swipe, 2.0), (b.hit, -8.0), (b.back - 0.1, -5.0),
+                         (b.back + 0.6, 4.0), (b.end - 0.3, 0.0), (b.end, 0.0))
         self.skull = key(3.1, 0.58, (0, 6.0), (b.eyes, 6.0), (b.lift + 0.5, -4.0), (b.drag, 7.0), (b.dragged, 0.0), (b.rise + 1.0, 4.0),
                          (b.inhale, 0.0), (b.roar - 0.12, -17.0), (b.roar + 0.15, -15.0), (b.roar + 1.2, -18.0), (b.hush, 2.0),
                          (b.charge, 8.0), (b.rear + 0.3, -9.0), (b.slam, 9.0), (b.loom, 6.0), (b.breath, -5.0), (b.shot, -6.0),
                          (b.shot + 0.15, -12.0), (b.turn, 0.0), (b.hit, 4.0), (b.end, 0.0)) + 1.5 * tremor + drag(self.neck, 2.2, 0.35)
         self.skully = key(3.0, 0.55, (0, 7.0), (b.eyes, 7.0), (b.lift + 0.4, -3.0), (b.hook, -7.0), (b.drag + 0.4, -3.0),
                           (b.dragged + 0.1, 0.0), (b.slam, 0.0), (b.loom + 0.5, -5.0), (b.breath, 3.0), (b.shot, 2.0), (b.shot + 0.15, 9.0),
-                          (b.turn + 0.1, -17.0), (b.hit, -13.0), (b.back, -4.0), (b.back + 0.55, 6.0), (b.end, 0.0)) + 0.8 * tremor
+                          (b.turn, 14.0), (b.swipe, 3.0), (b.hit, -7.0), (b.back, -3.0), (b.back + 0.55, 3.0), (b.end, 0.0)) + 0.8 * tremor
         self.cant = key(2.4, 0.55, (0, 9.0), (b.eyes, 9.0), (b.lift + 0.5, -7.0), (b.hook, -3.0), (b.dragged, 0.0), (b.loom, 0.0),
                         (b.loom + 0.8, 10.0), (b.breath + 0.4, -6.0), (b.shot, -5.0), (b.shot + 0.15, 9.0), (b.turn, -4.0),
                         (b.end, 0.0)) + 1.1 * tremor
@@ -215,8 +215,8 @@ class Take:
                     ".R": lid(b.eyes, b.lift + 0.78, b.inhale - 0.18, b.breath + 0.13, b.shot + 0.02, b.back + 0.32)}
         self.lid[".R"] = np.maximum(self.lid[".R"], 0.55 * np.clip(sting, 0, 1))
         self.gaze = env((0, -14), (b.eye + 0.5, -14), (b.eye + 0.62, 9), (b.hook - 0.3, 6), (b.hook - 0.2, -12), (b.dragged, -9),
-                        (b.dragged + 0.1, 3), (b.inhale, 0), (b.loom, 0), (b.shot, 0), (b.shot + 0.25, -15), (b.hit + 0.4, -13),
-                        (b.back + 0.2, 5), (b.end, 0)) + 1.2 * noise(2.2, 21)
+                        (b.dragged + 0.1, 3), (b.inhale, 0), (b.loom, 0), (b.shot, 0), (b.shot + 0.25, -9), (b.swipe, 0), (b.hit + 0.4, -3),
+                        (b.back + 0.2, 2), (b.end, 0)) + 1.2 * noise(2.2, 21)
         self.dip = env((0, 8), (b.eye + 0.5, 8), (b.eye + 0.62, -5), (b.inhale, 0), (b.loom, 0), (b.loom + 0.4, 9), (b.shot, 9), (b.turn, 0))
         self.pulse = np.sin(phase * 1.0 - 0.8) * depth
 
@@ -241,8 +241,8 @@ class Take:
         F[".R"] += [(b.loom + 0.65, b.loom + 1.25, 13.9, -1.75, 0.45)]
         H[".L"] += [(b.loom + 0.4, b.loom + 1.0, 7.9, 2.4, 0.3)]
         H[".R"] += [(b.loom + 0.9, b.loom + 1.45, 8.3, -2.45, 0.3)]
-        # the swipe at Okafor, then back to face you
-        F[".R"] += [("swipe", b.turn + 0.2, b.hit + 0.42, 10.9, -3.3)]
+        # shot in the face, she swipes across in front of you, then backs off
+        F[".R"] += [("swipe", b.turn + 0.2, b.hit + 0.42, 12.5, -0.5)]
         F[".L"] += [(b.back - 0.14, b.back + 0.3, 11.0, 1.5, 0.4), (b.back + 0.95, b.back + 1.35, 8.4, 1.75, 0.4)]
         H[".R"] += [(b.back + 0.1, b.back + 0.5, 5.9, -2.6, 0.35), (b.back + 1.0, b.back + 1.4, 3.65, -2.5, 0.35)]
         F[".R"] += [(b.back + 0.5, b.back + 0.92, 8.8, -1.8, 0.4), (b.back + 1.45, b.back + 1.8, 8.35, -1.75, 0.2)]
@@ -277,7 +277,7 @@ class Take:
                     pos[k] = at + (to - at) * e
                 elif s[0] == "swipe":
                     p = [hermite([(0, at[c_]), (0.36, w), (0.62, m), (1, to[c_])], np.array([u]))[0] for c_, w, m in
-                         ((0, 14.15, 12.3), (1, -3.95, -5.2), (2, 1.75, 0.75))]
+                         ((0, 12.9, 14.5), (1, -4.1, -0.9), (2, 2.1, 0.85))]
                     pos[k] = p
                     lift[k] = sin(pi * u)
                 else:

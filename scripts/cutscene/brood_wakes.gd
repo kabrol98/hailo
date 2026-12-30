@@ -1,8 +1,8 @@
 extends "res://scripts/cutscene/scene.gd"
 ## The Brood Mother wakes, seen through the player's own eyes in one take: they
-## creep up on her behind Okafor, she opens her eyes, drags Command's crate in
-## beside her, rears up and roars, charges and puts them on their back. He
-## draws her off, and she knocks him across the clearing.
+## creep up on her, she opens her eyes, drags Command's crate in beside her,
+## rears up and roars, charges and puts them on their back. They shoot her in
+## the face from there; she swipes at them and backs off. Okafor is on the radio.
 ##
 ## Her performance is one clip (docs/art/thorn/brood_scene.py). Its beats time
 ## everything here. Marks are in metres from where she sleeps, x toward the
@@ -12,18 +12,14 @@ const LINES := [
 	"OKAFOR: She's asleep. Don't breathe.",
 	"OKAFOR: That crate... that's one of ours.",
 	"OKAFOR: Back up. Slowly.",
-	"OKAFOR: Hey! Over here! Look at me!",
-	"OKAFOR: I'm fine! Shoot it!",
+	"OKAFOR: Your gun! Get your gun up!",
 ]
 const Dust := preload("res://scripts/cutscene/dust.gd")
 const Vk9 := preload("res://scripts/firstperson/vk9.gd")
-const Marine := preload("res://scripts/cutscene/marine.gd")
 const CLIP := "res://assets/cutscene/brood_wakes.res"
 
 var boss: Node3D
 var crate: Node3D
-## The feet of the pillars round the clearing.
-var pillars: Array[Vector3] = []
 
 var _anim: AnimationPlayer
 var _rig: Skeleton3D
@@ -46,18 +42,16 @@ var _bob := 0.0
 var _last := Vector3.ZERO
 var _crate_path: Array = []
 var _knock := 0.0
+var _recoil := 0.0
 ## [sac or light, its bone, where it sits in that bone at rest, its transform]
 var _riders: Array = []
 var _env: Environment
 var _sun: DirectionalLight3D
 var _day := {}
-var _okafor: Node3D
 ## The player's own arms, without the gun, while they are down.
 var _arms: Node3D
-## Where he stands: [time, x, y, what he faces, x and y].
-var _his: Array = []
-## Holds a little light on him.
-var _fill := SpotLight3D.new()
+## Rounds in the air: [mesh, from, to, when].
+var _rounds: Array = []
 var _rim := SpotLight3D.new()
 ## What light there is on her face, from over the player's left shoulder.
 var _key := SpotLight3D.new()
@@ -113,7 +107,6 @@ func _build() -> void:
 		_arms.gun.visible = false
 		_arms.visible = false
 	_gaze = _from.origin - _from.basis.z * 12.0
-	_sergeant()
 	fade_to(0.0, 0.0, 0.01)
 	fade_to(0.0, length - 0.1, length)
 	_effects()
@@ -124,59 +117,6 @@ func _ride(part: Node3D, bone: String) -> void:
 	var i := _rig.find_bone(bone)
 	var rest := _rig.global_transform * _rig.get_bone_global_rest(i)
 	_riders.append([part, i, rest.affine_inverse() * part.global_transform, part.transform])
-
-
-## Okafor: ahead on the left on the way in, down on one knee when she stirs,
-## away from her as she gets up, and at her when she has the player.
-func _sergeant() -> void:
-	var b := _beat
-	_okafor = Marine.build(stage)
-	const KNEEL := 5.7
-	const BACK := 14.1
-	const AWAY := 2.75
-	var stop := Vector2(7.4, -2.5)
-	var way := Vector2(1.0, 0.0)   # from her, back along his path
-	var from := stop + way * 1.4 * (KNEEL + 1.0)
-	var post := Vector2(12.35, -5.75)
-	_his = [
-		[-1.0, from.x, from.y, 3.0, -1.2], [KNEEL, stop.x, stop.y, 3.0, -1.2], [BACK, stop.x, stop.y, 4.0, 0.0],
-		[BACK + AWAY, 11.4, -5.4, 5.0, 0.0], [b.slam, 12.0, -5.7, 11.0, 0.0], [b.loom, post.x, post.y, 13.0, -0.4],
-		# the claw turns him as it takes him
-		[b.hit - 0.1, post.x, post.y, 13.0, -0.4], [b.hit + 0.2, post.x, post.y, 10.5, -0.5], [length, post.x, post.y, 10.5, -0.5],
-	]
-	_okafor.cue(-1.0, "Creep", fposmod(0.509 - KNEEL - 1.0, 0.96))
-	_okafor.cue(KNEEL, "Hold", 0.0, 0.1)
-	_okafor.cue(b.rise - 0.95, "Look", 0.0, 0.1)
-	_okafor.cue(BACK, "Backpedal", 0.0, 0.35)
-	_okafor.cue(BACK + AWAY, "Idle", 0.0, 0.3)
-	_okafor.cue(b.shot - 0.3, "Fire", 0.84, 0.25)
-	_okafor.cue(b.hit - 0.1, "Thrown", 0.0, 0.06)
-	for i in int((b.hit - 0.1 - b.shot) / Marine.ROUND):
-		at(b.shot + Marine.ROUND * i, func():
-			var mark := _bone(_skull) + Vector3(sin(i * 2.1) * 0.35, 0.1 + cos(i * 3.7) * 0.25, cos(i * 1.3) * 0.3)
-			_okafor.fire(t, mark, float(i)))
-	_fill.light_color = Color(0.8, 0.9, 1.0)
-	_fill.spot_range = 16.0
-	_fill.spot_angle = 24.0
-	_fill.light_volumetric_fog_energy = 0.0
-	stage.add_child(_fill)
-
-
-func _stand(dt: float) -> void:
-	var i := 0
-	while i < _his.size() - 2 and t >= float(_his[i + 1][0]):
-		i += 1
-	var a: Array = _his[i]
-	var c: Array = _his[i + 1]
-	var u := clampf((t - float(a[0])) / (float(c[0]) - float(a[0])), 0.0, 1.0)
-	var p := spot(lerpf(a[1], c[1], u), lerpf(a[2], c[2], u), 0.0)
-	var facing := spot(lerpf(a[3], c[3], u), lerpf(a[4], c[4], u), 0.0) - p
-	_okafor.global_position = p
-	_okafor.rotation.y = atan2(-facing.x, -facing.z)
-	_okafor.act(t, dt)
-	var chest: Vector3 = _okafor.bone("Chest")
-	_fill.look_at_from_position(chest + (spot(4.0, 3.0, 3.6) - spot(0.0, 0.0, 0.0)), chest)
-	_fill.light_energy = 6.0 * smoothstep(0.0, 2.0, t)
 
 
 ## A cloud over the sun, and ground mist round the nest. It lifts as they get up.
@@ -271,8 +211,8 @@ func _eyes_path() -> void:
 		[b.roar + 0.25, _mark + 0.5, 0.35, 1.2], [b.hush, _mark + 2.0, 0.35, 1.45], [b.charge + 0.3, _mark + 4.2, 0.3, 1.6],
 		[b.slam - 0.05, _floor - 0.75, 0.3, 1.5], [b.slam + 0.12, _floor - 0.35, 0.3, 1.42], [b.slam + 0.5, _floor + 0.35, 0.25, 0.42],
 		[b.slam + 0.62, _floor + 0.5, 0.25, 0.5], [b.slam + 0.85, _floor + 0.62, 0.25, 0.36], [b.loom, _floor + 0.65, 0.22, 0.42],
-		[b.breath, _floor + 0.85, 0.2, 0.46], [b.shot, _floor + 0.9, 0.2, 0.46], [b.swipe, _floor + 1.15, -0.5, 0.6],
-		[b.hit + 0.35, _floor + 1.25, -1.1, 0.75], [b.back, _floor + 1.25, -1.0, 0.85], [b.back + 0.55, _floor + 1.15, -0.5, 1.05], [b.back + 1.2, _floor + 1.0, 0.1, 1.5],
+		[b.breath, _floor + 0.85, 0.2, 0.46], [b.shot, _floor + 0.9, 0.2, 0.48], [b.swipe, _floor + 1.0, 0.25, 0.55],
+		[b.hit + 0.15, _floor + 1.5, 0.4, 0.36], [b.back, _floor + 1.55, 0.4, 0.6], [b.back + 0.55, _floor + 1.35, 0.35, 1.0], [b.back + 1.2, _floor + 1.05, 0.3, 1.5],
 		[length, _floor + 1.0, 0.25, 1.62],
 	]
 
@@ -292,8 +232,7 @@ func _effects() -> void:
 	say(0.7, LINES[0])
 	say(3.4, LINES[1])
 	say(b.rise + 0.15, LINES[2])
-	say(b.shot - 1.5, LINES[3])
-	say(b.hit + 0.6, LINES[4])
+	say(b.breath - 0.1, LINES[3])
 	# tools/audio/brood_wakes.py writes both to the beats of her performance
 	score("brood_wakes_music", &"Music", 1.0)
 	score("brood_wakes_sound", &"Effects", 4.0)
@@ -316,11 +255,53 @@ func _effects() -> void:
 	at(b.slam + 0.5, func():
 		shake = maxf(shake, 0.9))
 	at(b.hit, func():
-		shake = maxf(shake, 0.5)
-		_dust.puff(spot(12.2, -5.3, 0.1), 1.2, 7))
-	at(b.hit + 0.74, func():
-		_dust.puff(_okafor.bone("Hips"), 1.1, 7)
-		_dust.clods(_okafor.bone("Hips"), 24))
+		shake = maxf(shake, 1.2)
+		_dust.clods(spot(14.6, -0.6, 0.3), 40)
+		_dust.puff(spot(14.2, 0.2, 0.2), 1.6, 12))
+	var gun: Dictionary = player.weapons[player.current]
+	var every := maxf(float(gun.get("rate", 0.1)), 0.095)
+	for i in ceili((b.swipe - 0.05 - b.shot) / every):
+		at(b.shot + every * i, _shoot.bind(gun, i))
+
+
+## Whatever is in their hands, into her face.
+func _shoot(gun: Dictionary, i: int) -> void:
+	var clip: String = gun.sfx
+	if clip == "rifle" and i % 4 > 0:
+		clip = "rifle%d" % (i % 4)
+	sound(clip, float(gun.get("sfx_vol", 0.0)) - 3.0, float(gun.get("sfx_pitch", 1.0)) * (0.97 + 0.03 * (i % 3)))
+	if gun.family == "alien":
+		_gun.fire_thorn(gun.id)
+	else:
+		_gun.flash()
+	_recoil = 1.0
+	shake = maxf(shake, 0.35)
+	var m := MeshInstance3D.new()
+	var b := BoxMesh.new()
+	b.size = Vector3(0.02, 0.02, 0.9)
+	m.mesh = b
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = (gun.get("color", gun.flash) as Color) * 4.0
+	m.material_override = mat
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	stage.add_child(m)
+	var to := _bone(_skull) if _rig != null else spot(12.0, 0.0, 1.5)
+	to += Vector3(sin(i * 2.1) * 0.3, cos(i * 3.7) * 0.2, cos(i * 1.3) * 0.3)
+	var from: Vector3 = _gun.muzzle(player.current).global_position
+	m.look_at_from_position(from, to)
+	_rounds.append([m, from, to, t])
+
+
+func _fly() -> void:
+	for r in _rounds.duplicate():
+		var u := (t - float(r[3])) * 90.0 / maxf((r[1] as Vector3).distance_to(r[2]), 0.1)
+		if u >= 1.0:
+			_dust.puff(r[2], 0.35, 3, Color(1.0, 0.62, 0.28))
+			r[0].queue_free()
+			_rounds.erase(r)
+		else:
+			r[0].global_position = (r[1] as Vector3).lerp(r[2], u)
 
 
 func _ease(keys: Array, k: int) -> float:
@@ -341,7 +322,7 @@ func _ease(keys: Array, k: int) -> float:
 		+ (3 * s * s - 2 * s * s * s) * float(keys[i + 1][k]) + (s * s * s - s * s) * h * float(slope.call(i + 1))
 
 
-func _step(dt: float) -> void:
+func _step(_dt: float) -> void:
 	if _anim != null:
 		_anim.seek(minf(t, length), true)
 		_glow()
@@ -349,7 +330,7 @@ func _step(dt: float) -> void:
 			if is_instance_valid(r[0]):
 				r[0].global_transform = _rig.global_transform * _rig.get_bone_global_pose(r[1]) * r[2]
 	_move_crate()
-	_stand(dt)
+	_fly()
 	_weather()
 
 
@@ -431,22 +412,23 @@ func _look() -> Vector3:
 		return head.lerp(spot(3.95, -2.85, 0.6), 0.4 * smoothstep(3.6, 5.2, t) * (1.0 - smoothstep(b.eye - 0.4, b.eye + 0.2, t)))
 	if t < b.rise:
 		return head.lerp(spot(2.9, -3.0, 0.5), smoothstep(b.hook, b.drag, t) * (1.0 - smoothstep(b.dragged - 0.2, b.rise, t)) * 0.8)
-	# his voice, his fire, and where he comes down
-	if t > b.breath:
-		var him: Vector3 = _okafor.bone("Chest")
-		var k := 0.55 * smoothstep(b.shot - 0.75, b.shot - 0.2, t) + 0.35 * smoothstep(b.swipe - 0.3, b.hit, t)
-		return head.lerp(him, k * (1.0 - smoothstep(b.back + 0.05, b.back + 0.6, t)))
+	# the claw goes past
+	if t > b.swipe:
+		return head.lerp(spot(14.2, 0.0, 0.8), 0.35 * smoothstep(b.swipe, b.hit, t) * (1.0 - smoothstep(b.hit + 0.2, b.back, t)))
 	return head
 
 
-## The gun: carried low, gone when they fall, back in hand as they get up.
+## The gun: carried low, gone when they fall, snatched up again on their back.
 func _carry() -> void:
 	var b := _beat
 	var low := smoothstep(0.2, 1.4, t) * (1.0 - smoothstep(b.rise + 0.4, b.inhale, t))
-	var lost := smoothstep(b.slam, b.slam + 0.22, t) * (1.0 - smoothstep(b.back + 0.3, b.end - 0.35, t))
+	var lost := smoothstep(b.slam, b.slam + 0.22, t) * (1.0 - smoothstep(b.shot - 0.55, b.shot - 0.05, t))
+	# the claw nearly has it
+	var knocked := smoothstep(b.hit - 0.08, b.hit + 0.06, t) * (1.0 - smoothstep(b.hit + 0.3, b.back + 0.5, t))
+	_recoil *= exp(-(t - _held) * 16.0)
 	var sway := Vector3(sin(_bob) * 0.006, -absf(cos(_bob)) * 0.006, 0) * (1.0 - smoothstep(4.6, 5.8, t))
-	_gun.carry(player, Transform3D(Basis.from_euler(_gun.LOW_TURN * low), _gun_rest.origin + sway + _gun.LOW * low),
-		maxf(t - _held, 0.0), Transform3D(Basis.from_euler(Vector3(0.3, -0.3, -0.5) * lost), Vector3(0.3, -0.8, 0.1) * lost))
+	_gun.carry(player, Transform3D(Basis.from_euler(_gun.LOW_TURN * low), _gun_rest.origin + sway + _gun.LOW * low + Vector3(0, 0.004, 0.035) * _recoil),
+		maxf(t - _held, 0.0), Transform3D(Basis.from_euler(Vector3(0.3, -0.3, -0.5) * lost + Vector3(-0.25, 0.35, 0.5) * knocked), Vector3(0.3, -0.8, 0.1) * lost + Vector3(-0.04, -0.08, 0.05) * knocked))
 	_held = t
 
 
@@ -462,7 +444,7 @@ func _shield() -> void:
 	if _arms == null:
 		return
 	var b := _beat
-	_arms.visible = t > b.slam + 0.02 and t < b.back + 0.2
+	_arms.visible = t > b.slam + 0.02 and t < b.shot - 0.3
 	if not _arms.visible:
 		return
 	var down := {"l": _hand(Vector3(-0.5, -0.75, -0.3), Vector3(0.2, 0.3, -1), Vector3(-0.4, 0.9, 0)),
@@ -472,7 +454,7 @@ func _shield() -> void:
 	var guard := {"l": _hand(Vector3(-0.2, -0.13, -0.44), Vector3(0.5, 0.85, -0.15), Vector3(-0.25, 0.1, 1.0)),
 		"r": _hand(Vector3(0.27, -0.24, -0.46), Vector3(-0.15, 0.9, -0.45), Vector3(0.25, 0.3, 1.0))}
 	var fling := smoothstep(b.slam, b.slam + 0.16, t) * (1.0 - smoothstep(b.slam + 0.5, b.slam + 0.8, t))
-	var fend := smoothstep(b.loom + 0.15, b.loom + 0.7, t) * (1.0 - smoothstep(b.shot - 0.55, b.shot + 0.05, t))
+	var fend := smoothstep(b.loom + 0.15, b.loom + 0.7, t) * (1.0 - smoothstep(b.shot - 0.75, b.shot - 0.35, t))
 	# closer as she comes closer, and not steady
 	var near := smoothstep(b.loom + 0.6, b.breath + 0.3, t)
 	var shiver := Vector3(sin(t * 23.0), sin(t * 31.0 + 1.0), 0.0) * 0.0025 * fend
@@ -508,7 +490,6 @@ func _restore() -> void:
 	if crate != null:
 		t = float(_crate_path[2][0]) + 0.1
 		_move_crate()
-	_leave_him()
 	# both go on from where the scene left them
 	var me := spot(_floor + 1.0, 0.25, 0.0)
 	var her := spot(5.6, 0.0, 0.0)
@@ -519,22 +500,3 @@ func _restore() -> void:
 	player.rotation.y = atan2(-to.x, -to.z)
 	player.head.rotation.x = atan2(to.y, Vector2(to.x, to.z).length())
 	player.reset_physics_interpolation()
-
-
-## He got himself to the edge of the clearing, sat up against a pillar.
-func _leave_him() -> void:
-	if pillars.is_empty():
-		return
-	var fell := spot(6.0, -14.0, 0.0)
-	var best: Vector3 = pillars[0]
-	for p in pillars:
-		if p.distance_squared_to(fell) < best.distance_squared_to(fell):
-			best = p
-	# against the face of its square foot that looks into the clearing
-	var into: Vector3 = boss.home - best
-	var face := Vector3(signf(into.x), 0, 0) if absf(into.x) > absf(into.z) else Vector3(0, 0, signf(into.z))
-	var sat := best + face * (0.65 + 0.70)
-	_okafor.reparent(main.world)
-	_okafor.global_position = Vector3(sat.x, ground(sat.x, sat.z), sat.z)
-	_okafor.rotation = Vector3(0, atan2(-face.x, -face.z), 0)
-	_okafor.stay("Hurt")

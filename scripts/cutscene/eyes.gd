@@ -81,7 +81,7 @@ func _stage() -> void:
 
 
 ## Somebody on the set. `tint` colours the armour, so that two of them can be told apart.
-func person(who := "Okafor", tint := Color.WHITE) -> Node3D:
+func person(who: String, tint := Color.WHITE) -> Node3D:
 	var m := Marine.build(stage, tint)
 	m.name = who
 	people.append(m)

@@ -137,10 +137,10 @@ def what_she_guarded(b):
     s.hit(0.3, "tiger_low", 0.5, 0.35, 8.6, 10.4, 0.5, 40, 1500, ((0, 0), (0.2, 1), (1, 0)), 0.3)
     for t, g in ((2.6, 0.16), (9.6, 0.1), (15.7, 0.08)):
         s.hit(t, "creak", g, 0.4, 2.0, 4.2, 0.5, 50, 1400, SWELL)
-    steps(s, "jungle", 0.4, 5, 0.54, 0.3, -0.35, -0.1)
+    steps(s, "jungle", 0.4, 5, 0.54, 0.3)
     s.hit(kneels - 0.1, "effects/vk9_grip", 0.12, -0.1, high=3000)
     s.hit(kneels + 0.35, "wood_hit_09", 0.2, -0.1, rate=0.8, high=900)
-    # his glove across the lid: three passes
+    # a glove across the lid: three passes
     for i, t in enumerate((0.0, 0.62, 1.2)):
         s.hit(wipe + t, "cave_in", 0.2, -0.15 + 0.12 * i, 1.0 + i * 0.5, 1.55 + i * 0.5, 0.9, 500, 5200, SWELL, 0.1)
     s.hit(wipe + 2.65, "wood_hit_08", 0.16, 0, rate=0.8, high=1400)
@@ -184,7 +184,7 @@ def against_orders(b):
     renn, said, off, hale, done, jolt, end = (b[k] for k in ("renn", "said", "off", "hale", "done", "jolt", "end"))
     cabin(s, [(0, 0), (1.5, 0.8), (hale, 0.8), (jolt, 0.95), (end - 0.6, 1.1), (end + 0.3, 0), (s.length, 0)])
     pulse(s, 1.25, end, 1.25, [(0, 0.3), (4, 0.3), (said + 1, 0.4), (hale + 2, 0.45), (jolt, 0.9), (end, 1.0)])
-    # his set, open and hissing until he shuts it
+    # the ship's set, open and hissing until it is shut
     s.bed("static", [(0, 0), (renn - 0.35, 0.05), (renn - 0.3, 0.32), (said + 0.3, 0.32), (said + 0.4, 0.14), (off, 0.14), (off + 0.01, 0), (hale - 0.32, 0), (hale - 0.3, 0.22), (done + 0.2, 0.22), (done + 0.22, 0), (s.length, 0)],
           0.6, 0, 11, 1.0, 500, 4200, 0.25)
     s.hit(off - 1.1, "effects/vk9_grip", 0.12, 0.2, high=3500)
@@ -327,7 +327,7 @@ def hulk_falls(b):
         s.hit(t, "creak", max(0.12, g), s.rng.uniform(-0.6, 0.6), 0.5, 5.5, 0.4, 35, 900, SWELL)
         s.hit(t + 0.9, "tiger_low", 0.6 * max(0.1, g), s.rng.uniform(-0.4, 0.4), 8.4, 10.2, 0.32, 28, 500, SWELL, 0.3)
     steps(s, "city", go + 0.4, 9, 0.29, 0.34)
-    steps(s, "city", go - 0.5, 8, 0.28, 0.2, 0.2, 0.4)
+    steps(s, "city", go + 1.1, 8, 0.28, 0.12, 0.3, 0.1)
     s.hit(inside - 0.02, "bfh1_hit_02", 0.7, 0, rate=0.7)
     s.hit(inside, "metal_slam_01", 0.6, 0, rate=0.7, high=2600)
     s.hit(inside + 0.1, "effects/vk9_seat", 0.4, 0.2)

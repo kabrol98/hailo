@@ -10,7 +10,6 @@ const SNOW := Color(0.72, 0.8, 0.9, 0.7)
 ## The boss and the hill it sleeps in (campaign/apex.gd).
 var boss: Node3D
 var hill: Node3D
-var _ok: Node3D
 var _c := Vector3.ZERO
 var _front := Vector3.FORWARD
 var _side := Vector3.RIGHT
@@ -76,13 +75,7 @@ func _stage() -> void:
 	path = [[0.0, player.camera.global_position], [4.2, near], [8.8, _place(14.4, -1.0) + eye], [_burst - 0.2, _place(14.6, -1.0) + eye], [_burst + 0.9, _place(14.2, -1.6) + eye - Vector3.UP * 0.55], [_slam, _place(12.4, -1.8) + eye - Vector3.UP * 0.35], [_slam + 0.9, _place(13.4, -1.8) + eye], [length, _place(14.0, -1.8) + eye]]
 	var top := func() -> Vector3: return _c + Vector3.UP * 2.0
 	var face := func() -> Vector3: return boss.global_position + Vector3.UP * 3.2
-	_ok = person()
-	look = [[0.0, _c + Vector3.UP * 2.6 + _side * -1.0, 62.0], [2.3, top, 52.0], [5.2, func() -> Vector3: return _ok.bone("Head") + _front * -1.8, 56.0], [6.7, _c + Vector3.UP * 1.5 + _front * 3.0, 44.0], [_burst + 0.1, face, 56.0], [_up - 0.2, face, 37.0], [_slam + 0.2, face, 50.0]]
-	_ok.way = [[0.0, _place(19.0, 1.9), _c], [4.2, _place(13.4, 1.7), _c], [_burst + 0.2, _place(13.4, 1.7), _c], [_burst + 1.5, _place(16.6, 3.4), _c], [length, _place(17.6, 3.8), _c]]
-	_ok.cue(0.0, "Creep", 0.0)
-	_ok.cue(4.2, "Idle", 0.0, 0.5)
-	_ok.cue(_burst + 0.25, "Backpedal", 0.0, 0.15)
-	_ok.gaze = [[0.0, _c + Vector3.UP * 2.0, 0.8], [ask + 0.3, func() -> Vector3: return cam.global_position, 0.9], [asked + 0.2, _c + Vector3.UP * 2.0, 1.0]]
+	look = [[0.0, _c + Vector3.UP * 2.6 + _side * -1.0, 62.0], [2.3, top, 52.0], [5.2, _c + Vector3.UP * 1.0 + _side * 3.0, 50.0], [6.7, _c + Vector3.UP * 1.5 + _front * 3.0, 44.0], [_burst + 0.1, face, 56.0], [_up - 0.2, face, 37.0], [_slam + 0.2, face, 50.0]]
 	carry = [[0.0, 0.0], [2.0, 1.0], [_burst + 0.2, 1.0], [_burst + 1.0, 0.45], [_slam + 0.4, 0.0]]
 	quick = 1.5
 	# what light the lake gives back, on the side we see

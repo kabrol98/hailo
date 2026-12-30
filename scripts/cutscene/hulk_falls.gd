@@ -109,20 +109,10 @@ func _stage() -> void:
 	ab.cue(_go + 1.1, "Run", 0.0, 0.25)
 	ab.cue(_go + 3.9, "Idle", 0.5, 0.3)
 	ab.cue(shout - 0.2, "Wave", 0.0, 0.3)
-	var ok := person()
-	var his := AT + Vector3(-7.2, 0, 3.0)
-	ok.way = [[0.0, his, AT + Vector3(30, 0, -60)], [ask - 2.4, his, AT + Vector3(30, 0, -60)], [ask - 0.6, his, west + Vector3(0, 0, 14)], [_go - 1.3, his, west + Vector3(0, 0, 14)], [_go - 0.7, his, edge], [_go + 1.5, edge + Vector3(0, 0, -0.7), edge + Vector3(9, 0, -0.7)],
-		[_go + 2.0, Vector3(AT.x + 3.4, floor_in - 0.15, AT.z - 0.75), Vector3(AT.x + 20, floor_in, AT.z - 0.75)], [_go + 2.6, Vector3(AT.x + 3.5, floor_in - 0.05, AT.z - 0.95), edge], [_in, Vector3(AT.x + 3.5, floor_in, AT.z - 0.95), edge]]
-	ok.cue(0.0, "Hold", 0.0)
-	ok.cue(ask - 2.2, "Idle", 0.0, 0.5)
-	ok.cue(_go - 0.9, "Run", 0.0, 0.2)
-	ok.cue(_go + 2.1, "Help", 0.0, 0.3)
-	ok.cue(_in + 0.5, "Idle", 0.0, 0.6)
 	var me := func() -> Vector3: return cam.global_position
 	var up_there := func() -> Vector3: return hulk.global_position + Vector3(60, 20, 0)
 	var her := func() -> Vector3: return ab.bone("Head")
 	ab.gaze = [[0.0, TOWER + Vector3.UP * 60.0, 1.0], [ask - 3.0, up_there, 1.0], [ask + 1.0, me, 1.0], [a + 0.6, up_there, 1.0], [_go - 0.6, me, 1.0], [_go + 1.0, me, 0.0], [_in, me, 1.0]]
-	ok.gaze = [[0.0, TOWER + Vector3.UP * 60.0, 1.0], [ask - 2.0, up_there, 1.0], [_go - 1.0, up_there, 0.0], [_go + 2.4, me, 1.0], [_in + 1.0, her, 1.0], [g + 1.5, up_there, 1.0]]
 	look = [[0.0, TOWER + Vector3(0, 50, 0), 50.0], [_limp + 0.9, TOWER + Vector3(0, 30, 0), 44.0], [ask - 3.0, func() -> Vector3: return (her.call() as Vector3) + Vector3(-0.5, 0.2, 0), 58.0], [ask + 1.4, func() -> Vector3: return (her.call() as Vector3) + Vector3(0, 0.0, 0), 50.0],
 		[a + 0.5, func() -> Vector3: return hulk.global_position + Vector3(0, -30, -10), 68.0], [_go - 0.3, AT + Vector3(3.0, 2.2, 0), 70.0], [_go + 2.0, func() -> Vector3: return ship.global_position + Vector3(0, 0.6, -0.3), 72.0],
 		[_in + 0.7, func() -> Vector3: return (her.call() as Vector3) + Vector3(0, -0.2, 0), 66.0], [g + 1.6, func() -> Vector3: return (her.call() as Vector3).lerp(hulk.global_position, 0.12), 64.0], [g + 3.4, func() -> Vector3: return hulk.global_position + Vector3(0, -40, 0), 64.0],
@@ -152,14 +142,11 @@ func _load() -> void:
 			c.gaze = [[0.0, func() -> Vector3: return AT + Vector3(-9, 1.5, 0), 0.7]]
 
 
-## From here on the head and Okafor ride with the ship.
+## From here on the head rides with the ship.
 func _aboard() -> void:
 	shake = 0.55
 	mount = ship
 	worldly = true
-	var ok: Node3D = people[1]
-	ok.way = []
-	ok.reparent(ship)
 
 
 func _ship_at(when: float) -> Vector3:

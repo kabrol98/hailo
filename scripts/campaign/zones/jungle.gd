@@ -93,8 +93,6 @@ const APEX := Vector3(-138, 0, 146)
 const APEX_R := 26.0
 const SeedCrate = preload("res://scripts/cutscene/seed_crate.gd")
 var seed_crate: Node3D
-## The feet of the pillars still standing round her nest.
-var lair_pillars: Array[Vector3] = []
 
 # ---- the ground. Lines are [x, z, floor height, half width].
 const CANOPY_SIDE := [[-150, 0, 13, 20], [-136, -44, 13, 24], [-122, -106, 14, 42], [-62, -100, 11.5, 30], [0, -104, 12, 30],
@@ -1070,7 +1068,6 @@ func _apex_arena() -> void:
 			_box(Vector3(1.1, 1.1, ar.randf_range(3.0, 4.5)), Vector3(p.x, py + 0.5, p.z), mats.stone, Vector3(0, -a + ar.randf_range(-0.4, 0.4), 0))
 			continue
 		var h := ar.randf_range(2.5, 7.0)
-		lair_pillars.append(Vector3(p.x, py, p.z))
 		_box(Vector3(1.3, 0.5, 1.3), Vector3(p.x, py + 0.25, p.z), mats.stone)
 		_box(Vector3(1.0, h, 1.0), Vector3(p.x, py + 0.5 + h / 2, p.z), mats.stone, Vector3(0, ar.randf() * 0.4, 0))
 		if h > 4.0:
@@ -1277,7 +1274,7 @@ func sites() -> Array:
 func apex() -> Dictionary:
 	return {"id": "brood", "leg": 5, "title": "The Brood Mother", "center": APEX, "radius": APEX_R, "boss": "brood_mother",
 		"yaw": atan2(-1.0, 0.35), "unlock": "brood_launcher", "cores": 10,
-		"scenes": {"start": "brood_wakes", "end": "what_she_guarded"}, "scene_props": {"crate": seed_crate, "pillars": lair_pillars}}
+		"scenes": {"start": "brood_wakes", "end": "what_she_guarded"}, "scene_props": {"crate": seed_crate}}
 
 
 ## Spots where the coarse zone navmesh floats over a dip, each with a post to
